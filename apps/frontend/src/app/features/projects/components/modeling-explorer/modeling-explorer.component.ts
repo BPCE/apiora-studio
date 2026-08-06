@@ -1,0 +1,159 @@
+import { NgClass } from '@angular/common';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+
+import type { ModelingModel, ModelingParameter, OpenApiHttpMethod } from '@apiora/studio-spec';
+import { buildLintControlClass } from '../../utils/lint/core/project-lint-control.util';
+import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
+import { ModelingParametersListComponent } from '../modeling-parameters-list/modeling-parameters-list.component';
+import {
+  ModelingRouteListComponent,
+  type ModelingRouteListItem,
+} from '../modeling-route-list/modeling-route-list.component';
+
+export type ModelingExplorerFolderKey =
+  | 'models'
+  | 'requestBodies'
+  | 'responses'
+  | 'parameters'
+  | 'examples'
+  | 'errors';
+
+export const MODELING_EXPLORER_FOLDERS: {
+  key: ModelingExplorerFolderKey;
+  label: string;
+}[] = [
+  { key: 'requestBodies', label: 'Request bodies' },
+  { key: 'responses', label: 'Responses' },
+  { key: 'parameters', label: 'Parameters' },
+  { key: 'examples', label: 'Examples' },
+  { key: 'errors', label: 'Errors' },
+];
+
+@Component({
+  selector: 'app-modeling-explorer',
+  standalone: true,
+  imports: [FormsModule, NgClass, ModelingRouteListComponent, ModelingParametersListComponent],
+  templateUrl: './modeling-explorer.component.html',
+  styleUrl: './modeling-explorer.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ModelingExplorerComponent {
+  protected readonly explorerFolders = MODELING_EXPLORER_FOLDERS;
+
+  readonly models = input.required<ModelingModel[]>();
+  readonly journeyRoutes = input<ModelingRouteListItem[]>([]);
+  readonly projectId = input('');
+  readonly parameters = input<ModelingParameter[]>([]);
+  readonly selectedModelId = input<string | null>(null);
+  readonly selectedRequestBodyKey = input<string | null>(null);
+  readonly selectedResponseKey = input<string | null>(null);
+  readonly selectedParameterId = input<string | null>(null);
+  readonly editorKind = input<'model' | 'requestBody' | 'response' | 'parameter'>('model');
+  readonly folderOpen = input.required<Record<ModelingExplorerFolderKey, boolean>>();
+  readonly searchQuery = input('');
+  readonly requestBodySearchQuery = input('');
+  readonly responseSearchQuery = input('');
+  readonly parameterSearchQuery = input('');
+  readonly lintHighlight = input<{
+    fieldId: string;
+    severity: LinterSeverityFilter;
+  } | null>(null);
+
+  readonly addModel = output<void>();
+  readonly selectModel = output<string>();
+  readonly removeModel = output<string>();
+  readonly updateModelName = output<{ id: string; name: string }>();
+  readonly selectRequestBodyRoute = output<string>();
+  readonly selectResponseRoute = output<string>();
+  readonly addParameter = output<void>();
+  readonly selectParameter = output<string>();
+  readonly removeParameter = output<string>();
+  readonly updateParameter = output<{ id: string; patch: Partial<ModelingParameter> }>();
+  readonly toggleFolder = output<ModelingExplorerFolderKey>();
+  readonly searchQueryChange = output<string>();
+  readonly requestBodySearchQueryChange = output<string>();
+  readonly responseSearchQueryChange = output<string>();
+  readonly parameterSearchQueryChange = output<string>();
+
+  protected readonly requestBodyMethods: OpenApiHttpMethod[] = ['POST', 'PUT', 'PATCH'];
+
+  protected filteredModels(): ModelingModel[] {
+    const query = this.searchQuery().trim().toLowerCase();
+    if (!query) {
+      return this.models();
+    }
+    return this.models().filter((model) => {
+      const name = model.name.toLowerCase();
+      const id = model.id.toLowerCase();
+      return name.includes(query) || id.includes(query);
+    });
+  }
+
+  protected hasJourneyRoutes(): boolean {
+    return this.journeyRoutes().length > 0;
+  }
+
+  protected isFolderOpen(key: ModelingExplorerFolderKey): boolean {
+    return this.folderOpen()[key];
+  }
+
+  protected isModelsOpen(): boolean {
+    return this.folderOpen()['models'];
+  }
+
+  protected folderCaret(open: boolean): string {
+    return open ? 'ph-caret-down' : 'ph-caret-right';
+  }
+
+  protected isModelSelected(modelId: string): boolean {
+    if (this.editorKind() !== 'model' || !this.folderOpen().models) {
+      return false;
+    }
+    const selectedId = this.selectedModelId();
+    return !!selectedId && selectedId === modelId;
+  }
+
+  protected modelNameFieldId(modelId: string): string {
+    return `modeling-model-name-${modelId}`;
+  }
+
+  protected lintControlClass(modelId: string): string {
+    return buildLintControlClass(
+      this.modelNameFieldId(modelId),
+      this.lintHighlight(),
+      'modeling-explorer',
+    );
+  }
+
+  protected selectModelRow(modelId: string, event: Event): void {
+    const currentRow = event.currentTarget;
+    if (!(currentRow instanceof HTMLElement)) {
+      this.selectModel.emit(modelId);
+      return;
+    }
+
+    this.blurOtherModelInputs(currentRow);
+    this.selectModel.emit(modelId);
+  }
+
+  protected selectModelFromInput(modelId: string, event: Event): void {
+    event.stopPropagation();
+    if (!this.isModelSelected(modelId)) {
+      this.selectModel.emit(modelId);
+    }
+  }
+
+  private blurOtherModelInputs(currentRow: HTMLElement): void {
+    const explorer = currentRow.closest('.modeling-explorer');
+    if (!explorer) {
+      return;
+    }
+
+    for (const input of explorer.querySelectorAll('.modeling-explorer__model-name')) {
+      if (input instanceof HTMLInputElement && !currentRow.contains(input)) {
+        input.blur();
+      }
+    }
+  }
+}

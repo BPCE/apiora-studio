@@ -1,0 +1,9 @@
+packages:
+  - 'packages/*'
+  - 'apps/*'
+
+pnpm:
+  onlyBuiltDependencies:
+    - bcrypt
+    - '@parcel/watcher'
+    - esbuild

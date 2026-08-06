@@ -1,0 +1,71 @@
+:host {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+:host(.apiora-split-panel--vertical),
+:host(.apiora-split-panel--stacked) {
+  flex-direction: column;
+}
+
+.apiora-split-panel__start,
+.apiora-split-panel__end {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.apiora-split-panel__start[hidden],
+.apiora-split-panel__end[hidden] {
+  display: none;
+}
+
+/* Static hairline used when the panel is not resizable. */
+.apiora-split-panel__divider {
+  flex-shrink: 0;
+  background: var(--apiora-color-divider);
+}
+
+:host(:not(.apiora-split-panel--vertical)) .apiora-split-panel__divider {
+  width: 1px;
+}
+
+:host(.apiora-split-panel--vertical) .apiora-split-panel__divider {
+  height: 1px;
+}
+
+/* Draggable divider: a filled bar that highlights on hover/focus/drag. */
+.apiora-split-panel__gutter {
+  flex-shrink: 0;
+  width: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: var(--apiora-color-divider);
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 0.15s ease;
+}
+
+:host(.apiora-split-panel--vertical) .apiora-split-panel__gutter {
+  width: auto;
+  height: 0.25rem;
+  cursor: row-resize;
+}
+
+.apiora-split-panel__gutter:hover,
+:host(.apiora-split-panel--dragging) .apiora-split-panel__gutter {
+  background: var(--apiora-color-accent);
+}
+
+.apiora-split-panel__gutter:focus-visible {
+  background: var(--apiora-color-accent);
+  outline: 2px solid var(--apiora-color-focus-ring);
+  outline-offset: -2px;
+}

@@ -1,0 +1,37 @@
+@if (filteredParameters().length === 0) {
+  <p class="modeling-parameters-list__empty">
+    @if (parameters().length === 0) {
+      No parameters yet
+    } @else {
+      No matching parameters
+    }
+  </p>
+} @else {
+  <div class="modeling-parameters-list">
+    @for (param of filteredParameters(); track param.id) {
+      <div
+        class="modeling-parameters-list__row"
+        [class.modeling-parameters-list__row--active]="isSelected(param.id)"
+        (click)="selectParameter.emit(param.id)"
+      >
+        <i class="ph ph-sliders-horizontal modeling-parameters-list__icon" aria-hidden="true"></i>
+        <input
+          type="text"
+          class="modeling-parameters-list__name"
+          [value]="param.name"
+          (focus)="selectParameter.emit(param.id)"
+          (click)="selectParameterFromInput(param.id, $event)"
+          (input)="updateParameter.emit({ id: param.id, patch: { name: $any($event.target).value } })"
+        />
+        <button
+          type="button"
+          class="modeling-parameters-list__delete"
+          title="Delete"
+          (click)="removeParameter.emit(param.id); $event.stopPropagation()"
+        >
+          <i class="ph ph-trash text-xs" aria-hidden="true"></i>
+        </button>
+      </div>
+    }
+  </div>
+}

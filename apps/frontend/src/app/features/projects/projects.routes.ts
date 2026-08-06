@@ -1,0 +1,50 @@
+import { Routes } from '@angular/router';
+
+import { authGuard } from '../../core/auth/guards/auth.guard';
+
+export const projectsRoutes: Routes = [
+  {
+    path: '',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/projects-list/projects-list.page').then((m) => m.ProjectsListPage),
+  },
+  {
+    path: ':projectId/info',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/project-info/project-info.page').then((m) => m.ProjectInfoPage),
+  },
+  {
+    path: ':projectId/needs',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/project-needs/project-needs.page').then((m) => m.ProjectNeedsPage),
+  },
+  {
+    path: ':projectId/paths',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/project-paths/project-paths.page').then((m) => m.ProjectPathsPage),
+  },
+  {
+    path: ':projectId/modeling',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/project-modeling/project-modeling.page').then((m) => m.ProjectModelingPage),
+  },
+  {
+    path: ':projectId/security',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/project-security/project-security.page').then((m) => m.ProjectSecurityPage),
+  },
+  {
+    path: ':projectId/endpoints',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/project-endpoints/project-endpoints.page').then(
+        (m) => m.ProjectEndpointsPage,
+      ),
+  },
+];

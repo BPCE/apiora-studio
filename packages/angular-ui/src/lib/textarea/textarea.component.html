@@ -1,0 +1,15 @@
+<textarea
+  class="apiora-textarea"
+  [class.apiora-input-sm]="size() === 'sm'"
+  [class.apiora-input-on-dark]="onDark()"
+  [id]="inputId()"
+  [name]="name()"
+  [placeholder]="placeholder()"
+  [rows]="rows()"
+  [disabled]="isDisabled()"
+  [readonly]="readonly()"
+  [attr.aria-invalid]="invalid() ? 'true' : null"
+  [attr.aria-required]="required() ? 'true' : null"
+  (input)="onInput($event)"
+  (blur)="onBlur()"
+>{{ value() }}</textarea>

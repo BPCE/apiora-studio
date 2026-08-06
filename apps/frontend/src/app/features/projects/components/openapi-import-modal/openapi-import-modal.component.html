@@ -1,0 +1,75 @@
+<apiora-modal
+  [open]="open()"
+  size="md"
+  labelledBy="openapi-import-modal-title"
+  (closed)="close()"
+>
+  <apiora-modal-header titleId="openapi-import-modal-title" (close)="close()">
+    Import OpenAPI
+    <i class="ph ph-x" apioraModalCloseIcon aria-hidden="true"></i>
+  </apiora-modal-header>
+
+  <apiora-modal-body>
+    <p class="openapi-import-modal__hint">
+      Drop a file here, or browse your files. Accepted formats:
+      <code>.yaml</code>, <code>.yml</code>, <code>.json</code>.
+    </p>
+
+    <div
+      class="openapi-import-modal__dropzone"
+      [class.openapi-import-modal__dropzone--active]="dragOver()"
+      [class.openapi-import-modal__dropzone--ready]="ready()"
+      role="button"
+      tabindex="0"
+      aria-label="Drop OpenAPI file here or browse files"
+      (click)="browse()"
+      (keydown)="onDropzoneKeydown($event)"
+      (dragover)="onDragOver($event)"
+      (dragleave)="onDragLeave($event)"
+      (drop)="onDrop($event)"
+    >
+      <div class="openapi-import-modal__icon" aria-hidden="true">
+        <i class="ph ph-file-arrow-up"></i>
+      </div>
+      <p class="openapi-import-modal__drop-title">Drag and drop your OpenAPI file</p>
+      <p class="openapi-import-modal__drop-sub">or click to browse</p>
+      <input
+        #fileInput
+        type="file"
+        class="openapi-import-modal__file-input"
+        accept=".yaml,.yml,.json,text/yaml,application/x-yaml,application/json,text/json"
+        (change)="onFileInputChange($event)"
+        (click)="$event.stopPropagation()"
+      />
+    </div>
+
+    @if (fileName()) {
+      <p class="openapi-import-modal__filename">File selected: {{ fileName() }}</p>
+    }
+    @if (error()) {
+      <p class="openapi-import-modal__error">{{ error() }}</p>
+    }
+  </apiora-modal-body>
+
+  <apiora-modal-footer>
+    <apiora-button
+      type="button"
+      variant="secondary"
+      size="sm"
+      [disabled]="submitting()"
+      (clicked)="close()"
+    >
+      Cancel
+    </apiora-button>
+    <apiora-button
+      type="button"
+      variant="primary"
+      size="sm"
+      [disabled]="!ready()"
+      [loading]="submitting()"
+      (clicked)="submit()"
+    >
+      {{ submitLabel() }}
+    </apiora-button>
+  </apiora-modal-footer>
+</apiora-modal>

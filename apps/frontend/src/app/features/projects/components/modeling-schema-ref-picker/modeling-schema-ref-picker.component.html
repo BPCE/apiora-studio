@@ -1,0 +1,99 @@
+@if (picker.state().open) {
+  <div class="schema-ref-picker__backdrop" role="presentation" (click)="cancel()">
+    <div
+      class="schema-ref-picker__dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="model-ref-picker-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="schema-ref-picker__header">
+        <div class="schema-ref-picker__title-wrap">
+          <i class="ph ph-cube schema-ref-picker__icon" aria-hidden="true"></i>
+          <span id="model-ref-picker-title" class="schema-ref-picker__title">
+            Reference a schema
+          </span>
+        </div>
+        <button
+          type="button"
+          class="apiora-btn apiora-btn-ghost-icon schema-ref-picker__close"
+          aria-label="Close"
+          (click)="cancel()"
+        >
+          <i class="ph ph-x" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="schema-ref-picker__body">
+        <div>
+          <label class="schema-ref-picker__label" for="model-ref-paste">
+            Paste OpenAPI <code class="schema-ref-picker__code">$ref</code>
+          </label>
+          <input
+            #pasteInput
+            id="model-ref-paste"
+            type="text"
+            class="apiora-input schema-ref-picker__input schema-ref-picker__input--mono"
+            placeholder="#/components/schemas/ModelName"
+            autocomplete="off"
+            [value]="picker.state().pasteValue"
+            (input)="onPasteInput($any($event.target).value)"
+          />
+        </div>
+
+        <div class="schema-ref-picker__divider">
+          <span class="schema-ref-picker__divider-line" aria-hidden="true"></span>
+          <span>or pick from this project</span>
+          <span class="schema-ref-picker__divider-line" aria-hidden="true"></span>
+        </div>
+
+        <div>
+          <label class="schema-ref-picker__label" for="model-ref-search"> Search models </label>
+          <input
+            id="model-ref-search"
+            type="search"
+            class="apiora-input schema-ref-picker__input"
+            placeholder="Filter by name or $ref…"
+            autocomplete="off"
+            [value]="picker.state().searchQuery"
+            (input)="onSearchInput($any($event.target).value)"
+          />
+          <div class="schema-ref-picker__list" role="listbox" aria-label="Project schemas">
+            @if (filteredCatalog().length === 0) {
+              <div class="schema-ref-picker__empty">
+                @if (picker.catalog().length === 0) {
+                  No models in this project yet
+                } @else {
+                  No match
+                }
+              </div>
+            } @else {
+              @for (entry of filteredCatalog(); track entry.ref) {
+                <button
+                  type="button"
+                  class="schema-ref-picker__list-item"
+                  role="option"
+                  (click)="selectFromList(entry.ref)"
+                >
+                  <span class="schema-ref-picker__list-name">{{ entry.name }}</span>
+                  <span class="schema-ref-picker__list-ref">{{ entry.ref }}</span>
+                </button>
+              }
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="schema-ref-picker__footer">
+        <button
+          type="button"
+          class="apiora-btn apiora-btn-primary apiora-btn-primary-sm"
+          [disabled]="!picker.state().pasteValue.trim()"
+          (click)="apply()"
+        >
+          Use this $ref
+        </button>
+      </div>
+    </div>
+  </div>
+}

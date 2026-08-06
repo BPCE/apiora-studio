@@ -1,0 +1,27 @@
+:host {
+  display: block;
+  padding: var(--apiora-space-4);
+  border-radius: var(--apiora-radius-lg);
+  border: 1px solid var(--apiora-color-card-border);
+  background-color: var(--apiora-color-card-bg);
+  box-shadow: var(--apiora-shadow-sm);
+  transition:
+    border-color var(--apiora-duration-fast) var(--apiora-easing-default),
+    box-shadow var(--apiora-duration-fast) var(--apiora-easing-default),
+    transform var(--apiora-duration-fast) var(--apiora-easing-default);
+}
+
+:host(.apiora-card--interactive) {
+  cursor: pointer;
+}
+
+:host(.apiora-card--interactive):hover {
+  border-color: var(--apiora-color-card-hover-border);
+  box-shadow: var(--apiora-shadow-md);
+  transform: translateY(-2px);
+}
+
+:host(.apiora-card--interactive):focus-visible {
+  outline: 2px solid var(--apiora-color-focus-ring);
+  outline-offset: 2px;
+}

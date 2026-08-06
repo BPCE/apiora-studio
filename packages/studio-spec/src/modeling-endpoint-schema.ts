@@ -1,0 +1,158 @@
+import {
+  buildSchemaFromModel,
+  isSwaggerPlaceholderSchema,
+  normalizeModelingField,
+  type ModelingField,
+  type ModelingModelType,
+} from "./modeling";
+
+export type ModelingEndpointSchemaSourceMode = "inline" | "ref";
+
+export interface ModelingEndpointSchemaDoc {
+  sourceMode: ModelingEndpointSchemaSourceMode;
+  schemaRef: string;
+  type: ModelingModelType;
+  fields: ModelingField[];
+  exemple: string;
+  /**
+   * Top-level schema keys the form does not edit (title, description, xml, x-*, …).
+   * Kept so inline request/response rebuilds stay aligned with imported contracts.
+   */
+  schemaExtras?: Record<string, unknown>;
+}
+
+export function createEmptyModelingEndpointSchemaDoc(): ModelingEndpointSchemaDoc {
+  return {
+    sourceMode: "inline",
+    schemaRef: "",
+    type: "object",
+    fields: [],
+    exemple: "",
+    schemaExtras: {},
+  };
+}
+
+export function endpointKeyFromParts(method: string, path: string): string {
+  return `${String(method || "GET").toUpperCase()}:${String(path || "/").trim()}`;
+}
+
+export function methodUsesRequestBody(method: string): boolean {
+  const m = String(method || "").toUpperCase();
+  return m === "POST" || m === "PUT" || m === "PATCH";
+}
+
+export function defaultResponseCodeForMethod(method: string): string {
+  return String(method || "").toUpperCase() === "POST" ? "201" : "200";
+}
+
+export function normalizeModelingEndpointSchemaDoc(
+  doc: ModelingEndpointSchemaDoc,
+): ModelingEndpointSchemaDoc {
+  return {
+    sourceMode: doc.sourceMode === "ref" ? "ref" : "inline",
+    schemaRef: doc.schemaRef ?? "",
+    type: doc.type ?? "object",
+    fields: (doc.fields ?? []).map((field) => normalizeModelingField(field)),
+    exemple: doc.exemple ?? "",
+    schemaExtras: { ...(doc.schemaExtras ?? {}) },
+  };
+}
+
+export function isModelingEndpointSchemaDocEmpty(
+  doc: ModelingEndpointSchemaDoc | null | undefined,
+): boolean {
+  if (!doc) {
+    return true;
+  }
+  if (doc.sourceMode === "ref") {
+    return !doc.schemaRef.trim();
+  }
+  return !doc.fields || doc.fields.length === 0;
+}
+
+export function modelingEndpointSchemaLabel(
+  doc: ModelingEndpointSchemaDoc | null | undefined,
+): string {
+  if (!doc || isModelingEndpointSchemaDocEmpty(doc)) {
+    return "";
+  }
+  if (doc.sourceMode === "ref") {
+    return doc.schemaRef.trim();
+  }
+  return "Inline schema";
+}
+
+export function buildOpenApiSchemaFromModelingEndpointDoc(
+  doc: ModelingEndpointSchemaDoc | null | undefined,
+): Record<string, unknown> | null {
+  if (!doc || isModelingEndpointSchemaDocEmpty(doc)) {
+    return null;
+  }
+
+  if (doc.sourceMode === "ref") {
+    const ref = doc.schemaRef.trim();
+    return ref ? { $ref: ref } : null;
+  }
+
+  const built = buildSchemaFromModel({
+    id: "endpoint-schema",
+    name: "EndpointSchema",
+    type: doc.type || "object",
+    shared: false,
+    fields: doc.fields,
+    exemple: doc.exemple,
+    schemaExtras: doc.schemaExtras,
+  });
+
+  if (isSwaggerPlaceholderSchema(built)) {
+    return null;
+  }
+
+  return built;
+}
+
+export function parseModelingEndpointSchemaDoc(
+  raw: unknown,
+): ModelingEndpointSchemaDoc | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return null;
+  }
+
+  const record = raw as Record<string, unknown>;
+  const sourceMode = record["sourceMode"] === "ref" ? "ref" : "inline";
+  const fieldsRaw = record["fields"];
+  const fields = Array.isArray(fieldsRaw)
+    ? fieldsRaw
+        .map((entry) => {
+          if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+            return null;
+          }
+          return normalizeModelingField(entry as ModelingField);
+        })
+        .filter((field): field is ModelingField => field !== null)
+    : [];
+
+  const typeRaw = String(record["type"] ?? "object");
+  const type: ModelingModelType =
+    typeRaw === "allOf" ||
+    typeRaw === "oneOf" ||
+    typeRaw === "anyOf" ||
+    typeRaw === "object"
+      ? typeRaw
+      : "object";
+
+  const extrasRaw = record["schemaExtras"];
+  const schemaExtras =
+    extrasRaw && typeof extrasRaw === "object" && !Array.isArray(extrasRaw)
+      ? { ...(extrasRaw as Record<string, unknown>) }
+      : {};
+
+  return normalizeModelingEndpointSchemaDoc({
+    sourceMode,
+    schemaRef: String(record["schemaRef"] ?? ""),
+    type,
+    fields,
+    exemple: String(record["exemple"] ?? ""),
+    schemaExtras,
+  });
+}

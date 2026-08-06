@@ -1,0 +1,345 @@
+<app-workspace-shell class="project-editor-shell" [workspaceLabel]="workspaceLabel()">
+  <app-project-step-nav apioraProjectStepNav [projectId]="projectId" activeStep="needs" />
+
+  @if (loading()) {
+    <div class="project-needs__loading" aria-busy="true">
+      <apiora-spinner />
+      <span>Loading project…</span>
+    </div>
+  } @else {
+    <apiora-split-panel
+      class="project-needs"
+      [ratio]="50"
+      [min]="30"
+      [max]="70"
+      stackPrimary="start"
+    >
+      <section
+        #formPanel
+        apioraSplitStart
+        class="project-needs__form-panel"
+        aria-label="API needs editor"
+      >
+        <div class="project-needs__tabs">
+          <div
+            class="project-needs__tabs-nav"
+            [class.project-needs__tabs-nav--hidden]="codeEditor.codeFullscreen()"
+          >
+            <button
+              type="button"
+              class="project-needs__tab"
+              [class.project-needs__tab--active]="activeTab() === 'form'"
+              (click)="switchTab('form')"
+            >
+              API Needs
+            </button>
+            <button
+              type="button"
+              class="project-needs__tab"
+              [class.project-needs__tab--active]="activeTab() === 'code'"
+              (click)="switchTab('code')"
+            >
+              Code Editor
+            </button>
+            <button
+              type="button"
+              class="project-needs__tab project-needs__tab--assistant"
+              [class.project-needs__tab--active]="activeTab() === 'assistant'"
+              (click)="switchTab('assistant')"
+            >
+              AI Assistant
+              <i
+                class="ph ph-sparkle project-needs__tab-sparkle"
+                [class.project-needs__tab-sparkle--active]="activeTab() === 'assistant'"
+                aria-hidden="true"
+              ></i>
+            </button>
+          </div>
+
+          @if (activeTab() === 'code' || codeEditor.codeFullscreen()) {
+            <app-project-step-code-toolbar
+              [fullscreen]="codeEditor.codeFullscreen()"
+              (fontSizeDecrease)="adjustCodeFontSize(-1)"
+              (fontSizeIncrease)="adjustCodeFontSize(1)"
+              (fullscreenToggle)="toggleCodeFullscreen()"
+              (yamlImported)="onYamlImported($event)"
+            />
+          }
+        </div>
+
+        @if (activeTab() === 'form') {
+          <form class="project-needs__form" [formGroup]="needsForm">
+            <div class="project-needs__card">
+              <div class="project-needs__card-head">
+                <span class="apiora-label project-needs__label">
+                  <i class="ph ph-users-three" aria-hidden="true"></i>
+                  Whos (who?) - global
+                </span>
+                <div class="project-needs__checkboxes">
+                  <label class="project-needs__checkbox">
+                    <input
+                      id="needs-whos-users"
+                      type="checkbox"
+                      formControlName="whosUsers"
+                      [ngClass]="lintControlClass('needs-whos-users')"
+                    />
+                    <i class="ph ph-user" aria-hidden="true"></i>
+                    <span>Users</span>
+                  </label>
+                  <label class="project-needs__checkbox">
+                    <input
+                      id="needs-whos-applications"
+                      type="checkbox"
+                      formControlName="whosApplications"
+                      [ngClass]="lintControlClass('needs-whos-applications')"
+                    />
+                    <i class="ph ph-plugs-connected" aria-hidden="true"></i>
+                    <span>Applications</span>
+                  </label>
+                </div>
+              </div>
+              <textarea
+                id="needs-whos"
+                rows="4"
+                class="apiora-textarea project-needs__textarea"
+                [ngClass]="lintControlClass('needs-whos')"
+                formControlName="whos"
+                placeholder="e.g. ESG business teams, internal apps, external partners, etc."
+              ></textarea>
+            </div>
+
+            <div class="project-needs__whats" formArrayName="whats">
+              @for (whatGroup of whatGroups(); track $index; let whatIndex = $index) {
+                <div class="project-needs__card" [formGroupName]="whatIndex">
+                  <div class="project-needs__what-head">
+                    <span class="apiora-label project-needs__label">
+                      <i class="ph ph-lightbulb" aria-hidden="true"></i>
+                      Use case #{{ whatIndex + 1 }}
+                    </span>
+                    <button
+                      type="button"
+                      class="apiora-btn apiora-btn-ghost-icon project-needs__delete-what"
+                      [disabled]="whats.length <= 1"
+                      (click)="removeWhatBlock(whatIndex)"
+                      aria-label="Delete use case"
+                    >
+                      ✕ Delete
+                    </button>
+                  </div>
+
+                  <div class="project-needs__field">
+                    <label class="apiora-label project-needs__label" [for]="'what-' + whatIndex">
+                      <i class="ph ph-article" aria-hidden="true"></i>
+                      Use case
+                    </label>
+                    <textarea
+                      [id]="'what-' + whatIndex"
+                      rows="3"
+                      class="apiora-textarea project-needs__textarea"
+                      [ngClass]="lintControlClass('what-' + whatIndex)"
+                      formControlName="what"
+                      placeholder="e.g. Let ESG teams read validated risk analyses for a given counterparty."
+                    ></textarea>
+                  </div>
+
+                  <div class="project-needs__field">
+                    <span class="apiora-label project-needs__label">
+                      <i class="ph ph-list-dashes" aria-hidden="true"></i>
+                      Need detail (multiple rows)
+                    </span>
+                    <div class="project-needs__table-wrap">
+                      <table class="project-needs__table">
+                        <thead>
+                          <tr>
+                            <th>Step</th>
+                            <th>Inputs (source)</th>
+                            <th>Outputs (usage)</th>
+                            <th>Goals</th>
+                            <th class="project-needs__table-action-col" aria-hidden="true"></th>
+                          </tr>
+                        </thead>
+                        <tbody formArrayName="rows">
+                          @for (
+                            rowGroup of rowGroups(whatIndex);
+                            track $index;
+                            let rowIndex = $index
+                          ) {
+                            <tr [formGroupName]="rowIndex">
+                              <td>
+                                <textarea
+                                  [id]="'needs-what-' + whatIndex + '-row-' + rowIndex + '-how'"
+                                  rows="2"
+                                  class="apiora-textarea project-needs__table-input"
+                                  [ngClass]="
+                                    lintControlClass(
+                                      'needs-what-' + whatIndex + '-row-' + rowIndex + '-how'
+                                    )
+                                  "
+                                  formControlName="how"
+                                  placeholder="Step"
+                                ></textarea>
+                              </td>
+                              <td>
+                                <textarea
+                                  [id]="'needs-what-' + whatIndex + '-row-' + rowIndex + '-inputs'"
+                                  rows="2"
+                                  class="apiora-textarea project-needs__table-input"
+                                  [ngClass]="
+                                    lintControlClass(
+                                      'needs-what-' + whatIndex + '-row-' + rowIndex + '-inputs'
+                                    )
+                                  "
+                                  formControlName="inputs"
+                                  placeholder="Inputs"
+                                ></textarea>
+                              </td>
+                              <td>
+                                <textarea
+                                  [id]="'needs-what-' + whatIndex + '-row-' + rowIndex + '-outputs'"
+                                  rows="2"
+                                  class="apiora-textarea project-needs__table-input"
+                                  [ngClass]="
+                                    lintControlClass(
+                                      'needs-what-' + whatIndex + '-row-' + rowIndex + '-outputs'
+                                    )
+                                  "
+                                  formControlName="outputs"
+                                  placeholder="Outputs"
+                                ></textarea>
+                              </td>
+                              <td>
+                                <textarea
+                                  [id]="'needs-what-' + whatIndex + '-row-' + rowIndex + '-goal'"
+                                  rows="2"
+                                  class="apiora-textarea project-needs__table-input"
+                                  [ngClass]="
+                                    lintControlClass(
+                                      'needs-what-' + whatIndex + '-row-' + rowIndex + '-goal'
+                                    )
+                                  "
+                                  formControlName="goal"
+                                  placeholder="Goal"
+                                ></textarea>
+                              </td>
+                              <td class="project-needs__table-action-col">
+                                <button
+                                  type="button"
+                                  class="apiora-btn apiora-btn-ghost-icon project-needs__remove-btn"
+                                  [disabled]="rowGroups(whatIndex).length <= 1"
+                                  (click)="removeNeedRow(whatIndex, rowIndex)"
+                                  aria-label="Remove row"
+                                >
+                                  ✕
+                                </button>
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                    <div class="project-needs__table-actions">
+                      <button
+                        type="button"
+                        class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                        (click)="addNeedRow(whatIndex)"
+                      >
+                        <i class="ph ph-plus" aria-hidden="true"></i>
+                        <span>Add row</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <div class="project-needs__actions">
+              <button
+                type="button"
+                class="apiora-btn apiora-btn-primary apiora-btn-xs"
+                (click)="addWhatBlock()"
+              >
+                <i class="ph ph-plus" aria-hidden="true"></i>
+                <span>Add a new Use case</span>
+              </button>
+            </div>
+          </form>
+        }
+
+        @if (activeTab() === 'code' || codeEditor.codeFullscreen()) {
+          <app-openapi-yaml-editor
+            class="project-needs__code-panel"
+            ariaLabel="Needs YAML editor"
+            [consoleStorageKey]="codeConsoleStorageKey"
+            [yaml]="codeEditor.codeEditorYaml()"
+            (yamlChange)="onCodeEditorYamlChange($event)"
+          />
+        }
+      </section>
+
+      <aside apioraSplitEnd class="project-needs__preview-panel" aria-label="OpenAPI preview">
+        <div class="project-needs__aside-header">
+          <div class="project-needs__aside-tabs">
+            <button
+              type="button"
+              class="project-needs__aside-tab"
+              [class.project-needs__aside-tab--active]="swaggerAsideTab() === 'swagger'"
+              (click)="switchSwaggerAsideTab('swagger')"
+            >
+              Swagger UI
+            </button>
+            <button
+              type="button"
+              class="project-needs__aside-tab"
+              [class.project-needs__aside-tab--active]="swaggerAsideTab() === 'guidelines'"
+              (click)="switchSwaggerAsideTab('guidelines')"
+            >
+              Guidelines
+            </button>
+            <button
+              type="button"
+              class="project-needs__aside-tab"
+              [class.project-needs__aside-tab--active]="swaggerAsideTab() === 'linter'"
+              (click)="switchSwaggerAsideTab('linter')"
+            >
+              Linter
+              @if (lintIssueCount() > 0) {
+                <sup class="project-needs__linter-badge">({{ lintIssueCount() }})</sup>
+              }
+            </button>
+          </div>
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-secondary apiora-btn-xs project-needs__export-btn"
+            (click)="exportSpec()"
+          >
+            <i class="ph ph-export" aria-hidden="true"></i>
+            <span>Export</span>
+          </button>
+        </div>
+
+        <app-swagger-preview
+          class="project-needs__swagger"
+          [class.project-needs__aside-panel--hidden]="swaggerAsideTab() !== 'swagger'"
+          [spec]="previewSpec()"
+        />
+        <div
+          class="project-needs__aside-panel project-needs__guidelines-panel"
+          [class.project-needs__aside-panel--hidden]="swaggerAsideTab() !== 'guidelines'"
+        >
+          <app-project-guidelines-panel />
+        </div>
+        <div
+          class="project-needs__aside-panel project-needs__linter-panel"
+          [class.project-needs__aside-panel--hidden]="swaggerAsideTab() !== 'linter'"
+        >
+          <app-project-linter-panel
+            [projectId]="projectId"
+            [refreshToken]="lintRefreshToken()"
+            (issueCountChange)="lintIssueCount.set($event)"
+            (diagnosticActivate)="lintFocus.onDiagnosticActivate($event)"
+          />
+        </div>
+      </aside>
+    </apiora-split-panel>
+  }
+</app-workspace-shell>

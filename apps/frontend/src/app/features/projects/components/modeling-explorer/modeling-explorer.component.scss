@@ -1,0 +1,308 @@
+:host {
+  display: flex;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.modeling-explorer {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0.75rem 0.375rem 0.5rem;
+  font-size: 0.6875rem;
+}
+
+.modeling-explorer__scroll {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-inline: 0.125rem;
+  scrollbar-width: thin;
+}
+
+.modeling-explorer__zone {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.modeling-explorer__zone--open {
+  flex-shrink: 0;
+}
+
+.modeling-explorer__other-folders {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.modeling-explorer__folder-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.75rem 0.375rem 0.5rem;
+  border: 1px solid var(--apiora-color-panel-border);
+  border-radius: 0.5rem;
+  background: var(--apiora-color-panel-bg);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+}
+
+.modeling-explorer__folder-header--open {
+  gap: 0.25rem;
+}
+
+.modeling-explorer__folder-header:hover {
+  background: rgb(248 250 252);
+}
+
+:host-context(.dark) .modeling-explorer__folder-header {
+  background: rgb(15 23 42);
+}
+
+:host-context(.dark) .modeling-explorer__folder-header:hover {
+  background: rgb(30 41 59 / 0.4);
+}
+
+.modeling-explorer__caret-btn {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0.5rem 0.25rem;
+  border: none;
+  background: transparent;
+  font-size: 0.625rem;
+  line-height: 1;
+  color: var(--apiora-color-text-muted);
+  cursor: pointer;
+}
+
+.modeling-explorer__caret-btn:hover {
+  color: var(--apiora-color-text-secondary);
+}
+
+.modeling-explorer__folder-title {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0;
+  border: none;
+  background: transparent;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  color: var(--apiora-color-text-primary);
+  cursor: pointer;
+}
+
+.modeling-explorer__folder-header--open .modeling-explorer__folder-title {
+  padding-block: 0.125rem;
+}
+
+.modeling-explorer__folder-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modeling-explorer__add-btn {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.modeling-explorer__folder-body {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  min-height: 8rem;
+  min-width: 0;
+}
+
+.modeling-explorer__search {
+  flex-shrink: 0;
+  margin-top: 0;
+  margin-left: 0.125rem;
+  padding: 0.5rem 0.125rem 0.25rem 0.375rem;
+  border-left: 1px solid var(--apiora-color-panel-border);
+}
+
+.modeling-explorer__search-inner {
+  position: relative;
+  min-width: 0;
+}
+
+.modeling-explorer__search-icon {
+  position: absolute;
+  top: 50%;
+  left: 0.5rem;
+  z-index: 1;
+  font-size: 0.75rem;
+  line-height: 1;
+  color: var(--apiora-color-text-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.modeling-explorer__search-input {
+  width: 100%;
+  min-width: 0;
+  font-size: 0.6875rem;
+}
+
+.modeling-explorer__list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 5.5rem;
+  max-height: min(32vh, 14rem);
+  min-width: 0;
+  margin-top: 0.125rem;
+  margin-left: 0.125rem;
+  padding: 0 0.25rem 0.25rem 0.375rem;
+  border-left: 1px solid var(--apiora-color-panel-border);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.modeling-explorer__list-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  padding-bottom: 0.25rem;
+}
+
+.modeling-explorer__list--compact {
+  flex: 1 1 auto;
+}
+
+.modeling-explorer__empty {
+  margin: 0.5rem 0.125rem;
+  font-style: italic;
+  font-size: 0.625rem;
+  color: var(--apiora-color-text-muted);
+}
+
+.modeling-explorer__model-row {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.25rem;
+  overflow: hidden;
+  padding: 0.375rem 0.25rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  color: var(--apiora-color-text-secondary);
+}
+
+.modeling-explorer__model-row:not(.modeling-explorer__model-row--active):hover {
+  background: rgb(241 245 249);
+}
+
+:host-context(.dark)
+  .modeling-explorer__model-row:not(.modeling-explorer__model-row--active):hover {
+  background: rgb(30 41 59);
+}
+
+.modeling-explorer__model-row--active,
+.modeling-explorer__model-row--active:hover {
+  background: rgb(250 232 255);
+  color: rgb(107 33 168);
+}
+
+:host-context(.dark) .modeling-explorer__model-row--active,
+:host-context(.dark) .modeling-explorer__model-row--active:hover {
+  background: rgb(88 28 135 / 0.4);
+  color: rgb(232 121 249);
+}
+
+.modeling-explorer__model-icon {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: rgb(192 38 211);
+}
+
+:host-context(.dark) .modeling-explorer__model-icon {
+  color: rgb(232 121 249);
+}
+
+.modeling-explorer__model-name {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 0.6875rem;
+  color: inherit;
+}
+
+.modeling-explorer__delete {
+  flex-shrink: 0;
+  padding: 0.125rem;
+  border: none;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--apiora-color-text-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.modeling-explorer__model-row:hover .modeling-explorer__delete,
+.modeling-explorer__model-row--active .modeling-explorer__delete {
+  opacity: 1;
+}
+
+.modeling-explorer__delete:hover:not(:disabled) {
+  background: rgb(254 226 226);
+  color: rgb(220 38 38);
+}
+
+:host-context(.dark) .modeling-explorer__delete:hover:not(:disabled) {
+  background: rgb(127 29 29 / 0.3);
+  color: rgb(248 113 133);
+}
+
+.modeling-explorer__delete:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.modeling-explorer__model-name.modeling-explorer__control--lint-error {
+  box-shadow: 0 0 0 1px rgb(239 68 68);
+}
+
+.modeling-explorer__model-name.modeling-explorer__control--lint-warn {
+  box-shadow: 0 0 0 1px rgb(245 158 11);
+}
+
+.modeling-explorer__model-name.modeling-explorer__control--lint-info {
+  box-shadow: 0 0 0 1px rgb(14 165 233);
+}

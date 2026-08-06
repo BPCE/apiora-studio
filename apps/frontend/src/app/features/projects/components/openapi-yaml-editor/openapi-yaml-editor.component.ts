@@ -1,0 +1,145 @@
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  ElementRef,
+  input,
+  OnDestroy,
+  output,
+  viewChild,
+  ViewEncapsulation,
+} from '@angular/core';
+
+import { ensureAceEditorLoaded } from '../../utils/editor/ace-editor.loader';
+import { checkOpenApiForEditor } from '@apiora/studio-spec';
+import {
+  YAML_CODE_FONT_SIZE_DEFAULT,
+  YAML_CODE_FONT_SIZE_STORAGE_KEY,
+} from '../../utils/editor/yaml-code-editor-chrome.util';
+import { YamlEditorWorkbench } from '../../utils/editor/yaml-editor-workbench';
+
+@Component({
+  selector: 'app-openapi-yaml-editor',
+  standalone: true,
+  templateUrl: './openapi-yaml-editor.component.html',
+  styleUrl: './openapi-yaml-editor.component.scss',
+  encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
+  readonly yaml = input('');
+  readonly ariaLabel = input('OpenAPI YAML editor');
+  readonly consoleStorageKey = input('Apiora-info-code-console-height-v1');
+
+  readonly yamlChange = output<string>();
+
+  private readonly containerRef = viewChild.required<ElementRef<HTMLElement>>('container');
+  private readonly hostRef = viewChild.required<ElementRef<HTMLElement>>('host');
+  private readonly aceMountRef = viewChild.required<ElementRef<HTMLElement>>('aceMount');
+  private readonly splitterRef = viewChild.required<ElementRef<HTMLElement>>('splitter');
+  private readonly consolePanelRef = viewChild.required<ElementRef<HTMLElement>>('consolePanel');
+  private readonly consoleOutputRef = viewChild.required<ElementRef<HTMLElement>>('consoleOutput');
+  private readonly consoleCountRef = viewChild.required<ElementRef<HTMLElement>>('consoleCount');
+
+  private workbench: YamlEditorWorkbench | null = null;
+  private syncingExternalYaml = false;
+  private initStarted = false;
+
+  constructor() {
+    effect(() => {
+      const text = this.yaml();
+      if (!this.workbench || this.syncingExternalYaml) {
+        return;
+      }
+      if (text === this.workbench.getText()) {
+        return;
+      }
+      this.workbench.setText(text, true);
+      this.validateAndShowProblems(text);
+    });
+  }
+
+  ngAfterViewInit(): void {
+    void this.initWorkbench();
+  }
+
+  ngOnDestroy(): void {
+    this.workbench?.destroy();
+    this.workbench = null;
+  }
+
+  adjustFontSize(delta: number): void {
+    this.workbench?.adjustFontSize(delta);
+  }
+
+  resize(): void {
+    this.workbench?.resize();
+  }
+
+  private async initWorkbench(): Promise<void> {
+    if (this.initStarted) {
+      return;
+    }
+    this.initStarted = true;
+
+    try {
+      await ensureAceEditorLoaded();
+
+      this.workbench = new YamlEditorWorkbench({
+        elements: {
+          container: this.containerRef().nativeElement,
+          host: this.hostRef().nativeElement,
+          aceMount: this.aceMountRef().nativeElement,
+          splitter: this.splitterRef().nativeElement,
+          consolePanel: this.consolePanelRef().nativeElement,
+          consoleOutput: this.consoleOutputRef().nativeElement,
+          consoleCount: this.consoleCountRef().nativeElement,
+        },
+        consoleStorageKey: this.consoleStorageKey(),
+        initialConsoleHeight: 144,
+        minConsoleHeight: 96,
+        maxConsoleHeight: 360,
+        fontSizeStorageKey: YAML_CODE_FONT_SIZE_STORAGE_KEY,
+        initialFontSize: YAML_CODE_FONT_SIZE_DEFAULT,
+        minFontSize: 9,
+        maxFontSize: 22,
+        onChange: (text) => this.handleEditorChange(text),
+      });
+      this.workbench.init();
+
+      const initial = this.yaml();
+      if (initial) {
+        this.workbench.setText(initial, true);
+        this.validateAndShowProblems(initial);
+      }
+
+      requestAnimationFrame(() => this.workbench?.resize());
+    } catch {
+      this.workbench?.destroy();
+      this.workbench = null;
+    }
+  }
+
+  private handleEditorChange(text: string): void {
+    this.syncingExternalYaml = true;
+    this.validateAndShowProblems(text);
+    this.yamlChange.emit(text);
+    this.syncingExternalYaml = false;
+  }
+
+  private validateAndShowProblems(text: string): void {
+    if (!this.workbench) {
+      return;
+    }
+
+    const trimmed = String(text ?? '').trim();
+    if (!trimmed) {
+      this.workbench.setProblems([]);
+      return;
+    }
+
+    const problems = checkOpenApiForEditor(text);
+    this.workbench.setProblems(problems);
+  }
+}

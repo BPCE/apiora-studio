@@ -1,0 +1,125 @@
+# Development workflow
+
+## Design system catalog (Storybook)
+
+From the repository root:
+
+```bash
+pnpm storybook
+```
+
+Opens [http://localhost:6006](http://localhost:6006). Storybook compiles `@apiora/angular-ui` from source; you do not need `build:ui:watch` for catalog work.
+
+Static build:
+
+```bash
+pnpm build:storybook
+```
+
+## UI unit tests
+
+```bash
+pnpm test:ui
+```
+
+Smoke tests for host CSS classes, workspace tabs, and input `ControlValueAccessor`. Tests assert class names and behavior; apps must still load `@apiora/design-tokens/index.css` for visual parity.
+
+## Recommended daily loop
+
+From the repository root:
+
+```bash
+pnpm db:setup   # once
+pnpm dev
+```
+
+`pnpm dev` builds all packages, then watches contracts, OpenAPI packages, studio-spec, and angular-ui while running the API and frontend.
+
+## Solo frontend
+
+Local Angular resolves `@apiora/angular-ui` and `@apiora/studio-spec` from **source** via TypeScript paths. Other workspace packages (`contracts`, `oas-*`) still need a compiled `dist/` (hence `predev:front` / `prebuild:front`).
+
+```bash
+pnpm dev:front
+```
+
+`predev:front` runs `pnpm build`, then starts Angular. Equivalent manual flow:
+
+```bash
+pnpm build
+pnpm --filter @apiora/frontend start
+```
+
+When iterating on the UI kit only (paths pick up source changes; `build:ui:watch` is optional for Storybook / consumers of `dist/`):
+
+```bash
+pnpm --filter @apiora/frontend start
+```
+
+## Solo API
+
+```bash
+pnpm dev:back
+```
+
+The frontend uses `environment.apiOrigin` (`http://localhost:3000` in local) plus `/v1` paths. Ensure Nest CORS allows `http://localhost:4200` (`CORS_ORIGINS` in `apps/backend/.env`). See [Frontend Application](../architecture/09-frontend-application.md#api-base-url-no-api-path-prefix-no-dev-proxy).
+
+```bash
+pnpm --filter @apiora/backend test:e2e   # requires Docker
+```
+
+## Working on design tokens
+
+Edit `packages/design-tokens/src/`. No build step for CSS. Apps load styles via the package export:
+
+```json
+"styles": ["node_modules/@apiora/design-tokens/index.css"]
+```
+
+Restart the frontend or Storybook dev server after changing which styles are wired in `angular.json`.
+
+## Working on the UI kit
+
+```bash
+pnpm build:ui
+pnpm build:ui:watch
+pnpm test:ui
+```
+
+## Working on OpenAPI packages
+
+Under `pnpm dev`, `oas-diagnostics`, `oas-parser`, `oas-spectral`, and `studio-spec` all rebuild on change. For a focused loop:
+
+```bash
+pnpm --filter @apiora/oas-parser build:watch
+pnpm --filter @apiora/studio-spec build:watch
+```
+
+## Working on the backend
+
+```bash
+pnpm --filter @apiora/backend lint
+pnpm --filter @apiora/backend test
+pnpm --filter @apiora/backend db:studio
+```
+
+`.env`, `.env.secrets`, and `docker compose` are relative to `apps/backend/`. Copy `.env.secrets.example` to `.env.secrets` for JWT and admin secrets (keeps bcrypt `$` out of `.env`, which Docker Compose reads).
+
+## Node version
+
+`engines.node` is `>=24`.
+
+## Troubleshooting
+
+If `ng serve` cannot resolve `@apiora/contracts` or OpenAPI packages, run `pnpm build` (or `pnpm dev:front`) so those `dist/` folders exist. If watchers race and wipe types mid-rebuild, restart `pnpm dev` after a clean `pnpm build` (package `tsup` configs skip `clean` in watch mode).
+
+| Issue | Fix |
+|-------|-----|
+| `tslib cannot be found` (UI build) | `pnpm install` at monorepo root |
+| UI changes not visible in app | `pnpm build:ui` or watch |
+| bcrypt runtime error | Ensure `onlyBuiltDependencies` includes `bcrypt` (`pnpm-workspace.yaml`) |
+| API cannot connect to DB | `docker compose up -d` in `apps/backend` |
+| Docker Compose warns about unset variables | Move `ADMIN_PASSWORD_HASH` to `.env.secrets` (see `.env.secrets.example`) |
+| Storybook looks unstyled | Ensure `@apiora/design-tokens/index.css` is in Storybook `angular.json` styles |
+
+For install / proxy issues, see the [Apiora Studio INSTALL](../../INSTALL.md#troubleshooting-pnpm-install).

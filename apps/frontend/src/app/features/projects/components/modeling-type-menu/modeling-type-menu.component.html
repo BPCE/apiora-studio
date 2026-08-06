@@ -1,0 +1,45 @@
+@if (menu.state(); as state) {
+  @if (state.open) {
+    <div
+      #menuPanel
+      class="modeling-type-menu"
+      [class.modeling-type-menu--model]="state.kind === 'model' || state.kind === 'schema-slot'"
+      [style.top.px]="state.top"
+      [style.left.px]="state.left"
+      [style.max-height.px]="state.maxHeight"
+      role="menu"
+      aria-label="Select a type"
+    >
+      <div class="modeling-type-menu__head">Select a type</div>
+
+      @if (state.kind === 'model' || state.kind === 'schema-slot') {
+        @for (item of state.items; track item.type) {
+          <button
+            type="button"
+            class="modeling-type-menu__item"
+            role="menuitem"
+            (click)="select(item.type)"
+          >
+            <i class="ph text-sm" [class]="item.icon + ' ' + item.iconTone" aria-hidden="true"></i>
+            <span [class]="item.labelTone">{{ item.type }}</span>
+          </button>
+        }
+      } @else {
+        @for (item of state.items; track item.type; let index = $index) {
+          @if (item.type === 'model' || item.type === 'allOf') {
+            <div class="modeling-type-menu__divider" aria-hidden="true"></div>
+          }
+          <button
+            type="button"
+            class="modeling-type-menu__item"
+            role="menuitem"
+            (click)="select(item.type)"
+          >
+            <i class="ph text-sm" [class]="item.icon + ' ' + item.iconTone" aria-hidden="true"></i>
+            <span [class]="item.labelTone">{{ item.type }}</span>
+          </button>
+        }
+      }
+    </div>
+  }
+}

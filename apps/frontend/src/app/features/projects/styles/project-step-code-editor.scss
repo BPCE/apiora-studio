@@ -1,0 +1,74 @@
+/* Shared Code Editor tab layout (matches template #info-panel-code structure). */
+
+.project-step__form-panel {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.project-step__tabs {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  box-sizing: border-box;
+  min-height: 3rem;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem 0;
+  border-bottom: 1px solid var(--apiora-color-panel-border);
+  background: var(--apiora-color-panel-bg);
+}
+
+.project-step__tabs::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgb(217 70 239);
+  pointer-events: none;
+}
+
+:host-context(.dark) .project-step__tabs::after {
+  background: rgb(232 121 249);
+}
+
+.project-step__tabs-nav {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.project-step__tabs-nav--hidden {
+  display: none;
+}
+
+.project-step__tab-sparkle--active {
+  color: rgb(250 232 255) !important;
+}
+
+.project-step__code-panel {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.project-step__form-panel:fullscreen .project-step__code-panel,
+.project-step__form-panel:-webkit-full-screen .project-step__code-panel {
+  background: rgb(248 250 252);
+}
+
+:host-context(.dark) .project-step__form-panel:fullscreen .project-step__code-panel,
+:host-context(.dark) .project-step__form-panel:-webkit-full-screen .project-step__code-panel {
+  background: rgb(2 6 23);
+}

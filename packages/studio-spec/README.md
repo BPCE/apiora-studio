@@ -1,0 +1,43 @@
+# @apiora/studio-spec
+
+Apiora studio domain model for the project **API journey** (Info, Needs, Paths, Modeling, Security, Endpoints).
+
+One OpenAPI file (`spec.yaml`) is edited through six UI steps. This package holds parse/build logic, form types, and `x-apiora-*` extensions. It is **framework-agnostic** (no Angular).
+
+## Modules
+
+| Module | Role |
+|--------|------|
+| `info` | `info`, servers, contact, license, document assembly |
+| `needs` | `x-apiora-needs` extension |
+| `paths` | Path rows (Paths step) |
+| `modeling` | `components.schemas` modeling tree |
+| `security` | Security schemes and global requirements |
+| `endpoints` | `x-apiora-endpoints` and path operations |
+| `snapshots` | Load studio state from YAML, export vs persist |
+| `yaml` | Structural YAML check adapter (`@apiora/oas-parser`) |
+
+## Related packages
+
+| Package | Role |
+|---------|------|
+| `@apiora/oas-parser` | Generic OpenAPI structural validation |
+| `@apiora/oas-spectral` | Spectral lint |
+| `@apiora/contracts` | `ProjectStep`, HTTP API types |
+
+## Build
+
+```bash
+pnpm --filter @apiora/studio-spec build
+pnpm --filter @apiora/studio-spec test
+```
+
+## Usage
+
+```ts
+import {
+  parseNeedsFromOpenApiYaml,
+  buildOpenApiDocument,
+  loadSpecSnapshotsFromYaml,
+} from '@apiora/studio-spec';
+```

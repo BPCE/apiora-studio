@@ -1,0 +1,322 @@
+<div
+  class="landing-hero-glow landing-shell"
+  [class.landing-grid]="!theme.isDark()"
+>
+  <header class="apiora-sticky-chrome landing-header">
+    <div class="landing-header__inner">
+      <a
+        class="landing-brand"
+        href="/"
+        title="Apiora: product home."
+        (click)="$event.preventDefault(); scrollToTop($event)"
+      >
+        <div class="landing-brand__logo-wrap">
+          <img
+            class="landing-brand__logo"
+            src="/img/logo.png"
+            alt=""
+            width="36"
+            height="36"
+          />
+        </div>
+        <div class="landing-brand__text">
+          <span class="logo-wordmark landing-brand__wordmark">Apiora</span>
+          <span class="logo-tagline landing-brand__tagline">API Design Studio</span>
+        </div>
+      </a>
+      <div class="landing-header__actions">
+        <a
+          class="apiora-btn apiora-btn-secondary landing-header__docs"
+          [href]="docsUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Open product and technical documentation."
+        >
+          <i class="ph ph-book-open-text landing-icon-lg" aria-hidden="true"></i>
+          Documentation
+        </a>
+        <button
+          type="button"
+          class="apiora-btn apiora-btn-icon"
+          (click)="toggleTheme()"
+          aria-label="Toggle light or dark theme"
+          title="Switch between light and dark interface theme."
+        >
+          <i
+            class="ph ph-sun landing-theme-icon"
+            [class.landing-theme-icon--hidden]="theme.isDark()"
+            aria-hidden="true"
+          ></i>
+          <i
+            class="ph ph-moon landing-theme-icon"
+            [class.landing-theme-icon--hidden]="!theme.isDark()"
+            aria-hidden="true"
+          ></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="landing-main">
+    <section class="landing-hero">
+      <div class="landing-container">
+        <div class="landing-hero__grid">
+          <div class="landing-hero__copy">
+            <h1 class="landing-hero__title landing-reveal">
+              From business needs to
+              <span class="logo-wordmark">OpenAPI</span>
+              contracts, in one studio.
+            </h1>
+            <p class="landing-hero__lead landing-reveal landing-reveal-delay-1">
+              Model schemas, preview with Swagger UI, enforce rules, and run OAS workflows so your team ships specs that
+              match your standards and are ready to share and version.
+            </p>
+            <div class="landing-hero__actions landing-reveal landing-reveal-delay-2">
+              <a
+                href="#workflow"
+                class="apiora-btn apiora-btn-secondary landing-hero__explore"
+                (click)="scrollToWorkflow($event)"
+              >
+                <i class="ph ph-caret-down landing-icon-lg" aria-hidden="true"></i>
+                <span>Explore the workflow</span>
+              </a>
+            </div>
+          </div>
+
+          <aside class="landing-join landing-reveal landing-reveal-delay-3">
+            <h2 class="landing-join__heading">Join a workspace</h2>
+            <form class="landing-join__form" [formGroup]="form" (ngSubmit)="submit()">
+              <apiora-field
+                label="Workspace"
+                controlId="join-inline-workspace"
+                [required]="true"
+                [error]="workspaceError()"
+              >
+                <apiora-input
+                  id="join-inline-workspace"
+                  formControlName="workspace"
+                  placeholder="Workspace name or identifier"
+                  [invalid]="showValidation() && form.controls.workspace.invalid"
+                />
+              </apiora-field>
+              <apiora-field
+                label="Email"
+                controlId="join-inline-email"
+                [required]="true"
+                [error]="emailError()"
+              >
+                <apiora-input
+                  id="join-inline-email"
+                  type="email"
+                  autocomplete="username"
+                  formControlName="email"
+                  placeholder="you@example.com"
+                  [invalid]="showValidation() && form.controls.email.invalid"
+                />
+              </apiora-field>
+              <apiora-field
+                label="Password"
+                controlId="join-inline-password"
+                [required]="true"
+                [error]="passwordError()"
+              >
+                <apiora-input
+                  id="join-inline-password"
+                  type="password"
+                  autocomplete="current-password"
+                  formControlName="password"
+                  placeholder="••••••••"
+                  [invalid]="showValidation() && form.controls.password.invalid"
+                />
+              </apiora-field>
+              <apiora-button
+                type="button"
+                variant="primary"
+                [fullWidth]="true"
+                [loading]="submitting()"
+                [disabled]="submitting()"
+                (clicked)="submit()"
+              >
+                <i class="ph ph-sign-in landing-icon-lg" aria-hidden="true"></i>
+                <span>Join workspace</span>
+              </apiora-button>
+            </form>
+            <p class="landing-join__hint">
+              Creating new workspaces is restricted to administrators.
+            </p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="landing-open">
+      <div class="landing-container landing-open__inner">
+        <div class="landing-open__copy">
+          <h2 class="landing-open__eyebrow">Open initiative</h2>
+          <p class="landing-open__text">
+            Built by <strong>BPCE</strong> as an
+            <strong class="landing-open__accent">open source</strong> project: transparent by design,
+            reusable across teams, and open to community contribution.
+          </p>
+        </div>
+        <div class="landing-open__badges">
+          <a
+            class="landing-open__badge landing-open__badge--link"
+            [href]="docsUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Read the docs
+          </a>
+          <span class="landing-open__badge">Transparent</span>
+          <span class="landing-open__badge">Community-driven</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="workflow" class="landing-workflow">
+      <div class="landing-container">
+        <div class="landing-workflow__intro">
+          <h2 class="landing-workflow__title">A workflow built for API teams</h2>
+          <p class="landing-workflow__lead">
+            From capturing requirements to exporting OpenAPI, every step stays visible inside a single workspace.
+          </p>
+        </div>
+
+        <div class="landing-bento">
+          <article class="landing-bento__card">
+            <div class="landing-bento__icon landing-bento__icon--fuchsia">
+              <i class="ph ph-database" aria-hidden="true"></i>
+            </div>
+            <h3 class="landing-bento__card-title">Live modeling</h3>
+            <p class="landing-bento__card-text">
+              Schemas, shared assets, and Swagger UI side by side without leaving the editor.
+            </p>
+          </article>
+          <article class="landing-bento__card">
+            <div class="landing-bento__icon landing-bento__icon--indigo">
+              <i class="ph ph-checks" aria-hidden="true"></i>
+            </div>
+            <h3 class="landing-bento__card-title">Quality and compliance</h3>
+            <p class="landing-bento__card-text">
+              Linters, rulesets, and OAS Check, Diff, and Edit flows so governance lives where you design.
+            </p>
+          </article>
+          <article class="landing-bento__card landing-bento__card--wide">
+            <div class="landing-bento__icon landing-bento__icon--emerald">
+              <i class="ph ph-git-branch" aria-hidden="true"></i>
+            </div>
+            <h3 class="landing-bento__card-title">Shared workspace</h3>
+            <p class="landing-bento__card-text">
+              APIs, a shared library, and consistent navigation from the hub through every design step to endpoints.
+            </p>
+          </article>
+        </div>
+
+        <div class="landing-mock">
+          <div class="landing-mock__frame">
+            <div class="landing-mock__chrome">
+              <div class="landing-mock__dots" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+              <span class="landing-mock__path">apiora.workspace / modeling</span>
+            </div>
+            <div class="landing-mock__body">
+              <p class="landing-mock__label">Modeling workspace in action</p>
+              <div class="landing-mock__grid">
+                <div class="landing-mock__media-col">
+                  <div class="landing-mock__video-wrap">
+                    <video
+                      #demoVideo
+                      class="landing-mock__video"
+                      src="/img/movie.mp4"
+                      autoplay
+                      [muted]="true"
+                      defaultMuted
+                      loop
+                      playsinline
+                      webkit-playsinline
+                      preload="auto"
+                      disablePictureInPicture
+                      aria-label="Product demo: modeling workspace in Apiora (no sound)"
+                    >
+                      Your browser does not support embedded video. Use a recent browser to preview the demo clip.
+                    </video>
+                  </div>
+                  <p class="landing-mock__caption">
+                    See how teams move from idea to contract without tab fatigue: one workspace where models, rules, and a live
+                    OpenAPI preview stay aligned so reviewers and authors always read the same truth.
+                  </p>
+                </div>
+                <div class="landing-mock__detail">
+                  <div class="landing-bento__icon landing-bento__icon--fuchsia">
+                    <i class="ph ph-layout" aria-hidden="true"></i>
+                  </div>
+                  <p class="landing-mock__detail-title">One surface for design and review</p>
+                  <p class="landing-mock__detail-text">
+                    The studio keeps the explorer, the schema editor, and Swagger UI in the same rhythm so you never lose context between structure and contract.
+                  </p>
+                  <ul class="landing-mock__list">
+                    <li>
+                      <i class="ph ph-tree-structure" aria-hidden="true"></i>
+                      <span><strong>Explorer</strong> for models, folders, and shared building blocks.</span>
+                    </li>
+                    <li>
+                      <i class="ph ph-brackets-curly" aria-hidden="true"></i>
+                      <span><strong>Editor</strong> for fields, constraints, and payload shape.</span>
+                    </li>
+                    <li>
+                      <i class="ph ph-browser" aria-hidden="true"></i>
+                      <span><strong>Swagger UI</strong> for a live read of what teams will consume.</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="landing-cta-section">
+      <div class="landing-container">
+        <div class="landing-cta">
+          <div class="landing-cta__copy">
+            <h2 class="landing-cta__title">Open your workspace</h2>
+            <p class="landing-cta__text">
+              Continue to sign in with your workspace, email, and password to access the studio.
+            </p>
+          </div>
+          <a
+            href="#top"
+            class="apiora-btn apiora-btn-primary landing-cta__button"
+            (click)="scrollToTop($event)"
+          >
+            <span>Join workspace</span>
+            <i class="ph ph-arrow-right landing-icon-lg" aria-hidden="true"></i>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="landing-footer">
+    <div class="landing-container landing-footer__inner">
+      <div class="landing-footer__brand">
+        <img src="/img/logo.png" alt="" class="landing-footer__logo" width="32" height="32" />
+        <div class="landing-footer__meta">
+          <span class="landing-footer__name">Apiora</span>
+          · BPCE · Open source
+        </div>
+      </div>
+      <p class="landing-footer__copy">
+        © {{ currentYear }} BPCE. API Design Studio.
+        <a [href]="docsUrl" target="_blank" rel="noopener noreferrer" class="landing-footer__link">Documentation</a>
+        ·
+        <a routerLink="/admin/login" class="landing-footer__link">Admin sign-in</a>
+      </p>
+    </div>
+  </footer>
+</div>

@@ -1,0 +1,149 @@
+.parameter-editor {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid rgb(226 232 240 / 0.8);
+  border-radius: 0.375rem;
+  background: rgb(255 255 255 / 0.9);
+}
+
+:host-context(.dark) .parameter-editor {
+  border-color: rgb(30 41 59);
+  background: rgb(2 6 23 / 0.4);
+}
+
+.parameter-editor__name {
+  min-width: 4rem;
+  max-width: 12rem;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-family: ui-monospace, monospace;
+  font-size: 0.6875rem;
+  color: rgb(51 65 85);
+}
+
+.parameter-editor__name--empty {
+  font-style: italic;
+  color: rgb(148 163 184);
+}
+
+:host-context(.dark) .parameter-editor__name {
+  color: rgb(203 213 225);
+}
+
+:host-context(.dark) .parameter-editor__name--empty {
+  color: rgb(100 116 139);
+}
+
+.parameter-editor__colon {
+  color: rgb(148 163 184);
+}
+
+:host-context(.dark) .parameter-editor__colon {
+  color: rgb(100 116 139);
+}
+
+.parameter-editor__type {
+  border: none;
+  background: transparent;
+  padding: 0.125rem 0.25rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: 0.25rem;
+}
+
+.parameter-editor__type:hover {
+  background: rgb(241 245 249);
+}
+
+:host-context(.dark) .parameter-editor__type:hover {
+  background: rgb(30 41 59);
+}
+
+.parameter-editor__type--string {
+  color: rgb(22 163 74);
+}
+.parameter-editor__type--integer {
+  color: rgb(202 138 4);
+}
+.parameter-editor__type--number {
+  color: rgb(234 88 12);
+}
+.parameter-editor__type--boolean {
+  color: rgb(147 51 234);
+}
+
+:host-context(.dark) .parameter-editor__type--string {
+  color: rgb(74 222 128);
+}
+:host-context(.dark) .parameter-editor__type--integer {
+  color: rgb(250 204 21);
+}
+:host-context(.dark) .parameter-editor__type--number {
+  color: rgb(251 146 60);
+}
+:host-context(.dark) .parameter-editor__type--boolean {
+  color: rgb(192 132 252);
+}
+
+.parameter-editor__detail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.125rem 0.25rem;
+  border: none;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: rgb(71 85 105);
+  cursor: pointer;
+}
+
+.parameter-editor__detail-btn:hover {
+  background: rgb(241 245 249);
+}
+
+:host-context(.dark) .parameter-editor__detail-btn {
+  color: rgb(148 163 184);
+}
+
+:host-context(.dark) .parameter-editor__detail-btn:hover {
+  background: rgb(30 41 59);
+}
+
+.parameter-editor__spacer {
+  flex: 1;
+  min-width: 1.25rem;
+}
+
+.parameter-editor__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.25rem;
+  border-radius: 0.25rem;
+  cursor: pointer;
+  font-size: 0.625rem;
+  font-weight: 500;
+  color: rgb(71 85 105);
+}
+
+.parameter-editor__check:hover {
+  background: rgb(241 245 249);
+}
+
+:host-context(.dark) .parameter-editor__check {
+  color: rgb(148 163 184);
+}
+
+:host-context(.dark) .parameter-editor__check:hover {
+  background: rgb(30 41 59);
+}
+
+.parameter-editor__check-input {
+  width: 0.75rem;
+  height: 0.75rem;
+  pointer-events: none;
+}

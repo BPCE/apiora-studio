@@ -1,0 +1,28 @@
+# Technical architecture
+
+Structural documentation: monorepo, stack, persistence, realtime, security, design system.
+
+## Index
+
+| # | Document | Content |
+|---|----------|---------|
+| 1 | [Monorepo Overview](./01-monorepo-overview.md) | Layers, boundaries, open-source strategy |
+| 2 | [Packages and Workspace](./02-packages-and-workspace.md) | pnpm, `workspace:*`, UI build |
+| 3 | [Backend Stack and Modules](./03-backend-stack-and-modules.md) | NestJS, modules, spec + Yjs flows |
+| 4 | [File Storage](./04-file-storage.md) | `spec.yaml`, catalogs, `StorageAdapter` |
+| 5 | [Postgresql Schema](./05-postgresql-schema.md) | V1 tables, lint, catalogs |
+| 6 | [Realtime Collaboration](./06-realtime-collaboration.md) | Yjs, WebSocket, multi-instance |
+| 7 | [Security and Deployment](./07-security-and-deployment.md) | TLS, JWT, tenant, deployment |
+| 8 | [Design System](./08-design-system.md) | Tokens, `@apiora/angular-ui`, Storybook |
+| 9 | [Frontend Application](./09-frontend-application.md) | Angular scaffold, API base URL, feature layout |
+| 10 | [Openapi Tooling Packages](./10-openapi-tooling-packages.md) | `oas-parser`, `oas-spectral`, VS Code reuse |
+
+## Backend implementation docs
+
+Hexagonal architecture, HTTP contracts, tests:
+
+- [Backend docs](../../apps/backend/docs/README.md)
+
+## Product specifications
+
+- [README](../product/)

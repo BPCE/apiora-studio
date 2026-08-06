@@ -1,0 +1,127 @@
+:host {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.project-linter-panel {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.project-linter-panel__empty {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--apiora-color-text-muted);
+}
+
+.project-linter-panel__filters {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 0;
+  flex-shrink: 0;
+}
+
+.project-linter-panel__filters-label {
+  font-size: 0.625rem;
+  font-weight: 500;
+  color: var(--apiora-color-text-muted);
+}
+
+.project-linter-panel__filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.25rem;
+  border: 1px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.project-linter-panel__filter--error {
+  border-color: rgb(254 202 202);
+  background: rgb(254 242 242 / 0.8);
+  color: rgb(220 38 38);
+}
+
+.project-linter-panel__filter--warn {
+  border-color: rgb(253 230 138);
+  background: rgb(255 251 235 / 0.8);
+  color: rgb(217 119 6);
+}
+
+.project-linter-panel__filter--info {
+  border-color: rgb(186 230 253);
+  background: rgb(240 249 255 / 0.8);
+  color: rgb(2 132 199);
+}
+
+.project-linter-panel__filter:hover {
+  filter: brightness(0.97);
+}
+
+.project-linter-panel__filter--active {
+  box-shadow:
+    0 0 0 1px rgb(148 163 184),
+    0 0 0 2px var(--apiora-color-surface, #fff);
+}
+
+:host-context(.dark) .project-linter-panel__filter--error {
+  border-color: rgb(127 29 29 / 0.5);
+  background: rgb(69 10 10 / 0.2);
+  color: rgb(248 113 113);
+}
+
+:host-context(.dark) .project-linter-panel__filter--warn {
+  border-color: rgb(120 53 15 / 0.5);
+  background: rgb(69 26 3 / 0.2);
+  color: rgb(252 211 77);
+}
+
+:host-context(.dark) .project-linter-panel__filter--info {
+  border-color: rgb(12 74 110 / 0.5);
+  background: rgb(8 47 73 / 0.2);
+  color: rgb(125 211 252);
+}
+
+:host-context(.dark) .project-linter-panel__filter--active {
+  box-shadow:
+    0 0 0 1px rgb(100 116 139),
+    0 0 0 2px var(--apiora-color-surface, #0f172a);
+}
+
+.project-linter-panel__filter span {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.project-linter-panel__list {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.project-linter-panel__load-sentinel {
+  height: 1px;
+}
+
+.project-linter-panel apiora-problem-list {
+  display: block;
+  padding: 0.25rem 0;
+}

@@ -1,0 +1,21 @@
+meta {
+  name: delete project
+  type: http
+  seq: 10
+}
+
+delete {
+  url: {{baseUrl}}/v1/projects/{{projectId}}
+  body: none
+  auth: inherit
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("status is 204", function() {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

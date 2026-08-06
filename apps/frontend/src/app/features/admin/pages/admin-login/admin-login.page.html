@@ -1,0 +1,90 @@
+<main class="admin-login">
+  <section class="admin-login__card">
+    <header class="admin-login__header">
+      <a routerLink="/" class="apiora-btn apiora-btn-secondary admin-login__back">
+        <i class="ph ph-arrow-left" aria-hidden="true"></i>
+        <span>Back to product home</span>
+      </a>
+      <div class="admin-login__header-row">
+        <h1 class="admin-login__title">Admin access</h1>
+        <button
+          type="button"
+          class="apiora-btn apiora-btn-icon"
+          (click)="toggleTheme()"
+          aria-label="Toggle light or dark theme"
+        >
+          <i
+            class="ph ph-sun"
+            [class.admin-login__theme-icon--hidden]="theme.isDark()"
+            aria-hidden="true"
+          ></i>
+          <i
+            class="ph ph-moon"
+            [class.admin-login__theme-icon--hidden]="!theme.isDark()"
+            aria-hidden="true"
+          ></i>
+        </button>
+      </div>
+      <p class="admin-login__lead">
+        Sign in to manage workspaces, users, and governance settings.
+      </p>
+    </header>
+
+    <form class="admin-login__form" [formGroup]="form" (ngSubmit)="submit()">
+      <apiora-field
+        label="Email"
+        controlId="admin-login-email"
+        [required]="true"
+        [error]="emailError()"
+      >
+        <apiora-input
+          id="admin-login-email"
+          type="email"
+          autocomplete="username"
+          formControlName="email"
+          placeholder="admin@apiora.studio"
+          [invalid]="showValidation() && form.controls.email.invalid"
+        />
+      </apiora-field>
+
+      <apiora-field
+        label="Password"
+        controlId="admin-login-password"
+        [required]="true"
+        [error]="passwordError()"
+      >
+        <apiora-input
+          id="admin-login-password"
+          type="password"
+          autocomplete="current-password"
+          formControlName="password"
+          placeholder="Enter password"
+          [invalid]="showValidation() && form.controls.password.invalid"
+        />
+      </apiora-field>
+
+      @if (loginFailed()) {
+        <p class="admin-login__api-error" role="alert">
+          Invalid admin credentials.
+        </p>
+      }
+
+      <apiora-button
+        type="button"
+        variant="primary"
+        [fullWidth]="true"
+        [loading]="submitting()"
+        [disabled]="submitting()"
+        (clicked)="submit()"
+      >
+        <i class="ph ph-lock-key" aria-hidden="true"></i>
+        <span>Login as admin</span>
+      </apiora-button>
+    </form>
+
+    <p class="admin-login__hint">
+      Local demo (Bruno): <strong>admin@apiora.studio</strong> / password from your
+      <code>ADMIN_PASSWORD_HASH</code> in <code>apps/backend/.env</code>.
+    </p>
+  </section>
+</main>

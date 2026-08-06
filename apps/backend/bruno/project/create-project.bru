@@ -1,0 +1,57 @@
+meta {
+  name: create project
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/projects
+  body: json
+  auth: inherit
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{token}}
+}
+
+body:json {
+  {
+    "title": "{{projectTitle}}",
+    "projectType": "{{projectType}}",
+    "specVersion": "{{projectSpecVersion}}"
+  }
+}
+
+script:post-response {
+  const data = res.getBody();
+
+  if (data?.id) {
+    bru.setEnvVar("projectId", data.id);
+    console.log("ProjectId saved in env:", bru.getEnvVar("projectId"));
+  }
+
+  if (data?.slug) {
+    bru.setEnvVar("projectSlug", data.slug);
+    console.log("ProjectSlug saved in env:", bru.getEnvVar("projectSlug"));
+  }
+
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("project variables are saved", function() {
+    expect(bru.getEnvVar("projectId")).to.be.a("string");
+    expect(bru.getEnvVar("projectSlug")).to.be.a("string");
+  });
+
+  test("created project is a REST OpenAPI project", function() {
+    const body = res.getBody();
+    expect(body.projectType).to.equal("rest");
+    expect(body.specFamily).to.equal("openapi");
+    expect(body.currentStep).to.equal("info");
+  });
+}

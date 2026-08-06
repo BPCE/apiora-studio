@@ -1,0 +1,24 @@
+<div
+  class="apiora-dropzone__surface"
+  role="button"
+  [attr.tabindex]="disabled() ? -1 : 0"
+  [attr.aria-label]="ariaLabel()"
+  [attr.aria-disabled]="disabled()"
+  (click)="onClick()"
+  (keydown)="onKeydown($event)"
+  (dragover)="onDragOver($event)"
+  (drop)="onDrop($event)"
+>
+  <div class="apiora-dropzone__icon" aria-hidden="true">
+    <ng-content select="[apioraDropzoneIcon]" />
+  </div>
+  <ng-content />
+</div>
+<input
+  #fileInput
+  type="file"
+  class="apiora-dropzone__input"
+  [accept]="accept()"
+  [disabled]="disabled()"
+  (change)="onFileChange($event)"
+/>

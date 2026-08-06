@@ -1,0 +1,12 @@
+@use 'app/features/projects/styles/endpoints-method-badges' as *;
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}

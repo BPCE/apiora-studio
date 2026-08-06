@@ -1,0 +1,11 @@
+<button
+  type="button"
+  class="apiora-segment"
+  [class.apiora-segment-active]="selected()"
+  [class.apiora-segment-disabled]="disabled()"
+  [disabled]="disabled()"
+  [attr.aria-pressed]="selected()"
+  (click)="onSelect()"
+>
+  <ng-content />
+</button>

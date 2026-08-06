@@ -1,0 +1,527 @@
+<app-workspace-shell class="project-editor-shell" [workspaceLabel]="workspaceLabel()">
+  <app-project-step-nav apioraProjectStepNav [projectId]="projectId" activeStep="modeling" />
+
+  @if (loading()) {
+    <div class="project-modeling__loading" aria-busy="true">
+      <apiora-spinner />
+      <span>Loading project…</span>
+    </div>
+  } @else {
+    <app-modeling-type-menu />
+    <app-modeling-schema-ref-picker />
+    <app-modeling-field-detail-modal />
+    <apiora-split-panel
+      class="project-modeling"
+      [ratio]="50"
+      [min]="30"
+      [max]="70"
+      stackPrimary="start"
+    >
+      <section
+        #formPanel
+        apioraSplitStart
+        class="project-modeling__form-panel"
+        aria-label="API modeling editor"
+      >
+        <div class="project-modeling__tabs">
+          <div
+            class="project-modeling__tabs-main"
+            [class.project-modeling__tabs-nav--hidden]="codeEditor.codeFullscreen()"
+          >
+            <button
+              type="button"
+              class="project-modeling__tab"
+              [class.project-modeling__tab--active]="activeTab() === 'form'"
+              (click)="switchTab('form')"
+            >
+              API Modeling
+            </button>
+            <button
+              type="button"
+              class="project-modeling__tab"
+              [class.project-modeling__tab--active]="activeTab() === 'code'"
+              (click)="switchTab('code')"
+            >
+              Code Editor
+            </button>
+            <button
+              type="button"
+              class="project-modeling__tab project-modeling__tab--assistant"
+              [class.project-modeling__tab--active]="activeTab() === 'assistant'"
+              (click)="switchTab('assistant')"
+            >
+              AI Assistant
+              <i
+                class="ph ph-sparkle project-modeling__tab-sparkle"
+                [class.project-modeling__tab-sparkle--active]="activeTab() === 'assistant'"
+                aria-hidden="true"
+              ></i>
+            </button>
+          </div>
+          @if (activeTab() === 'form' && !codeEditor.codeFullscreen()) {
+            <button
+              type="button"
+              class="apiora-btn apiora-btn-secondary apiora-btn-xs project-modeling__shared-btn"
+              (click)="openSharedAssets()"
+              title="Browse shared models, parameters, and examples from the workspace library"
+            >
+              <i class="ph ph-database" aria-hidden="true"></i>
+              <span class="project-modeling__shared-label project-modeling__shared-label--long"
+                >Open shared assets</span
+              >
+              <span class="project-modeling__shared-label project-modeling__shared-label--short"
+                >Shared</span
+              >
+            </button>
+          }
+          @if (activeTab() === 'code' || codeEditor.codeFullscreen()) {
+            <app-project-step-code-toolbar
+              [fullscreen]="codeEditor.codeFullscreen()"
+              (fontSizeDecrease)="adjustCodeFontSize(-1)"
+              (fontSizeIncrease)="adjustCodeFontSize(1)"
+              (fullscreenToggle)="toggleCodeFullscreen()"
+              (yamlImported)="onYamlImported($event)"
+            />
+          }
+        </div>
+
+        @if (activeTab() === 'form') {
+          <div class="project-modeling__panel-form">
+            <div #studioLayout class="project-modeling__split project-modeling__studio-layout">
+              <aside class="project-modeling__explorer-aside" aria-label="Component explorer">
+                <app-modeling-explorer
+                  [models]="models()"
+                  [journeyRoutes]="journeyRoutes()"
+                  [projectId]="projectId"
+                  [parameters]="modelingParameters().parameters"
+                  [selectedModelId]="selectedModelId()"
+                  [selectedRequestBodyKey]="selectedRequestBodyKey()"
+                  [selectedResponseKey]="selectedResponseKey()"
+                  [selectedParameterId]="selectedParameterId()"
+                  [editorKind]="editorKind()"
+                  [folderOpen]="explorerFolderOpen()"
+                  [searchQuery]="modelExplorerSearchQuery()"
+                  [requestBodySearchQuery]="requestBodyExplorerSearchQuery()"
+                  [responseSearchQuery]="responseExplorerSearchQuery()"
+                  [parameterSearchQuery]="parameterExplorerSearchQuery()"
+                  [lintHighlight]="lintHighlight()"
+                  (addModel)="addModel()"
+                  (selectModel)="selectModel($event)"
+                  (removeModel)="removeModel($event)"
+                  (updateModelName)="updateModelName($event.id, $event.name)"
+                  (selectRequestBodyRoute)="selectRequestBodyRoute($event)"
+                  (selectResponseRoute)="selectResponseRoute($event)"
+                  (addParameter)="addParameter()"
+                  (selectParameter)="selectParameter($event)"
+                  (removeParameter)="removeParameter($event)"
+                  (updateParameter)="updateParameter($event.id, $event.patch)"
+                  (toggleFolder)="toggleExplorerFolder($event)"
+                  (searchQueryChange)="modelExplorerSearchQuery.set($event)"
+                  (requestBodySearchQueryChange)="requestBodyExplorerSearchQuery.set($event)"
+                  (responseSearchQueryChange)="responseExplorerSearchQuery.set($event)"
+                  (parameterSearchQueryChange)="parameterExplorerSearchQuery.set($event)"
+                />
+              </aside>
+
+              <div
+                #explorerSplitter
+                class="project-modeling__explorer-splitter"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize explorer and schema editor"
+              ></div>
+
+              <div class="project-modeling__editor-scaffold">
+                @if (showModelWorkspace()) {
+                  <div class="project-modeling__model-workspace">
+                    <div class="project-modeling__structure-card">
+                      <div class="project-modeling__structure-head">
+                        <div class="project-modeling__structure-title">
+                          <i class="ph ph-table" aria-hidden="true"></i>
+                          <span class="project-modeling__structure-name">{{
+                            selectedModel()?.name || 'Untitled'
+                          }}</span>
+                          <span class="project-modeling__structure-suffix">structure</span>
+                        </div>
+                        <label class="project-modeling__share">
+                          <input
+                            type="checkbox"
+                            [checked]="selectedModel()?.shared"
+                            (change)="setModelShared($any($event.target).checked)"
+                          />
+                          <span>Share this model</span>
+                        </label>
+                      </div>
+
+                      <div class="project-modeling__middle-tabs project-modeling__middle-tabs--inset">
+                        <button
+                          type="button"
+                          class="project-modeling__middle-tab"
+                          [class.project-modeling__middle-tab--active]="middleTab() === 'schema'"
+                          (click)="middleTab.set('schema')"
+                        >
+                          Schema
+                        </button>
+                        <button
+                          type="button"
+                          class="project-modeling__middle-tab"
+                          [class.project-modeling__middle-tab--active]="middleTab() === 'example'"
+                          (click)="middleTab.set('example')"
+                        >
+                          Example
+                        </button>
+                      </div>
+                    </div>
+
+                    @if (middleTab() === 'schema') {
+                      <div class="project-modeling__schema-panel project-modeling__schema-panel--inset">
+                        <div class="project-modeling__model-header">
+                          <button
+                            type="button"
+                            class="project-modeling__model-header-caret-btn"
+                            [attr.aria-expanded]="schemaTreeExpanded()"
+                            aria-label="Expand or collapse model fields"
+                            (click)="toggleSchemaTreeExpanded()"
+                          >
+                            <i
+                              class="ph project-modeling__model-header-caret"
+                              [class.ph-caret-down]="schemaTreeExpanded()"
+                              [class.ph-caret-right]="!schemaTreeExpanded()"
+                              aria-hidden="true"
+                            ></i>
+                          </button>
+                          <span
+                            class="project-modeling__model-type-label modeling-type-menu__trigger"
+                            [class]="modelTypeClass()"
+                            (click)="openModelTypeMenu($event)"
+                            >{{ selectedModel()?.type ?? 'object' }}</span
+                          >
+                          <span class="project-modeling__field-count">{{ fieldCountLabel() }}</span>
+                        </div>
+
+                        @if (schemaTreeExpanded()) {
+                          <app-modeling-fields-tree
+                            class="project-modeling__fields-tree"
+                            [fields]="selectedModel()?.fields ?? []"
+                            [modelType]="selectedModel()?.type ?? 'object'"
+                            [modelId]="selectedModelId()"
+                            [selectedFieldId]="selectedFieldId()"
+                            [lintHighlight]="lintHighlight()"
+                            (fieldsChange)="updateSelectedModelFields($event)"
+                            (selectField)="selectedFieldId.set($event)"
+                          />
+                        }
+                      </div>
+                    } @else {
+                      <div class="project-modeling__example-panel project-modeling__example-panel--card">
+                        <p class="project-modeling__example-lead">
+                          Sample JSON payload for this model.
+                        </p>
+                        <textarea
+                          class="apiora-textarea apiora-input-mono project-modeling__example-input"
+                          rows="8"
+                          placeholder='e.g. {"id": "123", "name": "John"}'
+                          [value]="selectedModel()?.exemple ?? ''"
+                          (input)="updateModelExemple($any($event.target).value)"
+                        ></textarea>
+                      </div>
+                    }
+                  </div>
+                } @else if (showEndpointSchemaWorkspace()) {
+                  <div class="project-modeling__model-workspace">
+                    <div class="project-modeling__structure-card">
+                      @if (selectedRouteLabel(); as route) {
+                        <div
+                          class="project-modeling__endpoint-chrome"
+                          title="Route from the Paths step (read-only)."
+                        >
+                          <span
+                            class="project-modeling__endpoint-method"
+                            [ngClass]="endpointMethodClass(route.method)"
+                            >{{ route.method }}</span
+                          >
+                          <span class="project-modeling__endpoint-uri"
+                            >{{ httpBaseLabel() }}{{ normalizedEndpointPath(route.path) }}</span
+                          >
+                        </div>
+                      }
+
+                      <div class="project-modeling__middle-tabs project-modeling__middle-tabs--inset">
+                        <button
+                          type="button"
+                          class="project-modeling__middle-tab"
+                          [class.project-modeling__middle-tab--active]="middleTab() === 'schema'"
+                          (click)="middleTab.set('schema')"
+                        >
+                          Schema
+                        </button>
+                        <button
+                          type="button"
+                          class="project-modeling__middle-tab"
+                          [class.project-modeling__middle-tab--active]="middleTab() === 'example'"
+                          (click)="middleTab.set('example')"
+                        >
+                          Example
+                        </button>
+                      </div>
+                    </div>
+
+                    @if (middleTab() === 'schema') {
+                      <div class="project-modeling__schema-panel project-modeling__schema-panel--inset">
+                        <div class="project-modeling__model-header">
+                          <button
+                            type="button"
+                            class="project-modeling__model-header-caret-btn"
+                            [attr.aria-expanded]="schemaTreeExpanded()"
+                            aria-label="Expand or collapse schema fields"
+                            (click)="toggleSchemaTreeExpanded()"
+                          >
+                            <i
+                              class="ph project-modeling__model-header-caret"
+                              [class.ph-caret-down]="schemaTreeExpanded()"
+                              [class.ph-caret-right]="!schemaTreeExpanded()"
+                              aria-hidden="true"
+                            ></i>
+                          </button>
+                          <span
+                            class="project-modeling__model-type-label modeling-type-menu__trigger"
+                            [class]="endpointSchemaTypeClass()"
+                            (click)="openEndpointSchemaTypeMenu($event)"
+                            >{{ endpointSchemaTypeLabel() }}</span
+                          >
+                          <span class="project-modeling__field-count">{{ endpointFieldCountLabel() }}</span>
+                          @if (
+                            selectedEndpointSchema()?.sourceMode === 'ref' &&
+                            endpointSchemaResolvedModel();
+                            as refModel
+                          ) {
+                            <button
+                              type="button"
+                              class="project-modeling__model-ref-link"
+                              title="Open {{ refModel.name }} in Models"
+                              (click)="openEndpointReferencedModel()"
+                            >
+                              <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
+                              <span>View in Models</span>
+                            </button>
+                          }
+                        </div>
+
+                        @if (schemaTreeExpanded()) {
+                          <app-modeling-fields-tree
+                            class="project-modeling__fields-tree"
+                            [fields]="endpointSchemaDisplayFields()"
+                            [modelType]="endpointSchemaDisplayModelType()"
+                            [modelId]="null"
+                            [readOnly]="selectedEndpointSchema()?.sourceMode === 'ref'"
+                            [selectedFieldId]="selectedEndpointSchema()?.sourceMode === 'ref' ? null : selectedFieldId()"
+                            [lintHighlight]="lintHighlight()"
+                            (fieldsChange)="updateEndpointSchemaFields($event)"
+                            (selectField)="selectedFieldId.set($event)"
+                          />
+                        }
+                      </div>
+                    } @else {
+                      <div class="project-modeling__example-panel project-modeling__example-panel--card">
+                        <textarea
+                          class="apiora-textarea apiora-input-mono project-modeling__example-input"
+                          rows="8"
+                          [value]="selectedEndpointSchema()?.exemple ?? ''"
+                          (input)="updateEndpointSchemaExemple($any($event.target).value)"
+                        ></textarea>
+                      </div>
+                    }
+                  </div>
+                } @else if (showParameterWorkspace()) {
+                  <div class="project-modeling__model-workspace">
+                    <div class="project-modeling__structure-card">
+                      <div class="project-modeling__structure-head">
+                        <div class="project-modeling__structure-title">
+                          <i class="ph ph-sliders-horizontal" aria-hidden="true"></i>
+                          <span class="project-modeling__structure-name">{{
+                            parameterDisplayName()
+                          }}</span>
+                          <span class="project-modeling__structure-suffix">parameter</span>
+                        </div>
+                      </div>
+
+                      <div class="project-modeling__middle-tabs project-modeling__middle-tabs--inset">
+                        <button
+                          type="button"
+                          class="project-modeling__middle-tab project-modeling__middle-tab--active"
+                        >
+                          Schema
+                        </button>
+                      </div>
+                    </div>
+
+                    @if (selectedParameter(); as param) {
+                      <div class="project-modeling__schema-panel project-modeling__schema-panel--inset">
+                        <app-modeling-parameter-editor
+                          [parameter]="param"
+                          (parameterChange)="updateParameter($event.id, $event.patch)"
+                        />
+                      </div>
+                    }
+                  </div>
+                } @else if (placeholderCopy(); as copy) {
+                  <div class="project-modeling__placeholder">
+                    <i class="ph" [class]="placeholderIcon()" aria-hidden="true"></i>
+                    <p class="project-modeling__placeholder-title">{{ copy.title }}</p>
+                    <p class="project-modeling__placeholder-desc">{{ copy.desc }}</p>
+                    <div class="project-modeling__placeholder-actions">
+                      @if (placeholderFolderAction(); as action) {
+                        @if (action.mode === 'open') {
+                          <button
+                            type="button"
+                            class="apiora-btn apiora-btn-secondary apiora-btn-xs project-modeling__placeholder-action"
+                            (click)="openPlaceholderFolder(action.key)"
+                          >
+                            <i class="ph ph-folder-open" aria-hidden="true"></i>
+                            <span>Open {{ action.label }}</span>
+                          </button>
+                        } @else {
+                          <button
+                            type="button"
+                            class="apiora-btn apiora-btn-secondary apiora-btn-xs project-modeling__placeholder-action"
+                            (click)="closePlaceholderFolder(action.key)"
+                          >
+                            <i class="ph ph-folder" aria-hidden="true"></i>
+                            <span>Close {{ action.label }}</span>
+                          </button>
+                          @if (action.goToPaths) {
+                            <a
+                              class="apiora-btn apiora-btn-primary apiora-btn-xs project-modeling__placeholder-action project-modeling__placeholder-link"
+                              [routerLink]="pathsStepLink()"
+                            >
+                              <i class="ph ph-path" aria-hidden="true"></i>
+                              <span>Go to Paths</span>
+                            </a>
+                          }
+                        }
+                      } @else if (showPlaceholderGoToPaths()) {
+                        <a
+                          class="apiora-btn apiora-btn-primary apiora-btn-xs project-modeling__placeholder-action project-modeling__placeholder-link"
+                          [routerLink]="pathsStepLink()"
+                        >
+                          <i class="ph ph-path" aria-hidden="true"></i>
+                          <span>Go to Paths</span>
+                        </a>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (activeTab() === 'code' || codeEditor.codeFullscreen()) {
+          <app-openapi-yaml-editor
+            class="project-modeling__code-panel"
+            ariaLabel="Modeling YAML editor"
+            [consoleStorageKey]="codeConsoleStorageKey"
+            [yaml]="codeEditor.codeEditorYaml()"
+            (yamlChange)="onCodeEditorYamlChange($event)"
+          />
+        }
+      </section>
+
+      <aside apioraSplitEnd class="project-modeling__preview-panel" aria-label="OpenAPI preview">
+        <div class="project-modeling__aside-header">
+          <div class="project-modeling__aside-tabs">
+            <button
+              type="button"
+              class="project-modeling__aside-tab"
+              [class.project-modeling__aside-tab--active]="swaggerAsideTab() === 'swagger'"
+              (click)="switchSwaggerAsideTab('swagger')"
+            >
+              Swagger UI
+            </button>
+            <button
+              type="button"
+              class="project-modeling__aside-tab"
+              [class.project-modeling__aside-tab--active]="swaggerAsideTab() === 'guidelines'"
+              (click)="switchSwaggerAsideTab('guidelines')"
+            >
+              Guidelines
+            </button>
+            <button
+              type="button"
+              class="project-modeling__aside-tab"
+              [class.project-modeling__aside-tab--active]="swaggerAsideTab() === 'linter'"
+              (click)="switchSwaggerAsideTab('linter')"
+            >
+              Linter
+              @if (lintIssueCount() > 0) {
+                <sup class="project-modeling__linter-badge">({{ lintIssueCount() }})</sup>
+              }
+            </button>
+          </div>
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-secondary apiora-btn-xs project-modeling__export-btn"
+            (click)="exportSpec()"
+          >
+            <i class="ph ph-export" aria-hidden="true"></i>
+            <span>Export</span>
+          </button>
+        </div>
+
+        <app-swagger-preview
+          class="project-modeling__swagger"
+          [class.project-modeling__aside-panel--hidden]="swaggerAsideTab() !== 'swagger'"
+          [spec]="previewSpec()"
+        />
+        <div
+          class="project-modeling__aside-panel project-modeling__guidelines-panel"
+          [class.project-modeling__aside-panel--hidden]="swaggerAsideTab() !== 'guidelines'"
+        >
+          <app-project-guidelines-panel />
+        </div>
+        <div
+          class="project-modeling__aside-panel project-modeling__linter-panel"
+          [class.project-modeling__aside-panel--hidden]="swaggerAsideTab() !== 'linter'"
+        >
+          <app-project-linter-panel
+            [projectId]="projectId"
+            [refreshToken]="lintRefreshToken()"
+            (issueCountChange)="lintIssueCount.set($event)"
+            (diagnosticActivate)="lintFocus.onDiagnosticActivate($event)"
+          />
+        </div>
+      </aside>
+    </apiora-split-panel>
+  }
+</app-workspace-shell>
+
+<apiora-modal
+  [open]="deleteModelModalOpen()"
+  size="sm"
+  labelledBy="delete-model-modal-title"
+  (closed)="closeDeleteModelModal()"
+>
+  <apiora-modal-header titleId="delete-model-modal-title" (close)="closeDeleteModelModal()">
+    Delete model
+    <i class="ph ph-x" apioraModalCloseIcon aria-hidden="true"></i>
+  </apiora-modal-header>
+
+  <apiora-modal-body>
+    @if (modelToDelete(); as model) {
+      <p class="project-modeling__delete-copy">
+        Are you sure you want to delete
+        <strong class="project-modeling__delete-name">{{ model.name }}</strong
+        >? This action cannot be undone.
+      </p>
+    }
+  </apiora-modal-body>
+
+  <apiora-modal-footer>
+    <apiora-button type="button" variant="secondary" size="sm" (clicked)="closeDeleteModelModal()">
+      Cancel
+    </apiora-button>
+    <apiora-button type="button" variant="danger" size="sm" (clicked)="confirmDeleteModel()">
+      Delete model
+    </apiora-button>
+  </apiora-modal-footer>
+</apiora-modal>

@@ -1,0 +1,299 @@
+<app-workspace-shell [workspaceLabel]="workspaceLabel()">
+  <section class="projects-list">
+    <div class="projects-list__header">
+      <div class="projects-list__intro">
+        <h1 class="projects-list__title">
+          <i class="ph ph-git-branch projects-list__title-icon" aria-hidden="true"></i>
+          <span>Projects</span>
+        </h1>
+        <p class="projects-list__lead">REST, AsyncAPI, and Arazzo specs in one workspace.</p>
+      </div>
+
+      <apiora-button
+        type="button"
+        variant="primary"
+        size="sm"
+        class="projects-list__new-btn"
+        [fullWidth]="true"
+        (clicked)="openNewProjectModal()"
+      >
+        <i class="ph ph-plus" aria-hidden="true"></i>
+        <span>New project</span>
+      </apiora-button>
+    </div>
+
+    <div class="projects-list__filters">
+      <div class="projects-list__search-wrap">
+        <i class="ph ph-magnifying-glass projects-list__search-icon" aria-hidden="true"></i>
+        <input
+          type="search"
+          class="apiora-input apiora-input-leading-icon projects-list__search-input"
+          placeholder="Search projects..."
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+        />
+      </div>
+
+      <select
+        class="apiora-select projects-list__filter-select"
+        [value]="typeFilter()"
+        (change)="onTypeFilterChange($event)"
+      >
+        <option value="">All types</option>
+        <option value="rest">REST API</option>
+        <option value="asyncapi">AsyncAPI</option>
+        <option value="arazzo">Arazzo</option>
+      </select>
+
+      <select
+        class="apiora-select projects-list__filter-select"
+        [value]="versionFilter()"
+        (change)="onVersionFilterChange($event)"
+      >
+        <option value="">All versions</option>
+        <option value="v1">v1.x</option>
+        <option value="v2">v2.x</option>
+        <option value="v3">v3.x</option>
+      </select>
+
+      <select
+        class="apiora-select projects-list__filter-select"
+        [value]="sortBy()"
+        (change)="onSortChange($event)"
+      >
+        <option value="recent">Most recent</option>
+        <option value="name">Name A-Z</option>
+      </select>
+    </div>
+
+    <div class="projects-list__stats">
+      <div class="projects-list__stat-card">
+        <div class="projects-list__stat-label">Total</div>
+        <div class="projects-list__stat-value">{{ stats().total }}</div>
+      </div>
+      <div class="projects-list__stat-card">
+        <div class="projects-list__stat-label">REST</div>
+        <div class="projects-list__stat-value projects-list__stat-value--muted">
+          {{ stats().rest }}
+        </div>
+      </div>
+      <div class="projects-list__stat-card">
+        <div class="projects-list__stat-label">AsyncAPI</div>
+        <div class="projects-list__stat-value projects-list__stat-value--muted">
+          {{ stats().asyncapi }}
+        </div>
+      </div>
+      <div class="projects-list__stat-card">
+        <div class="projects-list__stat-label">Arazzo</div>
+        <div class="projects-list__stat-value projects-list__stat-value--muted">
+          {{ stats().arazzo }}
+        </div>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <div class="projects-list__loading">
+        <apiora-spinner />
+        <span>Loading projects…</span>
+      </div>
+    } @else if (filteredProjects().length === 0) {
+      <div class="projects-list__empty">
+        <i class="ph ph-magnifying-glass projects-list__empty-icon" aria-hidden="true"></i>
+        <p>No projects match your filters</p>
+      </div>
+    } @else {
+      <div class="projects-list__grid">
+        @for (project of filteredProjects(); track project.id) {
+          <article
+            [class]="['projects-list__card', projectCardHoverClass(project.projectType)]"
+            tabindex="0"
+            role="link"
+            (click)="openProject(project)"
+            (keydown.enter)="openProject(project)"
+          >
+            <div class="projects-list__card-body">
+              <div class="projects-list__card-head">
+                <div class="projects-list__card-heading">
+                  <div class="projects-list__card-badges">
+                    <span
+                      [class]="[
+                        'projects-list__type-badge',
+                        projectTypeBadgeClass(project.projectType),
+                      ]"
+                    >
+                      {{ formatProjectTypeLabel(project.projectType) }}
+                    </span>
+                  </div>
+                  <h2 class="projects-list__card-title">{{ project.title }}</h2>
+                </div>
+
+                <button
+                  type="button"
+                  class="projects-list__delete-btn"
+                  title="Delete project"
+                  [disabled]="deletingId() === project.id"
+                  (click)="openDeleteProjectModal(project, $event)"
+                >
+                  <i class="ph ph-x" aria-hidden="true"></i>
+                </button>
+              </div>
+
+              <p class="projects-list__card-description">
+                @if (project.description) {
+                  {{ project.description }}
+                } @else {
+                  No description yet.
+                }
+              </p>
+
+              <div class="projects-list__card-meta">
+                <span class="projects-list__meta-item">
+                  <i class="ph ph-tag" aria-hidden="true"></i>
+                  v{{ project.documentVersion }}
+                </span>
+                <span class="projects-list__meta-item">
+                  <i class="ph ph-map-trifold" aria-hidden="true"></i>
+                  {{ formatProjectStep(project.currentStep) }}
+                </span>
+                <span class="projects-list__meta-item">
+                  <i class="ph ph-code" aria-hidden="true"></i>
+                  OpenAPI {{ project.specVersion }}
+                </span>
+              </div>
+
+              <div class="projects-list__card-footer">
+                Updated {{ formatProjectUpdatedDate(project.updatedAt) }}
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </section>
+</app-workspace-shell>
+
+<apiora-modal
+  [open]="newProjectModalOpen()"
+  size="md"
+  labelledBy="new-project-modal-title"
+  (closed)="closeNewProjectModal()"
+>
+  <apiora-modal-header titleId="new-project-modal-title" (close)="closeNewProjectModal()">
+    New project
+    <i class="ph ph-x" apioraModalCloseIcon aria-hidden="true"></i>
+  </apiora-modal-header>
+
+  <apiora-modal-body>
+    <form [formGroup]="projectForm" (ngSubmit)="submitNewProject()">
+      <label for="new-project-name" class="apiora-label projects-list__modal-label">
+        Project name <span class="projects-list__required">*</span>
+      </label>
+      <input
+        id="new-project-name"
+        type="text"
+        class="apiora-input projects-list__modal-input"
+        formControlName="title"
+        placeholder="e.g. Customer Management API"
+        [class.projects-list__modal-input--invalid]="
+          showProjectValidation() && projectForm.controls.title.invalid
+        "
+      />
+      @if (projectTitleError()) {
+        <p class="projects-list__modal-error">{{ projectTitleError() }}</p>
+      }
+      @if (createError()) {
+        <p class="projects-list__modal-error">{{ createError() }}</p>
+      }
+
+      <div class="projects-list__modal-field">
+        <span class="apiora-label projects-list__modal-label">Project type</span>
+        <div class="projects-list__segments">
+          <button type="button" class="apiora-segment apiora-segment-active">REST</button>
+          <button
+            type="button"
+            class="apiora-segment apiora-segment-disabled"
+            disabled
+            title="New AsyncAPI projects from this dialog are not available yet."
+          >
+            AsyncAPI
+          </button>
+          <button
+            type="button"
+            class="apiora-segment apiora-segment-disabled"
+            disabled
+            title="New Arazzo projects from this dialog are not available yet."
+          >
+            Arazzo
+          </button>
+        </div>
+      </div>
+
+      <div class="projects-list__modal-field">
+        <span class="apiora-label projects-list__modal-label">OpenAPI version</span>
+        <div class="projects-list__segments">
+          <button type="button" class="apiora-segment apiora-segment-disabled" disabled>3.1</button>
+          <button type="button" class="apiora-segment apiora-segment-active">3.0</button>
+          <button type="button" class="apiora-segment apiora-segment-disabled" disabled>2.0</button>
+        </div>
+      </div>
+    </form>
+  </apiora-modal-body>
+
+  <apiora-modal-footer>
+    <apiora-button type="button" variant="secondary" size="sm" (clicked)="closeNewProjectModal()">
+      Cancel
+    </apiora-button>
+    <apiora-button
+      type="button"
+      variant="primary"
+      size="sm"
+      [disabled]="creating()"
+      (clicked)="submitNewProject()"
+    >
+      Create
+    </apiora-button>
+  </apiora-modal-footer>
+</apiora-modal>
+
+<apiora-modal
+  [open]="deleteProjectModalOpen()"
+  size="sm"
+  labelledBy="delete-project-modal-title"
+  (closed)="closeDeleteProjectModal()"
+>
+  <apiora-modal-header titleId="delete-project-modal-title" (close)="closeDeleteProjectModal()">
+    Delete project
+    <i class="ph ph-x" apioraModalCloseIcon aria-hidden="true"></i>
+  </apiora-modal-header>
+
+  <apiora-modal-body>
+    @if (projectToDelete(); as project) {
+      <p class="projects-list__delete-copy">
+        Are you sure you want to delete
+        <strong class="projects-list__delete-name">{{ project.title }}</strong
+        >? This action cannot be undone.
+      </p>
+    }
+  </apiora-modal-body>
+
+  <apiora-modal-footer>
+    <apiora-button
+      type="button"
+      variant="secondary"
+      size="sm"
+      [disabled]="deletingId() !== null"
+      (clicked)="closeDeleteProjectModal()"
+    >
+      Cancel
+    </apiora-button>
+    <apiora-button
+      type="button"
+      variant="danger"
+      size="sm"
+      [disabled]="deletingId() !== null"
+      (clicked)="confirmDeleteProject()"
+    >
+      Delete project
+    </apiora-button>
+  </apiora-modal-footer>
+</apiora-modal>

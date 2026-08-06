@@ -1,0 +1,42 @@
+meta {
+  name: update project
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/v1/projects/{{projectId}}
+  body: json
+  auth: inherit
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{token}}
+}
+
+body:json {
+  {
+    "title": "Payments API",
+    "currentStep": "paths"
+  }
+}
+
+script:post-response {
+  const data = res.getBody();
+  if (data?.slug) {
+    bru.setEnvVar("projectSlug", data.slug);
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("title and slug are updated", function() {
+    expect(res.getBody().title).to.equal("Payments API");
+    expect(res.getBody().slug).to.equal("payments-api");
+    expect(res.getBody().currentStep).to.equal("paths");
+  });
+}

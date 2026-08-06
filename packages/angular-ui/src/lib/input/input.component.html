@@ -1,0 +1,45 @@
+<div class="apiora-input__field">
+  @if (hasLeadingIcon()) {
+    <span class="apiora-input__icon" aria-hidden="true">
+      <ng-content select="[apioraInputIcon]" />
+    </span>
+  }
+  <input
+    class="apiora-input"
+    [class.apiora-input-sm]="size() === 'sm'"
+    [class.apiora-input-mono]="mono()"
+    [class.apiora-input-on-dark]="onDark()"
+    [class.apiora-input-leading-icon]="hasLeadingIcon()"
+    [class.apiora-input-explorer-search]="explorerSearch()"
+    [class.apiora-input-trailing-action]="isPassword()"
+    [id]="inputId()"
+    [type]="resolvedType()"
+    [name]="name()"
+    [placeholder]="placeholder()"
+    [disabled]="isDisabled()"
+    [readonly]="readonly()"
+    [autocomplete]="autocomplete()"
+    [attr.aria-invalid]="invalid() ? 'true' : null"
+    [attr.aria-required]="required() ? 'true' : null"
+    [value]="value()"
+    (input)="onInput($event)"
+    (blur)="onBlur()"
+  />
+  @if (isPassword()) {
+    <button
+      type="button"
+      class="apiora-input__toggle"
+      [disabled]="isDisabled()"
+      [attr.aria-label]="passwordVisible() ? 'Hide password' : 'Show password'"
+      [attr.aria-pressed]="passwordVisible()"
+      (click)="togglePasswordVisibility()"
+    >
+      <i
+        class="ph"
+        [class.ph-eye]="!passwordVisible()"
+        [class.ph-eye-slash]="passwordVisible()"
+        aria-hidden="true"
+      ></i>
+    </button>
+  }
+</div>

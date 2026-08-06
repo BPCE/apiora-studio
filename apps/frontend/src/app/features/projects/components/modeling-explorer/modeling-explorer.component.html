@@ -1,0 +1,250 @@
+<div class="modeling-explorer">
+  <div class="modeling-explorer__scroll">
+    <div class="modeling-explorer__zone" [class.modeling-explorer__zone--open]="isModelsOpen()">
+      <div
+        class="modeling-explorer__folder-header"
+        [class.modeling-explorer__folder-header--open]="isModelsOpen()"
+      >
+        <button
+          type="button"
+          class="modeling-explorer__caret-btn"
+          aria-label="Toggle models folder"
+          (click)="toggleFolder.emit('models')"
+        >
+          <i class="ph" [class]="folderCaret(isModelsOpen())" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="modeling-explorer__folder-title"
+          (click)="toggleFolder.emit('models')"
+        >
+          <i
+            class="ph text-xs text-fuchsia-600 dark:text-fuchsia-400"
+            [class.ph-folder-open]="isModelsOpen()"
+            [class.ph-folder]="!isModelsOpen()"
+            aria-hidden="true"
+          ></i>
+          <span>Models</span>
+        </button>
+        @if (isModelsOpen()) {
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-secondary apiora-btn-xs modeling-explorer__add-btn"
+            title="Add model"
+            (click)="addModel.emit(); $event.stopPropagation()"
+          >
+            <i class="ph ph-plus text-sm" aria-hidden="true"></i>
+          </button>
+        }
+      </div>
+
+      @if (isModelsOpen()) {
+        <div class="modeling-explorer__folder-body">
+          <div class="modeling-explorer__search">
+            <label class="sr-only" for="model-explorer-search">Search in model list</label>
+            <div class="modeling-explorer__search-inner">
+              <i class="ph ph-magnifying-glass modeling-explorer__search-icon" aria-hidden="true"></i>
+              <input
+                id="model-explorer-search"
+                type="search"
+                class="apiora-input apiora-input-sm apiora-input-explorer-search modeling-explorer__search-input"
+                placeholder="Search in this list..."
+                [ngModel]="searchQuery()"
+                (ngModelChange)="searchQueryChange.emit($event)"
+                autocomplete="off"
+              />
+            </div>
+          </div>
+          <div class="modeling-explorer__list">
+            <div class="modeling-explorer__list-inner">
+              @if (filteredModels().length === 0) {
+                <p class="modeling-explorer__empty">
+                  @if (models().length === 0) {
+                    No models yet
+                  } @else {
+                    No matching models
+                  }
+                </p>
+              }
+              @for (model of filteredModels(); track model.id) {
+                <div
+                  class="modeling-explorer__model-row"
+                  [class.modeling-explorer__model-row--active]="isModelSelected(model.id)"
+                  (click)="selectModelRow(model.id, $event)"
+                >
+                  <i class="ph ph-cube modeling-explorer__model-icon" aria-hidden="true"></i>
+                  <input
+                    type="text"
+                    class="modeling-explorer__model-name"
+                    [id]="modelNameFieldId(model.id)"
+                    [ngClass]="lintControlClass(model.id)"
+                    [value]="model.name"
+                    (focus)="selectModelFromInput(model.id, $event)"
+                    (click)="selectModelFromInput(model.id, $event)"
+                    (input)="updateModelName.emit({ id: model.id, name: $any($event.target).value })"
+                  />
+                  <button
+                    type="button"
+                    class="modeling-explorer__delete"
+                    title="Delete"
+                    (click)="removeModel.emit(model.id); $event.stopPropagation()"
+                  >
+                    <i class="ph ph-trash text-xs" aria-hidden="true"></i>
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="modeling-explorer__other-folders">
+      @for (folder of explorerFolders; track folder.key) {
+        <div
+          class="modeling-explorer__zone modeling-explorer__zone--compact"
+          [class.modeling-explorer__zone--open]="isFolderOpen(folder.key)"
+        >
+          <div
+            class="modeling-explorer__folder-header"
+            [class.modeling-explorer__folder-header--open]="isFolderOpen(folder.key)"
+          >
+            <button
+              type="button"
+              class="modeling-explorer__caret-btn"
+              [attr.aria-label]="'Toggle ' + folder.label + ' folder'"
+              (click)="toggleFolder.emit(folder.key)"
+            >
+              <i class="ph" [class]="folderCaret(isFolderOpen(folder.key))" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              class="modeling-explorer__folder-title"
+              (click)="toggleFolder.emit(folder.key)"
+            >
+              <i
+                class="ph text-xs text-fuchsia-600 dark:text-fuchsia-400"
+                [class.ph-folder-open]="isFolderOpen(folder.key)"
+                [class.ph-folder]="!isFolderOpen(folder.key)"
+                aria-hidden="true"
+              ></i>
+              <span>{{ folder.label }}</span>
+            </button>
+            @if (folder.key === 'parameters' && isFolderOpen(folder.key)) {
+              <button
+                type="button"
+                class="apiora-btn apiora-btn-secondary apiora-btn-xs modeling-explorer__add-btn"
+                title="Add parameter"
+                (click)="addParameter.emit(); $event.stopPropagation()"
+              >
+                <i class="ph ph-plus text-sm" aria-hidden="true"></i>
+              </button>
+            }
+          </div>
+
+          @if (isFolderOpen(folder.key)) {
+            <div class="modeling-explorer__folder-body">
+              @if (
+                (folder.key === 'requestBodies' || folder.key === 'responses') && hasJourneyRoutes()
+              ) {
+                <div class="modeling-explorer__search">
+                  <label class="sr-only" [attr.for]="folder.key + '-explorer-search'">
+                    Search in this list
+                  </label>
+                  <div class="modeling-explorer__search-inner">
+                    <i
+                      class="ph ph-magnifying-glass modeling-explorer__search-icon"
+                      aria-hidden="true"
+                    ></i>
+                    @if (folder.key === 'requestBodies') {
+                      <input
+                        [id]="folder.key + '-explorer-search'"
+                        type="search"
+                        class="apiora-input apiora-input-sm apiora-input-explorer-search modeling-explorer__search-input"
+                        placeholder="Search in this list..."
+                        [ngModel]="requestBodySearchQuery()"
+                        (ngModelChange)="requestBodySearchQueryChange.emit($event)"
+                        autocomplete="off"
+                      />
+                    } @else {
+                      <input
+                        [id]="folder.key + '-explorer-search'"
+                        type="search"
+                        class="apiora-input apiora-input-sm apiora-input-explorer-search modeling-explorer__search-input"
+                        placeholder="Search in this list..."
+                        [ngModel]="responseSearchQuery()"
+                        (ngModelChange)="responseSearchQueryChange.emit($event)"
+                        autocomplete="off"
+                      />
+                    }
+                  </div>
+                </div>
+              }
+              @if (folder.key === 'parameters') {
+                <div class="modeling-explorer__search">
+                  <label class="sr-only" for="parameter-explorer-search">Search parameters</label>
+                  <div class="modeling-explorer__search-inner">
+                    <i
+                      class="ph ph-magnifying-glass modeling-explorer__search-icon"
+                      aria-hidden="true"
+                    ></i>
+                    <input
+                      id="parameter-explorer-search"
+                      type="search"
+                      class="apiora-input apiora-input-sm apiora-input-explorer-search modeling-explorer__search-input"
+                      placeholder="Search in this list..."
+                      [ngModel]="parameterSearchQuery()"
+                      (ngModelChange)="parameterSearchQueryChange.emit($event)"
+                      autocomplete="off"
+                    />
+                  </div>
+                </div>
+              }
+              <div class="modeling-explorer__list modeling-explorer__list--compact">
+                @switch (folder.key) {
+                  @case ('requestBodies') {
+                    <app-modeling-route-list
+                      [routes]="journeyRoutes()"
+                      [selectedKey]="selectedRequestBodyKey()"
+                      [editorKind]="editorKind()"
+                      [filterMethods]="requestBodyMethods"
+                      [kind]="'requestBody'"
+                      [projectId]="projectId()"
+                      [searchQuery]="requestBodySearchQuery()"
+                      (selectRoute)="selectRequestBodyRoute.emit($event)"
+                    />
+                  }
+                  @case ('responses') {
+                    <app-modeling-route-list
+                      [routes]="journeyRoutes()"
+                      [selectedKey]="selectedResponseKey()"
+                      [editorKind]="editorKind()"
+                      [kind]="'response'"
+                      [projectId]="projectId()"
+                      [searchQuery]="responseSearchQuery()"
+                      (selectRoute)="selectResponseRoute.emit($event)"
+                    />
+                  }
+                  @case ('parameters') {
+                    <app-modeling-parameters-list
+                      [parameters]="parameters()"
+                      [selectedParameterId]="selectedParameterId()"
+                      [editorKind]="editorKind()"
+                      [searchQuery]="parameterSearchQuery()"
+                      (selectParameter)="selectParameter.emit($event)"
+                      (removeParameter)="removeParameter.emit($event)"
+                      (updateParameter)="updateParameter.emit($event)"
+                    />
+                  }
+                  @default {
+                    <p class="modeling-explorer__empty">Coming soon</p>
+                  }
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>

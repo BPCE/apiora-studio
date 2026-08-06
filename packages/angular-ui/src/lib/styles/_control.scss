@@ -1,0 +1,36 @@
+@mixin surface {
+  width: 100%;
+  border-radius: var(--apiora-radius-md);
+  border: 1px solid var(--apiora-color-input-border);
+  background-color: var(--apiora-color-input-bg);
+  color: var(--apiora-color-input-fg);
+  outline: none;
+  transition:
+    border-color var(--apiora-duration-fast) var(--apiora-easing-default),
+    box-shadow var(--apiora-duration-fast) var(--apiora-easing-default);
+}
+
+@mixin focus-visible {
+  &:focus-visible {
+    border-color: var(--apiora-color-input-border-focus);
+    box-shadow: var(--apiora-color-input-shadow-focus);
+  }
+}
+
+@mixin size-md {
+  padding: var(--apiora-space-2-5) var(--apiora-space-4);
+  font-size: var(--apiora-font-size-sm);
+}
+
+@mixin size-sm {
+  padding: var(--apiora-space-1) var(--apiora-space-2);
+  font-size: var(--apiora-font-size-2xs);
+  line-height: var(--apiora-line-height-snug);
+  border-radius: var(--apiora-radius-xs);
+}
+
+@mixin on-dark {
+  background-color: var(--apiora-color-surface-code);
+  border-color: var(--apiora-color-input-border);
+  color: var(--apiora-color-input-fg);
+}

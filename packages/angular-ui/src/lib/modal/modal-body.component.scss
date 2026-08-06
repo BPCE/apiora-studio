@@ -1,0 +1,15 @@
+:host {
+  display: block;
+  font-size: var(--apiora-font-size-xs);
+  color: var(--apiora-color-text-muted);
+  line-height: var(--apiora-line-height-snug);
+}
+
+:host-context(.apiora-modal__dialog--body-scroll) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-bottom: 0;
+  overflow: hidden;
+}

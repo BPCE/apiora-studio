@@ -1,0 +1,65 @@
+app-swagger-preview {
+  display: block;
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+app-swagger-preview .swagger-preview {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+app-swagger-preview .swagger-preview__host {
+  height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: #fff;
+}
+
+/* Frozen snapshot while Swagger React rebuilds (avoids white flash / scroll jump). */
+app-swagger-preview .swagger-preview__freeze {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: #fff;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+
+app-swagger-preview .swagger-preview__freeze.is-active {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* Sprite sheet: must stay in DOM for icons, but must not take layout space */
+app-swagger-preview .swagger-ui svg.svg-assets,
+app-swagger-preview .swagger-ui .svg-assets {
+  position: absolute !important;
+  width: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+app-swagger-preview .swagger-ui .topbar {
+  display: none;
+}
+
+app-swagger-preview .swagger-ui .info {
+  margin: 32px 0 20px;
+}
+
+app-swagger-preview .swagger-ui .scheme-container {
+  margin: 0 0 20px;
+  padding: 16px 0;
+  box-shadow: none;
+}

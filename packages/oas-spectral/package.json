@@ -1,0 +1,46 @@
+{
+  "name": "@apiora/oas-spectral",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Spectral-based OpenAPI lint runner and ruleset resolution for Apiora backend, CLI, and VS Code extensions",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "rules"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "build:watch": "tsup --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@apiora/oas-diagnostics": "workspace:*",
+    "@stoplight/spectral-core": "^1.23.0",
+    "@stoplight/spectral-ruleset-bundler": "^1.7.0",
+    "@stoplight/spectral-rulesets": "^1.22.2",
+    "@stoplight/spectral-runtime": "^1.1.4",
+    "yaml": "^2.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.12.4",
+    "tsup": "^8.5.0",
+    "typescript": "^5.7.3",
+    "vitest": "^4.0.8"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

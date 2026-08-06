@@ -1,0 +1,41 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--apiora-space-1) var(--apiora-space-2);
+  border-radius: var(--apiora-radius-full);
+  font-size: var(--apiora-font-size-xs);
+  font-weight: var(--apiora-font-weight-semibold);
+  line-height: var(--apiora-line-height-tight);
+  border: 1px solid transparent;
+}
+
+:host(.apiora-badge--neutral) {
+  background-color: var(--apiora-color-neutral-100);
+  color: var(--apiora-color-neutral-700);
+}
+
+:host(.apiora-badge--primary) {
+  background-color: var(--apiora-color-primary-100);
+  color: var(--apiora-color-primary-700);
+  border-color: var(--apiora-color-primary-300);
+}
+
+:host(.apiora-badge--success) {
+  background-color: var(--apiora-color-success-bg);
+  color: var(--apiora-color-success-500);
+}
+
+:host(.apiora-badge--warning) {
+  background-color: var(--apiora-color-warning-bg);
+  color: var(--apiora-color-warning-500);
+}
+
+:host(.apiora-badge--danger) {
+  background-color: var(--apiora-color-danger-bg);
+  color: var(--apiora-color-danger-500);
+}
+
+:host(.apiora-badge--info) {
+  background-color: var(--apiora-color-info-bg);
+  color: var(--apiora-color-info-500);
+}

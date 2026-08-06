@@ -1,0 +1,43 @@
+:host {
+  display: block;
+}
+
+.apiora-dropzone__surface {
+  border: 2px dashed var(--apiora-color-dropzone-border);
+  border-radius: var(--apiora-radius-lg);
+  background-color: var(--apiora-color-dropzone-bg);
+  padding: var(--apiora-space-4);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--apiora-duration-fast) var(--apiora-easing-default);
+}
+
+.apiora-dropzone__surface:hover {
+  border-color: var(--apiora-color-primary-400);
+}
+
+.apiora-dropzone__surface:focus-visible {
+  outline: 2px solid var(--apiora-color-focus-ring);
+  outline-offset: 2px;
+}
+
+:host(.apiora-dropzone--disabled) .apiora-dropzone__surface {
+  opacity: var(--apiora-color-btn-disabled-opacity);
+  cursor: not-allowed;
+}
+
+.apiora-dropzone__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0 auto var(--apiora-space-2);
+  border-radius: var(--apiora-radius-full);
+  background-color: var(--apiora-color-dropzone-icon-bg);
+  color: var(--apiora-color-dropzone-icon-fg);
+}
+
+.apiora-dropzone__input {
+  display: none;
+}

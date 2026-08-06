@@ -1,0 +1,17 @@
+.apiora-radio__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--apiora-space-2);
+  cursor: pointer;
+  font-size: var(--apiora-font-size-sm);
+  color: var(--apiora-color-text-primary);
+}
+
+.apiora-radio__input {
+  accent-color: var(--apiora-color-checkbox-accent);
+}
+
+.apiora-radio__input:disabled {
+  opacity: var(--apiora-color-btn-disabled-opacity);
+  cursor: not-allowed;
+}

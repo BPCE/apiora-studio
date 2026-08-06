@@ -1,0 +1,154 @@
+.field-detail-modal__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  padding: 2px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.field-detail-modal__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.field-detail-modal__title-icon {
+  color: rgb(5 150 105);
+}
+
+:host-context(.dark) .field-detail-modal__title-icon {
+  color: rgb(52 211 153);
+}
+
+.field-detail-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-bottom: 0.25rem;
+
+  :is(.apiora-input, .apiora-textarea, .apiora-select):focus {
+    border-color: rgb(217 70 239);
+    box-shadow: none;
+  }
+}
+
+.field-detail-modal__toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid rgb(167 243 208);
+  border-radius: 0.5rem;
+  background: rgb(236 253 245);
+}
+
+:host-context(.dark) .field-detail-modal__toolbar {
+  border-color: rgb(6 78 59);
+  background: rgb(6 78 59 / 0.25);
+}
+
+.field-detail-modal__identity {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.field-detail-modal__entity-label {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgb(4 120 87);
+}
+
+:host-context(.dark) .field-detail-modal__entity-label {
+  color: rgb(110 231 183);
+}
+
+.field-detail-modal__entity-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: rgb(6 95 70);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:host-context(.dark) .field-detail-modal__entity-name {
+  color: rgb(167 243 208);
+}
+
+.field-detail-modal__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 1rem;
+}
+
+.field-detail-modal__controls--row {
+  margin-left: 0;
+}
+
+.field-detail-modal__inline-check,
+.field-detail-modal__inline-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: rgb(51 65 85);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:host-context(.dark) .field-detail-modal__inline-check,
+:host-context(.dark) .field-detail-modal__inline-toggle {
+  color: rgb(203 213 225);
+}
+
+.field-detail-modal__inline-check input {
+  border-radius: 0.25rem;
+}
+
+.field-detail-modal__field {
+  display: flex;
+  flex-direction: column;
+}
+
+.field-detail-modal__field .apiora-label {
+  margin-bottom: 0.25rem;
+}
+
+.field-detail-modal__grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.field-detail-modal__grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.field-detail-modal__grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.field-detail-modal__code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .field-detail-modal__grid--2,
+  .field-detail-modal__grid--3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

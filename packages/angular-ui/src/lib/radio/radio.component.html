@@ -1,0 +1,13 @@
+<label class="apiora-radio__label">
+  <input
+    type="radio"
+    class="apiora-radio__input"
+    [id]="inputId()"
+    [value]="value()"
+    [checked]="isChecked()"
+    [disabled]="isDisabled()"
+    (change)="select()"
+    (blur)="onBlur()"
+  />
+  <span class="apiora-radio__text"><ng-content /></span>
+</label>

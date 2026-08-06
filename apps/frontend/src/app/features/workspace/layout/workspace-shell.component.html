@@ -1,0 +1,248 @@
+@if (switching()) {
+  <div class="workspace-shell__loader" aria-hidden="true">
+    <div class="workspace-shell__loader-card">
+      <apiora-spinner />
+      <span>Switching workspace…</span>
+    </div>
+  </div>
+}
+
+<header class="workspace-shell__header apiora-sticky-chrome">
+  <div class="workspace-shell__brand-wrap">
+    <a
+      routerLink="/workspace"
+      class="workspace-shell__brand"
+      title="Apiora: return to the workspace overview (this page)."
+    >
+      <div class="workspace-shell__brand-logo-wrap">
+        <img
+          class="workspace-shell__brand-logo"
+          src="/img/logo.png"
+          alt=""
+          width="36"
+          height="36"
+        />
+      </div>
+      <div class="workspace-shell__brand-text">
+        <span class="logo-wordmark workspace-shell__wordmark">Apiora</span>
+        <span class="logo-tagline workspace-shell__tagline">API Design Studio</span>
+      </div>
+    </a>
+  </div>
+
+  <div class="workspace-shell__toolbar">
+    <nav class="workspace-shell__nav" aria-label="Workspace navigation">
+      <a
+        routerLink="/workspace"
+        class="apiora-top-nav-link"
+        [class.apiora-top-nav-link-active]="activeNav() === 'workspace'"
+      >
+        <i class="ph ph-house" aria-hidden="true"></i>
+        <span>Workspace</span>
+      </a>
+      <a
+        routerLink="/workspace/projects"
+        class="apiora-top-nav-link"
+        [class.apiora-top-nav-link-active]="activeNav() === 'projects'"
+      >
+        <i class="ph ph-git-branch" aria-hidden="true"></i>
+        <span>Projects</span>
+      </a>
+      <button
+        type="button"
+        class="apiora-top-nav-link workspace-shell__nav-btn"
+        (click)="showComingSoon('Shared Assets')"
+      >
+        <i class="ph ph-database" aria-hidden="true"></i>
+        <span>Shared Assets</span>
+      </button>
+
+      <div class="workspace-shell__oas-menu">
+        <button
+          type="button"
+          class="apiora-top-nav-link workspace-shell__nav-btn"
+          [class.apiora-top-nav-link-active]="oasMenuOpen()"
+          [attr.aria-expanded]="oasMenuOpen()"
+          aria-haspopup="true"
+          (click)="$event.stopPropagation(); toggleOasMenu()"
+        >
+          <i class="ph ph-wrench" aria-hidden="true"></i>
+          <span>OAS Tools</span>
+          <i class="ph ph-caret-down workspace-shell__oas-caret" aria-hidden="true"></i>
+        </button>
+
+        @if (oasMenuOpen()) {
+          <div class="workspace-shell__oas-panel" role="menu">
+            <button
+              type="button"
+              class="workspace-shell__oas-item"
+              role="menuitem"
+              (click)="showComingSoon('OAS Diff'); closeOasMenu()"
+            >
+              <i class="ph ph-git-diff" aria-hidden="true"></i>
+              <span>OAS Diff</span>
+            </button>
+            <button
+              type="button"
+              class="workspace-shell__oas-item"
+              role="menuitem"
+              (click)="showComingSoon('OAS Check'); closeOasMenu()"
+            >
+              <i class="ph ph-check-circle" aria-hidden="true"></i>
+              <span>OAS Check</span>
+            </button>
+            <button
+              type="button"
+              class="workspace-shell__oas-item"
+              role="menuitem"
+              (click)="openImportOpenApi(); closeOasMenu()"
+            >
+              <i class="ph ph-pencil-simple-line" aria-hidden="true"></i>
+              <span>OAS Edit</span>
+            </button>
+          </div>
+        }
+      </div>
+
+      <button
+        type="button"
+        class="apiora-top-nav-link workspace-shell__nav-btn"
+        (click)="showComingSoon('AI Assistant')"
+      >
+        <i class="ph ph-sparkle" aria-hidden="true"></i>
+        <span>AI Assistant</span>
+      </button>
+    </nav>
+
+    <div class="workspace-shell__actions">
+      <div class="workspace-shell__switch">
+        <button
+          type="button"
+          class="apiora-btn apiora-btn-icon"
+          title="Switch to another workspace."
+          aria-label="Switch workspace"
+          [attr.aria-expanded]="switchPanelOpen()"
+          aria-controls="switch-workspace-panel"
+          (click)="$event.stopPropagation(); toggleSwitchPanel()"
+        >
+          <i class="ph ph-arrows-left-right" aria-hidden="true"></i>
+        </button>
+
+        @if (switchPanelOpen()) {
+          <div
+            id="switch-workspace-panel"
+            class="workspace-shell__switch-panel"
+            role="dialog"
+            aria-label="Switch workspace"
+          >
+            <form [formGroup]="switchForm" (ngSubmit)="submitSwitchWorkspace()">
+              <div class="workspace-shell__switch-field">
+                <label
+                  for="switch-workspace-name"
+                  class="apiora-label workspace-shell__switch-label"
+                >
+                  Workspace
+                </label>
+                <input
+                  id="switch-workspace-name"
+                  type="text"
+                  class="apiora-input workspace-shell__switch-input"
+                  formControlName="workspace"
+                  placeholder="Workspace name"
+                />
+              </div>
+              <div class="workspace-shell__switch-field">
+                <label
+                  for="switch-workspace-email"
+                  class="apiora-label workspace-shell__switch-label"
+                >
+                  Email
+                </label>
+                <input
+                  id="switch-workspace-email"
+                  type="email"
+                  class="apiora-input workspace-shell__switch-input"
+                  formControlName="email"
+                  placeholder="you@example.com"
+                />
+              </div>
+              <div class="workspace-shell__switch-field">
+                <label
+                  for="switch-workspace-password"
+                  class="apiora-label workspace-shell__switch-label"
+                >
+                  Password
+                </label>
+                <input
+                  id="switch-workspace-password"
+                  type="password"
+                  class="apiora-input workspace-shell__switch-input"
+                  formControlName="password"
+                  placeholder="••••••••"
+                />
+              </div>
+              <button
+                type="submit"
+                class="apiora-btn apiora-btn-primary workspace-shell__switch-submit"
+                [disabled]="switching()"
+              >
+                Switch workspace
+              </button>
+            </form>
+          </div>
+        }
+      </div>
+
+      <button
+        type="button"
+        class="apiora-btn apiora-btn-icon"
+        title="Sign out and return to the landing page."
+        aria-label="Logout"
+        (click)="logout()"
+      >
+        <i class="ph ph-power" aria-hidden="true"></i>
+      </button>
+
+      <button
+        type="button"
+        class="apiora-btn apiora-btn-icon"
+        aria-label="Toggle light or dark theme"
+        title="Switch between light and dark interface theme."
+        (click)="toggleTheme()"
+      >
+        <i
+          class="ph ph-sun"
+          [class.workspace-shell__theme-icon--hidden]="theme.isDark()"
+          aria-hidden="true"
+        ></i>
+        <i
+          class="ph ph-moon"
+          [class.workspace-shell__theme-icon--hidden]="!theme.isDark()"
+          aria-hidden="true"
+        ></i>
+      </button>
+    </div>
+  </div>
+</header>
+
+@if (showResumeBanner()) {
+  <div class="workspace-shell__resume" role="status">
+    <div class="workspace-shell__resume-inner">
+      <p class="workspace-shell__resume-text">A current project journey is in progress.</p>
+      @if (resumeProjectLink(); as link) {
+        <a [routerLink]="link" class="apiora-btn apiora-btn-primary apiora-btn-xs">
+          <i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i>
+          <span>Return to current project</span>
+        </a>
+      }
+    </div>
+  </div>
+}
+
+<div class="workspace-shell__step-chrome">
+  <ng-content select="[apioraProjectStepNav]" />
+</div>
+
+<main class="workspace-shell__main">
+  <ng-content />
+</main>

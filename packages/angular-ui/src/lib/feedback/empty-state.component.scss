@@ -1,0 +1,31 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--apiora-space-2);
+  padding: var(--apiora-space-8) var(--apiora-space-4);
+  color: var(--apiora-color-text-muted);
+}
+
+.apiora-empty-state__title {
+  margin: 0;
+  font-size: var(--apiora-font-size-md);
+  font-weight: var(--apiora-font-weight-semibold);
+  color: var(--apiora-color-text-primary);
+}
+
+.apiora-empty-state__description {
+  margin: 0;
+  font-size: var(--apiora-font-size-sm);
+  max-width: 28rem;
+}
+
+.apiora-empty-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--apiora-space-2);
+  justify-content: center;
+  margin-top: var(--apiora-space-2);
+}

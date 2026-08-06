@@ -1,0 +1,27 @@
+<div #container class="openapi-yaml-editor">
+  <div class="openapi-yaml-editor__inner">
+    <div class="openapi-yaml-editor__editor-wrap">
+      <div #host class="openapi-yaml-editor__host">
+        <div #aceMount class="openapi-yaml-editor__ace" [attr.aria-label]="ariaLabel()"></div>
+      </div>
+    </div>
+
+    <div class="openapi-yaml-editor__console-dock">
+      <div
+        #splitter
+        class="openapi-yaml-editor__splitter"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize YAML editor and error console"
+      ></div>
+      <div #consolePanel class="openapi-yaml-editor__console">
+        <div class="openapi-yaml-editor__console-head">
+          <span class="openapi-yaml-editor__console-title">Problems</span>
+          <span class="openapi-yaml-editor__console-scope">YAML structure</span>
+          <span #consoleCount class="openapi-yaml-editor__console-count">0</span>
+        </div>
+        <div #consoleOutput class="openapi-yaml-editor__console-output">No parse issues.</div>
+      </div>
+    </div>
+  </div>
+</div>

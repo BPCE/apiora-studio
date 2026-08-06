@@ -1,0 +1,58 @@
+{
+  "$schema": "../../node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "newProjectRoot": ".",
+  "projects": {
+    "storybook": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "src",
+      "prefix": "story",
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:application",
+          "options": {
+            "outputPath": "dist-app",
+            "index": "src/index.html",
+            "browser": "src/main.ts",
+            "polyfills": [],
+            "tsConfig": "tsconfig.app.json",
+            "styles": [
+              "node_modules/@apiora/design-tokens/index.css",
+              "src/styles.css"
+            ],
+            "scripts": []
+          }
+        },
+        "storybook": {
+          "builder": "@storybook/angular:start-storybook",
+          "options": {
+            "configDir": ".storybook",
+            "browserTarget": "storybook:build",
+            "port": 6006,
+            "compodoc": false,
+            "experimentalZoneless": true,
+            "styles": [
+              "node_modules/@apiora/design-tokens/index.css",
+              "src/styles.css"
+            ]
+          }
+        },
+        "build-storybook": {
+          "builder": "@storybook/angular:build-storybook",
+          "options": {
+            "configDir": ".storybook",
+            "browserTarget": "storybook:build",
+            "outputDir": "dist",
+            "compodoc": false,
+            "experimentalZoneless": true,
+            "styles": [
+              "node_modules/@apiora/design-tokens/index.css",
+              "src/styles.css"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

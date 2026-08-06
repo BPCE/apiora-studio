@@ -1,0 +1,41 @@
+:host {
+  display: block;
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.fields-tree {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+  font-size: 0.75rem;
+}
+
+.fields-tree__add-root {
+  display: flex;
+  justify-content: flex-start;
+  padding: 0.5rem 0 0 0.5rem;
+}
+
+.fields-tree__add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--apiora-color-panel-border);
+  border-radius: 0.25rem;
+  background: rgb(241 245 249);
+  font-size: 0.6875rem;
+  color: var(--apiora-color-text-secondary);
+  cursor: pointer;
+}
+
+:host-context(.dark) .fields-tree__add-btn {
+  background: rgb(30 41 59);
+}
+
+.fields-tree__add-btn:hover {
+  background: rgb(226 232 240);
+}

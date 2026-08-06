@@ -1,0 +1,372 @@
+/**
+ * @apiora/design-tokens
+ * Framework-agnostic design tokens for the Apiora platform.
+ *
+ * Usage:
+ *   @import '@apiora/design-tokens/tokens.css';
+ * Theme: add class "dark" on <html> or data-theme="dark".
+ */
+
+/* -------------------------------------------------------------------------- */
+/* Light theme (default)                                                      */
+/* -------------------------------------------------------------------------- */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Brand */
+  --apiora-color-brand-indigo: #4b46b1;
+  --apiora-color-brand-violet: #7c3aed;
+  --apiora-color-brand-purple: #8a2be2;
+  --apiora-color-brand-pink: #e11299;
+  --apiora-gradient-brand-wordmark: linear-gradient(
+    90deg,
+    var(--apiora-color-brand-indigo) 0%,
+    var(--apiora-color-brand-violet) 40%,
+    var(--apiora-color-brand-purple) 60%,
+    var(--apiora-color-brand-pink) 100%
+  );
+
+  /* Primary (fuchsia) */
+  --apiora-color-primary-50: rgb(253 244 255);
+  --apiora-color-primary-100: rgb(250 232 255);
+  --apiora-color-primary-200: rgb(233 213 255);
+  --apiora-color-primary-300: rgb(216 180 254);
+  --apiora-color-primary-400: rgb(217 70 239);
+  --apiora-color-primary-500: rgb(192 38 211);
+  --apiora-color-primary-600: rgb(162 28 175);
+  --apiora-color-primary-700: rgb(134 25 143);
+  --apiora-color-primary-800: rgb(112 26 117);
+  --apiora-color-primary-900: rgb(88 28 135);
+
+  /* Neutral (slate) */
+  --apiora-color-neutral-50: rgb(248 250 252);
+  --apiora-color-neutral-100: rgb(241 245 249);
+  --apiora-color-neutral-200: rgb(226 232 240);
+  --apiora-color-neutral-300: rgb(203 213 225);
+  --apiora-color-neutral-400: rgb(148 163 184);
+  --apiora-color-neutral-500: rgb(100 116 139);
+  --apiora-color-neutral-600: rgb(71 85 105);
+  --apiora-color-neutral-700: rgb(51 65 85);
+  --apiora-color-neutral-800: rgb(30 41 59);
+  --apiora-color-neutral-900: rgb(15 23 42);
+  --apiora-color-neutral-950: rgb(2 6 23);
+
+  /* Semantic: surfaces */
+  --apiora-color-page-bg: var(--apiora-color-neutral-50);
+  --apiora-color-surface-base: var(--apiora-color-neutral-50);
+  --apiora-color-surface-raised: rgb(255 255 255);
+  --apiora-color-surface-overlay: rgb(255 255 255);
+  --apiora-color-surface-muted: var(--apiora-color-neutral-100);
+  --apiora-color-surface-inverse: var(--apiora-color-neutral-950);
+  --apiora-color-surface-code: var(--apiora-color-neutral-950);
+
+  /* Semantic: text */
+  --apiora-color-text-primary: var(--apiora-color-neutral-900);
+  --apiora-color-text-secondary: var(--apiora-color-neutral-600);
+  --apiora-color-text-muted: var(--apiora-color-neutral-500);
+  --apiora-color-text-inverse: var(--apiora-color-neutral-50);
+  --apiora-color-text-on-primary: var(--apiora-color-neutral-50);
+  --apiora-color-text-brand: var(--apiora-color-primary-600);
+  --apiora-color-text-tagline: #475569;
+
+  /* Semantic: borders */
+  --apiora-color-border-default: var(--apiora-color-neutral-300);
+  --apiora-color-border-subtle: var(--apiora-color-neutral-200);
+  --apiora-color-border-strong: var(--apiora-color-neutral-400);
+  --apiora-color-border-focus: var(--apiora-color-primary-400);
+  --apiora-color-border-active: var(--apiora-color-primary-300);
+
+  /* Semantic: interactive */
+  --apiora-color-focus-ring: var(--apiora-color-primary-400);
+  --apiora-color-accent: var(--apiora-color-primary-500);
+  --apiora-color-accent-hover: var(--apiora-color-primary-400);
+  --apiora-color-accent-muted: var(--apiora-color-primary-100);
+
+  /* Buttons */
+  --apiora-color-btn-primary-bg: var(--apiora-color-primary-500);
+  --apiora-color-btn-primary-bg-hover: var(--apiora-color-primary-400);
+  --apiora-color-btn-primary-fg: var(--apiora-color-text-on-primary);
+  --apiora-color-btn-secondary-bg: var(--apiora-color-surface-raised);
+  --apiora-color-btn-secondary-bg-hover: var(--apiora-color-primary-50);
+  --apiora-color-btn-secondary-border: var(--apiora-color-primary-400);
+  --apiora-color-btn-secondary-border-hover: var(--apiora-color-primary-500);
+  --apiora-color-btn-secondary-fg: var(--apiora-color-primary-600);
+  --apiora-color-btn-secondary-fg-hover: var(--apiora-color-primary-700);
+  --apiora-color-btn-icon-bg: var(--apiora-color-surface-raised);
+  --apiora-color-btn-icon-bg-hover: var(--apiora-color-neutral-50);
+  --apiora-color-btn-icon-border: var(--apiora-color-border-default);
+  --apiora-color-btn-icon-border-hover: var(--apiora-color-border-strong);
+  --apiora-color-btn-icon-fg: var(--apiora-color-neutral-600);
+  --apiora-color-btn-icon-fg-hover: var(--apiora-color-neutral-700);
+  --apiora-color-btn-ghost-fg: var(--apiora-color-primary-600);
+  --apiora-color-btn-ghost-bg-hover: var(--apiora-color-primary-50);
+  --apiora-color-btn-ghost-border-hover: var(--apiora-color-primary-200);
+  --apiora-color-btn-disabled-opacity: 0.55;
+
+  /* Form controls */
+  --apiora-color-input-bg: var(--apiora-color-surface-raised);
+  --apiora-color-input-fg: var(--apiora-color-text-primary);
+  --apiora-color-input-border: var(--apiora-color-border-default);
+  --apiora-color-input-border-focus: var(--apiora-color-border-focus);
+  --apiora-color-input-shadow-focus: 0 0 0 1px var(--apiora-color-focus-ring);
+  --apiora-color-label: var(--apiora-color-neutral-700);
+  --apiora-color-checkbox-accent: var(--apiora-color-primary-500);
+
+  /* Navigation */
+  --apiora-color-nav-fg: var(--apiora-color-neutral-600);
+  --apiora-color-nav-fg-hover: var(--apiora-color-neutral-700);
+  --apiora-color-nav-bg-hover: var(--apiora-color-neutral-100);
+  --apiora-color-nav-active-bg: var(--apiora-color-primary-100);
+  --apiora-color-nav-active-fg: var(--apiora-color-primary-600);
+  --apiora-color-nav-active-border: var(--apiora-color-primary-300);
+
+  /* Segmented control */
+  --apiora-color-segment-bg: var(--apiora-color-surface-raised);
+  --apiora-color-segment-fg: var(--apiora-color-neutral-700);
+  --apiora-color-segment-border: var(--apiora-color-border-subtle);
+  --apiora-color-segment-active-bg: var(--apiora-color-primary-100);
+  --apiora-color-segment-active-fg: rgb(126 34 206);
+  --apiora-color-segment-active-border: var(--apiora-color-primary-300);
+  --apiora-color-segment-disabled-bg: var(--apiora-color-neutral-100);
+  --apiora-color-segment-disabled-fg: var(--apiora-color-neutral-400);
+
+  /* Panels / chrome */
+  --apiora-color-panel-bg: var(--apiora-color-surface-raised);
+  --apiora-color-panel-border: var(--apiora-color-border-subtle);
+  --apiora-color-chrome-bg: rgb(255 255 255 / 0.9);
+  --apiora-color-chrome-border: var(--apiora-color-border-subtle);
+
+  /* Cards */
+  --apiora-color-card-bg: var(--apiora-color-surface-raised);
+  --apiora-color-card-border: var(--apiora-color-border-subtle);
+  --apiora-color-card-hover-border: var(--apiora-color-primary-400);
+
+  /* Modal / dropdown / toast */
+  --apiora-color-modal-overlay: rgb(2 6 23 / 0.4);
+  --apiora-color-modal-surface: var(--apiora-color-surface-raised);
+  --apiora-color-modal-border: var(--apiora-color-border-subtle);
+  --apiora-color-dropdown-bg: var(--apiora-color-surface-raised);
+  --apiora-color-dropdown-border: var(--apiora-color-border-subtle);
+  --apiora-color-toast-bg: var(--apiora-color-surface-raised);
+  --apiora-color-toast-border: var(--apiora-color-border-subtle);
+  --apiora-color-toast-shadow: var(--apiora-shadow-lg);
+  --apiora-color-toast-fg: var(--apiora-color-text-primary);
+
+  /* Tabs */
+  --apiora-color-tab-fg: var(--apiora-color-text-muted);
+  --apiora-color-tab-fg-active: var(--apiora-color-primary-600);
+  --apiora-color-tab-border-active: var(--apiora-color-primary-500);
+
+  /* Divider / dropzone / switch */
+  --apiora-color-divider: var(--apiora-color-border-subtle);
+  --apiora-color-dropzone-border: var(--apiora-color-border-default);
+  --apiora-color-dropzone-bg: rgb(248 250 252 / 0.8);
+  --apiora-color-dropzone-icon-bg: var(--apiora-color-primary-100);
+  --apiora-color-dropzone-icon-fg: var(--apiora-color-primary-700);
+  --apiora-color-switch-track: var(--apiora-color-neutral-300);
+  --apiora-color-switch-track-active: var(--apiora-color-primary-500);
+  --apiora-color-switch-thumb: rgb(255 255 255);
+  --apiora-color-spinner: var(--apiora-color-primary-500);
+  --apiora-color-btn-danger-bg: rgb(225 29 72);
+  --apiora-color-btn-danger-bg-hover: rgb(244 63 94);
+  --apiora-color-btn-danger-fg: rgb(255 255 255);
+  --apiora-color-btn-ghost-icon-fg: var(--apiora-color-neutral-600);
+  --apiora-color-btn-ghost-icon-bg-hover: var(--apiora-color-neutral-100);
+
+  /* Status */
+  --apiora-color-success-500: rgb(34 197 94);
+  --apiora-color-success-bg: rgb(220 252 231);
+  --apiora-color-warning-500: rgb(245 158 11);
+  --apiora-color-warning-bg: rgb(254 243 199);
+  --apiora-color-danger-500: rgb(239 68 68);
+  --apiora-color-danger-bg: rgb(254 226 226);
+  --apiora-color-info-500: rgb(59 130 246);
+  --apiora-color-info-bg: rgb(219 234 254);
+  --apiora-color-problem-error: var(--apiora-color-danger-500);
+  --apiora-color-problem-warning: var(--apiora-color-warning-500);
+  --apiora-color-problem-info: var(--apiora-color-info-500);
+  --apiora-color-problem-line-error: rgb(239 68 68 / 0.18);
+  --apiora-color-problem-line-warning: rgb(245 158 11 / 0.2);
+  --apiora-color-problem-line-info: rgb(59 130 246 / 0.18);
+  --apiora-color-problem-item-hover: rgb(148 163 184 / 0.16);
+
+  /* Typography (Plus Jakarta Sans for UI + wordmark, same as static template) */
+  --apiora-font-display: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --apiora-font-sans: var(--apiora-font-display);
+  --apiora-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  --apiora-font-size-2xs: 0.6875rem;
+  --apiora-font-size-xs: 0.75rem;
+  --apiora-font-size-sm: 0.875rem;
+  --apiora-font-size-md: 1rem;
+  --apiora-font-size-lg: 1.125rem;
+  --apiora-font-size-xl: 1.25rem;
+  --apiora-font-weight-medium: 500;
+  --apiora-font-weight-semibold: 600;
+  --apiora-font-weight-bold: 700;
+  --apiora-line-height-tight: 1.25;
+  --apiora-line-height-snug: 1.35;
+  --apiora-line-height-normal: 1.5;
+
+  /* Spacing */
+  --apiora-space-0: 0;
+  --apiora-space-1: 0.25rem;
+  --apiora-space-1-5: 0.375rem;
+  --apiora-space-2: 0.5rem;
+  --apiora-space-2-5: 0.625rem;
+  --apiora-space-3: 0.75rem;
+  --apiora-space-4: 1rem;
+  --apiora-space-5: 1.25rem;
+  --apiora-space-6: 1.5rem;
+  --apiora-space-8: 2rem;
+
+  /* Radius */
+  --apiora-radius-xs: 0.25rem;
+  --apiora-radius-sm: 0.375rem;
+  --apiora-radius-md: 0.5rem;
+  --apiora-radius-lg: 0.75rem;
+  --apiora-radius-full: 9999px;
+
+  /* Shadows */
+  --apiora-shadow-xs: 0 1px 2px rgb(15 23 42 / 0.05);
+  --apiora-shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06);
+  --apiora-shadow-md: 0 4px 6px rgb(15 23 42 / 0.08);
+  --apiora-shadow-lg: 0 10px 15px rgb(15 23 42 / 0.1);
+
+  /* Z-index */
+  --apiora-z-dropdown: 100;
+  --apiora-z-sticky: 500;
+  --apiora-z-modal: 1000;
+  --apiora-z-toast: 1100;
+
+  /* Motion */
+  --apiora-duration-fast: 150ms;
+  --apiora-duration-normal: 200ms;
+  --apiora-duration-slow: 320ms;
+  --apiora-easing-default: ease;
+  --apiora-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Assets */
+  --apiora-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+
+  /* Page background (light: flat) */
+  --apiora-bg-page-image: none;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Dark theme                                                                 */
+/* -------------------------------------------------------------------------- */
+
+.dark,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --apiora-color-page-bg: #06060f;
+  --apiora-color-surface-base: #06060f;
+  --apiora-color-surface-raised: var(--apiora-color-neutral-950);
+  --apiora-color-surface-overlay: var(--apiora-color-neutral-900);
+  --apiora-color-surface-muted: var(--apiora-color-neutral-800);
+  --apiora-color-surface-code: var(--apiora-color-neutral-950);
+
+  --apiora-color-text-primary: var(--apiora-color-neutral-50);
+  --apiora-color-text-secondary: var(--apiora-color-neutral-300);
+  --apiora-color-text-muted: var(--apiora-color-neutral-400);
+  --apiora-color-text-inverse: var(--apiora-color-neutral-900);
+  --apiora-color-text-brand: rgb(232 121 249);
+  --apiora-color-text-tagline: rgb(148 163 184);
+
+  --apiora-color-border-default: var(--apiora-color-neutral-700);
+  --apiora-color-border-subtle: var(--apiora-color-neutral-800);
+  --apiora-color-border-strong: var(--apiora-color-neutral-500);
+  --apiora-color-border-focus: var(--apiora-color-primary-400);
+  --apiora-color-border-active: var(--apiora-color-primary-400);
+
+  --apiora-color-focus-ring: var(--apiora-color-primary-400);
+  --apiora-color-accent: rgb(232 121 249);
+  --apiora-color-accent-hover: rgb(245 208 254);
+  --apiora-color-accent-muted: rgb(112 26 117 / 0.4);
+
+  --apiora-color-btn-secondary-bg: var(--apiora-color-neutral-950);
+  --apiora-color-btn-secondary-bg-hover: rgb(88 28 135 / 0.35);
+  --apiora-color-btn-secondary-border: var(--apiora-color-primary-400);
+  --apiora-color-btn-secondary-border-hover: rgb(232 121 249);
+  --apiora-color-btn-secondary-fg: rgb(232 121 249);
+  --apiora-color-btn-secondary-fg-hover: rgb(245 208 254);
+  --apiora-color-btn-icon-bg: var(--apiora-color-neutral-950);
+  --apiora-color-btn-icon-bg-hover: var(--apiora-color-neutral-900);
+  --apiora-color-btn-icon-border: var(--apiora-color-neutral-700);
+  --apiora-color-btn-icon-border-hover: var(--apiora-color-neutral-500);
+  --apiora-color-btn-icon-fg: var(--apiora-color-neutral-400);
+  --apiora-color-btn-icon-fg-hover: var(--apiora-color-neutral-300);
+  --apiora-color-btn-ghost-fg: rgb(232 121 249);
+  --apiora-color-btn-ghost-bg-hover: rgb(88 28 135 / 0.25);
+  --apiora-color-btn-ghost-border-hover: var(--apiora-color-primary-400);
+
+  --apiora-color-input-bg: var(--apiora-color-neutral-950);
+  --apiora-color-input-fg: rgb(241 245 249);
+  --apiora-color-input-border: var(--apiora-color-neutral-700);
+  --apiora-color-label: var(--apiora-color-neutral-300);
+  --apiora-color-checkbox-accent: rgb(232 121 249);
+
+  --apiora-color-nav-fg: var(--apiora-color-neutral-400);
+  --apiora-color-nav-bg-hover: var(--apiora-color-neutral-800);
+  --apiora-color-nav-active-bg: rgb(112 26 117 / 0.4);
+  --apiora-color-nav-active-fg: rgb(245 208 254);
+  --apiora-color-nav-active-border: var(--apiora-color-primary-400);
+
+  --apiora-color-segment-bg: var(--apiora-color-neutral-950);
+  --apiora-color-segment-fg: var(--apiora-color-neutral-200);
+  --apiora-color-segment-border: var(--apiora-color-neutral-700);
+  --apiora-color-segment-active-bg: rgb(112 26 117 / 0.4);
+  --apiora-color-segment-active-fg: rgb(245 208 254);
+  --apiora-color-segment-active-border: var(--apiora-color-primary-400);
+  --apiora-color-segment-disabled-bg: var(--apiora-color-neutral-800);
+  --apiora-color-segment-disabled-fg: var(--apiora-color-neutral-500);
+
+  --apiora-color-panel-bg: rgb(15 23 42 / 0.8);
+  --apiora-color-panel-border: var(--apiora-color-neutral-800);
+  --apiora-color-chrome-bg: rgb(15 23 42 / 0.9);
+  --apiora-color-chrome-border: var(--apiora-color-neutral-800);
+  --apiora-color-card-bg: rgb(15 23 42 / 0.8);
+  --apiora-color-card-border: var(--apiora-color-neutral-800);
+  --apiora-color-card-hover-border: var(--apiora-color-primary-400);
+  --apiora-color-modal-overlay: rgb(2 6 23 / 0.6);
+  --apiora-color-modal-surface: var(--apiora-color-neutral-900);
+  --apiora-color-modal-border: var(--apiora-color-neutral-700);
+  --apiora-color-dropdown-bg: var(--apiora-color-neutral-900);
+  --apiora-color-dropdown-border: var(--apiora-color-neutral-700);
+  --apiora-color-toast-bg: var(--apiora-color-neutral-900);
+  --apiora-color-toast-border: var(--apiora-color-neutral-700);
+  --apiora-color-toast-fg: var(--apiora-color-neutral-50);
+  --apiora-color-tab-fg: var(--apiora-color-neutral-400);
+  --apiora-color-tab-fg-active: rgb(245 208 254);
+  --apiora-color-tab-border-active: var(--apiora-color-primary-400);
+  --apiora-color-dropzone-bg: rgb(2 6 23 / 0.4);
+  --apiora-color-dropzone-icon-bg: rgb(88 28 135 / 0.6);
+  --apiora-color-dropzone-icon-fg: rgb(245 208 254);
+  --apiora-color-switch-track: var(--apiora-color-neutral-700);
+  --apiora-color-switch-track-active: rgb(232 121 249);
+  --apiora-color-switch-thumb: var(--apiora-color-neutral-950);
+  --apiora-color-spinner: rgb(232 121 249);
+  --apiora-color-btn-danger-bg: rgb(225 29 72);
+  --apiora-color-btn-danger-bg-hover: rgb(244 63 94);
+  --apiora-color-btn-ghost-icon-fg: var(--apiora-color-neutral-400);
+  --apiora-color-btn-ghost-icon-bg-hover: var(--apiora-color-neutral-800);
+
+  --apiora-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+
+  --apiora-bg-page-image:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgb(192 38 211 / 0.25), transparent),
+    radial-gradient(ellipse 60% 40% at 100% 0%, rgb(99 102 241 / 0.18), transparent),
+    radial-gradient(ellipse 50% 30% at 0% 20%, rgb(236 72 153 / 0.12), transparent),
+    radial-gradient(ellipse 62% 46% at 100% 100%, rgb(124 58 237 / 0.24), transparent),
+    radial-gradient(ellipse 58% 42% at 0% 100%, rgb(236 72 153 / 0.18), transparent);
+}
+
+/* Dark app shell glow (non-landing pages, matches HTML template) */
+.dark body:not(.landing-font),
+[data-theme='dark'] body:not(.landing-font) {
+  background-color: var(--apiora-color-page-bg);
+  background-image: var(--apiora-bg-page-image);
+}

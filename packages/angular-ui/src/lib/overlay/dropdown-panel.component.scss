@@ -1,0 +1,23 @@
+:host {
+  position: relative;
+  display: inline-block;
+}
+
+.apiora-dropdown-panel__surface {
+  position: absolute;
+  top: calc(100% + var(--apiora-space-2));
+  z-index: var(--apiora-z-dropdown);
+  padding: var(--apiora-space-3);
+  border-radius: var(--apiora-radius-lg);
+  border: 1px solid var(--apiora-color-dropdown-border);
+  background-color: var(--apiora-color-dropdown-bg);
+  box-shadow: var(--apiora-shadow-lg);
+}
+
+.apiora-dropdown-panel__surface--end {
+  right: 0;
+}
+
+.apiora-dropdown-panel__surface--start {
+  left: 0;
+}

@@ -1,0 +1,26 @@
+meta {
+  name: get project spec
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/projects/{{projectId}}/spec?format=yaml
+  body: none
+  auth: inherit
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("response contains OpenAPI yaml", function() {
+    expect(res.getBody().format).to.equal("yaml");
+    expect(res.getBody().content).to.include("openapi:");
+  });
+}

@@ -1,0 +1,261 @@
+import { describe, expect, it } from "vitest";
+
+import { dump } from "js-yaml";
+
+import {
+  APIORA_ENDPOINTS_EXTENSION_KEY,
+  buildPathsFromEndpoints,
+  createEmptyEndpoint,
+  endpointsFromPathRows,
+  listModelingExplorerRoutes,
+  parseEndpointsFromOpenApiYaml,
+  serializeEndpointsForExtension,
+} from "./endpoints";
+import {
+  createEmptyModelingEndpointSchemaDoc,
+  endpointKeyFromParts,
+} from "./modeling-endpoint-schema";
+import { createEmptyModelingEndpointSchemasDoc } from "./modeling-endpoint-schemas";
+import {
+  createEmptyModelingField,
+  normalizeModelingField,
+} from "./modeling";
+import { createEmptySecurityForm } from "./security";
+
+describe("openapi-spec-endpoints", () => {
+  it("serializes endpoints extension", () => {
+    const endpoint = createEmptyEndpoint("List users");
+    endpoint.path = "/users";
+    const payload = serializeEndpointsForExtension({
+      apioraEndpointsVersion: 1,
+      endpoints: [endpoint],
+    });
+    expect(payload["endpoints"]).toHaveLength(1);
+  });
+
+  it("serializes an explicit empty endpoints extension", () => {
+    expect(
+      serializeEndpointsForExtension({
+        apioraEndpointsVersion: 1,
+        endpoints: [],
+      }),
+    ).toEqual({
+      apioraEndpointsVersion: 1,
+      endpoints: [],
+    });
+  });
+
+  it("keeps an explicit empty endpoints extension on parse", () => {
+    const yaml = dump({
+      openapi: "3.0.3",
+      info: { title: "T", version: "1.0.0" },
+      paths: {
+        "/pets": {
+          get: {
+            summary: "List pets",
+            tags: ["API"],
+            responses: { "200": { description: "OK" } },
+          },
+        },
+      },
+      [APIORA_ENDPOINTS_EXTENSION_KEY]: serializeEndpointsForExtension({
+        apioraEndpointsVersion: 1,
+        endpoints: [],
+      }),
+    });
+
+    expect(parseEndpointsFromOpenApiYaml(yaml).endpoints).toEqual([]);
+  });
+
+  it("parses x-apiora-endpoints from yaml", () => {
+    const endpoint = createEmptyEndpoint("Get item");
+    endpoint.path = "/items/{id}";
+    endpoint.method = "GET";
+    const yaml = dump({
+      openapi: "3.0.3",
+      info: { title: "T", version: "1.0.0" },
+      paths: {},
+      [APIORA_ENDPOINTS_EXTENSION_KEY]: serializeEndpointsForExtension({
+        apioraEndpointsVersion: 1,
+        endpoints: [endpoint],
+      }),
+    });
+    const doc = parseEndpointsFromOpenApiYaml(yaml);
+    expect(doc.endpoints).toHaveLength(1);
+    expect(doc.endpoints[0]?.path).toBe("/items/{id}");
+  });
+
+  it("builds OpenAPI paths from endpoint forms", () => {
+    const endpoint = createEmptyEndpoint("Create user");
+    endpoint.method = "POST";
+    endpoint.path = "/users";
+    endpoint.action = "Create user";
+    const paths = buildPathsFromEndpoints(
+      [endpoint],
+      createEmptySecurityForm(),
+    );
+    expect(paths["/users"]).toBeTruthy();
+    const post = (paths["/users"] as Record<string, unknown>)["post"] as Record<
+      string,
+      unknown
+    >;
+    expect(post["summary"]).toBe("Create user");
+  });
+
+  it("includes modeling request body field constraints in paths", () => {
+    const endpoint = createEmptyEndpoint("Create item");
+    endpoint.method = "POST";
+    endpoint.path = "/items";
+
+    const requestBodySchemas = createEmptyModelingEndpointSchemasDoc();
+    const key = endpointKeyFromParts(endpoint.method, endpoint.path);
+    requestBodySchemas.schemas[key] = {
+      ...createEmptyModelingEndpointSchemaDoc(),
+      sourceMode: "inline",
+      type: "object",
+      fields: [
+        normalizeModelingField({
+          ...createEmptyModelingField(),
+          name: "kkk",
+          type: "string",
+          description: "rarazr",
+          format: "date",
+          readOnly: true,
+          fieldDefault: "azrza",
+          example: "razra",
+          enumText: "razr",
+          minLength: "3",
+          maxLength: "10",
+          pattern: "^raz",
+        }),
+      ],
+    };
+
+    const paths = buildPathsFromEndpoints(
+      [endpoint],
+      createEmptySecurityForm(),
+      { requestBodySchemas },
+    );
+
+    const post = (paths["/items"] as Record<string, unknown>)["post"] as Record<
+      string,
+      unknown
+    >;
+    const requestBody = post["requestBody"] as Record<string, unknown>;
+    const content = requestBody["content"] as Record<string, unknown>;
+    const schema = (
+      content["application/json"] as Record<string, unknown>
+    )["schema"] as Record<string, unknown>;
+    const properties = schema["properties"] as Record<string, unknown>;
+    const field = properties["kkk"] as Record<string, unknown>;
+
+    expect(field).toMatchObject({
+      type: "string",
+      description: "rarazr",
+      format: "date",
+      readOnly: true,
+      default: "azrza",
+      example: "razra",
+      enum: ["razr"],
+      minLength: 3,
+      maxLength: 10,
+      pattern: "^raz",
+    });
+  });
+
+  it("does not inject default HTTP responses", () => {
+    const endpoint = createEmptyEndpoint("Ping");
+    endpoint.path = "/ping";
+    const paths = buildPathsFromEndpoints(
+      [endpoint],
+      createEmptySecurityForm(),
+    );
+    const get = (paths["/ping"] as Record<string, unknown>)["get"] as Record<
+      string,
+      unknown
+    >;
+    expect(get["responses"]).toEqual({});
+  });
+
+  it("migrates from path rows when extension is absent", () => {
+    const yaml = dump({
+      openapi: "3.0.3",
+      info: { title: "T", version: "1.0.0" },
+      paths: {
+        "/pets": {
+          get: {
+            summary: "List pets",
+            tags: ["API"],
+            responses: { "200": { description: "OK" } },
+          },
+        },
+      },
+    });
+    const doc = parseEndpointsFromOpenApiYaml(yaml);
+    expect(doc.endpoints).toHaveLength(1);
+    expect(doc.endpoints[0]?.method).toBe("GET");
+    expect(doc.endpoints[0]?.path).toBe("/pets");
+  });
+
+  it("does not seed endpoints from Needs goals", () => {
+    const yaml = dump({
+      openapi: "3.0.3",
+      info: { title: "T", version: "1.0.0" },
+      paths: {},
+      "x-apiora-needs": {
+        apioraNeedsVersion: 1,
+        whos: "",
+        whosUsers: false,
+        whosApplications: false,
+        whats: [
+          {
+            what: "Core",
+            rows: [{ how: "", inputs: "", outputs: "", goal: "toto" }],
+          },
+        ],
+      },
+    });
+
+    expect(parseEndpointsFromOpenApiYaml(yaml).endpoints).toEqual([]);
+  });
+
+  it("maps path rows to endpoints", () => {
+    const rows = endpointsFromPathRows([
+      { action: "Ping", method: "GET", path: "/ping" },
+    ]);
+    expect(rows[0]?.path).toBe("/ping");
+  });
+
+  it("skips path rows without a concrete path", () => {
+    expect(
+      endpointsFromPathRows([
+        { action: "toto", method: "GET", path: "" },
+        { action: "List users", method: "GET", path: "/users" },
+      ]),
+    ).toEqual([
+      expect.objectContaining({
+        action: "List users",
+        method: "GET",
+        path: "/users",
+      }),
+    ]);
+  });
+
+  it("falls back to OpenAPI paths when endpoints extension is empty", () => {
+    const routes = listModelingExplorerRoutes(
+      { apioraEndpointsVersion: 1, endpoints: [] },
+      {
+        "/users": {
+          get: {
+            summary: "List users",
+            responses: { "200": { description: "OK" } },
+          },
+        },
+      },
+    );
+
+    expect(routes).toEqual([
+      { method: "GET", path: "/users", action: "List users" },
+    ]);
+  });
+});

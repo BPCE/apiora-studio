@@ -1,0 +1,224 @@
+<app-workspace-shell class="project-editor-shell" [workspaceLabel]="workspaceLabel()">
+  <app-project-step-nav apioraProjectStepNav [projectId]="projectId" activeStep="paths" />
+
+  @if (loading()) {
+    <div class="project-paths__loading" aria-busy="true">
+      <apiora-spinner />
+      <span>Loading project…</span>
+    </div>
+  } @else {
+    <apiora-split-panel
+      class="project-paths"
+      [ratio]="50"
+      [min]="30"
+      [max]="70"
+      stackPrimary="start"
+    >
+      <section
+        #formPanel
+        apioraSplitStart
+        class="project-paths__form-panel"
+        aria-label="API paths editor"
+      >
+        <div class="project-paths__tabs">
+          <div
+            class="project-paths__tabs-nav"
+            [class.project-paths__tabs-nav--hidden]="codeEditor.codeFullscreen()"
+          >
+            <button
+              type="button"
+              class="project-paths__tab"
+              [class.project-paths__tab--active]="activeTab() === 'form'"
+              (click)="switchTab('form')"
+            >
+              API Paths
+            </button>
+            <button
+              type="button"
+              class="project-paths__tab"
+              [class.project-paths__tab--active]="activeTab() === 'code'"
+              (click)="switchTab('code')"
+            >
+              Code Editor
+            </button>
+            <button
+              type="button"
+              class="project-paths__tab project-paths__tab--assistant"
+              [class.project-paths__tab--active]="activeTab() === 'assistant'"
+              (click)="switchTab('assistant')"
+            >
+              AI Assistant
+              <i
+                class="ph ph-sparkle project-paths__tab-sparkle"
+                [class.project-paths__tab-sparkle--active]="activeTab() === 'assistant'"
+                aria-hidden="true"
+              ></i>
+            </button>
+          </div>
+
+          @if (activeTab() === 'code' || codeEditor.codeFullscreen()) {
+            <app-project-step-code-toolbar
+              [fullscreen]="codeEditor.codeFullscreen()"
+              (fontSizeDecrease)="adjustCodeFontSize(-1)"
+              (fontSizeIncrease)="adjustCodeFontSize(1)"
+              (fullscreenToggle)="toggleCodeFullscreen()"
+              (yamlImported)="onYamlImported($event)"
+            />
+          }
+        </div>
+
+        @if (activeTab() === 'form') {
+          <form class="project-paths__form" [formGroup]="pathsForm">
+            <div class="project-paths__table-wrap">
+              <table class="project-paths__table">
+                <thead>
+                  <tr>
+                    <th>Action</th>
+                    <th class="project-paths__method-col">HTTP method</th>
+                    <th>Path</th>
+                    <th class="project-paths__table-action-col" aria-hidden="true"></th>
+                  </tr>
+                </thead>
+                <tbody formArrayName="endpoints">
+                  @for (row of endpointGroups(); track $index; let rowIndex = $index) {
+                    <tr [formGroupName]="rowIndex">
+                      <td>
+                        <input
+                          type="text"
+                          class="apiora-input project-paths__table-input"
+                          [id]="'paths-row-' + rowIndex + '-action'"
+                          [ngClass]="lintControlClass('paths-row-' + rowIndex + '-action')"
+                          formControlName="action"
+                          placeholder="e.g. Get validated risk analysis"
+                        />
+                      </td>
+                      <td>
+                        <select
+                          class="apiora-select project-paths__table-input"
+                          [id]="'paths-row-' + rowIndex + '-method'"
+                          [ngClass]="lintControlClass('paths-row-' + rowIndex + '-method')"
+                          formControlName="method"
+                        >
+                          @for (method of httpMethods; track method) {
+                            <option [value]="method">{{ method }}</option>
+                          }
+                        </select>
+                      </td>
+                      <td>
+                        <input
+                          type="text"
+                          class="apiora-input project-paths__table-input"
+                          [id]="'paths-row-' + rowIndex + '-path'"
+                          [ngClass]="lintControlClass('paths-row-' + rowIndex + '-path')"
+                          formControlName="path"
+                          placeholder="e.g. /thirdparty/{id}/analysis"
+                        />
+                      </td>
+                      <td class="project-paths__table-action-col">
+                        <button
+                          type="button"
+                          class="apiora-btn apiora-btn-ghost-icon project-paths__remove-btn"
+                          [disabled]="endpoints.length <= 1"
+                          (click)="removePathRow(rowIndex)"
+                          aria-label="Remove path row"
+                        >
+                          ✕
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="project-paths__table-actions">
+              <button
+                type="button"
+                class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                (click)="addPathRow()"
+              >
+                <i class="ph ph-plus" aria-hidden="true"></i>
+                <span>Add path</span>
+              </button>
+            </div>
+          </form>
+        }
+
+        @if (activeTab() === 'code' || codeEditor.codeFullscreen()) {
+          <app-openapi-yaml-editor
+            class="project-paths__code-panel"
+            ariaLabel="Paths YAML editor"
+            [consoleStorageKey]="codeConsoleStorageKey"
+            [yaml]="codeEditor.codeEditorYaml()"
+            (yamlChange)="onCodeEditorYamlChange($event)"
+          />
+        }
+      </section>
+
+      <aside apioraSplitEnd class="project-paths__preview-panel" aria-label="OpenAPI preview">
+        <div class="project-paths__aside-header">
+          <div class="project-paths__aside-tabs">
+            <button
+              type="button"
+              class="project-paths__aside-tab"
+              [class.project-paths__aside-tab--active]="swaggerAsideTab() === 'swagger'"
+              (click)="switchSwaggerAsideTab('swagger')"
+            >
+              Swagger UI
+            </button>
+            <button
+              type="button"
+              class="project-paths__aside-tab"
+              [class.project-paths__aside-tab--active]="swaggerAsideTab() === 'guidelines'"
+              (click)="switchSwaggerAsideTab('guidelines')"
+            >
+              Guidelines
+            </button>
+            <button
+              type="button"
+              class="project-paths__aside-tab"
+              [class.project-paths__aside-tab--active]="swaggerAsideTab() === 'linter'"
+              (click)="switchSwaggerAsideTab('linter')"
+            >
+              Linter
+              @if (lintIssueCount() > 0) {
+                <sup class="project-paths__linter-badge">({{ lintIssueCount() }})</sup>
+              }
+            </button>
+          </div>
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-secondary apiora-btn-xs project-paths__export-btn"
+            (click)="exportSpec()"
+          >
+            <i class="ph ph-export" aria-hidden="true"></i>
+            <span>Export</span>
+          </button>
+        </div>
+
+        <app-swagger-preview
+          class="project-paths__swagger"
+          [class.project-paths__aside-panel--hidden]="swaggerAsideTab() !== 'swagger'"
+          [spec]="previewSpec()"
+        />
+        <div
+          class="project-paths__aside-panel project-paths__guidelines-panel"
+          [class.project-paths__aside-panel--hidden]="swaggerAsideTab() !== 'guidelines'"
+        >
+          <app-project-guidelines-panel />
+        </div>
+        <div
+          class="project-paths__aside-panel project-paths__linter-panel"
+          [class.project-paths__aside-panel--hidden]="swaggerAsideTab() !== 'linter'"
+        >
+          <app-project-linter-panel
+            [projectId]="projectId"
+            [refreshToken]="lintRefreshToken()"
+            (issueCountChange)="lintIssueCount.set($event)"
+            (diagnosticActivate)="lintFocus.onDiagnosticActivate($event)"
+          />
+        </div>
+      </aside>
+    </apiora-split-panel>
+  }
+</app-workspace-shell>

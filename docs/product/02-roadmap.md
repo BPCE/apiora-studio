@@ -1,0 +1,151 @@
+<!-- markdownlint-disable MD060 -->
+
+# Roadmap V1, V2, and V3
+
+## Index
+
+- Identity and auth by version.
+- Product deliverables (spec, collaboration, lint).
+- Documentation website (Docusaurus).
+- Milestones and non-goals.
+
+## Identity and auth (validated decision)
+
+### V1 (implemented / keep)
+
+| Actor | Model |
+|-------|--------|
+| **Platform admin** | **Single admin** in **`.env`**: `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`. Hash via `pnpm admin:hash-password`. Login: `POST /v1/admin/auth/login`. **No** `admin_users` table, **no** HTTP bootstrap. |
+| **Workspace (team)** | **One tenant** = one `workspaces` row with **shared login + password** (email + hash in DB). Admin creates the workspace and shares credentials. Login: `POST /v1/auth/login` → **workspace** JWT. |
+| **Collaboration** | Several people use the **same workspace credentials**; live Yjs editing on projects. **No** named user in V1. |
+
+```mermaid
+flowchart LR
+  ENV[.env ADMIN_*] --> Admin[1 admin]
+  Admin --> WS[CRUD workspaces]
+  WS --> Creds[team login/password]
+  Creds --> JWT[workspace JWT]
+  JWT --> Yjs[Yjs project collab]
+```
+
+### V2 (next identity version)
+
+Goal: move to **personal accounts** without breaking file + Yjs model.
+
+| Actor | Model |
+|-------|--------|
+| **Platform admin** | **`admin_users`** table + **one-shot bootstrap** of the first admin (`GET status`, `POST bootstrap`), then normal login. Ability to **add more admins** in DB. |
+| **Workspace users** | **`users`** + **`workspace_memberships`** tables. Admin (or owner) **invites / creates users** in a workspace. |
+| **Login** | User connects with **their** account, joins **their** workspace, collaborates **live (Yjs)** with **other users in the same workspace** on the **same** `spec.yaml`. |
+| **Compatibility** | Keep project/spec/lint routes; gradually replace shared-workspace JWT with **user + workspace_id** JWT. Optional: keep shared workspace login in parallel (product decision). |
+
+```mermaid
+flowchart LR
+  Boot[Bootstrap 1st admin] --> Admins[admin_users]
+  Admins --> Mgmt[workspaces + users]
+  U1[User A] --> M1[membership workspace X]
+  U2[User B] --> M1
+  M1 --> Yjs[Yjs same project]
+```
+
+**Deferred to V3**: fine-grained project rights, "request update" flows, Notion-like RBAC.
+
+### V3 (fine-grained governance)
+
+| Topic | Target |
+|-------|--------|
+| **Permissions** | Per-**user** on **project** (or resource) in a workspace: read, edit, project admin, etc. |
+| **UX** | Notion-like: request edit access, targeted sharing, not only "whole workspace edits everything". |
+| **Technical** | Enforcement on API + WebSocket (reject Yjs ops without permission); `project_permissions` or equivalent. |
+
+V1 and V2 keep `workspace_id` and file paths so V3 is not blocked.
+
+## V1 product deliverables (excluding auth)
+
+### Projects and contracts
+
+- REST project CRUD in a workspace.
+- Creation → minimal `spec.yaml`, immediate export.
+- **Yjs + WebSocket** editing, no Save button.
+- `GET /projects/:id/spec?format=yaml|json` anytime.
+- No "contract completed" status.
+
+### Storage and lint
+
+- Live `spec.yaml` per project.
+- Debounced persistence after Yjs.
+- Spectral worker + `GET /projects/:id/lint`.
+
+### Realtime
+
+- Room `project:{projectId}`.
+- Events `spec.persisted`, `spec.lint.completed`.
+
+### V1 non-goals
+
+- Admin bootstrap in DB, multi-admins, `admin_users`.
+- Named users in the workspace.
+- Per-project permissions (V3).
+- Git, SSO, immutable `project_spec_revisions` per save.
+
+## V2 other deliverables (on top of identity)
+
+- Optional awareness (cursors, names).
+- `created_by_user_id` on audit / metadata.
+- SSO (OIDC) behind `AuthProvider`.
+- Redis pub/sub for multi-instance WS.
+- Optional spec revision history.
+
+## Documentation website (planned)
+
+Publish the monorepo markdown (`docs/`) as a **public Docusaurus site** for contributors and the open-source community.
+
+| Topic | Target |
+|-------|--------|
+| **Generator** | [Docusaurus](https://docusaurus.io/) (static site from `docs/`) |
+| **Content** | Product, architecture, guides, and tracking docs already in the repo (English) |
+| **Landing entry point** | Clickable link on the **product landing** (`@apiora/frontend`): header, footer, or open-source section → docs site |
+| **Deployment** | CI build + host on a public URL (subpath or `docs.apiora.*` subdomain, TBD) |
+| **Scope** | Read-only documentation; not a substitute for in-app help |
+| **App** | `@apiora/docs` in `apps/docs/` (shipped); see [Docusaurus](../guides/08-docusaurus.md) |
+
+**Out of scope for this milestone:** in-app contextual help, versioned docs per API release (can follow later).
+
+## V3 governance deliverables
+
+- Project RBAC: viewer / editor / owner (or Notion-like granularity).
+- Access requests, read-only sharing on a project.
+- Server enforcement on HTTP and Yjs.
+
+## Progressive rollout
+
+```mermaid
+flowchart LR
+  V1[V1: admin .env + shared workspace creds]
+  V2[V2: admin_users + users + memberships]
+  V3[V3: per-project rights]
+  V1 --> V2
+  V2 --> V3
+```
+
+## Milestones
+
+**V1**
+
+1. Admin `.env` + workspaces + workspace JWT.
+2. File spec + Yjs + lint.
+3. OAS tools, catalogs (by priority).
+4. **Docusaurus** docs site from `docs/` (`pnpm docs:dev`), linked from the product landing (deploy URL TBD).
+
+**V2**
+
+1. `admin_users` + bootstrap.
+2. `users` + `workspace_memberships`.
+3. User login, named Yjs collaboration.
+4. Deprecate shared workspace login (if product validates).
+
+**V3**
+
+1. Project permission model.
+2. Sharing / request UI.
+3. WS + API enforcement.

@@ -1,0 +1,28 @@
+meta {
+  name: update workspace status
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/v1/workspaces/{{workspaceId}}/status
+  body: json
+  auth: inherit
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{adminToken}}
+}
+
+body:json {
+  {
+    "status": "archived"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

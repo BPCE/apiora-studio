@@ -1,0 +1,724 @@
+/* ---- Base document (consuming apps import index.css) ---- */
+html {
+  font-family: var(--apiora-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  font-family: var(--apiora-font-sans);
+  font-size: var(--apiora-font-size-md);
+  line-height: var(--apiora-line-height-normal);
+  color: var(--apiora-color-text-primary);
+  background-color: var(--apiora-color-page-bg);
+}
+
+.apiora-sticky-chrome {
+  position: sticky;
+  top: 0;
+  z-index: 500;
+  flex-shrink: 0;
+}
+
+/* ---- Design system: buttons ---- */
+.apiora-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  border-radius: 0.5rem;
+  border-width: 1px;
+  border-style: solid;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.apiora-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.apiora-btn-full {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Theme / compact actions: neutral outline */
+.apiora-btn-icon {
+  padding: 0.5rem;
+  font-size: 0.875rem;
+  background-color: rgb(255 255 255);
+  border-color: rgb(203 213 225);
+  color: rgb(71 85 105);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+}
+
+.dark .apiora-btn-icon {
+  background-color: rgb(2 6 23);
+  border-color: rgb(51 65 85);
+  color: rgb(148 163 184);
+}
+
+.apiora-btn-icon:hover:not(:disabled) {
+  background-color: rgb(248 250 252);
+  border-color: rgb(148 163 184);
+  color: rgb(51 65 85);
+}
+
+.dark .apiora-btn-icon:hover:not(:disabled) {
+  background-color: rgb(15 23 42);
+  border-color: rgb(100 116 139);
+  color: rgb(203 213 225);
+}
+
+.apiora-btn-primary {
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  background-color: rgb(192 38 211);
+  border-color: transparent;
+  color: rgb(248 250 252);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+}
+
+.apiora-btn-primary:hover:not(:disabled) {
+  background-color: rgb(217 70 239);
+}
+
+.apiora-btn-primary.apiora-btn-xs {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  border-radius: 0.25rem;
+}
+
+.apiora-btn-primary-sm {
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+/* Secondary: same footprint as primary, outline fuchsia, light fill, fuchsia label */
+.apiora-btn-secondary {
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  background-color: rgb(255 255 255);
+  border-color: rgb(217 70 239);
+  color: rgb(162 28 175);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+}
+
+.dark .apiora-btn-secondary {
+  background-color: rgb(2 6 23);
+  border-color: rgb(217 70 239);
+  color: rgb(232 121 249);
+}
+
+.apiora-btn-secondary:hover:not(:disabled) {
+  background-color: rgb(253 244 255);
+  border-color: rgb(192 38 211);
+  color: rgb(134 25 143);
+}
+
+.dark .apiora-btn-secondary:hover:not(:disabled) {
+  background-color: rgb(88 28 135 / 0.35);
+  border-color: rgb(232 121 249);
+  color: rgb(245 208 254);
+}
+
+.apiora-btn-secondary.apiora-btn-size-md {
+  font-size: 0.875rem;
+}
+
+.apiora-btn-xs {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.6875rem;
+  border-radius: 0.25rem;
+}
+
+/* Export buttons in Swagger panels: force consistent vertical rhythm. */
+.apiora-btn-export {
+  padding: 0.25rem 0.5rem !important;
+  font-size: 0.6875rem !important;
+  line-height: 1.25 !important;
+  border-radius: 0.25rem !important;
+}
+
+.apiora-btn-ghost-icon {
+  padding: 0.375rem;
+  font-size: 0.875rem;
+  background: transparent;
+  border: 1px solid transparent;
+  color: rgb(162 28 175);
+  border-radius: 0.375rem;
+}
+
+.dark .apiora-btn-ghost-icon {
+  color: rgb(232 121 249);
+}
+
+.apiora-btn-ghost-icon:hover:not(:disabled) {
+  background-color: rgb(253 244 255);
+  border-color: rgb(216 180 254);
+  color: rgb(134 25 143);
+}
+
+.dark .apiora-btn-ghost-icon:hover:not(:disabled) {
+  background-color: rgb(88 28 135 / 0.25);
+  border-color: rgb(217 70 239);
+  color: rgb(245 208 254);
+}
+
+/* ---- Design system: fields ---- */
+.apiora-label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-bottom: 0.25rem;
+  color: rgb(51 65 85);
+}
+
+.dark .apiora-label {
+  color: rgb(203 213 225);
+}
+
+.apiora-label-row {
+  margin-bottom: 0;
+}
+
+.apiora-input,
+.apiora-textarea,
+.apiora-select {
+  width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid rgb(203 213 225);
+  background-color: rgb(255 255 255);
+  color: rgb(15 23 42);
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.dark .apiora-input,
+.dark .apiora-textarea,
+.dark .apiora-select {
+  background-color: rgb(2 6 23);
+  border-color: rgb(51 65 85);
+  color: rgb(241 245 249);
+}
+
+/* Chevron on dark (light chevron is on select.apiora-select below) */
+.dark select.apiora-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+
+.apiora-input:focus,
+.apiora-textarea:focus,
+.apiora-select:focus {
+  border-color: rgb(217 70 239);
+  box-shadow: 0 0 0 1px rgb(217 70 239);
+}
+
+/* Native checkboxes: violet / fuchsia checked state site-wide (accent-color; Tailwind-safe) */
+input[type="checkbox"] {
+  accent-color: rgb(192 38 211) !important;
+}
+
+.dark input[type="checkbox"] {
+  accent-color: rgb(232 121 249) !important;
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid rgb(217 70 239);
+  outline-offset: 2px;
+}
+
+.apiora-input {
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+}
+
+.apiora-input-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.apiora-textarea {
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  min-height: 5rem;
+  resize: vertical;
+}
+
+/* Native select: custom chevron on the right + stable inset so Tailwind px-* cannot crush the arrow */
+select.apiora-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  cursor: pointer;
+  padding-block: 0.5rem;
+  padding-inline-start: 0.75rem;
+  /* !important: utility classes often set padding shorthand and removed room for the indicator */
+  padding-inline-end: 2rem !important;
+  font-size: 0.875rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.625rem center;
+  background-size: 1rem 1rem;
+}
+
+.apiora-input-inset {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  border-radius: 0.375rem;
+}
+
+.apiora-input-sm {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  border-radius: 0.25rem;
+}
+
+/*
+ * Small search with leading icon (modeling / shared explorer). The .apiora-input-sm shorthand
+ * padding wins over Tailwind pl-* in the cascade, so inset is set here explicitly.
+ */
+input[type='search'].apiora-input-explorer-search.apiora-input-sm {
+  padding-block: 0.25rem;
+  padding-inline-end: 0.5rem;
+  padding-inline-start: 2.125rem;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Default-height input with leading icon (e.g. APIs list search). Same shorthand vs Tailwind pl-* issue. */
+input.apiora-input-leading-icon.apiora-input:not(.apiora-input-sm) {
+  padding-block: 0.5rem;
+  padding-inline-end: 1rem;
+  padding-inline-start: 2.5rem;
+}
+
+/* After .apiora-input-sm: compact selects still need space for the chevron on the inline-end */
+select.apiora-select.apiora-input-sm {
+  padding-block: 0.25rem;
+  padding-inline-start: 0.5rem;
+  padding-inline-end: 1.625rem !important;
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  border-radius: 0.25rem;
+  background-position: right 0.375rem center;
+  background-size: 0.875rem 0.875rem;
+}
+
+/* Dark code surface inside a light panel (e.g. JSON on modeling) */
+.apiora-input-on-dark {
+  background-color: rgb(2 6 23);
+  border-color: rgb(51 65 85);
+  color: rgb(241 245 249);
+}
+
+.apiora-input-on-dark:focus {
+  border-color: rgb(217 70 239);
+  box-shadow: 0 0 0 1px rgb(217 70 239);
+}
+
+/* ---- Design system: surfaces ---- */
+.apiora-panel {
+  border-radius: 0.75rem;
+  border: 1px solid rgb(226 232 240);
+  background-color: rgb(255 255 255);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+}
+
+.dark .apiora-panel {
+  border-color: rgb(30 41 59);
+  background-color: rgb(15 23 42 / 0.8);
+}
+
+/* ---- Top header nav (APIs, Models, OAS, …) ---- */
+.apiora-top-nav-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.25rem;
+  font-weight: 500;
+  font-size: inherit;
+  color: rgb(71 85 105);
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.dark .apiora-top-nav-link {
+  color: rgb(148 163 184);
+}
+
+.apiora-top-nav-link:hover {
+  background-color: rgb(241 245 249);
+}
+
+.dark .apiora-top-nav-link:hover {
+  background-color: rgb(30 41 59);
+}
+
+.apiora-top-nav-link-active {
+  background-color: rgb(250 232 255);
+  color: rgb(162 28 175);
+  border: 1px solid rgb(216 180 254);
+  font-weight: 600;
+}
+
+.dark .apiora-top-nav-link-active {
+  background-color: rgb(112 26 117 / 0.4);
+  color: rgb(245 208 254);
+  border-color: rgb(217 70 239);
+}
+
+.dark .apiora-top-nav-link-active:hover {
+  background-color: rgb(112 26 117 / 0.55);
+}
+
+/* API wizard step subnav (Info, Needs, Paths, …): same radius as .apiora-btn / .apiora-btn-secondary */
+/* ---- Segmented control (e.g. OpenAPI version) ---- */
+.apiora-segment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgb(226 232 240);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  background-color: rgb(255 255 255);
+  color: rgb(51 65 85);
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.dark .apiora-segment:not(.apiora-segment-active):not(.apiora-segment-disabled) {
+  border-color: rgb(51 65 85);
+  background-color: rgb(2 6 23);
+  color: rgb(226 232 240);
+}
+
+.apiora-segment-active {
+  background-color: rgb(250 232 255);
+  color: rgb(126 34 206);
+  border-color: rgb(216 180 254);
+}
+
+.dark .apiora-segment-active {
+  background-color: rgb(112 26 117 / 0.4);
+  color: rgb(245 208 254);
+  border-color: rgb(217 70 239);
+}
+
+.apiora-segment-disabled {
+  background-color: rgb(241 245 249);
+  color: rgb(148 163 184);
+  cursor: not-allowed;
+  border-color: rgb(226 232 240);
+}
+
+.dark .apiora-segment-disabled {
+  background-color: rgb(30 41 59);
+  color: rgb(100 116 139);
+  border-color: rgb(51 65 85);
+}
+
+/* ---- Workspace panel tabs (Info, Needs, Paths, …) ---- */
+.apiora-workspace-tabs {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.75rem;
+  position: relative;
+}
+
+.apiora-workspace-tabs::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background-color: rgb(217 70 239);
+}
+
+.dark .apiora-workspace-tabs::after {
+  background-color: rgb(232 121 249);
+}
+
+.apiora-workspace-tab {
+  display: inline-flex;
+  min-width: 6.5rem;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-top-left-radius: 0.375rem;
+  border-top-right-radius: 0.375rem;
+  padding: 0.5rem;
+  font-size: 0.75rem;
+  font: inherit;
+  font-weight: 400;
+  color: rgb(100 116 139);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.dark .apiora-workspace-tab {
+  color: rgb(100 116 139);
+}
+
+.apiora-workspace-tab--active {
+  background-color: rgb(192 38 211);
+  font-weight: 600;
+  color: rgb(255 255 255);
+}
+
+.dark .apiora-workspace-tab--active {
+  background-color: rgb(217 70 239);
+}
+
+/* ---- Underline tabs (modeling schema / example) ---- */
+.apiora-underline-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.apiora-underline-tab {
+  margin: 0;
+  padding: 0.375rem 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-top-left-radius: 0.375rem;
+  border-top-right-radius: 0.375rem;
+  background: transparent;
+  font: inherit;
+  color: rgb(71 85 105);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.dark .apiora-underline-tab {
+  color: rgb(148 163 184);
+}
+
+.apiora-underline-tab--active {
+  border-bottom-color: rgb(217 70 239);
+  font-weight: 600;
+  color: rgb(192 38 211);
+}
+
+.dark .apiora-underline-tab--active {
+  border-bottom-color: rgb(232 121 249);
+  color: rgb(232 121 249);
+}
+
+/* ---- Compact panel tabs (endpoints Info / Params / …) ---- */
+.apiora-panel-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.apiora-panel-tab {
+  margin: 0;
+  padding: 0.25rem 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font: inherit;
+  color: rgb(71 85 105);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.dark .apiora-panel-tab {
+  color: rgb(148 163 184);
+}
+
+.apiora-panel-tab--active {
+  border-bottom-color: rgb(217 70 239);
+  font-weight: 600;
+  color: rgb(192 38 211);
+}
+
+.dark .apiora-panel-tab--active {
+  border-bottom-color: rgb(232 121 249);
+  color: rgb(232 121 249);
+}
+
+/* ---- API wizard step subnav (matches template ol text-[11px] font-medium) ---- */
+.apiora-step-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  font-family: inherit;
+  font-size: var(--apiora-font-size-2xs);
+  font-weight: 500;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+button.apiora-step-nav-link {
+  background: transparent;
+}
+
+.apiora-step-nav-link:not(.apiora-step-nav-link--active) {
+  color: rgb(71 85 105);
+}
+
+.dark .apiora-step-nav-link:not(.apiora-step-nav-link--active) {
+  color: rgb(148 163 184);
+}
+
+.apiora-step-nav-link--active {
+  background-color: rgb(253 244 255);
+  color: rgb(162 28 175);
+  border-color: rgb(216 180 254);
+  font-weight: 600;
+}
+
+.dark .apiora-step-nav-link--active {
+  background-color: rgb(112 26 117 / 0.4);
+  color: rgb(245 208 254);
+  border-color: rgb(217 70 239);
+}
+
+.apiora-step-nav-link__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.apiora-step-nav-link__dot--active {
+  background-color: rgb(139 92 246);
+}
+
+.apiora-step-nav-link__dot--gray {
+  /* Matches Workspace hub card Modeling Workshop icon (tone cyan) */
+  background-color: rgb(8 145 178);
+}
+
+.apiora-step-nav-link__dot--orange {
+  background-color: rgb(249 115 22);
+}
+
+.apiora-step-nav-link__dot--green {
+  background-color: rgb(16 185 129);
+}
+
+.apiora-step-nav-link__dot--red {
+  background-color: rgb(239 68 68);
+}
+
+/* ---- YAML editor problems ---- */
+.apiora-problems-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.apiora-problem-item {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.apiora-problem-item:hover {
+  background: rgb(148 163 184 / 0.16);
+}
+
+.apiora-problem-item--highlighted {
+  background: rgb(148 163 184 / 0.16);
+}
+
+.apiora-problem-item:focus-visible {
+  outline: 1px solid rgb(217 70 239 / 0.8);
+  outline-offset: 0;
+}
+
+.apiora-problem-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.apiora-problem-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.apiora-problem-dot-error {
+  background: #ef4444;
+}
+
+.apiora-problem-dot-warning {
+  background: #f59e0b;
+}
+
+.apiora-problem-dot-info {
+  background: #3b82f6;
+}
+
+.apiora-problem-msg {
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.apiora-problem-meta {
+  opacity: 0.82;
+  font-size: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-top: 1px;
+}

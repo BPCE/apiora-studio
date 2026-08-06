@@ -1,0 +1,51 @@
+.scheme-settings__grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+
+.scheme-settings__oauth {
+  display: flex;
+  flex-direction: column;
+}
+
+.scheme-settings__input {
+  width: 100%;
+  font-size: 0.6875rem;
+}
+
+.scheme-settings__input--spaced {
+  margin-top: 0.25rem;
+}
+
+.scheme-settings__hint {
+  margin: 0.25rem 0 0;
+  font-size: 0.625rem;
+  color: var(--apiora-color-text-muted);
+}
+
+.scheme-settings__label {
+  font-size: 0.6875rem;
+  color: var(--apiora-color-text-muted);
+}
+
+.apiora-input.scheme-settings__input.project-security__control--lint-error,
+.apiora-select.scheme-settings__input.project-security__control--lint-error {
+  border-color: rgb(239 68 68);
+  box-shadow: 0 0 0 1px rgb(239 68 68);
+  outline: none;
+}
+
+.apiora-input.scheme-settings__input.project-security__control--lint-warn,
+.apiora-select.scheme-settings__input.project-security__control--lint-warn {
+  border-color: rgb(245 158 11);
+  box-shadow: 0 0 0 1px rgb(245 158 11);
+  outline: none;
+}
+
+.apiora-input.scheme-settings__input.project-security__control--lint-info,
+.apiora-select.scheme-settings__input.project-security__control--lint-info {
+  border-color: rgb(14 165 233);
+  box-shadow: 0 0 0 1px rgb(14 165 233);
+  outline: none;
+}

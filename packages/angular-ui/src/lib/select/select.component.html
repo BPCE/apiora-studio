@@ -1,0 +1,15 @@
+<select
+  class="apiora-select"
+  [class.apiora-input-sm]="size() === 'sm'"
+  [class.apiora-input-on-dark]="onDark()"
+  [id]="inputId()"
+  [name]="name()"
+  [disabled]="isDisabled()"
+  [attr.aria-invalid]="invalid() ? 'true' : null"
+  [attr.aria-required]="required() ? 'true' : null"
+  [value]="value()"
+  (change)="onSelect($event)"
+  (blur)="onBlur()"
+>
+  <ng-content />
+</select>

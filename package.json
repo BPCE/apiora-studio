@@ -1,0 +1,50 @@
+{
+  "name": "apiora-studio",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=24",
+    "pnpm": ">=9 <10"
+  },
+  "scripts": {
+    "build": "pnpm -r --filter './packages/**' run build",
+    "build:openapi": "pnpm --filter @apiora/oas-diagnostics build && pnpm --filter @apiora/oas-parser build && pnpm --filter @apiora/oas-spectral build && pnpm --filter @apiora/studio-spec build",
+    "test:openapi": "pnpm --filter @apiora/oas-diagnostics test && pnpm --filter @apiora/oas-spectral test && pnpm --filter @apiora/oas-parser test && pnpm --filter @apiora/studio-spec test",
+    "predev": "pnpm build",
+    "dev": "concurrently -k -n contracts,oas-diag,oas-parser,oas-spectral,studio-spec,ui,back,front -c blue,blueBright,cyan,cyanBright,yellow,magenta,green,white \"pnpm --filter @apiora/contracts build:watch\" \"pnpm --filter @apiora/oas-diagnostics build:watch\" \"pnpm --filter @apiora/oas-parser build:watch\" \"pnpm --filter @apiora/oas-spectral build:watch\" \"pnpm --filter @apiora/studio-spec build:watch\" \"pnpm build:ui:watch\" \"pnpm --filter @apiora/backend start:dev\" \"pnpm --filter @apiora/frontend start\"",
+    "build:ui": "pnpm --filter @apiora/angular-ui build",
+    "test:ui": "pnpm --filter @apiora/angular-ui test",
+    "test:front": "pnpm --filter @apiora/frontend test -- --watch=false",
+    "test:front:e2e": "pnpm --filter @apiora/frontend test:e2e",
+    "lint:front": "pnpm --filter @apiora/frontend lint",
+    "build:ui:watch": "pnpm --filter @apiora/angular-ui build:watch",
+    "storybook": "pnpm --filter @apiora/storybook dev",
+    "build:storybook": "pnpm --filter @apiora/storybook build",
+    "build:back": "pnpm --filter @apiora/backend build",
+    "predev:front": "pnpm build",
+    "dev:front": "pnpm --filter @apiora/frontend start",
+    "prebuild:front": "pnpm build",
+    "build:front": "pnpm --filter @apiora/frontend build",
+    "dev:back": "pnpm --filter @apiora/backend start:dev",
+    "test:back": "pnpm --filter @apiora/backend test",
+    "test:back:e2e": "pnpm --filter @apiora/backend test:e2e",
+    "lint:back": "pnpm --filter @apiora/backend lint",
+    "bruno:open": "open -a Bruno \"$(pwd)/apps/backend/bruno\"",
+    "docker:up": "cd apps/backend && docker compose up -d",
+    "docker:down": "cd apps/backend && docker compose down",
+    "docker:logs": "cd apps/backend && docker compose logs -f postgres",
+    "db:push": "pnpm --filter @apiora/backend db:push",
+    "db:migrate": "pnpm --filter @apiora/backend db:migrate",
+    "db:generate": "pnpm --filter @apiora/backend db:generate",
+    "db:studio": "pnpm --filter @apiora/backend db:studio",
+    "db:setup": "pnpm docker:up && pnpm db:push",
+    "docs:dev": "pnpm --filter @apiora/docs start",
+    "docs:build": "pnpm --filter @apiora/docs build",
+    "docs:serve": "pnpm --filter @apiora/docs serve",
+    "docs:preview": "pnpm --filter @apiora/docs preview"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.3"
+  },
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,55 @@
+meta {
+  name: create workspace
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/workspaces
+  body: json
+  auth: inherit
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{adminToken}}
+}
+
+body:json {
+  {
+    "name": "{{workspaceName}}",
+    "email": "{{workspaceEmail}}",
+    "password": "{{workspacePassword}}"
+  }
+}
+
+script:post-response {
+  const data = res.getBody();
+
+  if (data?.id) {
+    bru.setEnvVar("workspaceId", data.id);
+    console.log("WorkspaceId saved in env:", bru.getEnvVar("workspaceId"));
+  }
+
+  if (data?.slug) {
+    bru.setEnvVar("workspaceSlug", data.slug);
+    console.log("WorkspaceSlug saved in env:", bru.getEnvVar("workspaceSlug"));
+  }
+
+  if (data?.email) {
+    bru.setEnvVar("workspaceEmail", data.email);
+    console.log("WorkspaceEmail saved in env:", bru.getEnvVar("workspaceEmail"));
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("workspace variables are saved", function() {
+    expect(bru.getEnvVar("workspaceId")).to.be.a("string");
+    expect(bru.getEnvVar("workspaceSlug")).to.be.a("string");
+    expect(bru.getEnvVar("workspaceEmail")).to.equal(res.getBody().email);
+  });
+}

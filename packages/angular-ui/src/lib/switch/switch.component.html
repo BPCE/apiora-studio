@@ -1,0 +1,15 @@
+<button
+  type="button"
+  class="apiora-switch__track"
+  role="switch"
+  [id]="inputId()"
+  [attr.name]="name() || null"
+  [attr.aria-checked]="checked()"
+  [attr.aria-label]="ariaLabel() || null"
+  [disabled]="isDisabled()"
+  (click)="toggle()"
+  (blur)="onBlur()"
+>
+  <span class="apiora-switch__thumb" aria-hidden="true"></span>
+</button>
+<span class="apiora-switch__label"><ng-content /></span>

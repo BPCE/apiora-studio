@@ -1,0 +1,387 @@
+<app-workspace-shell class="project-editor-shell" [workspaceLabel]="workspaceLabel()">
+  <app-project-step-nav apioraProjectStepNav [projectId]="projectId" activeStep="security" />
+
+  @if (loading()) {
+    <div class="project-security__loading" aria-busy="true">
+      <apiora-spinner />
+      <span>Loading project…</span>
+    </div>
+  } @else {
+    <apiora-split-panel
+      class="project-security"
+      [ratio]="50"
+      [min]="30"
+      [max]="70"
+      stackPrimary="start"
+    >
+      <section
+        #formPanel
+        apioraSplitStart
+        class="project-security__form-panel"
+        aria-label="API security editor"
+      >
+        <div class="project-security__tabs">
+          <div
+            class="project-security__tabs-nav"
+            [class.project-security__tabs-nav--hidden]="codeEditor.codeFullscreen()"
+          >
+            <button
+              type="button"
+              class="project-security__tab"
+              [class.project-security__tab--active]="activeTab() === 'form'"
+              (click)="switchTab('form')"
+            >
+              API Security
+            </button>
+            <button
+              type="button"
+              class="project-security__tab"
+              [class.project-security__tab--active]="activeTab() === 'code'"
+              (click)="switchTab('code')"
+            >
+              Code Editor
+            </button>
+            <button
+              type="button"
+              class="project-security__tab project-security__tab--assistant"
+              [class.project-security__tab--active]="activeTab() === 'assistant'"
+              (click)="switchTab('assistant')"
+            >
+              AI Assistant
+              <i
+                class="ph ph-sparkle project-security__tab-sparkle"
+                [class.project-security__tab-sparkle--active]="activeTab() === 'assistant'"
+                aria-hidden="true"
+              ></i>
+            </button>
+          </div>
+
+          @if (activeTab() === 'code' || codeEditor.codeFullscreen()) {
+            <app-project-step-code-toolbar
+              [fullscreen]="codeEditor.codeFullscreen()"
+              (fontSizeDecrease)="adjustCodeFontSize(-1)"
+              (fontSizeIncrease)="adjustCodeFontSize(1)"
+              (fullscreenToggle)="toggleCodeFullscreen()"
+              (yamlImported)="onYamlImported($event)"
+            />
+          }
+        </div>
+
+        @if (activeTab() === 'form') {
+          <div class="project-security__form">
+            <section class="project-security__card">
+              <h2 class="project-security__card-title">Security schemes</h2>
+              <div class="project-security__table-wrap">
+                <table class="project-security__table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Type</th>
+                      <th>Settings</th>
+                      <th class="project-security__table-action-col" aria-hidden="true"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (scheme of schemes(); track $index) {
+                      <tr>
+                        <td>
+                          <input
+                            type="text"
+                            class="apiora-input apiora-input-sm project-security__table-input"
+                            [ngClass]="lintControlClass('security-scheme-' + $index + '-name')"
+                            [attr.id]="'security-scheme-' + $index + '-name'"
+                            placeholder="Ex: BearerAuth"
+                            [ngModel]="scheme.name"
+                            (ngModelChange)="updateScheme($index, { name: $event })"
+                          />
+                        </td>
+                        <td>
+                          <select
+                            class="apiora-select apiora-input-sm project-security__table-input"
+                            [ngClass]="lintControlClass('security-scheme-' + $index + '-type')"
+                            [attr.id]="'security-scheme-' + $index + '-type'"
+                            [ngModel]="scheme.type"
+                            (ngModelChange)="onSchemeTypeChange($index, $event)"
+                          >
+                            @for (type of schemeTypes; track type) {
+                              <option [value]="type">{{ type }}</option>
+                            }
+                          </select>
+                        </td>
+                        <td>
+                          <app-security-scheme-settings
+                            [scheme]="scheme"
+                            [schemeIndex]="$index"
+                            [lintControlClass]="resolveLintControlClass"
+                            (schemeChange)="updateScheme($index, $event)"
+                          />
+                        </td>
+                        <td class="project-security__table-action-col">
+                          <button
+                            type="button"
+                            class="apiora-btn apiora-btn-ghost-icon project-security__remove-btn"
+                            (click)="removeSchemeRow($index)"
+                            aria-label="Remove scheme"
+                          >
+                            ✕
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <div class="project-security__card-actions">
+                <button
+                  type="button"
+                  class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                  (click)="addSchemeRow()"
+                >
+                  <i class="ph ph-plus" aria-hidden="true"></i>
+                  <span>Add scheme</span>
+                </button>
+              </div>
+            </section>
+
+            <section class="project-security__card">
+              <h2 class="project-security__card-title">Global security requirements</h2>
+              <div class="project-security__table-wrap">
+                <table class="project-security__table">
+                  <thead>
+                    <tr>
+                      <th>Scheme</th>
+                      <th>Scopes (OAuth2)</th>
+                      <th class="project-security__table-action-col" aria-hidden="true"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (req of globalRequirements(); track $index) {
+                      <tr>
+                        <td>
+                          <select
+                            class="apiora-select apiora-input-sm project-security__table-input"
+                            [ngModel]="req.scheme"
+                            (ngModelChange)="updateGlobalRequirement($index, { scheme: $event })"
+                          >
+                            @if (schemeNameOptions().length === 0) {
+                              <option value="">No scheme</option>
+                            }
+                            @for (name of schemeNameOptions(); track name) {
+                              <option [value]="name">{{ name }}</option>
+                            }
+                          </select>
+                        </td>
+                        <td>
+                          @if (hasOAuthScopes(req.scheme)) {
+                            <select
+                              class="apiora-select apiora-input-sm project-security__scopes-select"
+                              multiple
+                              (change)="onGlobalScopesChange($index, $event)"
+                            >
+                              @for (scope of scopesForScheme(req.scheme); track scope) {
+                                <option [value]="scope" [selected]="req.scopes.includes(scope)">
+                                  {{ scope }}
+                                </option>
+                              }
+                            </select>
+                          } @else {
+                            <p class="project-security__no-scopes">
+                              No scopes for this scheme type.
+                            </p>
+                          }
+                        </td>
+                        <td class="project-security__table-action-col">
+                          <button
+                            type="button"
+                            class="apiora-btn apiora-btn-ghost-icon project-security__remove-btn"
+                            (click)="removeGlobalRequirementRow($index)"
+                            aria-label="Remove global requirement"
+                          >
+                            ✕
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <p class="project-security__hint">
+                Pick a configured security scheme. Scopes are selectable when the scheme type is
+                OAuth2.
+              </p>
+              <div class="project-security__card-actions">
+                <button
+                  type="button"
+                  class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                  (click)="addGlobalRequirementRow()"
+                  [disabled]="schemeNameOptions().length === 0"
+                >
+                  <i class="ph ph-plus" aria-hidden="true"></i>
+                  <span>Add security</span>
+                </button>
+              </div>
+            </section>
+
+            <section class="project-security__card">
+              <h2 class="project-security__card-title">Endpoints security</h2>
+              <p class="project-security__hint project-security__hint--section">
+                Add one or many security lines per endpoint, with scheme and optional OAuth2 scopes.
+              </p>
+              @if (endpointBlocks().length === 0) {
+                <p class="project-security__hint">
+                  Define paths on the Paths step to configure per-endpoint security overrides.
+                </p>
+              }
+              <div class="project-security__endpoint-blocks">
+                @for (block of endpointBlocks(); track block.key) {
+                  <div class="project-security__endpoint-block">
+                    <h3 class="project-security__endpoint-title">
+                      {{ block.method }}
+                      <span class="project-security__endpoint-path">{{ block.path }}</span>
+                    </h3>
+                    <div class="project-security__endpoint-lines">
+                      @for (line of block.lines; track $index) {
+                        <div class="project-security__endpoint-line">
+                          <select
+                            class="apiora-select apiora-input-sm project-security__table-input"
+                            [ngModel]="line.scheme"
+                            (ngModelChange)="
+                              updateEndpointLine(block.key, $index, { scheme: $event })
+                            "
+                          >
+                            @if (schemeNameOptions().length === 0) {
+                              <option value="">No scheme</option>
+                            }
+                            @for (name of schemeNameOptions(); track name) {
+                              <option [value]="name">{{ name }}</option>
+                            }
+                          </select>
+                          <div class="project-security__endpoint-scopes">
+                            @if (hasOAuthScopes(line.scheme)) {
+                              <select
+                                class="apiora-select apiora-input-sm project-security__scopes-select"
+                                multiple
+                                (change)="onEndpointScopesChange(block.key, $index, $event)"
+                              >
+                                @for (scope of scopesForScheme(line.scheme); track scope) {
+                                  <option [value]="scope" [selected]="line.scopes.includes(scope)">
+                                    {{ scope }}
+                                  </option>
+                                }
+                              </select>
+                            } @else {
+                              <p class="project-security__no-scopes">
+                                No scopes for this scheme type.
+                              </p>
+                            }
+                          </div>
+                          <button
+                            type="button"
+                            class="apiora-btn apiora-btn-ghost-icon project-security__remove-btn"
+                            (click)="removeEndpointSecurityLine(block.key, $index)"
+                            aria-label="Remove security line"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      }
+                    </div>
+                    <div class="project-security__card-actions">
+                      <button
+                        type="button"
+                        class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                        (click)="addEndpointSecurityLine(block.key)"
+                        [disabled]="schemeNameOptions().length === 0"
+                      >
+                        <i class="ph ph-plus" aria-hidden="true"></i>
+                        <span>Add security line</span>
+                      </button>
+                    </div>
+                    <p class="project-security__hint project-security__hint--tight">
+                      No line means this endpoint uses global security.
+                    </p>
+                  </div>
+                }
+              </div>
+            </section>
+          </div>
+        }
+
+        @if (activeTab() === 'code' || codeEditor.codeFullscreen()) {
+          <app-openapi-yaml-editor
+            class="project-security__code-panel"
+            ariaLabel="Security YAML editor"
+            [consoleStorageKey]="codeConsoleStorageKey"
+            [yaml]="codeEditor.codeEditorYaml()"
+            (yamlChange)="onCodeEditorYamlChange($event)"
+          />
+        }
+      </section>
+
+      <aside apioraSplitEnd class="project-security__preview-panel" aria-label="OpenAPI preview">
+        <div class="project-security__aside-header">
+          <div class="project-security__aside-tabs">
+            <button
+              type="button"
+              class="project-security__aside-tab"
+              [class.project-security__aside-tab--active]="swaggerAsideTab() === 'swagger'"
+              (click)="switchSwaggerAsideTab('swagger')"
+            >
+              Swagger UI
+            </button>
+            <button
+              type="button"
+              class="project-security__aside-tab"
+              [class.project-security__aside-tab--active]="swaggerAsideTab() === 'guidelines'"
+              (click)="switchSwaggerAsideTab('guidelines')"
+            >
+              Guidelines
+            </button>
+            <button
+              type="button"
+              class="project-security__aside-tab"
+              [class.project-security__aside-tab--active]="swaggerAsideTab() === 'linter'"
+              (click)="switchSwaggerAsideTab('linter')"
+            >
+              Linter
+              @if (lintIssueCount() > 0) {
+                <sup class="project-security__linter-badge">({{ lintIssueCount() }})</sup>
+              }
+            </button>
+          </div>
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-secondary apiora-btn-xs project-security__export-btn"
+            (click)="exportSpec()"
+          >
+            <i class="ph ph-export" aria-hidden="true"></i>
+            <span>Export</span>
+          </button>
+        </div>
+
+        <app-swagger-preview
+          class="project-security__swagger"
+          [class.project-security__aside-panel--hidden]="swaggerAsideTab() !== 'swagger'"
+          [spec]="previewSpec()"
+        />
+        <div
+          class="project-security__aside-panel project-security__guidelines-panel"
+          [class.project-security__aside-panel--hidden]="swaggerAsideTab() !== 'guidelines'"
+        >
+          <app-project-guidelines-panel />
+        </div>
+        <div
+          class="project-security__aside-panel project-security__linter-panel"
+          [class.project-security__aside-panel--hidden]="swaggerAsideTab() !== 'linter'"
+        >
+          <app-project-linter-panel
+            [projectId]="projectId"
+            [refreshToken]="lintRefreshToken()"
+            (issueCountChange)="lintIssueCount.set($event)"
+            (diagnosticActivate)="lintFocus.onDiagnosticActivate($event)"
+          />
+        </div>
+      </aside>
+    </apiora-split-panel>
+  }
+</app-workspace-shell>

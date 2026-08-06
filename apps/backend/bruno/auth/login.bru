@@ -1,0 +1,47 @@
+meta {
+  name: login
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/login
+  body: json
+  auth: none
+}
+
+headers {
+  content-type: application/json
+}
+
+body:json {
+  {
+    "email": "{{workspaceEmail}}",
+    "password": "{{workspacePassword}}"
+  }
+}
+
+script:post-response {
+  const data = res.getBody();
+
+  if (data?.token) {
+    bru.setEnvVar("token", data.token);
+    console.log("Workspace token saved in env");
+  } else {
+    console.warn("No workspace token found in response");
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("response has a token", function() {
+    expect(res.getBody().token).to.be.a("string");
+  });
+
+  test("response contains only the token", function() {
+    expect(Object.keys(res.getBody())).to.deep.equal(["token"]);
+  });
+}

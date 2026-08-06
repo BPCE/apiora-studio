@@ -1,0 +1,516 @@
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  font-size: 0.875rem;
+}
+
+.project-security__loading {
+  display: flex;
+  flex: 1 1 0%;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2rem;
+  color: var(--apiora-color-text-secondary);
+}
+
+.project-security {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  font-size: 0.875rem;
+}
+
+.project-security__form-panel {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 0.75rem 0.75rem 0 0;
+  background: rgb(241 245 249);
+}
+
+:host-context(.dark) .project-security__form-panel {
+  background: rgb(15 23 42);
+}
+
+.project-security__tabs-nav {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.project-security__tabs-nav--hidden {
+  display: none;
+}
+
+.project-security__tab-sparkle--active {
+  color: rgb(250 232 255) !important;
+}
+
+.project-security__form-panel:fullscreen .project-security__code-panel,
+.project-security__form-panel:-webkit-full-screen .project-security__code-panel {
+  background: rgb(248 250 252);
+}
+
+:host-context(.dark) .project-security__form-panel:fullscreen .project-security__code-panel,
+:host-context(.dark)
+  .project-security__form-panel:-webkit-full-screen
+  .project-security__code-panel {
+  background: rgb(2 6 23);
+}
+
+.project-security__code-panel {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.project-security__tabs {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  box-sizing: border-box;
+  min-height: 3rem;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem 0;
+  border-bottom: 1px solid var(--apiora-color-panel-border);
+  background: var(--apiora-color-panel-bg);
+}
+
+@media (min-width: 640px) {
+  .project-security__tabs {
+    padding-inline: 1rem;
+  }
+}
+
+.project-security__tabs::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgb(217 70 239);
+  pointer-events: none;
+}
+
+:host-context(.dark) .project-security__tabs::after {
+  background: rgb(232 121 249);
+}
+
+.project-security__tab {
+  display: inline-flex;
+  min-width: 6.5rem;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.5rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0.375rem 0.375rem 0 0;
+  background: transparent;
+  font-size: 0.75rem;
+  color: var(--apiora-color-text-muted);
+  cursor: pointer;
+}
+
+.project-security__tab--active {
+  background: rgb(192 38 211);
+  font-weight: 600;
+  color: #fff;
+}
+
+:host-context(.dark) .project-security__tab--active {
+  background: rgb(217 70 239);
+}
+
+.project-security__tab--assistant {
+  gap: 0.25rem;
+}
+
+.project-security__tab-sparkle {
+  font-size: 1rem;
+  line-height: 1;
+  color: rgb(217 70 239);
+}
+
+:host-context(.dark) .project-security__tab-sparkle {
+  color: rgb(232 121 249);
+}
+
+.project-security__tab--active .project-security__tab-sparkle {
+  color: rgb(250 232 255);
+}
+
+.project-security__form {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-height: 0;
+  overflow: auto;
+  padding: 1.25rem 1rem 1.5rem;
+  background: var(--apiora-color-panel-bg);
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 640px) {
+  .project-security__form {
+    padding: 1.25rem 1.5rem 1.5rem;
+    padding-right: 0.75rem;
+  }
+}
+
+.project-security__card {
+  padding: 0.75rem;
+  border: 1px solid var(--apiora-color-panel-border);
+  border-radius: 0.5rem;
+  background: rgb(248 250 252 / 0.8);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+}
+
+@media (min-width: 640px) {
+  .project-security__card {
+    padding: 1rem;
+  }
+}
+
+:host-context(.dark) .project-security__card {
+  background: rgb(15 23 42 / 0.6);
+}
+
+.project-security__card-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--apiora-color-text-secondary);
+}
+
+.project-security__table-wrap {
+  overflow: auto;
+  border: 1px solid var(--apiora-color-panel-border);
+  border-radius: 0.5rem;
+  background: var(--apiora-color-panel-bg);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+}
+
+:host-context(.dark) .project-security__table-wrap {
+  background: rgb(2 6 23 / 0.6);
+}
+
+.project-security__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.6875rem;
+}
+
+.project-security__table thead {
+  background: rgb(241 245 249);
+  border-bottom: 1px solid var(--apiora-color-panel-border);
+}
+
+:host-context(.dark) .project-security__table thead {
+  background: rgb(15 23 42);
+}
+
+.project-security__table th,
+.project-security__table td {
+  padding: 0.25rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.project-security__table th {
+  font-weight: 500;
+  color: var(--apiora-color-text-secondary);
+}
+
+.project-security__table-action-col {
+  width: 2.5rem;
+  text-align: center;
+}
+
+.project-security__table-input {
+  width: 100%;
+  min-width: 5rem;
+  font-size: 0.6875rem;
+}
+
+.project-security__scopes-select {
+  width: 100%;
+  min-height: 3.5rem;
+  font-size: 0.6875rem;
+}
+
+.project-security__no-scopes {
+  margin: 0;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--apiora-color-panel-border);
+  border-radius: 0.375rem;
+  background: rgb(248 250 252);
+  font-size: 0.625rem;
+  color: var(--apiora-color-text-muted);
+}
+
+:host-context(.dark) .project-security__no-scopes {
+  background: rgb(15 23 42);
+}
+
+.project-security__card-actions {
+  margin-top: 0.5rem;
+}
+
+.project-security__hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.625rem;
+  line-height: 1.4;
+  color: var(--apiora-color-text-muted);
+}
+
+.project-security__hint--tight {
+  margin-top: 0.25rem;
+}
+
+.project-security__hint--section {
+  margin-top: 0;
+  margin-bottom: 0.5rem;
+}
+
+.project-security__remove-btn {
+  color: var(--apiora-color-text-muted);
+}
+
+.project-security__remove-btn:hover {
+  color: rgb(220 38 38);
+}
+
+.project-security__endpoint-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.project-security__endpoint-block {
+  padding: 0.5rem;
+  border: 1px solid var(--apiora-color-panel-border);
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.7);
+}
+
+@media (min-width: 640px) {
+  .project-security__endpoint-block {
+    padding: 0.75rem;
+  }
+}
+
+:host-context(.dark) .project-security__endpoint-block {
+  background: rgb(2 6 23 / 0.5);
+}
+
+.project-security__endpoint-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--apiora-color-text-primary);
+}
+
+.project-security__endpoint-path {
+  font-family: ui-monospace, monospace;
+  font-weight: 400;
+}
+
+.project-security__endpoint-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.project-security__endpoint-line {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.375rem;
+  padding: 0.5rem;
+  border: 1px solid var(--apiora-color-panel-border);
+  border-radius: 0.375rem;
+  background: var(--apiora-color-panel-bg);
+}
+
+@media (min-width: 640px) {
+  .project-security__endpoint-line {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: start;
+  }
+}
+
+.project-security__preview-panel {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: rgb(241 245 249);
+}
+
+.project-security__aside-panel--hidden {
+  display: none !important;
+}
+
+.project-security__swagger:not(.project-security__aside-panel--hidden) {
+  display: block;
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+:host-context(.dark) .project-security__preview-panel {
+  background: rgb(15 23 42);
+}
+
+.project-security__aside-header {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-end;
+  justify-content: space-between;
+  box-sizing: border-box;
+  min-height: 3rem;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 0;
+  border-bottom: 1px solid var(--apiora-color-panel-border);
+  background: var(--apiora-color-panel-bg);
+}
+
+.project-security__aside-header::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgb(217 70 239);
+  pointer-events: none;
+}
+
+:host-context(.dark) .project-security__aside-header::after {
+  background: rgb(232 121 249);
+}
+
+.project-security__aside-tabs {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.project-security__aside-tab {
+  display: inline-flex;
+  min-width: 6.5rem;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.5rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0.375rem 0.375rem 0 0;
+  background: transparent;
+  font-size: 0.75rem;
+  color: var(--apiora-color-text-muted);
+  cursor: pointer;
+}
+
+.project-security__aside-tab--active {
+  background: rgb(192 38 211);
+  font-weight: 600;
+  color: #fff;
+}
+
+:host-context(.dark) .project-security__aside-tab--active {
+  background: rgb(217 70 239);
+}
+
+.project-security__linter-badge {
+  margin-left: 0.125rem;
+  font-size: 0.5625rem;
+  font-weight: 600;
+  color: rgb(220 38 38);
+}
+
+:host-context(.dark) .project-security__linter-badge {
+  color: rgb(248 113 113);
+}
+
+.project-security__aside-tab--active .project-security__linter-badge {
+  color: rgb(254 202 202);
+}
+
+.project-security__export-btn {
+  flex-shrink: 0;
+  align-self: center;
+  margin-bottom: 0.25rem;
+}
+
+.project-security__aside-panel {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.75rem 1rem 1rem;
+  background: #fff;
+}
+
+.project-security__aside-panel.project-security__guidelines-panel,
+.project-security__aside-panel.project-security__linter-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+:host-context(.dark) .project-security__aside-panel {
+  background: rgb(15 23 42);
+}
+
+.project-security__aside-placeholder {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--apiora-color-text-secondary);
+}
+
+.apiora-input.project-security__control--lint-error,
+.apiora-input.project-security__table-input.project-security__control--lint-error,
+.apiora-select.project-security__table-input.project-security__control--lint-error {
+  border-color: rgb(239 68 68);
+  box-shadow: 0 0 0 1px rgb(239 68 68);
+  outline: none;
+}
+
+.apiora-input.project-security__control--lint-warn,
+.apiora-input.project-security__table-input.project-security__control--lint-warn,
+.apiora-select.project-security__table-input.project-security__control--lint-warn {
+  border-color: rgb(245 158 11);
+  box-shadow: 0 0 0 1px rgb(245 158 11);
+  outline: none;
+}
+
+.apiora-input.project-security__control--lint-info,
+.apiora-input.project-security__table-input.project-security__control--lint-info,
+.apiora-select.project-security__table-input.project-security__control--lint-info {
+  border-color: rgb(14 165 233);
+  box-shadow: 0 0 0 1px rgb(14 165 233);
+  outline: none;
+}

@@ -1,0 +1,46 @@
+import { load } from "js-yaml";
+
+import {
+  ensureModelingEndpointSchema,
+  parseModelingEndpointSchemasPayload,
+  serializeModelingEndpointSchemasForExtension,
+  type ModelingEndpointSchemasDoc,
+} from "./modeling-endpoint-schemas";
+
+export const APIORA_MODELING_RESPONSES_KEY = "x-apiora-modeling-responses";
+
+export type { ModelingEndpointSchemasDoc };
+
+export {
+  createEmptyModelingEndpointSchemasDoc,
+  ensureModelingEndpointSchema as ensureModelingResponseSchema,
+  getModelingEndpointSchema as getModelingResponseSchema,
+} from "./modeling-endpoint-schemas";
+
+export function parseModelingResponsesFromOpenApiYaml(
+  content: string,
+): ModelingEndpointSchemasDoc {
+  const doc = parseYamlDocument(content);
+  if (!doc || !(APIORA_MODELING_RESPONSES_KEY in doc)) {
+    return parseModelingEndpointSchemasPayload(null);
+  }
+  return parseModelingEndpointSchemasPayload(doc[APIORA_MODELING_RESPONSES_KEY]);
+}
+
+export function serializeModelingResponsesForExtension(
+  doc: ModelingEndpointSchemasDoc,
+): Record<string, unknown> {
+  return serializeModelingEndpointSchemasForExtension(doc);
+}
+
+function parseYamlDocument(content: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = load(content);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return null;
+    }
+    return parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}

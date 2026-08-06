@@ -1,0 +1,27 @@
+meta {
+  name: list projects
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/projects
+  body: none
+  auth: inherit
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("response has paginated projects", function() {
+    expect(res.getBody().items).to.be.an("array");
+    expect(res.getBody().page).to.be.a("number");
+    expect(res.getBody().limit).to.be.a("number");
+  });
+}

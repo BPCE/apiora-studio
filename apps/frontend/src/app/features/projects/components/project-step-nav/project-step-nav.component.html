@@ -1,0 +1,35 @@
+<nav class="project-step-nav" aria-label="Project journey steps">
+  <ol class="project-step-nav__list">
+    @for (step of steps; track step.id) {
+      <li>
+        @if (stepRoute(step.id); as route) {
+          <a
+            [routerLink]="route"
+            class="apiora-step-nav-link"
+            [class.apiora-step-nav-link--active]="activeStep() === step.id"
+          >
+            <span
+              class="apiora-step-nav-link__dot"
+              [class.apiora-step-nav-link__dot--active]="activeStep() === step.id"
+              [class.apiora-step-nav-link__dot--gray]="activeStep() !== step.id"
+              aria-hidden="true"
+            ></span>
+            <span>{{ step.label }}</span>
+          </a>
+        } @else {
+          <button
+            type="button"
+            class="apiora-step-nav-link project-step-nav__btn"
+            (click)="showComingSoon(step.label)"
+          >
+            <span
+              class="apiora-step-nav-link__dot apiora-step-nav-link__dot--gray"
+              aria-hidden="true"
+            ></span>
+            <span>{{ step.label }}</span>
+          </button>
+        }
+      </li>
+    }
+  </ol>
+</nav>

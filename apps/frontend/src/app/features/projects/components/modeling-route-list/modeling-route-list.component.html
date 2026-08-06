@@ -1,0 +1,46 @@
+@if (visibleRoutes().length === 0) {
+  @switch (emptyState()) {
+    @case ('no-routes') {
+      <div class="modeling-route-list__empty-rich">
+        <p class="modeling-route-list__empty-lead">
+          No routes yet. Add paths in the
+          <span class="modeling-route-list__empty-emphasis">Paths</span>
+          step before modeling
+          {{ kind() === 'requestBody' ? 'request bodies' : 'responses' }}.
+        </p>
+        @if (projectId()) {
+          <a class="modeling-route-list__paths-link" [routerLink]="pathsLink()">
+            Go to Paths
+            <i class="ph ph-arrow-right" aria-hidden="true"></i>
+          </a>
+        }
+      </div>
+    }
+    @case ('no-write-routes') {
+      <p class="modeling-route-list__empty modeling-route-list__empty--hint">
+        No POST, PUT, or PATCH routes yet. Add write operations in Paths or Endpoints first.
+      </p>
+    }
+    @default {
+      <p class="modeling-route-list__empty">{{ emptyMessage() }}</p>
+    }
+  }
+} @else {
+  <div class="modeling-route-list">
+    @for (route of visibleRoutes(); track routeKey(route)) {
+      <div class="modeling-route-list__row-wrap">
+        <button
+          type="button"
+          class="modeling-route-list__row"
+          [class.modeling-route-list__row--active]="isSelected(route)"
+          (click)="selectRoute.emit(routeKey(route))"
+        >
+          <span class="modeling-route-list__method" [ngClass]="methodClass(route.method)">{{
+            route.method
+          }}</span>
+          <span class="modeling-route-list__path">{{ route.path }}</span>
+        </button>
+      </div>
+    }
+  </div>
+}

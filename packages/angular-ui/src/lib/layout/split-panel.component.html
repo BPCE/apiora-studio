@@ -1,0 +1,35 @@
+<div
+  class="apiora-split-panel__start"
+  [hidden]="startHidden()"
+  [style.flex]="startFlex()"
+>
+  <ng-content select="[apioraSplitStart]" />
+</div>
+
+@if (showGutter()) {
+  <div
+    class="apiora-split-panel__gutter"
+    role="separator"
+    tabindex="0"
+    aria-label="Resize panels"
+    [attr.aria-orientation]="ariaOrientation()"
+    [attr.aria-valuemin]="min()"
+    [attr.aria-valuemax]="max()"
+    [attr.aria-valuenow]="roundedRatio()"
+    (pointerdown)="onPointerDown($event)"
+    (pointermove)="onPointerMove($event)"
+    (pointerup)="onPointerUp($event)"
+    (pointercancel)="onPointerUp($event)"
+    (keydown)="onKeydown($event)"
+  ></div>
+} @else if (!stacked()) {
+  <div class="apiora-split-panel__divider" aria-hidden="true"></div>
+}
+
+<div
+  class="apiora-split-panel__end"
+  [hidden]="endHidden()"
+  [style.flex]="endFlex()"
+>
+  <ng-content select="[apioraSplitEnd]" />
+</div>

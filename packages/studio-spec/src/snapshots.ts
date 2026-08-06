@@ -1,0 +1,206 @@
+import {
+  type OpenApiEndpointsDoc,
+  parseEndpointsFromOpenApiYaml,
+} from "./endpoints";
+import {
+  buildOpenApiSpecYaml,
+  buildOpenApiSpecYamlForExport,
+  createEmptyOpenApiComponents,
+  createEmptyOpenApiInfoForm,
+  type ModelingStudioSnapshots,
+  type OpenApiInfoForm,
+  type OpenApiSpecExtras,
+  parseInfoFromOpenApiYaml,
+  parseOpenApiSpecExtras,
+  parseOpenApiSpecVersion,
+} from "./info";
+import {
+  createEmptyModelingParametersDoc,
+  parseModelingParametersFromOpenApiYaml,
+  type ModelingParametersDoc,
+} from "./modeling-parameters";
+import {
+  createEmptyModelingEndpointSchemasDoc as createEmptyRequestBodiesDoc,
+  parseModelingRequestBodiesFromOpenApiYaml,
+  type ModelingEndpointSchemasDoc as ModelingRequestBodiesDoc,
+} from "./modeling-request-bodies";
+import {
+  createEmptyModelingEndpointSchemasDoc as createEmptyResponsesDoc,
+  parseModelingResponsesFromOpenApiYaml,
+  type ModelingEndpointSchemasDoc as ModelingResponsesDoc,
+} from "./modeling-responses";
+import { type OpenApiNeedsForm, parseNeedsFromOpenApiYaml } from "./needs";
+import { parseYamlText } from "./yaml";
+
+/**
+ * Studio state loaded from spec.yaml. Used on every journey step.
+ * Code Editor always shows the full export YAML (no x-apiora-* keys).
+ * Persisted file re-attaches studio snapshots not present in export view.
+ */
+export interface OpenApiProjectSpecSnapshots {
+  specVersion: string;
+  specExtras: OpenApiSpecExtras;
+  needs: OpenApiNeedsForm | null;
+  endpoints: OpenApiEndpointsDoc | null;
+  modelingRequestBodies: ModelingRequestBodiesDoc;
+  modelingResponses: ModelingResponsesDoc;
+  modelingParameters: ModelingParametersDoc;
+}
+
+export function createEmptyProjectSpecSnapshots(): OpenApiProjectSpecSnapshots {
+  return {
+    specVersion: "3.0.3",
+    specExtras: { paths: {}, components: { schemas: {} } },
+    needs: null,
+    endpoints: null,
+    modelingRequestBodies: createEmptyRequestBodiesDoc(),
+    modelingResponses: createEmptyResponsesDoc(),
+    modelingParameters: createEmptyModelingParametersDoc(),
+  };
+}
+
+export function completeProjectSpecSnapshots(
+  partial: {
+    specVersion: string;
+    specExtras: OpenApiSpecExtras;
+    needs?: OpenApiNeedsForm | null;
+    endpoints?: OpenApiEndpointsDoc | null;
+    modelingRequestBodies?: ModelingRequestBodiesDoc;
+    modelingResponses?: ModelingResponsesDoc;
+    modelingParameters?: ModelingParametersDoc;
+  },
+): OpenApiProjectSpecSnapshots {
+  const empty = createEmptyProjectSpecSnapshots();
+  return {
+    specVersion: partial.specVersion,
+    specExtras: partial.specExtras,
+    needs: partial.needs ?? empty.needs,
+    endpoints: partial.endpoints ?? empty.endpoints,
+    modelingRequestBodies:
+      partial.modelingRequestBodies ?? empty.modelingRequestBodies,
+    modelingResponses: partial.modelingResponses ?? empty.modelingResponses,
+    modelingParameters: partial.modelingParameters ?? empty.modelingParameters,
+  };
+}
+
+export function modelingSnapshotsFromProjectSnapshots(
+  snapshots: OpenApiProjectSpecSnapshots,
+): ModelingStudioSnapshots {
+  return {
+    requestBodies: snapshots.modelingRequestBodies,
+    responses: snapshots.modelingResponses,
+    parameters: snapshots.modelingParameters,
+  };
+}
+
+export function loadSpecSnapshotsFromYaml(
+  content: string,
+): OpenApiProjectSpecSnapshots {
+  return {
+    specVersion: parseOpenApiSpecVersion(content),
+    specExtras: parseOpenApiSpecExtras(content),
+    needs: parseNeedsFromOpenApiYaml(content),
+    endpoints: parseEndpointsFromOpenApiYaml(content),
+    modelingRequestBodies: parseModelingRequestBodiesFromOpenApiYaml(content),
+    modelingResponses: parseModelingResponsesFromOpenApiYaml(content),
+    modelingParameters: parseModelingParametersFromOpenApiYaml(content),
+  };
+}
+
+/** Full OpenAPI YAML for Code Editor and file export (x-apiora studio extensions omitted). */
+export function buildProjectExportYaml(
+  info: OpenApiInfoForm,
+  snapshots: OpenApiProjectSpecSnapshots,
+): string {
+  return buildOpenApiSpecYamlForExport(
+    info,
+    snapshots.specVersion,
+    snapshots.specExtras,
+    snapshots.needs,
+    snapshots.endpoints,
+    modelingSnapshotsFromProjectSnapshots(snapshots),
+  );
+}
+
+/** Full spec.yaml persisted on disk (studio extensions preserved). */
+export function buildProjectPersistedYaml(
+  info: OpenApiInfoForm,
+  snapshots: OpenApiProjectSpecSnapshots,
+): string {
+  return buildOpenApiSpecYaml(
+    info,
+    snapshots.specVersion,
+    snapshots.specExtras,
+    snapshots.needs,
+    snapshots.endpoints,
+    modelingSnapshotsFromProjectSnapshots(snapshots),
+  );
+}
+
+export type ApplyExportYamlResult =
+  | {
+      ok: true;
+      info: OpenApiInfoForm;
+      snapshots: OpenApiProjectSpecSnapshots;
+    }
+  | { ok: false };
+
+/**
+ * Applies a valid export YAML edit: updates openapi paths/components/info from the text,
+ * keeps studio snapshots (needs, endpoints) unchanged until their step saves them.
+ * Blank editor text is an intentional clear (empty OpenAPI document), not a parse error.
+ */
+export function applyExportYamlToSpecState(
+  yamlContent: string,
+  studioSnapshots: Pick<
+    OpenApiProjectSpecSnapshots,
+    | "needs"
+    | "endpoints"
+    | "modelingRequestBodies"
+    | "modelingResponses"
+    | "modelingParameters"
+  >,
+): ApplyExportYamlResult {
+  const trimmed = String(yamlContent ?? "").trim();
+  if (!trimmed) {
+    return {
+      ok: true,
+      info: {
+        ...createEmptyOpenApiInfoForm(),
+        version: "",
+        servers: [],
+      },
+      snapshots: {
+        specVersion: "3.0.0",
+        specExtras: {
+          paths: {},
+          components: createEmptyOpenApiComponents(),
+        },
+        needs: studioSnapshots.needs,
+        endpoints: studioSnapshots.endpoints,
+        modelingRequestBodies: studioSnapshots.modelingRequestBodies,
+        modelingResponses: studioSnapshots.modelingResponses,
+        modelingParameters: studioSnapshots.modelingParameters,
+      },
+    };
+  }
+
+  const parsed = parseYamlText(trimmed);
+  if (!parsed.ok) {
+    return { ok: false };
+  }
+
+  return {
+    ok: true,
+    info: parseInfoFromOpenApiYaml(trimmed),
+    snapshots: {
+      specVersion: parseOpenApiSpecVersion(trimmed),
+      specExtras: parseOpenApiSpecExtras(trimmed),
+      needs: studioSnapshots.needs,
+      endpoints: studioSnapshots.endpoints,
+      modelingRequestBodies: studioSnapshots.modelingRequestBodies,
+      modelingResponses: studioSnapshots.modelingResponses,
+      modelingParameters: studioSnapshots.modelingParameters,
+    },
+  };
+}

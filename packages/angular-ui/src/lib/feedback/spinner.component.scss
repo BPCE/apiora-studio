@@ -1,0 +1,30 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.apiora-spinner__ring {
+  display: block;
+  border-radius: var(--apiora-radius-full);
+  border: 2px solid transparent;
+  border-top-color: var(--apiora-color-spinner);
+  border-right-color: var(--apiora-color-spinner);
+  animation: apiora-spin 0.8s linear infinite;
+}
+
+:host(.apiora-spinner--sm) .apiora-spinner__ring {
+  width: 1rem;
+  height: 1rem;
+}
+
+:host(.apiora-spinner--md) .apiora-spinner__ring {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+@keyframes apiora-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

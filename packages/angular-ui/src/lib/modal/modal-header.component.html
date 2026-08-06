@@ -1,0 +1,8 @@
+<h2 class="apiora-modal-header__title" [id]="titleId() || null">
+  <ng-content />
+</h2>
+@if (showClose()) {
+  <apiora-button variant="icon" type="button" aria-label="Close" (clicked)="close.emit()">
+    <ng-content select="[apioraModalCloseIcon]" />
+  </apiora-button>
+}

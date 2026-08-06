@@ -1,0 +1,11 @@
+<input
+  type="checkbox"
+  [id]="inputId()"
+  [name]="name()"
+  [disabled]="isDisabled()"
+  [checked]="checked()"
+  [attr.aria-invalid]="invalid() ? 'true' : null"
+  [attr.aria-required]="required() ? 'true' : null"
+  (change)="onToggle($event)"
+  (blur)="onBlur()"
+/>

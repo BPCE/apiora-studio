@@ -1,0 +1,118 @@
+# OpenAPI tooling packages
+
+Shared libraries for `@apiora/oas-diagnostics`, `@apiora/oas-parser`, `@apiora/oas-spectral`, and `@apiora/studio-spec`. Used by the Nest backend, the Angular app, and planned VS Code / CLI tooling.
+
+## Packages
+
+| Package | Folder | Role | Runtime |
+|---------|--------|------|---------|
+| `@apiora/oas-diagnostics` | [oas-diagnostics](../../packages/oas-diagnostics/README.md) | Shared diagnostic types, Spectral mapping, YAML line resolution | Browser + Node |
+| `@apiora/oas-parser` | [oas-parser](../../packages/oas-parser/README.md) | Syntax + structural validation (`checkOpenApi`) | Browser + Node |
+| `@apiora/oas-spectral` | [oas-spectral](../../packages/oas-spectral/README.md) | Spectral lint + ruleset resolution (`lintOpenApiContent`) | Node only |
+| `@apiora/studio-spec` | [studio-spec](../../packages/studio-spec/README.md) | Studio OpenAPI spec model: journey step forms, `x-apiora` extensions, YAML build/parse | Browser + Node |
+
+Planned later:
+
+| Package | Role |
+|---------|------|
+| `@apiora/oas-diff` | Semantic OpenAPI diff |
+| Admin ruleset catalogue API | `rulesets_global` + project `active_ruleset_id` |
+
+## `@apiora/oas-parser` vs `@apiora/oas-spectral`
+
+```text
+@apiora/oas-parser    →  "Is the document readable and structurally valid?"
+@apiora/oas-spectral  →  "Does it pass Spectral / governance rules?"
+```
+
+| | `@apiora/oas-parser` | `@apiora/oas-spectral` |
+|--|----------------------|-------------------------|
+| Engine | YAML parse + Apiora structural rules | Spectral (`oas` ruleset) |
+| Speed | Sync, on every keystroke (debounced) | Async, on save / server worker |
+| Browser | Yes | No |
+| Source of truth for governance | No | Yes |
+
+## Dependency graph
+
+```text
+@apiora/contracts
+        │
+@apiora/oas-diagnostics
+        │
+        ├── @apiora/oas-parser
+        └── @apiora/oas-spectral
+                │
+        @apiora/studio-spec (frontend studio journey; depends on oas-parser + oas-diagnostics)
+                │
+        apps/backend (worker + PUT /spec admission)
+        apps/frontend (YAML editor, journey step forms, spec snapshots)
+        (future) apps/vscode-extension
+```
+
+## Backend integration
+
+| Flow | Package |
+|------|---------|
+| `PUT /spec` admission | `validateProjectSpecYaml` from `@apiora/oas-parser` |
+| Background lint worker | `lintOpenApiFile` + `resolveRuleset` from `@apiora/oas-spectral` |
+| `GET /lint` response mapping | `buildLintSummary`, `hasLintErrors` from `@apiora/oas-diagnostics` |
+| Create project skeleton | `buildInitialOpenApiSpecYaml` from `@apiora/oas-parser` |
+
+## Frontend integration
+
+| UI | Package / API |
+|----|---------|
+| YAML editor Problems (on type) | `checkOpenApiForEditor` from `@apiora/studio-spec` |
+| Journey step forms (Info, Needs, Paths, …) | `@apiora/studio-spec` parse/build helpers |
+| Spec snapshots (form ↔ YAML sync) | `loadSpecSnapshotsFromYaml`, `buildProjectPersistedYaml` from `@apiora/studio-spec` |
+| Lint field navigation (UI) | `apps/frontend/.../utils/lint/` (`core/`, `navigation/`, `bridge/`; uses `@apiora/studio-spec` types) |
+| YAML editor chrome (Ace) | `apps/frontend/.../utils/editor/` |
+| **Linter aside tab** | `GET /lint` via `ProjectsService.getLint()` + `ProjectLinterPanelComponent` |
+| Spectral results display | `@apiora/contracts` `ProjectLintResponse`, `apiora-problem-list` |
+
+## VS Code extension (planned)
+
+Reuse the same three packages in an extension host:
+
+1. **Activation**: `onLanguage:yaml` or custom `openapi` language id.
+2. **On type** (debounced): `@apiora/oas-parser` → `DiagnosticCollection`.
+3. **On save**: `@apiora/oas-spectral` → merge or replace with Spectral diagnostics.
+4. **Optional**: call Apiora API `GET /lint` when a workspace project is linked.
+
+See each package README for code sketches.
+
+## Build and test
+
+From monorepo root:
+
+```bash
+pnpm build:openapi
+pnpm test:openapi
+```
+
+Or per package:
+
+```bash
+pnpm --filter @apiora/oas-diagnostics build
+pnpm --filter @apiora/oas-spectral test
+pnpm --filter @apiora/oas-parser test
+pnpm --filter @apiora/studio-spec build
+pnpm --filter @apiora/studio-spec test
+```
+
+Root `pnpm build` builds all packages under `packages/**` (including these four).
+
+## Extraction source
+
+| Package | Former location |
+|---------|-----------------|
+| `@apiora/oas-diagnostics` | `apps/backend/src/common/utils/map-spectral-diagnostics.util.ts`, `spectral-path-to-json-pointer.util.ts`, template `openapi-lint.js` line resolver |
+| `@apiora/oas-spectral` | `apps/backend/src/infrastructure/lint/spectral-runner.adapter.ts` |
+| `@apiora/oas-parser` | `validate-project-spec-yaml.util.ts`, template structural rules |
+| `@apiora/studio-spec` | `apps/frontend/.../utils/openapi-spec-*.util.ts`, `openapi-project-spec-snapshots.util.ts`, `openapi-yaml-parse.util.ts` |
+
+## Related documentation
+
+- [Features and flows: Spectral lint](../product/03-features-and-flows.md)
+- [Backend data and Drizzle](../../apps/backend/docs/04-data-and-drizzle.md)
+- [Packages and workspace](./02-packages-and-workspace.md)

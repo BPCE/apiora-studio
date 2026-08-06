@@ -1,0 +1,28 @@
+:host {
+  display: contents;
+}
+
+.apiora-loading-overlay__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--apiora-z-sticky);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--apiora-color-modal-overlay);
+  backdrop-filter: blur(1px);
+}
+
+.apiora-loading-overlay__card {
+  display: flex;
+  align-items: center;
+  gap: var(--apiora-space-2);
+  padding: var(--apiora-space-3) var(--apiora-space-4);
+  border-radius: var(--apiora-radius-lg);
+  border: 1px solid var(--apiora-color-dropdown-border);
+  background-color: var(--apiora-color-dropdown-bg);
+  box-shadow: var(--apiora-shadow-lg);
+  font-size: var(--apiora-font-size-sm);
+  font-weight: var(--apiora-font-weight-medium);
+  color: var(--apiora-color-text-primary);
+}

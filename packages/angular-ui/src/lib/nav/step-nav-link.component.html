@@ -1,0 +1,10 @@
+<a
+  class="apiora-step-nav-link"
+  [class.apiora-step-nav-link--active]="active()"
+  [href]="href()"
+  [attr.aria-current]="active() ? 'step' : null"
+  [attr.aria-disabled]="disabled() ? 'true' : null"
+>
+  <span [class]="dotClass()"></span>
+  <span class="apiora-step-nav-link__label"><ng-content /></span>
+</a>

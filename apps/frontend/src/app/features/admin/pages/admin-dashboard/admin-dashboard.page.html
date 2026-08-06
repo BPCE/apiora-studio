@@ -1,0 +1,51 @@
+<section class="admin-dashboard__intro apiora-panel">
+  <h1 class="admin-dashboard__heading">Scale Apiora across teams</h1>
+  <p class="admin-dashboard__lead">
+    Workspaces onboard people where they belong. Guidelines set the design bar everyone sees in the
+    studio. Rules turn your policies into checks before APIs ship.
+  </p>
+</section>
+
+<section class="admin-dashboard__modules" aria-labelledby="admin-modules-heading">
+  <h2 id="admin-modules-heading" class="sr-only">Admin modules</h2>
+  <div class="admin-dashboard__grid">
+    <a routerLink="/admin/workspaces" class="admin-module-card admin-module-card--workspaces">
+      <div class="admin-module-card__icon">
+        <i class="ph-fill ph-buildings" aria-hidden="true"></i>
+      </div>
+      <div class="admin-module-card__body">
+        <h3 class="admin-module-card__title">Workspace management</h3>
+        <p class="admin-module-card__text">
+          Create workspaces, assign owners, and review lifecycle status.
+        </p>
+      </div>
+      <i class="ph ph-caret-right admin-module-card__chevron" aria-hidden="true"></i>
+    </a>
+
+    <div class="admin-module-card admin-module-card--disabled" aria-disabled="true">
+      <div class="admin-module-card__icon admin-module-card__icon--violet">
+        <i class="ph-fill ph-notebook" aria-hidden="true"></i>
+      </div>
+      <div class="admin-module-card__body">
+        <h3 class="admin-module-card__title">Guidelines</h3>
+        <p class="admin-module-card__text">
+          Design guidelines your teams see inside each workspace.
+        </p>
+        <span class="admin-module-card__badge">Coming soon</span>
+      </div>
+    </div>
+
+    <div class="admin-module-card admin-module-card--disabled" aria-disabled="true">
+      <div class="admin-module-card__icon admin-module-card__icon--teal">
+        <i class="ph-fill ph-list-checks" aria-hidden="true"></i>
+      </div>
+      <div class="admin-module-card__body">
+        <h3 class="admin-module-card__title">Rules</h3>
+        <p class="admin-module-card__text">
+          Validation and governance rules for API quality gates.
+        </p>
+        <span class="admin-module-card__badge">Coming soon</span>
+      </div>
+    </div>
+  </div>
+</section>

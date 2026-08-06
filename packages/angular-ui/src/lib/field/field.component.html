@@ -1,0 +1,14 @@
+@if (label()) {
+  <apiora-label [for]="controlId()" [required]="required()" [inline]="inlineLabel()">
+    {{ label() }}
+  </apiora-label>
+}
+<div class="apiora-field__control">
+  <ng-content />
+</div>
+@if (hint()) {
+  <p class="apiora-field__hint">{{ hint() }}</p>
+}
+@if (error()) {
+  <p class="apiora-field__error" role="alert">{{ error() }}</p>
+}

@@ -1,0 +1,121 @@
+:host.admin-login-host {
+  display: block;
+  min-height: 100vh;
+  background: var(--apiora-color-surface-muted, #f8fafc);
+  color: var(--apiora-color-text, #0f172a);
+}
+
+:host.admin-login-host--dark {
+  background: var(--apiora-color-surface-inverse, #020617);
+  color: var(--apiora-color-text-inverse, #f8fafc);
+}
+
+.admin-login {
+  display: flex;
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.admin-login__card {
+  width: 100%;
+  max-width: 28rem;
+  padding: 1.5rem;
+  border: 1px solid var(--apiora-color-border, #e2e8f0);
+  border-radius: 1rem;
+  background: var(--apiora-color-surface, #fff);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 6%);
+}
+
+:host.admin-login-host--dark .admin-login__card {
+  border-color: var(--apiora-color-border-inverse, #1e293b);
+  background: var(--apiora-color-surface-raised, #0f172a);
+}
+
+.admin-login__header {
+  margin-bottom: 1.5rem;
+}
+
+.admin-login__back {
+  margin-bottom: 1rem;
+  display: inline-flex;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  text-decoration: none;
+}
+
+.admin-login__header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.admin-login__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #c026d3;
+}
+
+:host.admin-login-host--dark .admin-login__title {
+  color: #e879f9;
+}
+
+.admin-login__lead {
+  margin: 0.35rem 0 0;
+  font-size: 0.875rem;
+  color: var(--apiora-color-text-muted, #475569);
+}
+
+:host.admin-login-host--dark .admin-login__lead {
+  color: var(--apiora-color-text-muted-inverse, #94a3b8);
+}
+
+.admin-login__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.admin-login__api-error {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #fecaca;
+  border-radius: 0.5rem;
+  background: #fef2f2;
+  font-size: 0.75rem;
+  color: #b91c1c;
+}
+
+:host.admin-login-host--dark .admin-login__api-error {
+  border-color: rgb(127 29 29 / 50%);
+  background: rgb(69 10 10 / 30%);
+  color: #fca5a5;
+}
+
+.admin-login__hint {
+  margin: 1.25rem 0 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--apiora-color-border, #e2e8f0);
+  border-radius: 0.5rem;
+  background: var(--apiora-color-surface-muted, #f8fafc);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--apiora-color-text-muted, #475569);
+}
+
+:host.admin-login-host--dark .admin-login__hint {
+  border-color: var(--apiora-color-border-inverse, #1e293b);
+  background: rgb(2 6 23 / 40%);
+  color: var(--apiora-color-text-muted-inverse, #94a3b8);
+}
+
+.admin-login__hint code {
+  font-size: 0.7rem;
+}
+
+.admin-login__theme-icon--hidden {
+  display: none;
+}

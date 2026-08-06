@@ -1,0 +1,20 @@
+<button
+  class="apiora-btn"
+  [class.apiora-btn-primary]="variant() === 'primary'"
+  [class.apiora-btn-secondary]="variant() === 'secondary'"
+  [class.apiora-btn-icon]="variant() === 'icon'"
+  [class.apiora-btn-ghost]="variant() === 'ghost'"
+  [class.apiora-btn-ghost-icon]="variant() === 'ghost-icon'"
+  [class.apiora-btn-danger]="variant() === 'danger'"
+  [class.apiora-btn-xs]="size() === 'xs'"
+  [class.apiora-btn-export]="compact()"
+  [class.apiora-btn-full]="fullWidth()"
+  [class.apiora-btn-primary-sm]="variant() === 'primary' && size() === 'sm'"
+  [class.apiora-btn-size-md]="size() === 'md'"
+  [attr.type]="type()"
+  [disabled]="disabled() || loading()"
+  [attr.aria-disabled]="disabled() || loading() ? 'true' : null"
+  (click)="onClick($event)"
+>
+  <ng-content />
+</button>

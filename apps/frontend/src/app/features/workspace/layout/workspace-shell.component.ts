@@ -1,0 +1,208 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  HostListener,
+  inject,
+  input,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import type { Project } from '@apiora/contracts';
+import { SpinnerComponent, ThemeService, ToastService } from '@apiora/angular-ui';
+import { filter, map, startWith } from 'rxjs';
+
+import { AuthService } from '../../../core/auth/services/auth.service';
+import { ProjectsService } from '../../projects/services/projects.service';
+import { projectStepRouteSegment } from '../../projects/utils/project-format';
+
+type WorkspaceNavId = 'workspace' | 'projects';
+
+const PROJECT_EDITOR_URL =
+  /\/workspace\/projects\/[^/]+\/(info|needs|paths|modeling|security|endpoints)(?:\/|\?|#|$)/;
+
+@Component({
+  selector: 'app-workspace-shell',
+  standalone: true,
+  imports: [ReactiveFormsModule, RouterLink, SpinnerComponent],
+  templateUrl: './workspace-shell.component.html',
+  styleUrl: './workspace-shell.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    class: 'workspace-shell-host',
+    '[class.workspace-shell-host--dark]': 'theme.isDark()',
+  },
+})
+export class WorkspaceShellComponent implements OnInit {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  private readonly projectsService = inject(ProjectsService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly theme = inject(ThemeService);
+
+  readonly workspaceLabel = input('Workspace');
+
+  protected readonly switchPanelOpen = signal(false);
+  protected readonly oasMenuOpen = signal(false);
+  protected readonly switching = signal(false);
+  protected readonly resumeProject = signal<Project | null>(null);
+
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(() => this.router.url),
+      startWith(this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  protected readonly activeNav = computed((): WorkspaceNavId => {
+    return this.currentUrl().startsWith('/workspace/projects') ? 'projects' : 'workspace';
+  });
+
+  protected readonly showResumeBanner = computed(() => {
+    return !!this.resumeProject() && !PROJECT_EDITOR_URL.test(this.currentUrl());
+  });
+
+  protected readonly resumeProjectLink = computed(() => {
+    const project = this.resumeProject();
+    if (!project) {
+      return null;
+    }
+    return [
+      '/workspace/projects',
+      project.id,
+      projectStepRouteSegment(project.currentStep),
+    ] as const;
+  });
+
+  protected readonly switchForm = new FormGroup({
+    workspace: new FormControl('', { nonNullable: true }),
+    email: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.email],
+    }),
+    password: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
+  });
+
+  ngOnInit(): void {
+    this.loadResumeProject();
+  }
+
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    this.closeSwitchPanel();
+    this.closeOasMenu();
+  }
+
+  @HostListener('document:click', ['$event'])
+  protected onDocumentClick(event: MouseEvent): void {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+
+    if (!target.closest('.workspace-shell__oas-menu')) {
+      this.closeOasMenu();
+    }
+
+    if (!target.closest('.workspace-shell__switch')) {
+      this.closeSwitchPanel();
+    }
+  }
+
+  protected toggleTheme(): void {
+    this.theme.toggle();
+  }
+
+  protected logout(): void {
+    this.auth.logout();
+  }
+
+  protected toggleSwitchPanel(): void {
+    this.oasMenuOpen.set(false);
+    this.switchPanelOpen.update((open) => !open);
+  }
+
+  protected toggleOasMenu(): void {
+    this.switchPanelOpen.set(false);
+    this.oasMenuOpen.update((open) => !open);
+  }
+
+  protected closeOasMenu(): void {
+    if (!this.oasMenuOpen()) {
+      return;
+    }
+    this.oasMenuOpen.set(false);
+  }
+
+  protected openImportOpenApi(): void {
+    void this.router.navigate(['/workspace'], { queryParams: { import: 'openapi' } });
+  }
+
+  protected showComingSoon(label: string): void {
+    this.toast.show(`"${label}" is coming soon.`, { variant: 'info' });
+  }
+
+  protected closeSwitchPanel(): void {
+    if (this.switching()) {
+      return;
+    }
+    this.switchPanelOpen.set(false);
+  }
+
+  protected submitSwitchWorkspace(): void {
+    if (this.switching() || this.switchForm.invalid) {
+      this.switchForm.markAllAsTouched();
+      return;
+    }
+
+    const { email, password } = this.switchForm.getRawValue();
+    this.switching.set(true);
+
+    this.auth
+      .login({ email, password })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.switching.set(false);
+          this.switchPanelOpen.set(false);
+          this.switchForm.reset();
+          this.toast.show('Workspace switched.', { variant: 'success' });
+        },
+        error: () => {
+          this.switching.set(false);
+          this.toast.show('Could not switch workspace. Check your credentials.', {
+            variant: 'danger',
+          });
+        },
+      });
+  }
+
+  private loadResumeProject(): void {
+    this.projectsService
+      .list()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          const items = [...response.items].sort(
+            (left, right) =>
+              new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
+          );
+          this.resumeProject.set(items[0] ?? null);
+        },
+        error: () => {
+          this.resumeProject.set(null);
+        },
+      });
+  }
+}

@@ -1,0 +1,1168 @@
+openapi: 3.0.0
+paths:
+  /admin/auth/login:
+    post:
+      operationId: AdminAuthController_login
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLoginRequestDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAuthResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      summary: Authenticate an admin account
+      tags:
+        - Admin auth
+  /auth/login:
+    post:
+      operationId: AuthController_login
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginAuthRequestDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      summary: Authenticate a workspace account
+      tags:
+        - Auth
+  /workspaces:
+    post:
+      operationId: WorkspaceController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWorkspaceRequestDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateWorkspaceResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Create a workspace
+      tags:
+        - Workspaces
+    get:
+      operationId: WorkspaceController_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            example: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            example: 20
+            type: number
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListWorkspacesResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: List workspaces
+      tags:
+        - Workspaces
+  /workspaces/{workspaceId}/status:
+    patch:
+      operationId: WorkspaceController_updateStatus
+      parameters:
+        - name: workspaceId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateWorkspaceStatusRequestDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateWorkspaceResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Update a workspace status
+      tags:
+        - Workspaces
+  /workspaces/{workspaceId}/reset-password:
+    post:
+      operationId: WorkspaceController_resetPassword
+      parameters:
+        - name: workspaceId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetWorkspacePasswordRequestDto"
+      responses:
+        "204":
+          description: ""
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Reset a workspace password
+      tags:
+        - Workspaces
+  /workspaces/{workspaceId}:
+    delete:
+      operationId: WorkspaceController_delete
+      parameters:
+        - name: workspaceId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: ""
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Delete a workspace and its projects
+      tags:
+        - Workspaces
+  /projects:
+    post:
+      operationId: ProjectController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectRequestDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Create a project with an initial OpenAPI spec file
+      tags:
+        - Projects
+    get:
+      operationId: ProjectController_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            example: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            example: 20
+            type: number
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListProjectsResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: List projects
+      tags:
+        - Projects
+  /projects/{projectId}/spec:
+    get:
+      operationId: ProjectController_getSpec
+      parameters:
+        - name: projectId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+        - name: format
+          required: false
+          in: query
+          schema:
+            enum:
+              - yaml
+              - json
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSpecResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Get project OpenAPI spec (yaml or json)
+      tags:
+        - Projects
+    put:
+      operationId: ProjectController_putSpec
+      parameters:
+        - name: projectId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutProjectSpecRequestDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSpecResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Replace project OpenAPI spec file (YAML)
+      tags:
+        - Projects
+  /projects/{projectId}/lint:
+    get:
+      operationId: ProjectController_getLint
+      parameters:
+        - name: projectId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectLintResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Get cached Spectral lint results for a project
+      tags:
+        - Projects
+  /projects/{projectId}:
+    get:
+      operationId: ProjectController_get
+      parameters:
+        - name: projectId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Get project metadata
+      tags:
+        - Projects
+    patch:
+      operationId: ProjectController_update
+      parameters:
+        - name: projectId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProjectRequestDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Update project metadata (title, currentStep)
+      tags:
+        - Projects
+    delete:
+      operationId: ProjectController_delete
+      parameters:
+        - name: projectId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: ""
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Delete a project and its spec file
+      tags:
+        - Projects
+info:
+  title: Apiora API
+  description: HTTP APIs exposed by the Apiora backend. This specification describes request and response shapes for
+    client integrations.
+  version: "1.0"
+  contact: {}
+tags: []
+servers:
+  - url: http://localhost:3000/v1
+    description: Local development
+components:
+  securitySchemes:
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    AdminLoginRequestDto:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: admin@apiora.local
+        password:
+          type: string
+          minLength: 1
+          example: ChangeMe123!
+      required:
+        - email
+        - password
+      additionalProperties: false
+    AdminAuthResponseDto:
+      type: object
+      properties:
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+      required:
+        - token
+    ErrorResponseDto:
+      type: object
+      properties:
+        statusCode:
+          type: integer
+          exclusiveMinimum: true
+          example: 400
+          minimum: 0
+        message:
+          type: string
+          example: Validation failed
+      required:
+        - statusCode
+        - message
+    LoginAuthRequestDto:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: team@example.com
+        password:
+          type: string
+          minLength: 1
+          example: ChangeMe123!
+      required:
+        - email
+        - password
+      additionalProperties: false
+    AuthResponseDto:
+      type: object
+      properties:
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+      required:
+        - token
+    CreateWorkspaceRequestDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: Acme Corp
+        email:
+          type: string
+          format: email
+          example: team@example.com
+        password:
+          type: string
+          minLength: 8
+          example: ChangeMe123!
+      required:
+        - name
+        - email
+        - password
+      additionalProperties: false
+    CreateWorkspaceResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Acme Corp
+        slug:
+          type: string
+          example: acme-corp
+        email:
+          type: string
+          format: email
+          example: team@example.com
+        status:
+          type: string
+          enum:
+            - active
+            - archived
+          example: active
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - slug
+        - email
+        - status
+        - createdAt
+        - updatedAt
+    ListWorkspacesResponseDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+                example: Acme Corp
+              slug:
+                type: string
+                example: acme-corp
+              email:
+                type: string
+                format: email
+                example: team@example.com
+              status:
+                type: string
+                enum:
+                  - active
+                  - archived
+                example: active
+              createdAt:
+                type: string
+                format: date-time
+              updatedAt:
+                type: string
+                format: date-time
+            required:
+              - id
+              - name
+              - slug
+              - email
+              - status
+              - createdAt
+              - updatedAt
+        page:
+          type: integer
+          exclusiveMinimum: true
+          example: 1
+          minimum: 0
+        limit:
+          type: integer
+          exclusiveMinimum: true
+          example: 20
+          minimum: 0
+        hasNext:
+          type: boolean
+          example: false
+      required:
+        - items
+        - page
+        - limit
+        - hasNext
+    UpdateWorkspaceStatusRequestDto:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - active
+            - archived
+          example: archived
+      required:
+        - status
+      additionalProperties: false
+    ResetWorkspacePasswordRequestDto:
+      type: object
+      properties:
+        password:
+          type: string
+          minLength: 8
+          example: ChangeMe123!
+      required:
+        - password
+      additionalProperties: false
+    CreateProjectRequestDto:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          example: Customer Management API
+        projectType:
+          type: string
+          default: rest
+          example: rest
+          enum:
+            - rest
+            - asyncapi
+            - arazzo
+        specVersion:
+          type: string
+          default: 3.0.3
+          example: 3.0.3
+          enum:
+            - 3.0.3
+      required:
+        - title
+      additionalProperties: false
+    ProjectResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspaceId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          example: Customer Management API
+        slug:
+          type: string
+          example: customer-management-api
+        description:
+          type: string
+          example: ""
+        projectType:
+          type: string
+          enum:
+            - rest
+            - asyncapi
+            - arazzo
+          example: rest
+        specFamily:
+          type: string
+          enum:
+            - openapi
+            - asyncapi
+            - arazzo
+          example: openapi
+        specVersion:
+          type: string
+          example: 3.0.3
+        documentVersion:
+          type: string
+          example: 1.0.0
+        currentStep:
+          type: string
+          enum:
+            - info
+            - needs
+            - paths
+            - modeling
+            - security
+            - endpoints
+          example: info
+          description: UX resume pointer in the project journey
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - workspaceId
+        - title
+        - slug
+        - description
+        - projectType
+        - specFamily
+        - specVersion
+        - documentVersion
+        - currentStep
+        - createdAt
+        - updatedAt
+    ListProjectsResponseDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              workspaceId:
+                type: string
+                format: uuid
+              title:
+                type: string
+                example: Customer Management API
+              slug:
+                type: string
+                example: customer-management-api
+              description:
+                type: string
+                example: ""
+              projectType:
+                type: string
+                enum:
+                  - rest
+                  - asyncapi
+                  - arazzo
+                example: rest
+              specFamily:
+                type: string
+                enum:
+                  - openapi
+                  - asyncapi
+                  - arazzo
+                example: openapi
+              specVersion:
+                type: string
+                example: 3.0.3
+              documentVersion:
+                type: string
+                example: 1.0.0
+              currentStep:
+                type: string
+                enum:
+                  - info
+                  - needs
+                  - paths
+                  - modeling
+                  - security
+                  - endpoints
+                example: info
+                description: UX resume pointer in the project journey
+              createdAt:
+                type: string
+                format: date-time
+              updatedAt:
+                type: string
+                format: date-time
+            required:
+              - id
+              - workspaceId
+              - title
+              - slug
+              - description
+              - projectType
+              - specFamily
+              - specVersion
+              - documentVersion
+              - currentStep
+              - createdAt
+              - updatedAt
+        page:
+          type: integer
+          exclusiveMinimum: true
+          example: 1
+          minimum: 0
+        limit:
+          type: integer
+          exclusiveMinimum: true
+          example: 20
+          minimum: 0
+        hasNext:
+          type: boolean
+          example: false
+      required:
+        - items
+        - page
+        - limit
+        - hasNext
+    ProjectSpecResponseDto:
+      type: object
+      properties:
+        format:
+          type: string
+          enum:
+            - yaml
+            - json
+          example: yaml
+        content:
+          type: string
+          example: |
+            openapi: 3.0.3
+            info:
+              title: Payments API
+              version: 1.0.0
+            paths: {}
+      required:
+        - format
+        - content
+    ProjectLintResponseDto:
+      type: object
+      properties:
+        lintedAt:
+          type: string
+          format: date-time
+          description: Epoch when never linted yet (lintedAt = 1970-01-01)
+          nullable: true
+        hasErrors:
+          type: boolean
+          example: true
+        summary:
+          type: object
+          properties:
+            error:
+              type: integer
+              minimum: 0
+              example: 1
+            warn:
+              type: integer
+              minimum: 0
+              example: 2
+            info:
+              type: integer
+              minimum: 0
+              example: 0
+            hint:
+              type: integer
+              minimum: 0
+              example: 0
+          required:
+            - error
+            - warn
+            - info
+            - hint
+        diagnostics:
+          type: array
+          items:
+            type: object
+            properties:
+              severity:
+                type: string
+                enum:
+                  - error
+                  - warn
+                  - info
+                  - hint
+                example: error
+              code:
+                type: string
+                example: operation-operationId
+              path:
+                type: string
+                example: "#/paths/~1payments/get"
+              message:
+                type: string
+                example: Operation must have "operationId".
+            required:
+              - severity
+              - code
+              - path
+              - message
+        rulesetId:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+        - lintedAt
+        - hasErrors
+        - summary
+        - diagnostics
+        - rulesetId
+    PutProjectSpecRequestDto:
+      type: object
+      properties:
+        content:
+          type: string
+          minLength: 1
+          example: |
+            openapi: 3.0.3
+            info:
+              title: Payments API
+              version: 1.0.0
+            paths: {}
+          description: Full OpenAPI document as YAML text
+      required:
+        - content
+      additionalProperties: false
+    UpdateProjectRequestDto:
+      type: object
+      properties:
+        title:
+          type: string
+          example: Customer Management API v2
+          minLength: 1
+        currentStep:
+          type: string
+          example: paths
+          description: UX resume pointer in the project journey
+          enum:
+            - info
+            - needs
+            - paths
+            - modeling
+            - security
+            - endpoints
+      additionalProperties: false
+

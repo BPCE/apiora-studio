@@ -1,0 +1,45 @@
+:host {
+  display: contents;
+}
+
+.apiora-modal__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--apiora-z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--apiora-space-3);
+  background-color: var(--apiora-color-modal-overlay);
+  backdrop-filter: blur(1px);
+}
+
+.apiora-modal__dialog {
+  width: 100%;
+  max-height: min(90vh, 48rem);
+  overflow: auto;
+  border-radius: var(--apiora-radius-lg);
+  border: 1px solid var(--apiora-color-modal-border);
+  background-color: var(--apiora-color-modal-surface);
+  box-shadow: var(--apiora-shadow-lg);
+  padding: var(--apiora-space-4);
+}
+
+.apiora-modal__dialog--sm {
+  max-width: 24rem;
+}
+
+.apiora-modal__dialog--md {
+  max-width: 28rem;
+}
+
+.apiora-modal__dialog--lg {
+  max-width: 32rem;
+}
+
+.apiora-modal__dialog--body-scroll {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: min(90vh, 40rem);
+}

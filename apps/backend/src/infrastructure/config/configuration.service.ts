@@ -1,0 +1,88 @@
+import { resolve } from 'node:path';
+
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+
+import { configSchema } from './validate-env';
+
+import type { AppConfig } from './validate-env';
+
+@Injectable()
+export class ConfigurationService extends ConfigService {
+  private readonly env: AppConfig;
+
+  constructor() {
+    super();
+    this.env = configSchema.parse(process.env);
+  }
+
+  get port(): number {
+    return this.env.PORT;
+  }
+
+  get nodeEnv(): AppConfig['NODE_ENV'] {
+    return this.env.NODE_ENV;
+  }
+
+  get isDev(): boolean {
+    return this.nodeEnv === 'development';
+  }
+
+  get isProd(): boolean {
+    return this.nodeEnv === 'production';
+  }
+
+  get isTest(): boolean {
+    return this.nodeEnv === 'test';
+  }
+
+  get databaseUrl(): string {
+    return this.env.DATABASE_URL;
+  }
+
+  get jwtSecret(): string {
+    return this.env.JWT_SECRET;
+  }
+
+  get jwtExpiresIn(): string {
+    return this.env.JWT_EXPIRES_IN;
+  }
+
+  get adminEmail(): string {
+    return this.env.ADMIN_EMAIL;
+  }
+
+  get adminPasswordHash(): string {
+    return this.env.ADMIN_PASSWORD_HASH;
+  }
+
+  get storageRoot(): string {
+    return this.env.APIORA_STORAGE_ROOT;
+  }
+
+  get rulesetPath(): string | undefined {
+    return this.env.APIORA_RULESET_PATH;
+  }
+
+  get defaultRulesetUrl(): string | undefined {
+    return this.env.DEFAULT_RULESET_URL;
+  }
+
+  get defaultRulesetRepoUrl(): string | undefined {
+    return this.env.DEFAULT_RULESET_REPO_URL;
+  }
+
+  get defaultRulesetRef(): string {
+    return this.env.DEFAULT_RULESET_REF;
+  }
+
+  get rulesetCacheDir(): string {
+    return resolve(this.storageRoot, 'rulesets-cache');
+  }
+
+  get corsOrigins(): string[] {
+    return this.env.CORS_ORIGINS.split(',')
+      .map((origin) => origin.trim())
+      .filter((origin) => origin.length > 0);
+  }
+}

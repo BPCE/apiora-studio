@@ -1,0 +1,8 @@
+<a
+  [href]="href()"
+  [attr.aria-current]="active() ? 'page' : null"
+  [attr.target]="external() ? '_blank' : null"
+  [attr.rel]="external() ? 'noopener noreferrer' : null"
+>
+  <ng-content />
+</a>

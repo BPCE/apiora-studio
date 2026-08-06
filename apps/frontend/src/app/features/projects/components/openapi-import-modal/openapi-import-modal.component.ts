@@ -1,0 +1,168 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  ElementRef,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import {
+  ButtonComponent,
+  ModalBodyComponent,
+  ModalComponent,
+  ModalFooterComponent,
+  ModalHeaderComponent,
+} from '@apiora/angular-ui';
+import {
+  isOpenApiImportFileName,
+  normalizeOpenApiImportToYaml,
+} from '@apiora/studio-spec';
+
+export type OpenApiImportResult = {
+  yaml: string;
+  fileName: string;
+};
+
+@Component({
+  selector: 'app-openapi-import-modal',
+  standalone: true,
+  imports: [
+    ModalComponent,
+    ModalHeaderComponent,
+    ModalBodyComponent,
+    ModalFooterComponent,
+    ButtonComponent,
+  ],
+  templateUrl: './openapi-import-modal.component.html',
+  styleUrl: './openapi-import-modal.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class OpenApiImportModalComponent {
+  readonly open = input(false);
+  readonly submitLabel = input('Open in OAS Edit');
+  readonly submitting = input(false);
+
+  readonly closed = output<void>();
+  readonly imported = output<OpenApiImportResult>();
+
+  private readonly fileInputRef = viewChild<ElementRef<HTMLInputElement>>('fileInput');
+
+  protected readonly fileName = signal('');
+  protected readonly error = signal('');
+  protected readonly dragOver = signal(false);
+  protected readonly ready = signal(false);
+
+  private importYaml = '';
+
+  constructor() {
+    effect(() => {
+      if (!this.open()) {
+        this.resetState();
+      }
+    });
+  }
+
+  protected close(): void {
+    if (this.submitting()) {
+      return;
+    }
+    this.closed.emit();
+  }
+
+  protected browse(): void {
+    this.fileInputRef()?.nativeElement.click();
+  }
+
+  protected onFileInputChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) {
+      this.readFile(file);
+    }
+  }
+
+  protected onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.dragOver.set(true);
+  }
+
+  protected onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.dragOver.set(false);
+  }
+
+  protected onDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.dragOver.set(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+      this.readFile(file);
+    }
+  }
+
+  protected onDropzoneKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.browse();
+    }
+  }
+
+  protected submit(): void {
+    if (this.submitting() || !this.ready() || !this.importYaml.trim()) {
+      this.error.set('Select a valid OpenAPI file first.');
+      return;
+    }
+    this.imported.emit({
+      yaml: this.importYaml,
+      fileName: this.fileName(),
+    });
+  }
+
+  private readFile(file: File): void {
+    if (!isOpenApiImportFileName(file.name)) {
+      this.importYaml = '';
+      this.ready.set(false);
+      this.fileName.set('');
+      this.error.set('Supported formats: .yaml, .yml, .json.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      const normalized = normalizeOpenApiImportToYaml(content);
+      if (!normalized.ok) {
+        this.importYaml = '';
+        this.ready.set(false);
+        this.fileName.set(file.name);
+        this.error.set(normalized.error);
+        return;
+      }
+      this.importYaml = normalized.yaml;
+      this.fileName.set(file.name);
+      this.error.set('');
+      this.ready.set(true);
+    };
+    reader.onerror = () => {
+      this.importYaml = '';
+      this.ready.set(false);
+      this.fileName.set('');
+      this.error.set('Failed to read this file.');
+    };
+    reader.readAsText(file);
+  }
+
+  private resetState(): void {
+    this.importYaml = '';
+    this.fileName.set('');
+    this.error.set('');
+    this.dragOver.set(false);
+    this.ready.set(false);
+  }
+}

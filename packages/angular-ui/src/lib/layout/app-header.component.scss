@@ -1,0 +1,44 @@
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--apiora-space-4);
+  padding: var(--apiora-space-3) var(--apiora-space-4);
+  background-color: var(--apiora-color-chrome-bg);
+  border-bottom: 1px solid var(--apiora-color-chrome-border);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--apiora-shadow-sm);
+}
+
+@media (min-width: 640px) {
+  :host {
+    padding-inline: var(--apiora-space-6);
+  }
+}
+
+.apiora-app-header__brand {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.apiora-app-header__nav {
+  display: none;
+  align-items: center;
+  gap: var(--apiora-space-1);
+  flex: 1;
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .apiora-app-header__nav {
+    display: flex;
+  }
+}
+
+.apiora-app-header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--apiora-space-2);
+  flex-shrink: 0;
+}

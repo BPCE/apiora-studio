@@ -1,0 +1,114 @@
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--apiora-color-panel-bg);
+}
+
+.project-guidelines-panel__lead {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0.75rem 1rem 0.5rem;
+  border-bottom: 1px solid var(--apiora-color-panel-border);
+  font-size: 0.625rem;
+  color: var(--apiora-color-text-muted);
+}
+
+.project-guidelines-panel__list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-bottom: 1px solid var(--apiora-color-panel-border);
+}
+
+.project-guidelines-panel__item + .project-guidelines-panel__item {
+  border-top: 1px solid var(--apiora-color-panel-border);
+}
+
+.project-guidelines-panel__trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.project-guidelines-panel__trigger:hover {
+  background: rgb(253 244 255 / 0.8);
+}
+
+:host-context(.dark) .project-guidelines-panel__trigger:hover {
+  background: rgb(112 26 117 / 0.2);
+}
+
+.project-guidelines-panel__title {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--apiora-color-text-primary);
+}
+
+.project-guidelines-panel__caret {
+  flex-shrink: 0;
+  font-size: 0.875rem;
+  color: var(--apiora-color-text-muted);
+  transition: transform 0.15s ease;
+}
+
+.project-guidelines-panel__caret--open {
+  transform: rotate(180deg);
+}
+
+.project-guidelines-panel__content {
+  padding: 0 1rem 0.75rem;
+  font-size: 0.6875rem;
+  line-height: 1.45;
+  color: var(--apiora-color-text-secondary);
+}
+
+.project-guidelines-panel__content ::ng-deep p {
+  margin: 0;
+}
+
+.project-guidelines-panel__content ::ng-deep ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1rem;
+  list-style: disc;
+}
+
+.project-guidelines-panel__content ::ng-deep li + li {
+  margin-top: 0.25rem;
+}
+
+.project-guidelines-panel__content ::ng-deep .project-guidelines-panel__code {
+  padding: 0.125rem 0.25rem;
+  border-radius: 0.25rem;
+  background: rgb(241 245 249);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.625rem;
+}
+
+:host-context(.dark) .project-guidelines-panel__content ::ng-deep .project-guidelines-panel__code {
+  background: rgb(30 41 59);
+}
+
+.project-guidelines-panel__pagination {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 1rem;
+}
+
+.project-guidelines-panel__page-indicator {
+  font-size: 0.6875rem;
+  color: var(--apiora-color-text-muted);
+}

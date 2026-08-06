@@ -1,0 +1,17 @@
+@if (open()) {
+  <div class="apiora-modal__backdrop" (click)="onBackdropClick($event)">
+    <div
+      class="apiora-modal__dialog"
+      [class.apiora-modal__dialog--sm]="size() === 'sm'"
+      [class.apiora-modal__dialog--md]="size() === 'md'"
+      [class.apiora-modal__dialog--lg]="size() === 'lg'"
+      [class.apiora-modal__dialog--body-scroll]="bodyScroll()"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-labelledby]="labelledBy() || null"
+      (click)="$event.stopPropagation()"
+    >
+      <ng-content />
+    </div>
+  </div>
+}

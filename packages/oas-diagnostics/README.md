@@ -1,0 +1,93 @@
+# @apiora/oas-diagnostics
+
+Shared OpenAPI problem types and helpers. Used by `@apiora/oas-parser`, `@apiora/oas-spectral`, the Angular app, and future tooling (CLI, VS Code extension).
+
+Zero runtime dependencies. Safe in the browser and Node.
+
+| Package | Role |
+|---------|------|
+| **`@apiora/oas-diagnostics`** | **This package:** shared types, Spectral mapping, YAML line resolution |
+| `@apiora/oas-parser` | Syntax + structural validation (`checkOpenApi`) |
+| `@apiora/oas-spectral` | Spectral lint + ruleset resolution (Node only) |
+
+## What `@apiora/oas-diagnostics` provides
+
+- `OpenApiDiagnostic` and `CheckProblem` types
+- Spectral result mapping (`mapSpectralDiagnostics`)
+- JSON Pointer helpers (`spectralPathToJsonPointer`, `yamlLineForPointer`)
+- Summary helpers (`buildLintSummary`, `hasLintErrors`)
+- YAML position attachment for editor integrations
+
+## Install (monorepo)
+
+```json
+{
+  "dependencies": {
+    "@apiora/oas-diagnostics": "workspace:*"
+  }
+}
+```
+
+```bash
+pnpm --filter @apiora/oas-diagnostics build
+```
+
+## Usage
+
+```ts
+import {
+  mapSpectralDiagnostics,
+  buildLintSummary,
+  yamlLineForPointer,
+} from '@apiora/oas-diagnostics';
+
+const diagnostics = mapSpectralDiagnostics(spectralResults);
+const summary = buildLintSummary(diagnostics);
+const line = yamlLineForPointer(yamlSource, '#/paths/~1users/get');
+```
+
+## VS Code extension
+
+Use `@apiora/oas-diagnostics` as the shared model between `@apiora/oas-parser`, `@apiora/oas-spectral`, and the editor UI.
+
+| Step | API |
+|------|-----|
+| Normalize Spectral output | `mapSpectralDiagnostics()` (after `@apiora/oas-spectral`) |
+| Consume parser output | `CheckProblem[]` from `@apiora/oas-parser` |
+| Resolve line in YAML | `yamlLineForPointer(yaml, pointer)` |
+| VS Code `Diagnostic` | Map `OpenApiDiagnostic.line` / `.column` to `vscode.Range` (1-based lines in Apiora) |
+| Problems tree / counts | `buildLintSummary()`, `hasLintErrors()` |
+
+Example sketch (with `@apiora/oas-spectral`):
+
+```ts
+import * as vscode from 'vscode';
+import { lintOpenApiContent } from '@apiora/oas-spectral';
+
+const diagnostics = await lintOpenApiContent(document.getText());
+const vscodeDiagnostics = diagnostics.map((item) => {
+  const line = Math.max(0, (item.line ?? 1) - 1);
+  const range = new vscode.Range(line, 0, line, Number.MAX_SAFE_INTEGER);
+  return new vscode.Diagnostic(range, item.message, vscode.DiagnosticSeverity.Error);
+});
+
+collection.set(document.uri, vscodeDiagnostics);
+```
+
+Typical pairing:
+
+- `@apiora/oas-parser` on `onDidChangeTextDocument` (fast feedback)
+- `@apiora/oas-spectral` on save (Spectral, governance source of truth)
+
+## Scripts
+
+| Script | Action |
+|--------|--------|
+| `pnpm build` | Build `dist/` |
+| `pnpm test` | Unit tests (Vitest) |
+
+## Related packages
+
+- `@apiora/oas-parser` - syntax and structural validation
+- `@apiora/oas-spectral` - Spectral lint runner
+- `@apiora/contracts` - HTTP API shapes (`ProjectLintResponse`)

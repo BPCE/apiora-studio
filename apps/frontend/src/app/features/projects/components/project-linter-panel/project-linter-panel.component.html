@@ -1,0 +1,45 @@
+<div class="project-linter-panel">
+  @if (diagnostics().length > 0) {
+    <div
+      class="project-linter-panel__filters"
+      role="toolbar"
+      aria-label="Filter issues by severity"
+    >
+      <span class="project-linter-panel__filters-label">Issues</span>
+      @for (severity of severityFilters; track severity) {
+        <button
+          type="button"
+          class="project-linter-panel__filter"
+          [class.project-linter-panel__filter--error]="severity === 'error'"
+          [class.project-linter-panel__filter--warn]="severity === 'warn'"
+          [class.project-linter-panel__filter--info]="severity === 'info'"
+          [class.project-linter-panel__filter--active]="activeSeverityFilter() === severity"
+          [attr.aria-label]="severityFilterLabel(severity)"
+          [attr.title]="severityFilterTitle(severity)"
+          [attr.aria-pressed]="activeSeverityFilter() === severity"
+          (click)="toggleSeverityFilter(severity)"
+        >
+          <span aria-hidden="true">{{ severityCounts()[severity] }}</span>
+        </button>
+      }
+    </div>
+    <div #listRef class="project-linter-panel__list">
+      <apiora-problem-list>
+        @for (diagnostic of visibleDiagnostics(); track diagnosticTrackKey(diagnostic)) {
+          <apiora-problem-item
+            [severity]="problemSeverity(diagnostic)"
+            [meta]="problemMeta(diagnostic)"
+            [message]="diagnostic.message"
+            [highlighted]="lintDiagnosticsMatch(highlightedLintDiagnostic(), diagnostic)"
+            (activated)="onDiagnosticActivate(diagnostic)"
+          />
+        }
+      </apiora-problem-list>
+      @if (hasMoreDiagnostics()) {
+        <div #loadMoreSentinel class="project-linter-panel__load-sentinel" aria-hidden="true"></div>
+      }
+    </div>
+  } @else if (emptyMessage()) {
+    <p class="project-linter-panel__empty">{{ emptyMessage() }}</p>
+  }
+</div>

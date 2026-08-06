@@ -1,0 +1,17 @@
+:host {
+  display: block;
+  border: 0;
+  margin: 0;
+  background-color: var(--apiora-color-divider);
+}
+
+:host(:not(.apiora-divider--vertical)) {
+  width: 100%;
+  height: 1px;
+}
+
+:host(.apiora-divider--vertical) {
+  width: 1px;
+  height: 100%;
+  align-self: stretch;
+}

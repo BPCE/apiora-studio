@@ -1,0 +1,7 @@
+@for (toast of toastService.messages(); track toast.id) {
+  <apiora-toast
+    [message]="toast.message"
+    [variant]="toast.variant"
+    (dismissed)="dismiss(toast.id)"
+  />
+}

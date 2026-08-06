@@ -1,0 +1,55 @@
+<p class="project-guidelines-panel__lead">
+  Workspace API design rules. Expand topics page by page.
+</p>
+
+<div class="project-guidelines-panel__list" role="list">
+  @for (guideline of visibleGuidelines(); track guideline.id) {
+    <div class="project-guidelines-panel__item" role="listitem">
+      <button
+        type="button"
+        class="project-guidelines-panel__trigger"
+        [attr.aria-expanded]="isGuidelineOpen(guideline.id)"
+        [attr.aria-controls]="'guideline-content-' + guideline.id"
+        (click)="toggleGuideline(guideline.id)"
+      >
+        <span class="project-guidelines-panel__title">{{ guideline.title }}</span>
+        <i
+          class="ph ph-caret-down project-guidelines-panel__caret"
+          [class.project-guidelines-panel__caret--open]="isGuidelineOpen(guideline.id)"
+          aria-hidden="true"
+        ></i>
+      </button>
+      @if (isGuidelineOpen(guideline.id)) {
+        <div
+          class="project-guidelines-panel__content"
+          [id]="'guideline-content-' + guideline.id"
+          [innerHTML]="guidelineHtml(guideline.html)"
+        ></div>
+      }
+    </div>
+  }
+</div>
+
+<div class="project-guidelines-panel__pagination">
+  <button
+    type="button"
+    class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+    [disabled]="guidelinesPage() <= 1"
+    (click)="previousPage()"
+  >
+    <i class="ph ph-caret-left" aria-hidden="true"></i>
+    <span>Previous</span>
+  </button>
+  <span class="project-guidelines-panel__page-indicator">
+    Page {{ guidelinesPage() }} / {{ pageCount() }}
+  </span>
+  <button
+    type="button"
+    class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+    [disabled]="guidelinesPage() >= pageCount()"
+    (click)="nextPage()"
+  >
+    <span>Next</span>
+    <i class="ph ph-caret-right" aria-hidden="true"></i>
+  </button>
+</div>

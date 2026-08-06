@@ -1,0 +1,230 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  APIORA_ENDPOINTS_EXTENSION_KEY,
+  createEmptyEndpointsDoc,
+} from './endpoints';
+import {
+  APIORA_NEEDS_EXTENSION_KEY,
+  createEmptyOpenApiNeedsForm,
+} from './needs';
+import {
+  buildOpenApiDocument,
+  buildOpenApiSpecYaml,
+  buildOpenApiSpecYamlForExport,
+  omitApioraNeedsFromOpenApiDocument,
+  parseInfoFromOpenApiYaml,
+  parseOpenApiSpecVersion,
+} from './info';
+import { createEmptyOpenApiInfoForm } from './info';
+
+describe('openapi-spec-info.util', () => {
+  it('keeps default servers when the yaml omits servers', () => {
+    const yaml = `openapi: 3.0.3
+info:
+  title: Customer API
+  version: 1.0.0
+paths: {}
+`;
+
+    expect(parseOpenApiSpecVersion(yaml)).toBe('3.0.3');
+    expect(parseInfoFromOpenApiYaml(yaml)).toMatchObject({
+      title: 'Customer API',
+      version: '1.0.0',
+      description: '',
+    });
+    expect(parseInfoFromOpenApiYaml(yaml).servers).toHaveLength(2);
+  });
+
+  it('parses an explicit empty servers array', () => {
+    const yaml = `openapi: 3.0.3
+info:
+  title: Customer API
+  version: 1.0.0
+servers: []
+paths: {}
+`;
+
+    expect(parseInfoFromOpenApiYaml(yaml).servers).toEqual([]);
+  });
+
+  it('persists studio extensions even when empty', () => {
+    const yaml = buildOpenApiSpecYaml(
+      {
+        ...createEmptyOpenApiInfoForm(),
+        title: 'API',
+        version: '1.0.0',
+        servers: [],
+      },
+      '3.0.3',
+      { paths: {}, components: { schemas: {} } },
+      createEmptyOpenApiNeedsForm(),
+      createEmptyEndpointsDoc(),
+    );
+
+    expect(yaml).toContain('servers: []');
+    expect(yaml).toContain(`${APIORA_NEEDS_EXTENSION_KEY}:`);
+    expect(yaml).toContain(`${APIORA_ENDPOINTS_EXTENSION_KEY}:`);
+    expect(yaml).toContain('endpoints: []');
+    expect(parseInfoFromOpenApiYaml(yaml).servers).toEqual([]);
+  });
+
+  it('parses servers, contact, and license', () => {
+    const yaml = `openapi: 3.0.3
+info:
+  title: Payments API
+  version: 2.0.0
+  description: Handles payments
+  contact:
+    name: API Team
+    email: api@example.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: https://api.example.com/v1
+    description: Production
+paths: {}
+`;
+
+    expect(parseInfoFromOpenApiYaml(yaml)).toEqual({
+      title: 'Payments API',
+      version: '2.0.0',
+      description: 'Handles payments',
+      servers: [{ url: 'https://api.example.com/v1', description: 'Production' }],
+      contact: { name: 'API Team', email: 'api@example.com' },
+      license: { name: 'MIT', url: 'https://opensource.org/licenses/MIT' },
+      extensions: [],
+    });
+  });
+
+  it('parses and persists info x-extensions', () => {
+    const yaml = `openapi: 3.0.3
+info:
+  title: Billing API
+  version: 1.0.0
+  x-vendor-tag: billing
+  x-logo:
+    url: https://example.com/logo.svg
+paths: {}
+`;
+
+    expect(parseInfoFromOpenApiYaml(yaml).extensions).toEqual([
+      { key: 'x-vendor-tag', value: 'billing' },
+      { key: 'x-logo', value: '{"url":"https://example.com/logo.svg"}' },
+    ]);
+
+    const built = buildOpenApiSpecYaml(
+      {
+        ...createEmptyOpenApiInfoForm(),
+        title: 'Billing API',
+        version: '1.0.0',
+        servers: [],
+        extensions: [
+          { key: 'x-vendor-tag', value: 'billing' },
+          { key: 'x-logo', value: '{"url":"https://example.com/logo.svg"}' },
+        ],
+      },
+      '3.0.3',
+      { paths: {}, components: { schemas: {} } },
+    );
+
+    expect(built).toContain('x-vendor-tag: billing');
+    expect(built).toContain('x-logo:');
+    expect(built).toContain('url: https://example.com/logo.svg');
+  });
+
+  it('builds yaml from info form values', () => {
+    const yaml = buildOpenApiSpecYaml(
+      {
+        ...createEmptyOpenApiInfoForm(),
+        title: 'Payments API',
+        version: '2.0.0',
+        description: 'Handles payments',
+        servers: [{ url: 'https://api.example.com/v1', description: 'Production' }],
+        contact: { name: 'API Team', email: 'api@example.com' },
+        license: { name: 'MIT', url: 'https://opensource.org/licenses/MIT' },
+      },
+      '3.0.3',
+    );
+
+    expect(yaml).toContain('title: Payments API');
+    expect(yaml).toContain('version: 2.0.0');
+    expect(yaml).toContain('description: Handles payments');
+    expect(yaml).toContain('url: https://api.example.com/v1');
+    expect(yaml).toContain('paths: {}');
+  });
+
+  it('persists an empty title so lint can report a missing info.title', () => {
+    const yaml = buildOpenApiSpecYaml(
+      {
+        ...createEmptyOpenApiInfoForm(),
+        title: '',
+        version: '1.0.0',
+      },
+      '3.0.3',
+    );
+
+    expect(yaml).toContain('title:');
+    expect(yaml).not.toContain('Untitled API');
+    expect(buildOpenApiDocument(
+      { ...createEmptyOpenApiInfoForm(), title: '', version: '1.0.0' },
+      '3.0.3',
+      undefined,
+      null,
+      null,
+      { preview: true },
+    ).info['title']).toBe('Untitled API');
+  });
+
+  it('builds an OpenAPI document for Swagger UI preview', () => {
+    const doc = buildOpenApiDocument(
+      {
+        ...createEmptyOpenApiInfoForm(),
+        title: 'Health API',
+        version: '1.0.0',
+        servers: [{ url: 'https://api.example.com', description: '' }],
+      },
+      '3.0.3',
+    );
+
+    expect(doc.openapi).toBe('3.0.3');
+    expect(doc.info['title']).toBe('Health API');
+    expect(doc.servers).toEqual([{ url: 'https://api.example.com' }]);
+  });
+
+  it('omits x-apiora-needs from export yaml', () => {
+    const needs = createEmptyOpenApiNeedsForm();
+    needs.whos = 'Partners';
+
+    const yaml = buildOpenApiSpecYamlForExport(
+      { ...createEmptyOpenApiInfoForm(), title: 'API', version: '1.0.0' },
+      '3.0.3',
+      { paths: {}, components: { schemas: {} } },
+      needs,
+    );
+
+    expect(yaml).not.toContain(`${APIORA_NEEDS_EXTENSION_KEY}:`);
+    expect(yaml).not.toContain('whos: Partners');
+    expect(yaml).toContain('title: API');
+  });
+
+  it('keeps other x-* extensions when omitting x-apiora-needs', () => {
+    const doc = omitApioraNeedsFromOpenApiDocument({
+      openapi: '3.0.3',
+      info: {
+        title: 'API',
+        version: '1.0.0',
+        'x-vendor-tag': 'billing',
+      },
+      paths: {},
+      components: { schemas: {} },
+      'x-global-flag': true,
+      [APIORA_NEEDS_EXTENSION_KEY]: { whos: 'internal' },
+    });
+
+    expect(doc[APIORA_NEEDS_EXTENSION_KEY]).toBeUndefined();
+    expect(doc['x-global-flag']).toBe(true);
+    expect(doc.info['x-vendor-tag']).toBe('billing');
+  });
+});

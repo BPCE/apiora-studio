@@ -1,0 +1,12 @@
+<ng-content select="[apioraDropdownTrigger]" />
+@if (open()) {
+  <div
+    class="apiora-dropdown-panel__surface"
+    [class.apiora-dropdown-panel__surface--start]="align() === 'start'"
+    [class.apiora-dropdown-panel__surface--end]="align() === 'end'"
+    [style.width]="width()"
+    role="dialog"
+  >
+    <ng-content />
+  </div>
+}

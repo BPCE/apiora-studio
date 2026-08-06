@@ -1,0 +1,18 @@
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--apiora-space-2);
+  margin-bottom: var(--apiora-space-2);
+}
+
+:host-context(.apiora-modal__dialog--body-scroll) {
+  flex-shrink: 0;
+}
+
+.apiora-modal-header__title {
+  margin: 0;
+  font-size: var(--apiora-font-size-sm);
+  font-weight: var(--apiora-font-weight-semibold);
+  color: var(--apiora-color-text-primary);
+}

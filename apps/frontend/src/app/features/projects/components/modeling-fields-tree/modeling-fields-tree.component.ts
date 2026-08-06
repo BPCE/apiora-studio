@@ -1,0 +1,235 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+
+import {
+  createEmptyModelingField,
+  createEmptySchemaEntryField,
+  isCombinationFieldType,
+  type ModelingField,
+  type ModelingModelType,
+} from '@apiora/studio-spec';
+import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
+import {
+  ModelingFieldNameEnterEvent,
+  ModelingFieldRowComponent,
+} from './modeling-field-row.component';
+
+@Component({
+  selector: 'app-modeling-fields-tree',
+  standalone: true,
+  imports: [ModelingFieldRowComponent],
+  templateUrl: './modeling-fields-tree.component.html',
+  styleUrl: './modeling-fields-tree.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ModelingFieldsTreeComponent {
+  readonly fields = input.required<ModelingField[]>();
+  readonly modelType = input<ModelingModelType>('object');
+  readonly modelId = input<string | null>(null);
+  readonly readOnly = input(false);
+  readonly selectedFieldId = input<string | null>(null);
+  readonly lintHighlight = input<{
+    fieldId: string;
+    severity: LinterSeverityFilter;
+  } | null>(null);
+
+  readonly fieldsChange = output<ModelingField[]>();
+  readonly selectField = output<string>();
+
+  protected modelCombines(): boolean {
+    return isCombinationFieldType(this.modelType());
+  }
+
+  protected addRootField(): void {
+    const next = this.createRootField();
+    const fields = [...this.fields(), next];
+    this.commitFieldsAndFocus(fields, String(fields.length - 1), next.id);
+  }
+
+  protected onFieldChange(event: { fieldId: string; patch: Partial<ModelingField> }): void {
+    this.fieldsChange.emit(this.patchFieldTree(this.fields(), event.fieldId, event.patch));
+  }
+
+  protected onNameEnter(event: ModelingFieldNameEnterEvent): void {
+    let fields = this.patchFieldTree(this.fields(), event.fieldId, { name: event.name });
+
+    if (!event.isLast) {
+      this.fieldsChange.emit(fields);
+      return;
+    }
+
+    if (event.level === 0) {
+      const next = this.createRootField();
+      fields = [...fields, next];
+      this.commitFieldsAndFocus(fields, String(fields.length - 1), next.id);
+      return;
+    }
+
+    const parentFieldId = this.parentFieldId(event.fieldId);
+    if (!parentFieldId) {
+      this.fieldsChange.emit(fields);
+      return;
+    }
+
+    const parent = this.findFieldByFieldId(fields, parentFieldId);
+    const child = this.createFieldForParent(parent);
+    const childIndex = parent?.children?.length ?? 0;
+    fields = this.addChildTree(fields, parentFieldId, child);
+    this.commitFieldsAndFocus(fields, `${parentFieldId}-child-${childIndex}`, child.id);
+  }
+
+  protected onRemoveField(fieldId: string): void {
+    const next = this.removeFieldTree(this.fields(), fieldId);
+    if (next.length === 0) {
+      this.fieldsChange.emit([createEmptyModelingField()]);
+      return;
+    }
+    this.fieldsChange.emit(next);
+  }
+
+  protected onAddChild(fieldId: string): void {
+    const parent = this.findFieldByFieldId(this.fields(), fieldId);
+    const child = this.createFieldForParent(parent);
+    const childIndex = parent?.children?.length ?? 0;
+    const fields = this.addChildTree(this.fields(), fieldId, child);
+    this.commitFieldsAndFocus(fields, `${fieldId}-child-${childIndex}`, child.id);
+  }
+
+  private commitFieldsAndFocus(
+    fields: ModelingField[],
+    treeFieldId: string,
+    fieldUuid: string,
+  ): void {
+    this.fieldsChange.emit(fields);
+    this.selectField.emit(treeFieldId);
+    this.focusFieldName(fieldUuid);
+  }
+
+  private createRootField(): ModelingField {
+    return isCombinationFieldType(this.modelType())
+      ? createEmptySchemaEntryField()
+      : createEmptyModelingField();
+  }
+
+  private createFieldForParent(parent: ModelingField | null): ModelingField {
+    if (parent && isCombinationFieldType(parent.type)) {
+      return createEmptySchemaEntryField();
+    }
+
+    return createEmptyModelingField();
+  }
+
+  private focusFieldName(fieldUuid: string): void {
+    const modelId = this.modelId();
+    if (!modelId) {
+      return;
+    }
+
+    globalThis.setTimeout(() => {
+      const input = document.getElementById(
+        `modeling-field-${modelId}-${fieldUuid}`,
+      );
+      if (!(input instanceof HTMLInputElement)) {
+        return;
+      }
+
+      input.focus();
+      const length = input.value.length;
+      input.setSelectionRange(length, length);
+    }, 50);
+  }
+
+  private parentFieldId(fieldId: string): string | null {
+    const marker = '-child-';
+    const index = fieldId.lastIndexOf(marker);
+    if (index === -1) {
+      return null;
+    }
+
+    return fieldId.slice(0, index);
+  }
+
+  private findFieldByFieldId(
+    fields: ModelingField[],
+    fieldId: string,
+  ): ModelingField | null {
+    for (let index = 0; index < fields.length; index += 1) {
+      const id = String(index);
+      if (id === fieldId) {
+        return fields[index] ?? null;
+      }
+
+      const field = fields[index];
+      if (fieldId.startsWith(`${id}-child-`) && field?.children) {
+        const childId = fieldId.slice(`${id}-child-`.length);
+        const nested = this.findFieldByFieldId(field.children, childId);
+        if (nested) {
+          return nested;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  private patchFieldTree(
+    fields: ModelingField[],
+    fieldId: string,
+    patch: Partial<ModelingField>,
+  ): ModelingField[] {
+    return fields.map((field, index) => {
+      const id = String(index);
+      if (id === fieldId) {
+        return { ...field, ...patch };
+      }
+      if (fieldId.startsWith(`${id}-child-`) && field.children) {
+        const childId = fieldId.slice(`${id}-child-`.length);
+        return {
+          ...field,
+          children: this.patchFieldTree(field.children, childId, patch),
+        };
+      }
+      return field;
+    });
+  }
+
+  private removeFieldTree(fields: ModelingField[], fieldId: string): ModelingField[] {
+    return fields
+      .map((field, index) => {
+        const id = String(index);
+        if (id === fieldId) {
+          return null;
+        }
+        if (fieldId.startsWith(`${id}-child-`) && field.children) {
+          const childId = fieldId.slice(`${id}-child-`.length);
+          return {
+            ...field,
+            children: this.removeFieldTree(field.children, childId),
+          };
+        }
+        return field;
+      })
+      .filter((field): field is ModelingField => field !== null);
+  }
+
+  private addChildTree(
+    fields: ModelingField[],
+    fieldId: string,
+    child: ModelingField,
+  ): ModelingField[] {
+    return fields.map((field, index) => {
+      const id = String(index);
+      if (id === fieldId) {
+        const children = [...(field.children ?? []), child];
+        return { ...field, expanded: true, children };
+      }
+      if (fieldId.startsWith(`${id}-child-`) && field.children) {
+        const childId = fieldId.slice(`${id}-child-`.length);
+        return {
+          ...field,
+          children: this.addChildTree(field.children, childId, child),
+        };
+      }
+      return field;
+    });
+  }
+}

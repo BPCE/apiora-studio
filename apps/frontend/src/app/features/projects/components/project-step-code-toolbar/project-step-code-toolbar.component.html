@@ -1,0 +1,53 @@
+<div class="project-step-code-toolbar">
+  <button
+    type="button"
+    class="apiora-btn apiora-btn-secondary apiora-btn-xs apiora-btn-export project-step-code-toolbar__btn"
+    aria-label="Import OpenAPI file"
+    title="Import OpenAPI (.yaml, .yml, .json)"
+    (click)="openImportModal()"
+  >
+    <i class="ph ph-upload-simple" aria-hidden="true"></i>
+    <span>Import</span>
+  </button>
+  <button
+    type="button"
+    class="apiora-btn apiora-btn-secondary apiora-btn-xs apiora-btn-export project-step-code-toolbar__btn"
+    aria-label="Decrease YAML editor font size"
+    title="Smaller text"
+    (click)="fontSizeDecrease.emit()"
+  >
+    <i class="ph ph-magnifying-glass-minus" aria-hidden="true"></i>
+  </button>
+  <button
+    type="button"
+    class="apiora-btn apiora-btn-secondary apiora-btn-xs apiora-btn-export project-step-code-toolbar__btn"
+    aria-label="Increase YAML editor font size"
+    title="Larger text"
+    (click)="fontSizeIncrease.emit()"
+  >
+    <i class="ph ph-magnifying-glass-plus" aria-hidden="true"></i>
+  </button>
+  <button
+    type="button"
+    class="apiora-btn apiora-btn-secondary apiora-btn-xs apiora-btn-export project-step-code-toolbar__fullscreen"
+    [attr.aria-label]="
+      fullscreen() ? 'Exit code editor full screen' : 'Toggle code editor full screen'
+    "
+    (click)="fullscreenToggle.emit()"
+  >
+    <i
+      class="ph"
+      [class.ph-arrows-in]="fullscreen()"
+      [class.ph-arrows-out]="!fullscreen()"
+      aria-hidden="true"
+    ></i>
+    <span>{{ fullscreen() ? 'Exit full screen' : 'Full screen' }}</span>
+  </button>
+</div>
+
+<app-openapi-import-modal
+  [open]="importModalOpen()"
+  submitLabel="Load in editor"
+  (closed)="closeImportModal()"
+  (imported)="onImported($event)"
+/>

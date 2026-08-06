@@ -1,0 +1,26 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Introduction/Welcome" />
+
+# Apiora UI
+
+Catalog for **@apiora/angular-ui** and **@apiora/design-tokens**.
+
+## Packages
+
+- `@apiora/design-tokens`: CSS variables, JSON, TypeScript helpers
+- `@apiora/angular-ui`: Angular 21 standalone components (signals, OnPush)
+
+## Theme
+
+Use the **Theme** toolbar (light / dark) to preview both modes. Components consume `--apiora-*` tokens.
+
+## Usage in apps
+
+```ts
+import { ButtonComponent, ThemeService } from '@apiora/angular-ui';
+```
+
+```json
+"styles": ["node_modules/@apiora/design-tokens/index.css"]
+```

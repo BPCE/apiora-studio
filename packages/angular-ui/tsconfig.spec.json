@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/spec",
+    "types": ["jest"],
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "paths": {
+      "@angular/core/testing": ["./node_modules/@angular/core/types/testing.d.ts"]
+    },
+    "rootDir": "./src"
+  },
+  "include": ["src/**/*.spec.ts", "src/test-setup.ts"]
+}

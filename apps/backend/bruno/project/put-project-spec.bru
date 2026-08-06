@@ -1,0 +1,34 @@
+meta {
+  name: put project spec
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/v1/projects/{{projectId}}/spec
+  body: json
+  auth: inherit
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{token}}
+}
+
+body:json {
+  {
+    "content": "openapi: 3.0.3\ninfo:\n  title: Payments API\n  version: 2.0.0\npaths:\n  /payments:\n    get:\n      summary: List payments\n      responses:\n        '200':\n          description: OK\n"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("response contains updated paths", function() {
+    expect(res.getBody().format).to.equal("yaml");
+    expect(res.getBody().content).to.include("/payments:");
+    expect(res.getBody().content).to.include("title: Payments API");
+  });
+}

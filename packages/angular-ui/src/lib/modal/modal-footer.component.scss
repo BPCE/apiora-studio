@@ -1,0 +1,11 @@
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--apiora-space-2);
+  margin-top: var(--apiora-space-4);
+}
+
+:host-context(.apiora-modal__dialog--body-scroll) {
+  flex-shrink: 0;
+}

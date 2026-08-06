@@ -1,0 +1,27 @@
+node_modules
+dist
+coverage
+
+.env
+.env.secrets
+.env.*.local
+
+test/support/.env.e2e.generated
+
+# Project spec files (runtime data, not versioned)
+.storage/*
+!.storage/.gitkeep
+
+test/storage-e2e
+test/support/storage-e2e
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+.DS_Store
+.idea
+.vscode
+
+*.tsbuildinfo

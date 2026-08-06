@@ -1,0 +1,291 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
+import {
+  ButtonComponent,
+  ModalBodyComponent,
+  ModalComponent,
+  ModalFooterComponent,
+  ModalHeaderComponent,
+  SpinnerComponent,
+  ToastService,
+} from '@apiora/angular-ui';
+
+import type { Project, ProjectType } from '@apiora/contracts';
+import { AuthService } from '../../../../core/auth/services/auth.service';
+import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
+import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
+
+import { ProjectsService } from '../../services/projects.service';
+import {
+  formatProjectStep,
+  formatProjectTypeLabel,
+  formatProjectUpdatedDate,
+  matchesProjectVersionFilter,
+  projectCardHoverClass,
+  projectSearchHaystack,
+  projectStepRouteSegment,
+  projectTypeBadgeClass,
+} from '../../utils/project-format';
+import type { ProjectSort } from './projects-list.types';
+import { resolveProjectCreateError } from '../../utils/resolve-project-create-error.util';
+
+@Component({
+  selector: 'app-projects-list-page',
+  standalone: true,
+  imports: [
+    ReactiveFormsModule,
+    WorkspaceShellComponent,
+    ButtonComponent,
+    ModalComponent,
+    ModalHeaderComponent,
+    ModalBodyComponent,
+    ModalFooterComponent,
+    SpinnerComponent,
+  ],
+  templateUrl: './projects-list.page.html',
+  styleUrl: './projects-list.page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ProjectsListPage implements OnInit {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly projectsService = inject(ProjectsService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly loading = signal(true);
+  protected readonly creating = signal(false);
+  protected readonly deletingId = signal<string | null>(null);
+  protected readonly newProjectModalOpen = signal(false);
+  protected readonly deleteProjectModalOpen = signal(false);
+  protected readonly projectToDelete = signal<Project | null>(null);
+  protected readonly showProjectValidation = signal(false);
+  protected readonly createError = signal('');
+
+  protected readonly projects = signal<Project[]>([]);
+  protected readonly searchQuery = signal('');
+  protected readonly typeFilter = signal<ProjectType | ''>('');
+  protected readonly versionFilter = signal('');
+  protected readonly sortBy = signal<ProjectSort>('recent');
+
+  protected readonly workspaceLabel = computed(() => {
+    const token = this.auth.token();
+    if (!token) {
+      return 'Workspace';
+    }
+    return readWorkspaceLabel(token);
+  });
+
+  protected readonly stats = computed(() => {
+    const items = this.projects();
+    return {
+      total: items.length,
+      rest: items.filter((project) => project.projectType === 'rest').length,
+      asyncapi: items.filter((project) => project.projectType === 'asyncapi').length,
+      arazzo: items.filter((project) => project.projectType === 'arazzo').length,
+    };
+  });
+
+  protected readonly filteredProjects = computed(() => {
+    const search = this.searchQuery().trim().toLowerCase();
+    const type = this.typeFilter();
+    const version = this.versionFilter();
+    const sort = this.sortBy();
+
+    let items = this.projects().filter((project) => {
+      const matchesSearch = !search || projectSearchHaystack(project).includes(search);
+      const matchesType = !type || project.projectType === type;
+      const matchesVersion = matchesProjectVersionFilter(project.documentVersion, version);
+
+      return matchesSearch && matchesType && matchesVersion;
+    });
+
+    items = [...items];
+
+    if (sort === 'name') {
+      items.sort((left, right) => left.title.localeCompare(right.title));
+    } else {
+      items.sort(
+        (left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
+      );
+    }
+
+    return items;
+  });
+
+  protected readonly projectForm = new FormGroup({
+    title: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
+  });
+
+  ngOnInit(): void {
+    this.loadProjects();
+    this.projectForm.controls.title.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.createError.set(''));
+  }
+
+  protected formatProjectStep = formatProjectStep;
+  protected formatProjectTypeLabel = formatProjectTypeLabel;
+  protected formatProjectUpdatedDate = formatProjectUpdatedDate;
+  protected projectCardHoverClass = projectCardHoverClass;
+  protected projectTypeBadgeClass = projectTypeBadgeClass;
+
+  protected onSearchInput(event: Event): void {
+    this.searchQuery.set((event.target as HTMLInputElement).value);
+  }
+
+  protected onTypeFilterChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.typeFilter.set(value as ProjectType | '');
+  }
+
+  protected onVersionFilterChange(event: Event): void {
+    this.versionFilter.set((event.target as HTMLSelectElement).value);
+  }
+
+  protected onSortChange(event: Event): void {
+    this.sortBy.set((event.target as HTMLSelectElement).value as ProjectSort);
+  }
+
+  protected openNewProjectModal(): void {
+    this.showProjectValidation.set(false);
+    this.createError.set('');
+    this.projectForm.reset();
+    this.newProjectModalOpen.set(true);
+  }
+
+  protected closeNewProjectModal(): void {
+    if (this.creating()) {
+      return;
+    }
+    this.newProjectModalOpen.set(false);
+    this.showProjectValidation.set(false);
+    this.createError.set('');
+    this.projectForm.reset();
+  }
+
+  protected submitNewProject(): void {
+    this.showProjectValidation.set(true);
+    this.createError.set('');
+    this.projectForm.markAllAsTouched();
+
+    if (this.creating() || this.projectForm.invalid) {
+      return;
+    }
+
+    this.creating.set(true);
+    const { title } = this.projectForm.getRawValue();
+
+    this.projectsService
+      .create({ title })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (project) => {
+          this.creating.set(false);
+          this.newProjectModalOpen.set(false);
+          this.showProjectValidation.set(false);
+          this.projectForm.reset();
+          this.toast.show(`Project "${title}" created.`, { variant: 'success' });
+          void this.router.navigate(['/workspace/projects', project.id, 'info']);
+        },
+        error: (error: unknown) => {
+          this.creating.set(false);
+          this.createError.set(resolveProjectCreateError(error));
+        },
+      });
+  }
+
+  protected openDeleteProjectModal(project: Project, event: Event): void {
+    event.stopPropagation();
+
+    if (this.deletingId()) {
+      return;
+    }
+
+    this.projectToDelete.set(project);
+    this.deleteProjectModalOpen.set(true);
+  }
+
+  protected closeDeleteProjectModal(): void {
+    if (this.deletingId()) {
+      return;
+    }
+
+    this.deleteProjectModalOpen.set(false);
+    this.projectToDelete.set(null);
+  }
+
+  protected confirmDeleteProject(): void {
+    const project = this.projectToDelete();
+    if (!project || this.deletingId()) {
+      return;
+    }
+
+    this.deletingId.set(project.id);
+
+    this.projectsService
+      .delete(project.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.deletingId.set(null);
+          this.deleteProjectModalOpen.set(false);
+          this.projectToDelete.set(null);
+          this.toast.show(`Project "${project.title}" deleted.`, {
+            variant: 'success',
+          });
+          this.loadProjects();
+        },
+        error: () => {
+          this.deletingId.set(null);
+          this.toast.show('Could not delete project.', { variant: 'danger' });
+        },
+      });
+  }
+
+  protected openProject(project: Project): void {
+    void this.router.navigate([
+      '/workspace/projects',
+      project.id,
+      projectStepRouteSegment(project.currentStep),
+    ]);
+  }
+
+  protected projectTitleError(): string {
+    if (!this.showProjectValidation()) {
+      return '';
+    }
+    return this.projectForm.controls.title.hasError('required') ? 'Project name is required.' : '';
+  }
+
+  private loadProjects(): void {
+    this.loading.set(true);
+
+    this.projectsService
+      .list()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.projects.set(response.items);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.loading.set(false);
+          this.toast.show('Could not load projects.', { variant: 'danger' });
+        },
+      });
+  }
+}

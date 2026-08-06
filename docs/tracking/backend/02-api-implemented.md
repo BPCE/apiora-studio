@@ -1,0 +1,156 @@
+# Implemented backend API (code state)
+
+> Last updated: aligned with code in `apps/backend/src/modules/`.  
+> **`@apiora/frontend`** calls these routes for the studio journey. **Yjs** is not implemented yet.
+
+---
+
+## Auth and administration
+
+### Admin (`.env` credentials)
+
+| Method | Route | Role |
+|--------|-------|------|
+| `POST` | `/v1/admin/auth/login` | Single admin login (`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`) |
+
+Generate a hash: `pnpm admin:hash-password` in `apps/backend/`.
+
+### Workspaces (admin JWT)
+
+| Method | Route | Role |
+|--------|-------|------|
+| `POST` | `/v1/workspaces` | Create workspace (shared team email + password) |
+| `GET` | `/v1/workspaces` | List workspaces |
+
+### Workspace (workspace JWT, `@Workspace()` guard)
+
+| Method | Route | Role |
+|--------|-------|------|
+| `POST` | `/v1/auth/login` | Team login → JWT (`sub` = `workspaceId`) |
+
+All **project** routes below require: `Authorization: Bearer <token>` (workspace).
+
+---
+
+## Projects
+
+| Method | Route | Body / query | Effect |
+|--------|-------|--------------|--------|
+| `POST` | `/v1/projects` | `{ title, projectType?, specVersion? }` | Insert PostgreSQL + write `spec.yaml` (minimal OpenAPI template) |
+| `GET` | `/v1/projects` | `page`, `limit` | Paginated list (metadata) |
+| `GET` | `/v1/projects/:projectId` | - | Project metadata (no `steps`, no drafts) |
+| `PATCH` | `/v1/projects/:projectId` | `{ title?, currentStep? }` | Update PG; if `title` changes → new `slug` + sync `info.title` in `spec.yaml` |
+| `DELETE` | `/v1/projects/:projectId` | - | Delete PG row + spec file |
+
+**Removed from code**: `PATCH /v1/projects/:id/steps/:step` (legacy `project_step_drafts`).
+
+---
+
+## OpenAPI spec (file)
+
+| Method | Route | Body / query | Effect |
+|--------|-------|--------------|--------|
+| `GET` | `/v1/projects/:projectId/spec` | `format=yaml` (default) or `json` | Read `spec.yaml`; response `{ format, content }` |
+| `PUT` | `/v1/projects/:projectId/spec` | `{ content }` (YAML string) | Replace entire file; parseable YAML validation; **async lint** (~400 ms) |
+| `GET` | `/v1/projects/:projectId/lint` | - | Cache of last Spectral run (default OAS ruleset) |
+
+Common error codes:
+
+- `400`: invalid YAML, empty body, project patch with no fields
+- `404`: unknown project or missing spec (`GET` only when file absent)
+- `409`: slug already taken in workspace (create or rename)
+
+---
+
+## Lint (Spectral)
+
+- Triggered after `POST /projects` (initial spec) and `PUT /spec` via `ProjectLintScheduler` (400 ms debounce).
+- Ruleset: **default OAS** (`@stoplight/spectral-rulesets`, no admin catalogue yet).
+- Table: `project_lint_state` (`diagnostics` JSONB, `has_errors`, `linted_at`).
+- `has_errors`: `true` only if at least one **error** diagnostic (severity 0). Common rules like `operation-operationId` are often **warn**.
+- Never linted: `GET /lint` → `lintedAt: null`, `diagnostics: []`.
+
+---
+
+## Not exposed yet
+
+| Target doc route | Status |
+|------------------|--------|
+| `POST /v1/projects/import` | Not implemented |
+| Yjs WebSocket `project:{projectId}` | Not implemented |
+| Global rulesets / components CRUD | Not implemented (admin catalogue) |
+
+---
+
+## `spec.yaml` file
+
+**Path:**
+
+```text
+apps/backend/.storage/w/{workspaceId}/projects/{projectId}/spec.yaml
+```
+
+**On create** (`POST /projects`):
+
+```yaml
+openapi: 3.0.3
+info:
+  title: <project title>
+  version: 1.0.0
+paths: {}
+```
+
+**After `PUT /spec`**: file reflects exactly the `content` body sent (e.g. paths `/payments`, etc.).
+
+**After `PATCH` with new `title`**: `projects.title` + `slug` in DB; `info.title` in YAML updated if file exists.
+
+---
+
+## Tests and quality
+
+| Command | Scope |
+|---------|--------|
+| `pnpm test:back` | Unit (use cases, adapters) |
+| `pnpm test:back:e2e` | API + Postgres (Testcontainers) |
+| `pnpm lint:back` | ESLint |
+| `pnpm openapi:generate` (in `apps/backend`) | `openapi/openapi.yaml` + `.json` |
+
+E2E project: `apps/backend/test/e2e/project/*.e2e.spec.ts` (create, list/get, get-spec, put-spec, update, delete).
+
+---
+
+## Bruno (current collection)
+
+| Folder | Files |
+|--------|-------|
+| `admin/` | `login`, `login-invalid-password` |
+| `workspace/` | `create-workspace`, `list-workspaces` |
+| `auth/` | `login`, `login-invalid-password` |
+| `project/` | `create-project`, `list-projects`, `get-project`, `get-project-spec`, `put-project-spec`, `get-project-lint`, `update-project`, `delete-project` |
+
+Obsolete variables still in `environments/local.bru` (`*DraftVersion`): legacy autosave; safe to ignore.
+
+---
+
+## Frontend integration (current)
+
+| Studio need | Implementation today | Product target |
+|-------------|----------------------|----------------|
+| Open a project | `GET /projects/:id` + `GET /spec` via `ProjectsService` | Same (initial load) |
+| Journey step forms | `@apiora/studio-spec` snapshots + `buildProjectPersistedYaml` | Same model via Y.Doc |
+| YAML code tab | Ace editor + `checkOpenApiForEditor` | Same |
+| Save edits | Debounced **`PUT /spec`** from each journey page | **Yjs**: server persists `spec.yaml`, no Save |
+| Lint panel | `GET /lint` + poll after save; field navigation in UI | + `spec.lint.completed` WebSocket event |
+| Rename project | `PATCH` (`title`) | Same |
+| Resume UI step | `PATCH` (`currentStep`) | Same (UX pointer only) |
+
+Swagger UI **does not** call the API: the frontend serializes YAML and calls `PUT /spec` (interim) until Yjs ships.
+
+---
+
+## Environment variables (backend)
+
+See `apps/backend/.env.example` and `apps/backend/.env.secrets.example`:
+
+- `DATABASE_URL`, `APIORA_STORAGE_ROOT=./.storage` in `.env`
+- `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` in `.env.secrets`

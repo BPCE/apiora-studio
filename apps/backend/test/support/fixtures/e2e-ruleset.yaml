@@ -1,0 +1,8 @@
+# Offline ruleset for backend e2e (no git clone to GitHub / Bitbucket).
+# Production and local dev still sync DEFAULT_RULESET_URL at startup.
+extends:
+  - spectral:oas
+  - ../../../../../packages/oas-spectral/rules/apiora-needs-ruleset.yaml
+
+rules:
+  operation-operationId: warn

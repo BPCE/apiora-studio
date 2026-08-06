@@ -1,0 +1,41 @@
+import { VersioningType } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { SwaggerModule } from '@nestjs/swagger';
+
+import { API_VERSION, API_VERSION_URI_PREFIX } from '@common/consts/api.const';
+import { ClassValidatorValidationPipe } from '@common/pipes/class-validator-validation.pipe';
+import { ZodValidationPipe } from '@common/pipes/zod-validation.pipe';
+
+import { ConfigurationService } from './infrastructure/config/configuration.service';
+import { buildOpenApiDocument } from './openapi/swagger';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+
+  app.enableVersioning({
+    type: VersioningType.URI,
+    defaultVersion: API_VERSION,
+  });
+
+  app.useGlobalPipes(
+    new ClassValidatorValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+    new ZodValidationPipe(),
+  );
+
+  const swaggerDocument = buildOpenApiDocument(app);
+  SwaggerModule.setup(`${API_VERSION_URI_PREFIX}/docs`, app, swaggerDocument);
+
+  const configurationService = app.get(ConfigurationService);
+  app.enableCors({
+    origin: configurationService.corsOrigins,
+    credentials: true,
+  });
+
+  await app.listen(configurationService.port);
+}
+void bootstrap();

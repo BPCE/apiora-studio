@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Apiora design tokens",
+  "type": "object",
+  "properties": {
+    "meta": { "type": "object" },
+    "color": { "type": "object" },
+    "font": { "type": "object" },
+    "space": { "type": "object" },
+    "radius": { "type": "object" },
+    "shadow": { "type": "object" },
+    "zIndex": { "type": "object" },
+    "motion": { "type": "object" }
+  }
+}

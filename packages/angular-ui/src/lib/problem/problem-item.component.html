@@ -1,0 +1,14 @@
+<button
+  type="button"
+  class="apiora-problem-item"
+  [class.apiora-problem-item--highlighted]="highlighted()"
+  (click)="onActivate()"
+>
+  <span class="apiora-problem-main">
+    <span [class]="dotClass()"></span>
+    <span class="apiora-problem-msg">{{ message() }}</span>
+  </span>
+  @if (meta()) {
+    <span class="apiora-problem-meta">{{ meta() }}</span>
+  }
+</button>

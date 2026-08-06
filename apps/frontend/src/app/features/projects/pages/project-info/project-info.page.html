@@ -1,0 +1,377 @@
+<app-workspace-shell class="project-editor-shell" [workspaceLabel]="workspaceLabel()">
+  <app-project-step-nav apioraProjectStepNav [projectId]="projectId" activeStep="info" />
+
+  @if (loading()) {
+    <div class="project-info__loading" aria-busy="true">
+      <apiora-spinner />
+      <span>Loading project…</span>
+    </div>
+  } @else {
+    <apiora-split-panel
+      class="project-info"
+      [ratio]="50"
+      [min]="30"
+      [max]="70"
+      stackPrimary="start"
+    >
+      <section
+        #formPanel
+        apioraSplitStart
+        class="project-info__form-panel"
+        aria-label="API info editor"
+      >
+        <div class="project-info__tabs">
+          <div
+            class="project-info__tabs-nav"
+            [class.project-info__tabs-nav--hidden]="codeEditor.codeFullscreen()"
+          >
+            <button
+              type="button"
+              class="project-info__tab"
+              [class.project-info__tab--active]="activeTab() === 'form'"
+              (click)="switchTab('form')"
+            >
+              API Info
+            </button>
+            <button
+              type="button"
+              class="project-info__tab"
+              [class.project-info__tab--active]="activeTab() === 'code'"
+              (click)="switchTab('code')"
+            >
+              Code Editor
+            </button>
+            <button
+              type="button"
+              class="project-info__tab project-info__tab--assistant"
+              [class.project-info__tab--active]="activeTab() === 'assistant'"
+              (click)="switchTab('assistant')"
+            >
+              AI Assistant
+              <i
+                class="ph ph-sparkle project-info__tab-sparkle"
+                [class.project-info__tab-sparkle--active]="activeTab() === 'assistant'"
+                aria-hidden="true"
+              ></i>
+            </button>
+          </div>
+
+          @if (activeTab() === 'code' || codeEditor.codeFullscreen()) {
+            <app-project-step-code-toolbar
+              [fullscreen]="codeEditor.codeFullscreen()"
+              (fontSizeDecrease)="adjustCodeFontSize(-1)"
+              (fontSizeIncrease)="adjustCodeFontSize(1)"
+              (fullscreenToggle)="toggleCodeFullscreen()"
+              (yamlImported)="onYamlImported($event)"
+            />
+          }
+        </div>
+
+        @if (activeTab() === 'form') {
+          <form class="project-info__form" [formGroup]="infoForm">
+            <div class="project-info__field">
+              <label class="apiora-label project-info__label" for="api-title">
+                <i class="ph ph-cube" aria-hidden="true"></i>
+                API title
+              </label>
+              <input
+                id="api-title"
+                type="text"
+                class="apiora-input project-info__input"
+                [ngClass]="lintControlClass('api-title')"
+                formControlName="title"
+                placeholder="e.g. Customer Management API"
+              />
+            </div>
+
+            <div class="project-info__field">
+              <label class="apiora-label project-info__label" for="api-version">
+                <i class="ph ph-git-branch" aria-hidden="true"></i>
+                Version
+              </label>
+              <input
+                id="api-version"
+                type="text"
+                class="apiora-input apiora-input-mono project-info__input"
+                [ngClass]="lintControlClass('api-version')"
+                formControlName="version"
+                placeholder="e.g. 1.0.0"
+              />
+            </div>
+
+            <div class="project-info__field">
+              <label class="apiora-label project-info__label" for="api-description">
+                <i class="ph ph-article" aria-hidden="true"></i>
+                Description
+              </label>
+              <textarea
+                id="api-description"
+                rows="4"
+                class="apiora-textarea project-info__textarea"
+                [ngClass]="lintControlClass('api-description')"
+                formControlName="description"
+                placeholder="Describe the purpose and capabilities of your API..."
+              ></textarea>
+            </div>
+
+            <div class="project-info__field">
+              <span class="apiora-label project-info__label">
+                <i class="ph ph-hard-drives" aria-hidden="true"></i>
+                Servers
+              </span>
+              <p class="project-info__hint">
+                Root <code>servers</code> URLs (e.g. production, staging). Shown in the preview.
+              </p>
+              <div class="project-info__table-wrap">
+                <table class="project-info__table">
+                  <thead>
+                    <tr>
+                      <th scope="col">URL</th>
+                      <th scope="col">Description</th>
+                      <th scope="col" class="project-info__table-action-col"></th>
+                    </tr>
+                  </thead>
+                  <tbody formArrayName="servers">
+                    @for (server of serverGroups(); track $index) {
+                      <tr [formGroupName]="$index">
+                        <td>
+                          <input
+                            [id]="'api-servers-' + $index + '-url'"
+                            type="url"
+                            class="apiora-input project-info__table-input"
+                            [ngClass]="lintControlClass('api-servers-' + $index + '-url')"
+                            formControlName="url"
+                            placeholder="https://api.example.com/v1"
+                          />
+                        </td>
+                        <td>
+                          <input
+                            [id]="'api-servers-' + $index + '-description'"
+                            type="text"
+                            class="apiora-input project-info__table-input"
+                            [ngClass]="lintControlClass('api-servers-' + $index + '-description')"
+                            formControlName="description"
+                            placeholder="Production"
+                          />
+                        </td>
+                        <td class="project-info__table-action-col">
+                          <button
+                            type="button"
+                            class="apiora-btn apiora-btn-icon project-info__remove-btn"
+                            aria-label="Remove server"
+                            (click)="removeServer($index)"
+                          >
+                            <i class="ph ph-trash" aria-hidden="true"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <div class="project-info__table-actions">
+                <button
+                  type="button"
+                  class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                  (click)="addServer()"
+                >
+                  <i class="ph ph-plus" aria-hidden="true"></i>
+                  <span>Add server</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="project-info__field" formGroupName="contact">
+              <span class="apiora-label project-info__label">
+                <i class="ph ph-envelope-simple" aria-hidden="true"></i>
+                Contact (optional)
+              </span>
+              <div class="project-info__grid-2">
+                <input
+                  id="api-contact-name"
+                  type="text"
+                  class="apiora-input project-info__input"
+                  [ngClass]="lintControlClass('api-contact-name')"
+                  formControlName="name"
+                  placeholder="Name"
+                />
+                <input
+                  id="api-contact-email"
+                  type="email"
+                  class="apiora-input project-info__input"
+                  [ngClass]="lintControlClass('api-contact-email')"
+                  formControlName="email"
+                  placeholder="Email"
+                />
+              </div>
+            </div>
+
+            <div class="project-info__field" formGroupName="license">
+              <span class="apiora-label project-info__label">
+                <i class="ph ph-scales" aria-hidden="true"></i>
+                License (optional)
+              </span>
+              <div class="project-info__grid-2">
+                <input
+                  id="api-license-name"
+                  type="text"
+                  class="apiora-input project-info__input"
+                  [ngClass]="lintControlClass('api-license-name')"
+                  formControlName="name"
+                  placeholder="License name"
+                />
+                <input
+                  id="api-license-url"
+                  type="url"
+                  class="apiora-input project-info__input"
+                  [ngClass]="lintControlClass('api-license-url')"
+                  formControlName="url"
+                  placeholder="License URL"
+                />
+              </div>
+            </div>
+
+            <div class="project-info__field">
+              <span class="apiora-label project-info__label">
+                <i class="ph ph-puzzle-piece" aria-hidden="true"></i>
+                X-Extensions (optional)
+              </span>
+              <p class="project-info__hint">
+                Add <code>x-</code> fields on the <code>info</code> object. Value can be plain text or JSON (object,
+                array, number, boolean, <code>null</code>).
+              </p>
+              <div class="project-info__table-wrap project-info__table-wrap--extensions">
+                <table class="project-info__table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Key</th>
+                      <th scope="col">Value</th>
+                      <th scope="col" class="project-info__table-action-col"></th>
+                    </tr>
+                  </thead>
+                  <tbody formArrayName="extensions">
+                    @for (extension of extensionGroups(); track $index) {
+                      <tr [formGroupName]="$index">
+                        <td>
+                          <input
+                            type="text"
+                            class="apiora-input apiora-input-mono project-info__table-input"
+                            formControlName="key"
+                            placeholder="x-vendor-tag"
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            class="apiora-input apiora-input-mono project-info__table-input"
+                            formControlName="value"
+                            placeholder="billing or {&quot;url&quot;:&quot;...&quot;}"
+                          />
+                        </td>
+                        <td class="project-info__table-action-col">
+                          <button
+                            type="button"
+                            class="apiora-btn apiora-btn-icon project-info__remove-btn"
+                            aria-label="Remove extension"
+                            (click)="removeExtensionRow($index)"
+                          >
+                            <i class="ph ph-trash" aria-hidden="true"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <div class="project-info__table-actions">
+                <button
+                  type="button"
+                  class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                  (click)="addExtensionRow()"
+                >
+                  <i class="ph ph-plus" aria-hidden="true"></i>
+                  <span>Add extension</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        }
+
+        @if (activeTab() === 'code' || codeEditor.codeFullscreen()) {
+          <app-openapi-yaml-editor
+            class="project-info__code-panel"
+            ariaLabel="Info YAML editor"
+            [consoleStorageKey]="codeConsoleStorageKey"
+            [yaml]="codeEditor.codeEditorYaml()"
+            (yamlChange)="onCodeEditorYamlChange($event)"
+          />
+        }
+      </section>
+
+      <aside apioraSplitEnd class="project-info__preview-panel" aria-label="OpenAPI preview">
+        <div class="project-info__aside-header">
+          <div class="project-info__aside-tabs">
+            <button
+              type="button"
+              class="project-info__aside-tab"
+              [class.project-info__aside-tab--active]="swaggerAsideTab() === 'swagger'"
+              (click)="switchSwaggerAsideTab('swagger')"
+            >
+              Swagger UI
+            </button>
+            <button
+              type="button"
+              class="project-info__aside-tab"
+              [class.project-info__aside-tab--active]="swaggerAsideTab() === 'guidelines'"
+              (click)="switchSwaggerAsideTab('guidelines')"
+            >
+              Guidelines
+            </button>
+            <button
+              type="button"
+              class="project-info__aside-tab"
+              [class.project-info__aside-tab--active]="swaggerAsideTab() === 'linter'"
+              (click)="switchSwaggerAsideTab('linter')"
+            >
+              Linter
+              @if (lintIssueCount() > 0) {
+                <sup class="project-info__linter-badge">({{ lintIssueCount() }})</sup>
+              }
+            </button>
+          </div>
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-secondary apiora-btn-xs project-info__export-btn"
+            (click)="exportSpec()"
+          >
+            <i class="ph ph-export" aria-hidden="true"></i>
+            <span>Export</span>
+          </button>
+        </div>
+
+        <app-swagger-preview
+          class="project-info__swagger"
+          [class.project-info__aside-panel--hidden]="swaggerAsideTab() !== 'swagger'"
+          [spec]="previewSpec()"
+        />
+        <div
+          class="project-info__aside-panel project-info__guidelines-panel"
+          [class.project-info__aside-panel--hidden]="swaggerAsideTab() !== 'guidelines'"
+        >
+          <app-project-guidelines-panel />
+        </div>
+        <div
+          class="project-info__aside-panel project-info__linter-panel"
+          [class.project-info__aside-panel--hidden]="swaggerAsideTab() !== 'linter'"
+        >
+          <app-project-linter-panel
+            [projectId]="projectId"
+            [refreshToken]="lintRefreshToken()"
+            (issueCountChange)="lintIssueCount.set($event)"
+            (diagnosticActivate)="lintFocus.onDiagnosticActivate($event)"
+          />
+        </div>
+      </aside>
+    </apiora-split-panel>
+  }
+</app-workspace-shell>

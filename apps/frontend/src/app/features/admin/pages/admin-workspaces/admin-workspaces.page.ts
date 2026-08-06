@@ -1,0 +1,447 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ButtonComponent,
+  FieldComponent,
+  InputComponent,
+  ModalBodyComponent,
+  ModalComponent,
+  ModalFooterComponent,
+  ModalHeaderComponent,
+  SpinnerComponent,
+  ToastService,
+} from '@apiora/angular-ui';
+
+import { WorkspacesService } from '../../services/workspaces.service';
+import {
+  formatWorkspaceCredentials,
+  type WorkspaceCredentials,
+} from '../../utils/workspace-credentials';
+import type { Workspace, WorkspaceStatus } from '@apiora/contracts';
+import { generateSecurePassword } from '../../utils/generate-secure-password';
+
+type WorkspaceModalStep = 'manage' | 'handoff';
+type WorkspaceModalContext = 'create' | 'manage';
+
+@Component({
+  selector: 'app-admin-workspaces-page',
+  standalone: true,
+  imports: [
+    ReactiveFormsModule,
+    FieldComponent,
+    InputComponent,
+    ButtonComponent,
+    SpinnerComponent,
+    ModalComponent,
+    ModalHeaderComponent,
+    ModalBodyComponent,
+    ModalFooterComponent,
+  ],
+  templateUrl: './admin-workspaces.page.html',
+  styleUrl: './admin-workspaces.page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AdminWorkspacesPage implements OnInit {
+  private readonly workspacesService = inject(WorkspacesService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly loading = signal(true);
+  protected readonly loadingMore = signal(false);
+  protected readonly creating = signal(false);
+  protected readonly showValidation = signal(false);
+  protected readonly createError = signal('');
+  protected readonly workspaces = signal<Workspace[]>([]);
+  protected readonly page = signal(1);
+  protected readonly hasNext = signal(false);
+  protected readonly workspaceModalOpen = signal(false);
+  protected readonly workspaceModalStep = signal<WorkspaceModalStep>('handoff');
+  protected readonly workspaceModalContext = signal<WorkspaceModalContext>(
+    'create',
+  );
+  protected readonly handoffCredentials = signal<WorkspaceCredentials | null>(
+    null,
+  );
+  protected readonly selectedWorkspace = signal<Workspace | null>(null);
+  protected readonly resettingPassword = signal(false);
+  protected readonly updatingStatus = signal(false);
+  protected readonly deleteModalOpen = signal(false);
+  protected readonly deleting = signal(false);
+  protected readonly workspaceToDelete = signal<Workspace | null>(null);
+
+  /** Tracks delete-confirm input so zoneless CD updates button state. */
+  private readonly deleteConfirmRevision = signal(0);
+
+  protected readonly deleteConfirmControl = new FormControl('', {
+    nonNullable: true,
+  });
+
+  protected readonly form = new FormGroup({
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
+    email: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.email],
+    }),
+  });
+
+  ngOnInit(): void {
+    this.loadPage(1, false);
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.showValidation.set(false);
+        this.createError.set('');
+      });
+  }
+
+  protected submitCreate(): void {
+    this.showValidation.set(true);
+    this.createError.set('');
+    this.form.markAllAsTouched();
+
+    if (this.creating() || this.form.invalid) {
+      return;
+    }
+
+    this.creating.set(true);
+    const { name, email } = this.form.getRawValue();
+    const password = generateSecurePassword();
+
+    this.workspacesService
+      .create({ name, email, password })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (workspace) => {
+          this.workspaces.update((items) => [workspace, ...items]);
+          this.form.reset();
+          this.showValidation.set(false);
+          this.creating.set(false);
+          this.openCredentialsHandoff(
+            {
+              workspace: workspace.name,
+              email: workspace.email,
+              password,
+            },
+            'create',
+          );
+        },
+        error: (error: unknown) => {
+          this.creating.set(false);
+          this.createError.set(this.resolveCreateError(error));
+        },
+      });
+  }
+
+  protected loadMore(): void {
+    if (this.loadingMore() || !this.hasNext()) {
+      return;
+    }
+    this.loadPage(this.page() + 1, true);
+  }
+
+  protected openDeleteModal(workspace: Workspace): void {
+    this.workspaceToDelete.set(workspace);
+    this.deleteConfirmControl.reset('');
+    this.deleteConfirmRevision.set(0);
+    this.deleteModalOpen.set(true);
+  }
+
+  protected closeDeleteModal(): void {
+    if (this.deleting()) {
+      return;
+    }
+    this.deleteModalOpen.set(false);
+    this.workspaceToDelete.set(null);
+    this.deleteConfirmControl.reset('');
+    this.deleteConfirmRevision.set(0);
+  }
+
+  protected canConfirmDelete(): boolean {
+    this.deleteConfirmRevision();
+    const workspace = this.workspaceToDelete();
+    if (!workspace) {
+      return false;
+    }
+    return this.deleteConfirmControl.value.trim() === workspace.name;
+  }
+
+  protected deleteHint(): string {
+    return this.canConfirmDelete()
+      ? 'Name matched. Deletion is unlocked.'
+      : 'The delete button is disabled until the name matches exactly.';
+  }
+
+  protected onDeleteConfirmInput(): void {
+    this.deleteConfirmRevision.update((revision) => revision + 1);
+  }
+
+  protected closeDeleteOverlay(event: MouseEvent): void {
+    if (event.target === event.currentTarget) {
+      this.closeDeleteModal();
+    }
+  }
+
+  protected openEditWorkspaceModal(workspace: Workspace): void {
+    this.selectedWorkspace.set(workspace);
+    this.handoffCredentials.set(null);
+    this.workspaceModalContext.set('manage');
+    this.workspaceModalStep.set('manage');
+    this.workspaceModalOpen.set(true);
+  }
+
+  protected confirmResetPassword(): void {
+    const workspace = this.selectedWorkspace();
+    if (!workspace || this.resettingPassword()) {
+      return;
+    }
+
+    const password = generateSecurePassword();
+    this.resettingPassword.set(true);
+
+    this.workspacesService
+      .resetPassword(workspace.id, password)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.resettingPassword.set(false);
+          this.openCredentialsHandoff(
+            {
+              workspace: workspace.name,
+              email: workspace.email,
+              password,
+            },
+            'manage',
+          );
+        },
+        error: () => {
+          this.resettingPassword.set(false);
+          this.toast.show('Could not reset workspace password.', {
+            variant: 'danger',
+          });
+        },
+      });
+  }
+
+  protected toggleWorkspaceStatus(): void {
+    const workspace = this.selectedWorkspace();
+    if (!workspace || this.updatingStatus()) {
+      return;
+    }
+
+    const nextStatus: WorkspaceStatus =
+      workspace.status === 'active' ? 'archived' : 'active';
+    this.updatingStatus.set(true);
+
+    this.workspacesService
+      .updateStatus(workspace.id, nextStatus)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.patchWorkspace(updated);
+          this.selectedWorkspace.set(updated);
+          this.updatingStatus.set(false);
+          this.toast.show(
+            updated.status === 'active'
+              ? `Workspace "${updated.name}" is active again.`
+              : `Workspace "${updated.name}" is blocked.`,
+            { variant: 'success' },
+          );
+        },
+        error: () => {
+          this.updatingStatus.set(false);
+          this.toast.show('Could not update workspace status.', {
+            variant: 'danger',
+          });
+        },
+      });
+  }
+
+  protected workspaceStatusLabel(status: WorkspaceStatus): string {
+    return status === 'active' ? 'Active' : 'Blocked';
+  }
+
+  protected isWorkspaceActive(status: WorkspaceStatus): boolean {
+    return status === 'active';
+  }
+
+  protected workspaceModalTitle(): string {
+    if (this.workspaceModalStep() === 'manage') {
+      return 'Manage workspace';
+    }
+    return this.workspaceModalContext() === 'manage'
+      ? 'New workspace credentials'
+      : 'Workspace credentials';
+  }
+
+  protected workspaceModalLead(): string {
+    if (this.workspaceModalStep() === 'manage') {
+      return 'Block the account, or generate a new password for the workspace owner.';
+    }
+    if (this.workspaceModalContext() === 'manage') {
+      return 'A new password was generated. Share these details securely with the workspace owner. The password is not stored in this console and cannot be shown again.';
+    }
+    return 'Share these details securely with the workspace owner. The password is not stored in this console and cannot be shown again.';
+  }
+
+  protected closeWorkspaceModal(): void {
+    this.workspaceModalOpen.set(false);
+    this.handoffCredentials.set(null);
+    this.selectedWorkspace.set(null);
+    this.workspaceModalStep.set('handoff');
+    this.workspaceModalContext.set('create');
+    this.resettingPassword.set(false);
+    this.updatingStatus.set(false);
+  }
+
+  protected async copyCredentials(): Promise<void> {
+    const credentials = this.handoffCredentials();
+    if (!credentials) {
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(
+        formatWorkspaceCredentials(credentials),
+      );
+      this.toast.show('Workspace credentials copied to clipboard.', {
+        variant: 'success',
+      });
+    } catch {
+      this.toast.show('Could not copy credentials to clipboard.', {
+        variant: 'danger',
+      });
+    }
+  }
+
+  protected confirmDelete(): void {
+    const workspace = this.workspaceToDelete();
+    if (!workspace || !this.canConfirmDelete() || this.deleting()) {
+      return;
+    }
+
+    this.deleting.set(true);
+    this.workspacesService
+      .delete(workspace.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.workspaces.update((items) =>
+            items.filter((item) => item.id !== workspace.id),
+          );
+          this.deleting.set(false);
+          this.deleteModalOpen.set(false);
+          this.workspaceToDelete.set(null);
+          this.deleteConfirmControl.reset('');
+          this.deleteConfirmRevision.set(0);
+          this.toast.show(`Workspace "${workspace.name}" deleted.`, {
+            variant: 'success',
+          });
+        },
+        error: () => {
+          this.deleting.set(false);
+          this.toast.show('Could not delete workspace.', { variant: 'danger' });
+        },
+      });
+  }
+
+  protected nameError(): string {
+    return this.fieldError('name', 'Workspace name is required.');
+  }
+
+  protected emailError(): string {
+    if (!this.showValidation()) {
+      return '';
+    }
+    const control = this.form.controls.email;
+    if (control.hasError('required')) {
+      return 'Owner email is required.';
+    }
+    if (control.hasError('email')) {
+      return 'Enter a valid email.';
+    }
+    return '';
+  }
+
+  private fieldError(controlName: 'name', message: string): string {
+    if (!this.showValidation()) {
+      return '';
+    }
+    const control = this.form.controls[controlName];
+    return control.hasError('required') ? message : '';
+  }
+
+  private loadPage(nextPage: number, append: boolean): void {
+    if (append) {
+      this.loadingMore.set(true);
+    } else {
+      this.loading.set(true);
+    }
+
+    this.workspacesService
+      .list(nextPage)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.page.set(response.page);
+          this.hasNext.set(response.hasNext);
+          this.workspaces.update((items) =>
+            append ? [...items, ...response.items] : response.items,
+          );
+          this.loading.set(false);
+          this.loadingMore.set(false);
+        },
+        error: () => {
+          if (!append) {
+            this.workspaces.set([]);
+          }
+          this.loading.set(false);
+          this.loadingMore.set(false);
+          this.toast.show('Could not load workspaces.', { variant: 'danger' });
+        },
+      });
+  }
+
+  private openCredentialsHandoff(
+    credentials: WorkspaceCredentials,
+    context: WorkspaceModalContext,
+  ): void {
+    this.handoffCredentials.set(credentials);
+    this.workspaceModalContext.set(context);
+    this.workspaceModalStep.set('handoff');
+    this.workspaceModalOpen.set(true);
+  }
+
+  private patchWorkspace(updated: Workspace): void {
+    this.workspaces.update((items) =>
+      items.map((item) => (item.id === updated.id ? updated : item)),
+    );
+  }
+
+  private resolveCreateError(error: unknown): string {
+    if (!(error instanceof HttpErrorResponse)) {
+      return 'Could not create workspace. Try again.';
+    }
+    const body = error.error as { message?: string } | null;
+    if (typeof body?.message === 'string' && body.message.length > 0) {
+      return body.message;
+    }
+    return 'Could not create workspace. Try again.';
+  }
+}

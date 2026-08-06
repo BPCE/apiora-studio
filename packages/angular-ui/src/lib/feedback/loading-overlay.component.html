@@ -1,0 +1,8 @@
+@if (open()) {
+  <div class="apiora-loading-overlay__backdrop" role="status" [attr.aria-label]="message()">
+    <div class="apiora-loading-overlay__card">
+      <apiora-spinner />
+      <span>{{ message() }}</span>
+    </div>
+  </div>
+}

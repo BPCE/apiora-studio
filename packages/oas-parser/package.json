@@ -1,0 +1,37 @@
+{
+  "name": "@apiora/oas-parser",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Fast OpenAPI syntax and structural checks for Apiora editors, backend admission, and VS Code extensions",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "build:watch": "tsup --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@apiora/oas-diagnostics": "workspace:*",
+    "yaml": "^2.9.0"
+  },
+  "devDependencies": {
+    "tsup": "^8.5.0",
+    "typescript": "^5.7.3",
+    "vitest": "^4.0.8"
+  }
+}

@@ -1,0 +1,5 @@
+/* Base typography comes from design-tokens components.css */
+
+.sb-show-main {
+  background-color: var(--apiora-color-page-bg);
+}

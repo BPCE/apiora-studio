@@ -1,0 +1,41 @@
+<div class="parameter-editor">
+  <input
+    type="text"
+    class="parameter-editor__name"
+    [class.parameter-editor__name--empty]="!parameter().name"
+    [value]="parameter().name"
+    placeholder="(name)"
+    (input)="updateName($any($event.target).value)"
+  />
+  <span class="parameter-editor__colon">:</span>
+  <button
+    type="button"
+    class="parameter-editor__type modeling-type-menu__trigger"
+    [class]="typeClass()"
+    (click)="openTypeMenu($event)"
+  >
+    {{ parameter().type }}
+  </button>
+  <button
+    type="button"
+    class="parameter-editor__detail-btn"
+    title="Parameter details"
+    (click)="openDetailModal($event)"
+  >
+    <i class="ph ph-info text-xs" aria-hidden="true"></i>
+  </button>
+  <span class="parameter-editor__spacer"></span>
+  <label
+    class="parameter-editor__check"
+    title="Required"
+    (click)="toggleRequired(); $event.preventDefault()"
+  >
+    <input
+      type="checkbox"
+      class="parameter-editor__check-input"
+      [checked]="parameter().required"
+      tabindex="-1"
+    />
+    <span>Req</span>
+  </label>
+</div>

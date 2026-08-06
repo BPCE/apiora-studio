@@ -1,0 +1,19 @@
+:host {
+  display: block;
+}
+
+.apiora-field__control {
+  display: block;
+}
+
+.apiora-field__hint {
+  margin: var(--apiora-space-1) 0 0;
+  font-size: var(--apiora-font-size-xs);
+  color: var(--apiora-color-text-muted);
+}
+
+.apiora-field__error {
+  margin: var(--apiora-space-1) 0 0;
+  font-size: var(--apiora-font-size-xs);
+  color: var(--apiora-color-danger-500);
+}

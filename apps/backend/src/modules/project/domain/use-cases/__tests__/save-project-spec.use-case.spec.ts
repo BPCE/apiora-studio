@@ -1,0 +1,133 @@
+import { mock, mockReset } from 'jest-mock-extended';
+
+import type { MockProxy } from 'jest-mock-extended';
+
+import {
+  ProjectNotFoundError,
+  ProjectValidationError,
+} from '@modules/project/domain/errors/project.error';
+import { buildProjectModel } from '@modules/project/domain/models/__fixtures__/project-model.fixture';
+import { SaveProjectSpecUseCase } from '@modules/project/domain/use-cases/save-project-spec.use-case';
+
+import type { StoragePort } from '@infrastructure/storage/storage.port';
+import type { ProjectPort } from '@modules/project/domain/ports/project.port';
+import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint.port';
+import type { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
+
+const VALID_SPEC = `openapi: 3.0.3
+info:
+  title: Payments API
+  version: 1.0.0
+paths: {}
+`;
+
+describe('[UNIT] SaveProjectSpecUseCase - save project spec', () => {
+  let useCase: SaveProjectSpecUseCase;
+  const projectPort: MockProxy<ProjectPort> = mock<ProjectPort>();
+  const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
+  const projectLintPort: MockProxy<ProjectLintPort> = mock<ProjectLintPort>();
+  const projectLintScheduler: MockProxy<ProjectLintScheduler> =
+    mock<ProjectLintScheduler>();
+
+  beforeEach(() => {
+    mockReset(projectPort);
+    mockReset(storagePort);
+    mockReset(projectLintPort);
+    mockReset(projectLintScheduler);
+    projectLintPort.markPending.mockResolvedValue({
+      projectId: 'project-id',
+      lintedAt: new Date(0),
+      hasErrors: false,
+      summary: { error: 0, warn: 0, info: 0, hint: 0 },
+      diagnostics: [],
+      rulesetId: null,
+    });
+    useCase = new SaveProjectSpecUseCase(
+      projectPort,
+      storagePort,
+      projectLintPort,
+      projectLintScheduler,
+    );
+  });
+
+  it('writes valid YAML to storage and returns the saved spec', async () => {
+    const project = buildProjectModel();
+    projectPort.findById.mockResolvedValue(project);
+    storagePort.writeText.mockResolvedValue(undefined);
+
+    const result = await useCase.execute({
+      workspaceId: project.workspaceId,
+      projectId: project.id,
+      content: VALID_SPEC,
+    });
+
+    expect(storagePort.writeText.mock.calls).toHaveLength(1);
+    expect(storagePort.writeText.mock.calls[0][1]).toBe(VALID_SPEC);
+    expect(projectPort.update.mock.calls).toHaveLength(0);
+    expect(projectLintPort.markPending.mock.calls).toEqual([[project.id]]);
+    expect(projectLintScheduler.schedule.mock.calls).toEqual([
+      [project.workspaceId, project.id],
+    ]);
+    expect(result).toEqual({ format: 'yaml', content: VALID_SPEC });
+  });
+
+  it('does not sync project title from info.title on save', async () => {
+    const project = buildProjectModel({
+      title: 'Old API',
+      slug: 'old-api',
+    });
+
+    projectPort.findById.mockResolvedValue(project);
+    storagePort.writeText.mockResolvedValue(undefined);
+
+    await useCase.execute({
+      workspaceId: project.workspaceId,
+      projectId: project.id,
+      content: VALID_SPEC,
+    });
+
+    expect(projectPort.update.mock.calls).toHaveLength(0);
+  });
+
+  it('throws when the project does not exist', async () => {
+    projectPort.findById.mockResolvedValue(null);
+
+    await expect(
+      useCase.execute({
+        workspaceId: '10bd316d-3ca8-46df-a42b-277216c9a777',
+        projectId: '0b1982ec-37d5-44dc-9f15-fc09f29d6c5f',
+        content: VALID_SPEC,
+      }),
+    ).rejects.toBeInstanceOf(ProjectNotFoundError);
+
+    expect(storagePort.writeText.mock.calls).toHaveLength(0);
+  });
+
+  it('rejects invalid YAML', async () => {
+    const project = buildProjectModel();
+    projectPort.findById.mockResolvedValue(project);
+
+    await expect(
+      useCase.execute({
+        workspaceId: project.workspaceId,
+        projectId: project.id,
+        content: 'openapi: 3.0.3\ninfo: [',
+      }),
+    ).rejects.toBeInstanceOf(ProjectValidationError);
+
+    expect(storagePort.writeText.mock.calls).toHaveLength(0);
+  });
+
+  it('rejects empty content', async () => {
+    const project = buildProjectModel();
+    projectPort.findById.mockResolvedValue(project);
+
+    await expect(
+      useCase.execute({
+        workspaceId: project.workspaceId,
+        projectId: project.id,
+        content: '   ',
+      }),
+    ).rejects.toBeInstanceOf(ProjectValidationError);
+  });
+});

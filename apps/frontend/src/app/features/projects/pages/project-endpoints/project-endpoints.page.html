@@ -1,0 +1,204 @@
+<app-workspace-shell class="project-editor-shell" [workspaceLabel]="workspaceLabel()">
+  <app-project-step-nav apioraProjectStepNav [projectId]="projectId" activeStep="endpoints" />
+
+  @if (loading()) {
+    <div class="project-endpoints__loading" aria-busy="true">
+      <apiora-spinner />
+      <span>Loading project…</span>
+    </div>
+  } @else {
+    <apiora-split-panel
+      class="project-endpoints"
+      [ratio]="50"
+      [min]="30"
+      [max]="70"
+      stackPrimary="start"
+    >
+      <section
+        #formPanel
+        apioraSplitStart
+        class="project-endpoints__form-panel"
+        aria-label="API endpoints editor"
+      >
+        <div class="project-endpoints__tabs">
+          <div
+            class="project-endpoints__tabs-nav"
+            [class.project-endpoints__tabs-nav--hidden]="codeEditor.codeFullscreen()"
+          >
+            <button
+              type="button"
+              class="project-endpoints__tab"
+              [class.project-endpoints__tab--active]="activeTab() === 'form'"
+              (click)="switchTab('form')"
+            >
+              API Endpoints
+            </button>
+            <button
+              type="button"
+              class="project-endpoints__tab"
+              [class.project-endpoints__tab--active]="activeTab() === 'code'"
+              (click)="switchTab('code')"
+            >
+              Code Editor
+            </button>
+            <button
+              type="button"
+              class="project-endpoints__tab project-endpoints__tab--assistant"
+              [class.project-endpoints__tab--active]="activeTab() === 'assistant'"
+              (click)="switchTab('assistant')"
+            >
+              AI Assistant
+              <i
+                class="ph ph-sparkle project-endpoints__tab-sparkle"
+                [class.project-endpoints__tab-sparkle--active]="activeTab() === 'assistant'"
+                aria-hidden="true"
+              ></i>
+            </button>
+          </div>
+
+          @if (activeTab() === 'code' || codeEditor.codeFullscreen()) {
+            <app-project-step-code-toolbar
+              [fullscreen]="codeEditor.codeFullscreen()"
+              (fontSizeDecrease)="adjustCodeFontSize(-1)"
+              (fontSizeIncrease)="adjustCodeFontSize(1)"
+              (fullscreenToggle)="toggleCodeFullscreen()"
+              (yamlImported)="onYamlImported($event)"
+            />
+          }
+        </div>
+
+        @if (activeTab() === 'form') {
+          <div class="project-endpoints__panel-form">
+            @if (!hasEndpoints()) {
+              <div class="project-endpoints__empty-workspace">
+                <p class="project-endpoints__empty-title">No endpoints yet</p>
+                <p class="project-endpoints__empty-hint">
+                  Add an endpoint to define operations, parameters, and responses for this API.
+                </p>
+                <button type="button" class="apiora-btn apiora-btn-primary" (click)="addEndpoint()">
+                  <i class="ph ph-plus" aria-hidden="true"></i>
+                  <span>Add endpoint</span>
+                </button>
+              </div>
+            } @else {
+              <div #studioLayout class="project-endpoints__workspace">
+                <aside class="project-endpoints__list-aside" aria-label="Endpoint list">
+                  <app-endpoints-list
+                    [endpoints]="endpointsDoc().endpoints"
+                    [filteredEndpoints]="filteredEndpoints()"
+                    [selectedId]="selectedEndpointId()"
+                    [searchQuery]="listSearchQuery()"
+                    (searchChange)="onSearchChange($event)"
+                    (addEndpoint)="addEndpoint()"
+                    (selectEndpoint)="selectEndpoint($event)"
+                    (removeEndpoint)="removeEndpoint($event)"
+                    (pathChange)="onListPathChange($event)"
+                  />
+                </aside>
+
+                <div
+                  #listSplitter
+                  class="project-endpoints__list-splitter"
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Resize endpoint list and detail"
+                ></div>
+
+                <div class="project-endpoints__detail-scaffold">
+                  <app-endpoint-detail
+                    class="project-endpoints__detail"
+                    [endpoint]="selectedEndpoint()"
+                    [httpBase]="httpBaseLabel()"
+                    [projectId]="projectId"
+                    [modelingRequestBodies]="studioExtensions().modelingRequestBodies"
+                    [modelingResponses]="studioExtensions().modelingResponses"
+                    [modelingParameters]="modelingParametersList()"
+                    [activeTab]="endpointDetailTab()"
+                    [lintHighlight]="lintHighlight()"
+                    (tabChange)="endpointDetailTab.set($event)"
+                    (endpointChange)="onEndpointChange($event)"
+                  />
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        @if (activeTab() === 'code' || codeEditor.codeFullscreen()) {
+          <app-openapi-yaml-editor
+            class="project-endpoints__code-panel"
+            ariaLabel="Endpoints YAML editor"
+            [consoleStorageKey]="codeConsoleStorageKey"
+            [yaml]="codeEditor.codeEditorYaml()"
+            (yamlChange)="onCodeEditorYamlChange($event)"
+          />
+        }
+      </section>
+
+      <aside apioraSplitEnd class="project-endpoints__preview-panel" aria-label="OpenAPI preview">
+        <div class="project-endpoints__aside-header">
+          <div class="project-endpoints__aside-tabs">
+            <button
+              type="button"
+              class="project-endpoints__aside-tab"
+              [class.project-endpoints__aside-tab--active]="swaggerAsideTab() === 'swagger'"
+              (click)="switchSwaggerAsideTab('swagger')"
+            >
+              Swagger UI
+            </button>
+            <button
+              type="button"
+              class="project-endpoints__aside-tab"
+              [class.project-endpoints__aside-tab--active]="swaggerAsideTab() === 'guidelines'"
+              (click)="switchSwaggerAsideTab('guidelines')"
+            >
+              Guidelines
+            </button>
+            <button
+              type="button"
+              class="project-endpoints__aside-tab"
+              [class.project-endpoints__aside-tab--active]="swaggerAsideTab() === 'linter'"
+              (click)="switchSwaggerAsideTab('linter')"
+            >
+              Linter
+              @if (lintIssueCount() > 0) {
+                <sup class="project-endpoints__linter-badge">({{ lintIssueCount() }})</sup>
+              }
+            </button>
+          </div>
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-secondary apiora-btn-xs project-endpoints__export-btn"
+            (click)="exportSpec()"
+          >
+            <i class="ph ph-export" aria-hidden="true"></i>
+            <span>Export</span>
+          </button>
+        </div>
+
+        <app-swagger-preview
+          class="project-endpoints__swagger"
+          [class.project-endpoints__aside-panel--hidden]="swaggerAsideTab() !== 'swagger'"
+          [spec]="previewSpec()"
+        />
+        <div
+          class="project-endpoints__aside-panel project-endpoints__guidelines-panel"
+          [class.project-endpoints__aside-panel--hidden]="swaggerAsideTab() !== 'guidelines'"
+        >
+          <app-project-guidelines-panel />
+        </div>
+        <div
+          class="project-endpoints__aside-panel project-endpoints__linter-panel"
+          [class.project-endpoints__aside-panel--hidden]="swaggerAsideTab() !== 'linter'"
+        >
+          <app-project-linter-panel
+            [projectId]="projectId"
+            [refreshToken]="lintRefreshToken()"
+            (issueCountChange)="lintIssueCount.set($event)"
+            (diagnosticActivate)="lintFocus.onDiagnosticActivate($event)"
+          />
+        </div>
+      </aside>
+    </apiora-split-panel>
+  }
+</app-workspace-shell>

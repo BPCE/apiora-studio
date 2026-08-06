@@ -1,0 +1,14 @@
+:host {
+  position: fixed;
+  top: var(--apiora-space-4);
+  right: var(--apiora-space-4);
+  z-index: var(--apiora-z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--apiora-space-2);
+  pointer-events: none;
+}
+
+:host apiora-toast {
+  pointer-events: auto;
+}

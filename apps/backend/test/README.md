@@ -1,0 +1,23 @@
+# Backend integration tests (e2e)
+
+From monorepo root:
+
+```bash
+pnpm test:back:e2e
+```
+
+Or from `apps/backend`:
+
+```bash
+pnpm test:e2e
+```
+
+Docker required (Testcontainers).
+
+E2e lint uses a **bundled offline ruleset** (`support/fixtures/e2e-ruleset.yaml` via
+`APIORA_RULESET_PATH` in `.env.test`). No `git clone` to GitHub or Bitbucket during tests, so e2e
+runs offline without corporate git access.
+
+`globalSetup` runs in a separate Jest process, so workers cannot see its `process.env`. Pattern: committed `support/.env.test` (JWT, admin, `NODE_ENV`), then gitignored `support/.env.e2e.generated` with only `DATABASE_URL`, `E2E_DATABASE_URL`, and `E2E_POSTGRES_CONTAINER_ID` after Postgres starts. `load-e2e-env.ts` loads `.env.test` then the generated file with `override`. [Jest discussion](https://github.com/jestjs/jest/issues/7184).
+
+Admin password for `loginAsAdmin`: `admin-test-password` (see `auth-e2e.ts`).

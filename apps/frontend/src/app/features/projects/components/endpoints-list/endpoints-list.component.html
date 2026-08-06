@@ -1,0 +1,68 @@
+<aside class="endpoints-list" aria-label="Endpoint list">
+  <div class="endpoints-list__toolbar">
+    <div class="endpoints-list__search">
+      <label class="sr-only" for="endpoints-list-search">Search in endpoint list</label>
+      <div class="endpoints-list__search-inner">
+        <i class="ph ph-magnifying-glass endpoints-list__search-icon" aria-hidden="true"></i>
+        <input
+          id="endpoints-list-search"
+          type="search"
+          class="apiora-input apiora-input-sm apiora-input-explorer-search endpoints-list__search-input"
+          placeholder="Search in this list..."
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchChange.emit($event)"
+          autocomplete="off"
+        />
+      </div>
+    </div>
+    <button
+      type="button"
+      class="apiora-btn apiora-btn-secondary apiora-btn-xs endpoints-list__add"
+      title="Add endpoint"
+      aria-label="Add endpoint"
+      (click)="addEndpoint.emit()"
+    >
+      <i class="ph ph-plus" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div class="endpoints-list__items">
+    @if (endpoints().length === 0) {
+      <p class="endpoints-list__empty">No endpoints yet</p>
+    } @else if (filteredEndpoints().length === 0) {
+      <p class="endpoints-list__empty">No matches</p>
+    } @else {
+      @for (endpoint of filteredEndpoints(); track trackById($index, endpoint)) {
+        <div class="endpoints-list__row">
+          <button
+            type="button"
+            class="endpoints-list__item"
+            [class.endpoints-list__item--active]="endpoint.id === selectedId()"
+            (click)="selectEndpoint.emit(endpoint.id)"
+          >
+            <span class="endpoints-list__method" [class]="methodClass(endpoint.method)">{{
+              endpoint.method
+            }}</span>
+            <input
+              type="text"
+              class="endpoints-list__path-input"
+              placeholder="/resource"
+              [ngModel]="endpoint.path"
+              (click)="$event.stopPropagation(); selectEndpoint.emit(endpoint.id)"
+              (ngModelChange)="pathChange.emit({ id: endpoint.id, path: $event })"
+            />
+          </button>
+          <button
+            type="button"
+            class="endpoints-list__remove"
+            title="Delete endpoint"
+            aria-label="Delete endpoint"
+            (click)="removeEndpoint.emit(endpoint.id)"
+          >
+            ✕
+          </button>
+        </div>
+      }
+    }
+  </div>
+</aside>

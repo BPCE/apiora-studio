@@ -1,0 +1,134 @@
+import type { Page, Route } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+export const E2E_PROJECT_ID = '11111111-1111-4111-8111-111111111111';
+export const E2E_WORKSPACE_ID = '22222222-2222-4222-8222-222222222222';
+
+export const MINIMAL_SPEC_YAML = `openapi: 3.0.3
+info:
+  title: rere
+  version: 1.0.0
+paths: {}
+`;
+
+export const PETSTORE_YAML = readFileSync(
+  join(process.cwd(), 'testing/fixtures/petstore.openapi.yaml'),
+  'utf8',
+);
+
+export type MockedProjectApi = {
+  getSpecContent: () => string;
+  setSpecContent: (content: string) => void;
+};
+
+function projectPayload(overrides: Partial<Record<string, unknown>> = {}) {
+  const now = new Date().toISOString();
+  return {
+    id: E2E_PROJECT_ID,
+    workspaceId: E2E_WORKSPACE_ID,
+    title: 'rere',
+    slug: 'rere',
+    description: '',
+    projectType: 'rest',
+    specFamily: 'openapi',
+    specVersion: '3.0.3',
+    documentVersion: '1.0.0',
+    currentStep: 'info',
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+function emptyLint() {
+  return {
+    lintedAt: new Date().toISOString(),
+    hasErrors: false,
+    summary: { error: 0, warn: 0, info: 0, hint: 0 },
+    diagnostics: [],
+    rulesetId: null,
+  };
+}
+
+async function json(route: Route, status: number, body: unknown): Promise<void> {
+  await route.fulfill({
+    status,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  });
+}
+
+/**
+ * Mock workspace project API. Spec content is mutable so PUT updates survive navigation.
+ */
+export async function installMockedProjectApi(
+  page: Page,
+  initialSpec = MINIMAL_SPEC_YAML,
+): Promise<MockedProjectApi> {
+  let specContent = initialSpec;
+
+  await page.route('**/v1/**', async (route) => {
+    const request = route.request();
+    const method = request.method();
+    const url = new URL(request.url());
+    const path = url.pathname;
+
+    if (method === 'GET' && path === `/v1/projects/${E2E_PROJECT_ID}`) {
+      await json(route, 200, projectPayload());
+      return;
+    }
+
+    if (method === 'PATCH' && path === `/v1/projects/${E2E_PROJECT_ID}`) {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      await json(route, 200, projectPayload(body));
+      return;
+    }
+
+    if (method === 'GET' && path === `/v1/projects/${E2E_PROJECT_ID}/spec`) {
+      await json(route, 200, { format: 'yaml', content: specContent });
+      return;
+    }
+
+    if (method === 'PUT' && path === `/v1/projects/${E2E_PROJECT_ID}/spec`) {
+      const body = request.postDataJSON() as { content?: string };
+      if (typeof body.content === 'string' && body.content.trim()) {
+        specContent = body.content;
+      }
+      await json(route, 200, { format: 'yaml', content: specContent });
+      return;
+    }
+
+    if (method === 'GET' && path === `/v1/projects/${E2E_PROJECT_ID}/lint`) {
+      await json(route, 200, emptyLint());
+      return;
+    }
+
+    if (method === 'GET' && path === '/v1/projects') {
+      await json(route, 200, {
+        items: [projectPayload()],
+        page: 1,
+        limit: 100,
+        hasNext: false,
+      });
+      return;
+    }
+
+    await json(route, 404, { message: `Unhandled mock: ${method} ${path}` });
+  });
+
+  return {
+    getSpecContent: () => specContent,
+    setSpecContent: (content: string) => {
+      specContent = content;
+    },
+  };
+}
+
+export async function openProjectStep(
+  page: Page,
+  step: 'info' | 'needs' | 'paths' | 'modeling' | 'security' | 'endpoints',
+): Promise<void> {
+  await page.goto(`/workspace/projects/${E2E_PROJECT_ID}/${step}`);
+  await page.waitForSelector('app-workspace-shell', { timeout: 30_000 });
+}

@@ -1,0 +1,571 @@
+import { NgClass } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { SpinnerComponent, SplitPanelComponent, ToastService } from '@apiora/angular-ui';
+import {
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  EMPTY,
+  filter,
+  map,
+  switchMap,
+  tap,
+} from 'rxjs';
+
+import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
+import { AuthService } from '../../../../core/auth/services/auth.service';
+import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
+import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
+import { OpenApiYamlEditorComponent } from '../../components/openapi-yaml-editor/openapi-yaml-editor.component';
+import { ProjectGuidelinesPanelComponent } from '../../components/project-guidelines-panel/project-guidelines-panel.component';
+import { ProjectLinterPanelComponent } from '../../components/project-linter-panel/project-linter-panel.component';
+import { ProjectStepCodeToolbarComponent } from '../../components/project-step-code-toolbar/project-step-code-toolbar.component';
+import { ProjectStepNavComponent } from '../../components/project-step-nav/project-step-nav.component';
+import { SwaggerPreviewComponent } from '../../components/swagger-preview/swagger-preview.component';
+import { ProjectLintNavigationService } from '../../services/project-lint-navigation.service';
+import { ProjectSpecSessionService } from '../../services/project-spec-session.service';
+import { ProjectsService } from '../../services/projects.service';
+import {
+  applyExportYamlToSpecState,
+  buildProjectExportYaml,
+  buildProjectPersistedYaml,
+  createEmptyProjectSpecSnapshots,
+  completeProjectSpecSnapshots,
+  loadSpecSnapshotsFromYaml,
+} from '@apiora/studio-spec';
+import { type OpenApiEndpointsDoc } from '@apiora/studio-spec';
+import {
+  buildOpenApiDocument,
+  createEmptyOpenApiInfoForm,
+  type OpenApiInfoForm,
+  type OpenApiSpecExtras,
+} from '@apiora/studio-spec';
+import { type OpenApiNeedsForm } from '@apiora/studio-spec';
+import {
+  buildOpenApiPathsFromRows,
+  createEmptyPathRow,
+  OPENAPI_HTTP_METHODS,
+  type OpenApiHttpMethod,
+  type OpenApiPathRowForm,
+  resolvePathRowsFromOpenApiYaml,
+} from '@apiora/studio-spec';
+import { buildLintControlClass } from '../../utils/lint/core/project-lint-control.util';
+import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
+import { focusLintField } from '../../utils/lint/core/project-lint-field-focus.util';
+import { preferDiagnosticLintFieldId } from '../../utils/lint/core/project-lint-text.util';
+import { parsePathsLintPointer } from '../../utils/lint/core/project-lint-pointer.util';
+import {
+  createEmptyPathRowForLint,
+  ensurePathsRowForLintFocus,
+  resolvePathsFormFieldId,
+} from '../../utils/lint/navigation/project-paths-lint-navigation.util';
+import { ProjectStepLintFocusBridge } from '../../utils/lint/bridge/project-step-lint-focus.bridge';
+import { ProjectStepCodeEditorBridge } from '../../utils/editor/project-step-code-editor.bridge';
+import { PROJECT_STEP_CODE_CONSOLE_HEIGHT_KEY } from '../../utils/editor/project-step-code-editor.constants';
+import { scheduleSyncProjectCurrentStep } from '../../utils/project-current-step.util';
+import {
+  applyCodeEditorYaml,
+  applyFormExport,
+  bootstrapSessionAfterPageHydrate,
+  mergeInfoWithLatestProjectState,
+  mergeOpenApiSpecExtras,
+  persistProjectStepSpec,
+  pickStudioExtensionSnapshots,
+  resolveEditorYaml,
+  resolveHydrateContent,
+  resolveSwaggerDoc,
+  type ServerSpecState,
+  type StudioExtensionSnapshots,
+} from '../../utils/project-spec-persist.util';
+
+const AUTO_SAVE_DEBOUNCE_MS = 600;
+
+@Component({
+  selector: 'app-project-paths-page',
+  standalone: true,
+  imports: [
+    NgClass,
+    ReactiveFormsModule,
+    WorkspaceShellComponent,
+    ProjectStepNavComponent,
+    SwaggerPreviewComponent,
+    OpenApiYamlEditorComponent,
+    ProjectLinterPanelComponent,
+    ProjectGuidelinesPanelComponent,
+    ProjectStepCodeToolbarComponent,
+    SpinnerComponent,
+    SplitPanelComponent,
+  ],
+  templateUrl: './project-paths.page.html',
+  styleUrl: './project-paths.page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ProjectPathsPage implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly projectsService = inject(ProjectsService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly lintNavigation = inject(ProjectLintNavigationService);
+  private readonly specSession = inject(ProjectSpecSessionService);
+  private readonly fb = inject(FormBuilder);
+
+  protected readonly httpMethods = OPENAPI_HTTP_METHODS;
+  protected readonly loading = signal(true);
+  protected readonly activeTab = signal<'form' | 'code' | 'assistant'>('form');
+  protected readonly swaggerAsideTab = signal<'swagger' | 'guidelines' | 'linter'>('swagger');
+  protected readonly lintRefreshToken = signal(0);
+  protected readonly lintIssueCount = signal(0);
+  protected readonly lintHighlight = signal<{
+    fieldId: string;
+    severity: LinterSeverityFilter;
+  } | null>(null);
+
+  protected readonly project = signal<Project | null>(null);
+  protected readonly specVersion = signal('3.0.3');
+  protected readonly specExtras = signal<OpenApiSpecExtras>({
+    paths: {},
+    components: { schemas: {} },
+  });
+  protected readonly infoSnapshot = signal<OpenApiInfoForm>(createEmptyOpenApiInfoForm());
+  protected readonly needsSnapshot = signal<OpenApiNeedsForm | null>(null);
+  protected readonly endpointsSnapshot = signal<OpenApiEndpointsDoc | null>(null);
+  protected readonly studioExtensions = signal<StudioExtensionSnapshots>(
+    pickStudioExtensionSnapshots(createEmptyProjectSpecSnapshots()),
+  );
+  protected readonly codeConsoleStorageKey = PROJECT_STEP_CODE_CONSOLE_HEIGHT_KEY.paths;
+
+  private readonly formPanelRef = viewChild<ElementRef<HTMLElement>>('formPanel');
+  private readonly yamlEditorRef = viewChild(OpenApiYamlEditorComponent);
+  private readonly formRevision = signal(0);
+  protected codeEditor!: ProjectStepCodeEditorBridge;
+  protected lintFocus!: ProjectStepLintFocusBridge;
+
+  protected readonly previewSpec = computed(() => {
+    this.formRevision();
+    const onCodeTab = this.activeTab() === 'code';
+    const codeYaml = onCodeTab ? (this.codeEditor?.codeEditorYaml() ?? '') : '';
+    return resolveSwaggerDoc(this.specSession, this.projectId, {
+      preferCodeYaml: codeYaml,
+      codeEditorOpen: onCodeTab,
+      buildFromForm: () =>
+        buildOpenApiDocument(
+          this.infoSnapshot(),
+          this.specVersion(),
+          this.buildSpecExtras(),
+          this.needsSnapshot(),
+          null,
+          { preview: true },
+        ),
+    });
+  });
+
+  protected readonly workspaceLabel = computed(() => {
+    const token = this.auth.token();
+    if (!token) {
+      return 'Workspace';
+    }
+    return readWorkspaceLabel(token);
+  });
+
+  protected readonly pathsForm = this.fb.nonNullable.group({
+    endpoints: this.fb.nonNullable.array<FormGroup>([]),
+  });
+
+  protected projectId = '';
+
+  private autoSaveEnabled = false;
+  private lastPersistedYaml = '';
+  private lintFocusTimer: ReturnType<typeof setTimeout> | null = null;
+
+  ngOnInit(): void {
+    const projectId = this.route.snapshot.paramMap.get('projectId');
+    if (!projectId) {
+      void this.router.navigate(['/workspace/projects']);
+      return;
+    }
+
+    this.projectId = projectId;
+
+    this.codeEditor = new ProjectStepCodeEditorBridge({
+      destroyRef: this.destroyRef,
+      router: this.router,
+      activeTab: this.activeTab,
+      formPanelRef: this.formPanelRef,
+      yamlEditorRef: this.yamlEditorRef,
+      getExportYaml: () =>
+        resolveEditorYaml(this.specSession, this.projectId, this.buildExportYaml()),
+      onValidYaml: (text) => this.applyYamlEditorText(text),
+      scheduleFormYamlSync: () => this.codeEditor.scheduleYamlSyncFromForm(),
+    });
+
+    this.lintFocus = new ProjectStepLintFocusBridge({
+      getProjectId: () => this.projectId,
+      step: 'paths',
+      route: this.route,
+      lintNavigation: this.lintNavigation,
+      swaggerAsideTab: this.swaggerAsideTab,
+      focusLint: (diagnostic, severity, preferredFieldId, onSuccess) =>
+        this.applyPathsLintFocus(diagnostic, severity, preferredFieldId, onSuccess),
+    });
+
+    this.pathsForm.valueChanges
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        tap(() => {
+          this.formRevision.update((revision) => revision + 1);
+          this.codeEditor.notifyFormRevision();
+        }),
+        debounceTime(AUTO_SAVE_DEBOUNCE_MS),
+        filter(() => this.autoSaveEnabled && !this.loading()),
+        tap(() => {
+          applyFormExport(
+            this.specSession,
+            this.projectId,
+            this.buildExportYaml(),
+            this.buildCurrentYaml(),
+          );
+          this.codeEditor.notifyFormRevision();
+        }),
+        map(() => this.buildCurrentYaml()),
+        distinctUntilChanged(),
+        filter((yaml) => yaml !== this.lastPersistedYaml),
+        switchMap((yaml) => this.persistSpec(yaml)),
+      )
+      .subscribe();
+
+    this.loadProject(projectId);
+  }
+
+  protected get endpoints(): FormArray<FormGroup> {
+    return this.pathsForm.controls.endpoints;
+  }
+
+  protected endpointGroups(): FormGroup[] {
+    return this.endpoints.controls;
+  }
+
+  protected addPathRow(row?: OpenApiPathRowForm): void {
+    const source = row ?? createEmptyPathRow();
+    this.endpoints.push(
+      this.fb.nonNullable.group({
+        action: [source.action],
+        method: [source.method],
+        path: [source.path],
+      }),
+    );
+  }
+
+  protected removePathRow(index: number): void {
+    if (this.endpoints.length <= 1) {
+      return;
+    }
+    this.endpoints.removeAt(index);
+  }
+
+  protected switchTab(tab: 'form' | 'code' | 'assistant'): void {
+    this.codeEditor.switchTab(tab, () => {
+      this.toast.show('"AI Assistant" is coming soon.', { variant: 'info' });
+    });
+  }
+
+  protected adjustCodeFontSize(delta: number): void {
+    this.codeEditor.adjustCodeFontSize(delta);
+  }
+
+  protected onYamlImported(yaml: string): void {
+    this.activeTab.set('code');
+    this.applyYamlEditorText(yaml);
+  }
+
+  protected toggleCodeFullscreen(): void {
+    this.codeEditor.toggleCodeFullscreen();
+  }
+
+  protected onCodeEditorYamlChange(text: string): void {
+    this.codeEditor.onCodeEditorYamlChange(text);
+  }
+
+  protected switchSwaggerAsideTab(tab: 'swagger' | 'guidelines' | 'linter'): void {
+    this.swaggerAsideTab.set(tab);
+  }
+
+  protected lintControlClass(fieldId: string): string {
+    return buildLintControlClass(fieldId, this.lintHighlight(), 'project-paths');
+  }
+
+  protected exportSpec(): void {
+    const yaml = resolveEditorYaml(this.specSession, this.projectId, this.buildExportYaml());
+    const blob = new Blob([yaml], { type: 'text/yaml' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'openapi-spec.yaml';
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  private loadProject(projectId: string): void {
+    this.loading.set(true);
+    this.autoSaveEnabled = false;
+
+    this.projectsService
+      .get(projectId)
+      .pipe(
+        switchMap((project) =>
+          this.projectsService.getSpec(projectId).pipe(
+            map((spec) => ({ project, spec })),
+            catchError(() => {
+              this.loading.set(false);
+              this.toast.show('Could not load project spec.', {
+                variant: 'danger',
+              });
+              void this.router.navigate(['/workspace/projects']);
+              return EMPTY;
+            }),
+          ),
+        ),
+        catchError(() => {
+          this.loading.set(false);
+          this.toast.show('Project not found.', { variant: 'danger' });
+          void this.router.navigate(['/workspace/projects']);
+          return EMPTY;
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(({ project, spec }) => {
+        this.project.set(project);
+        scheduleSyncProjectCurrentStep(
+          this.destroyRef,
+          this.projectsService,
+          project,
+          'paths',
+          (synced) => this.project.set(synced),
+        );
+        const content = resolveHydrateContent(projectId, spec.content, this.specSession);
+        const loaded = loadSpecSnapshotsFromYaml(content);
+        this.specVersion.set(loaded.specVersion);
+        this.specExtras.set({
+          paths: {},
+          components: loaded.specExtras.components,
+          tags: loaded.specExtras.tags,
+        });
+        this.infoSnapshot.set(mergeInfoWithLatestProjectState(project, content));
+        this.needsSnapshot.set(loaded.needs);
+        this.endpointsSnapshot.set(loaded.endpoints);
+        this.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
+        this.setPathsForm(resolvePathRowsFromOpenApiYaml(content, loaded.needs));
+        this.formRevision.update((revision) => revision + 1);
+        this.lastPersistedYaml = content;
+        bootstrapSessionAfterPageHydrate(
+          this.specSession,
+          this.projectId,
+          content,
+          this.buildExportYaml(),
+          this.buildCurrentYaml(),
+        );
+        this.autoSaveEnabled = true;
+        this.loading.set(false);
+        this.lintFocus.applyPendingFocusOnLanding();
+      });
+  }
+
+  private applyPathsLintFocus(
+    diagnostic: ProjectLintDiagnosticResponse | undefined,
+    severity: LinterSeverityFilter,
+    preferredFieldId = '',
+    onSuccess?: () => void,
+  ): void {
+    if (this.activeTab() !== 'form') {
+      this.activeTab.set('form');
+    }
+
+    const fieldId = preferDiagnosticLintFieldId(
+      diagnostic,
+      preferredFieldId,
+      (value) => this.resolvePathsLintFieldId(value),
+    );
+    if (!fieldId) {
+      return;
+    }
+
+    this.focusPathsField(fieldId, severity, onSuccess);
+  }
+
+  private resolvePathsLintFieldId(diagnostic?: ProjectLintDiagnosticResponse): string | null {
+    if (!diagnostic) {
+      return null;
+    }
+
+    this.ensurePathsRowForDiagnostic(diagnostic);
+    return resolvePathsFormFieldId(diagnostic, this.readPathRows());
+  }
+
+  private ensurePathsRowForDiagnostic(diagnostic: ProjectLintDiagnosticResponse): void {
+    const pointer = parsePathsLintPointer(diagnostic.path);
+    if (!pointer || pointer.kind !== 'path') {
+      return;
+    }
+
+    const existingIndex = ensurePathsRowForLintFocus(this.readPathRows(), diagnostic);
+    if (existingIndex !== null) {
+      return;
+    }
+
+    this.addPathRow(createEmptyPathRowForLint(pointer.openApiPath));
+  }
+
+  private focusPathsField(
+    fieldId: string,
+    severity: LinterSeverityFilter,
+    onSuccess?: () => void,
+  ): void {
+    focusLintField(
+      fieldId,
+      severity,
+      (highlight) => this.lintHighlight.set(highlight),
+      () => this.lintFocusTimer,
+      (timer) => {
+        this.lintFocusTimer = timer;
+      },
+      onSuccess,
+    );
+  }
+
+  private setPathsForm(rows: OpenApiPathRowForm[]): void {
+    this.endpoints.clear({ emitEvent: false });
+    for (const row of rows) {
+      this.addPathRow(row);
+    }
+    if (this.endpoints.length === 0) {
+      this.addPathRow();
+    }
+  }
+
+  private readPathRows(): OpenApiPathRowForm[] {
+    const raw = this.pathsForm.getRawValue() as {
+      endpoints: { action: string; method: string; path: string }[];
+    };
+
+    return raw.endpoints.map((row) => ({
+      action: row.action,
+      method: (row.method || 'GET') as OpenApiHttpMethod,
+      path: row.path,
+    }));
+  }
+
+  private buildSpecExtras(): OpenApiSpecExtras {
+    const base = this.specExtras();
+    return {
+      paths: buildOpenApiPathsFromRows(this.readPathRows()),
+      components: base.components,
+      tags: base.tags,
+    };
+  }
+
+  private readSpecSnapshots() {
+    return completeProjectSpecSnapshots({
+      specVersion: this.specVersion(),
+      specExtras: this.buildSpecExtras(),
+      ...this.studioExtensions(),
+    });
+  }
+
+  private buildExportYaml(): string {
+    return buildProjectExportYaml(this.infoSnapshot(), this.readSpecSnapshots());
+  }
+
+  private buildCurrentYaml(): string {
+    return buildProjectPersistedYaml(this.infoSnapshot(), this.readSpecSnapshots());
+  }
+
+  private applyYamlEditorText(text: string): boolean {
+    const applied = applyExportYamlToSpecState(text, this.studioExtensions());
+    if (!applied.ok) {
+      return false;
+    }
+
+    this.specVersion.set(applied.snapshots.specVersion);
+    this.specExtras.set({
+      paths: {},
+      components: applied.snapshots.specExtras.components,
+      tags: applied.snapshots.specExtras.tags,
+    });
+    this.infoSnapshot.set(applied.info);
+    this.needsSnapshot.set(applied.snapshots.needs);
+    this.setPathsForm(
+      resolvePathRowsFromOpenApiYaml(text, applied.snapshots.needs),
+    );
+    this.formRevision.update((revision) => revision + 1);
+
+    const yaml = this.buildCurrentYaml();
+    applyCodeEditorYaml(this.specSession, this.projectId, text, yaml);
+    if (yaml !== this.lastPersistedYaml && this.autoSaveEnabled) {
+      this.lastPersistedYaml = yaml;
+      this.persistSpec(yaml).subscribe();
+    }
+    return true;
+  }
+
+  private persistSpec(_yaml: string) {
+    const project = this.project();
+    if (!project) {
+      return EMPTY;
+    }
+
+    return persistProjectStepSpec(
+      this.projectsService,
+      project,
+      'paths',
+      (server: ServerSpecState) => ({
+        info: server.info,
+        snapshots: {
+          ...server.snapshots,
+          specExtras: mergeOpenApiSpecExtras(server.snapshots.specExtras, {
+            paths: buildOpenApiPathsFromRows(this.readPathRows()),
+          }),
+        },
+      }),
+    ).pipe(
+      tap(({ yaml, project: updated, info, snapshots }) => {
+        const current = this.project();
+        if (!current) {
+          return;
+        }
+        this.infoSnapshot.set(info);
+        this.needsSnapshot.set(snapshots.needs);
+        this.endpointsSnapshot.set(snapshots.endpoints);
+        this.studioExtensions.set(pickStudioExtensionSnapshots(snapshots));
+        this.specExtras.set({
+          paths: snapshots.specExtras.paths,
+          components: snapshots.specExtras.components,
+          tags: snapshots.specExtras.tags,
+        });
+        this.project.set({
+          ...updated,
+          currentStep: 'paths',
+        });
+        this.lastPersistedYaml = yaml;
+        this.lintRefreshToken.update((token) => token + 1);
+      }),
+      catchError(() => {
+        this.toast.show('Could not save API paths.', { variant: 'danger' });
+        return EMPTY;
+      }),
+    );
+  }
+}

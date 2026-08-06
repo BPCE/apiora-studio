@@ -1,0 +1,350 @@
+<section class="admin-workspaces__create">
+  <div class="admin-workspaces__create-glow" aria-hidden="true"></div>
+  <div class="admin-workspaces__create-inner">
+    <div class="admin-workspaces__section-heading admin-workspaces__section-heading--create">
+      <span class="admin-workspaces__section-heading-line" aria-hidden="true"></span>
+      <h2 class="admin-workspaces__section-title">Create workspace</h2>
+      <span
+        class="admin-workspaces__section-heading-line admin-workspaces__section-heading-line--grow"
+        aria-hidden="true"
+      ></span>
+    </div>
+
+    <form class="admin-workspaces__form" [formGroup]="form" (ngSubmit)="submitCreate()">
+      <fieldset class="admin-workspaces__form-row">
+        <legend class="sr-only">Create a new workspace</legend>
+
+        <apiora-field
+          class="admin-workspaces__field"
+          label="Workspace name"
+          controlId="admin-ws-name"
+          [required]="true"
+          [error]="nameError()"
+        >
+          <apiora-input
+            id="admin-ws-name"
+            type="text"
+            formControlName="name"
+            placeholder="Retail Platform"
+            autocomplete="organization"
+            [invalid]="showValidation() && form.controls.name.invalid"
+          />
+        </apiora-field>
+
+        <apiora-field
+          class="admin-workspaces__field"
+          label="Owner email"
+          controlId="admin-ws-email"
+          [required]="true"
+          [error]="emailError()"
+        >
+          <apiora-input
+            id="admin-ws-email"
+            type="email"
+            formControlName="email"
+            placeholder="owner@example.com"
+            autocomplete="email"
+            [invalid]="showValidation() && form.controls.email.invalid"
+          />
+        </apiora-field>
+
+        <div class="admin-workspaces__form-submit">
+          <button
+            type="submit"
+            class="apiora-btn apiora-btn-primary admin-workspaces__create-btn"
+            [disabled]="creating()"
+          >
+            @if (creating()) {
+              <span>Creating…</span>
+            } @else {
+              <i class="ph ph-plus admin-workspaces__create-btn-icon" aria-hidden="true"></i>
+              <span>Create workspace</span>
+            }
+          </button>
+        </div>
+      </fieldset>
+
+      @if (createError()) {
+        <div class="admin-workspaces__feedback" role="alert">
+          <p>{{ createError() }}</p>
+        </div>
+      }
+    </form>
+  </div>
+</section>
+
+<section class="admin-workspaces__list">
+  <div class="admin-workspaces__list-glow" aria-hidden="true"></div>
+  <div class="admin-workspaces__list-inner">
+    <div class="admin-workspaces__section-heading admin-workspaces__section-heading--list">
+      <span class="admin-workspaces__section-heading-line" aria-hidden="true"></span>
+      <h2 class="admin-workspaces__section-title">Workspaces</h2>
+      <span
+        class="admin-workspaces__section-heading-line admin-workspaces__section-heading-line--grow"
+        aria-hidden="true"
+      ></span>
+    </div>
+
+    @if (loading()) {
+      <div class="admin-workspaces__loading">
+        <apiora-spinner />
+        <span>Loading workspaces…</span>
+      </div>
+    } @else if (workspaces().length === 0) {
+      <p class="admin-workspaces__empty">No workspace yet.</p>
+    } @else {
+      <div class="admin-workspaces__table-wrap">
+        <table class="admin-workspaces__table">
+          <thead>
+            <tr>
+              <th scope="col">Workspace</th>
+              <th scope="col">Owner</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="admin-workspaces__actions-col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (workspace of workspaces(); track workspace.id) {
+              <tr class="admin-workspaces__table-row">
+                <td>{{ workspace.name }}</td>
+                <td>{{ workspace.email }}</td>
+                <td
+                  [class.admin-workspaces__status--active]="workspace.status === 'active'"
+                  [class.admin-workspaces__status--blocked]="workspace.status === 'archived'"
+                >
+                  {{ workspaceStatusLabel(workspace.status) }}
+                </td>
+                <td class="admin-workspaces__actions-col">
+                  <div class="admin-workspaces__actions">
+                    <button
+                      type="button"
+                      class="apiora-btn apiora-btn-icon admin-workspaces__action-btn"
+                      (click)="openEditWorkspaceModal(workspace)"
+                      aria-label="Manage workspace"
+                      title="Manage workspace"
+                    >
+                      <i class="ph ph-pencil-simple-line admin-workspaces__action-icon" aria-hidden="true"></i>
+                    </button>
+                    <button
+                      type="button"
+                      class="apiora-btn apiora-btn-icon admin-workspaces__action-btn admin-workspaces__action-btn--danger"
+                      (click)="openDeleteModal(workspace)"
+                      aria-label="Delete workspace"
+                      title="Delete"
+                    >
+                      <i class="ph ph-trash admin-workspaces__action-icon" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (hasNext()) {
+        <div class="admin-workspaces__more">
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+            [disabled]="loadingMore()"
+            (click)="loadMore()"
+          >
+            @if (loadingMore()) {
+              <span>Loading…</span>
+            } @else {
+              <span>Load more</span>
+            }
+          </button>
+        </div>
+      }
+    }
+  </div>
+</section>
+
+<apiora-modal
+  [open]="workspaceModalOpen()"
+  size="md"
+  labelledBy="workspace-modal-title"
+  (closed)="closeWorkspaceModal()"
+>
+  <apiora-modal-header
+    titleId="workspace-modal-title"
+    (close)="closeWorkspaceModal()"
+  >
+    {{ workspaceModalTitle() }}
+    <i class="ph ph-x" apioraModalCloseIcon aria-hidden="true"></i>
+  </apiora-modal-header>
+
+  <apiora-modal-body>
+    @if (workspaceModalStep() === 'manage') {
+      @if (selectedWorkspace(); as workspace) {
+        <p class="admin-workspaces__credentials-lead">
+          {{ workspaceModalLead() }}
+        </p>
+        <div class="admin-workspaces__reset-target">
+          Workspace: <span>{{ workspace.name }}</span>
+        </div>
+        <div class="admin-workspaces__reset-target">
+          Owner email: <span>{{ workspace.email }}</span>
+        </div>
+        <div class="admin-workspaces__reset-target">
+          Status:
+          <span
+            class="admin-workspaces__status-badge"
+            [class.admin-workspaces__status-badge--active]="isWorkspaceActive(workspace.status)"
+            [class.admin-workspaces__status-badge--blocked]="!isWorkspaceActive(workspace.status)"
+          >
+            {{ workspaceStatusLabel(workspace.status) }}
+          </span>
+        </div>
+      }
+    } @else if (handoffCredentials(); as credentials) {
+      <p class="admin-workspaces__credentials-lead">
+        {{ workspaceModalLead() }}
+      </p>
+      <dl class="admin-workspaces__credentials-list">
+        <div class="admin-workspaces__credentials-row">
+          <dt>Workspace</dt>
+          <dd><code>{{ credentials.workspace }}</code></dd>
+        </div>
+        <div class="admin-workspaces__credentials-row">
+          <dt>Email</dt>
+          <dd><code>{{ credentials.email }}</code></dd>
+        </div>
+        <div class="admin-workspaces__credentials-row">
+          <dt>Password</dt>
+          <dd><code class="admin-workspaces__credentials-password">{{ credentials.password }}</code></dd>
+        </div>
+      </dl>
+    }
+  </apiora-modal-body>
+
+  <apiora-modal-footer>
+    @if (workspaceModalStep() === 'manage') {
+      <div class="admin-workspaces__modal-footer">
+        <div class="admin-workspaces__modal-footer-left">
+          @if (selectedWorkspace(); as workspace) {
+            @if (isWorkspaceActive(workspace.status)) {
+              <apiora-button
+                type="button"
+                variant="danger"
+                size="sm"
+                [loading]="updatingStatus()"
+                (clicked)="toggleWorkspaceStatus()"
+              >
+                <i class="ph ph-prohibit" aria-hidden="true"></i>
+                <span>Block account</span>
+              </apiora-button>
+            } @else {
+              <apiora-button
+                type="button"
+                variant="secondary"
+                size="sm"
+                [loading]="updatingStatus()"
+                (clicked)="toggleWorkspaceStatus()"
+              >
+                <i class="ph ph-check-circle" aria-hidden="true"></i>
+                <span>Unblock account</span>
+              </apiora-button>
+            }
+          }
+        </div>
+        <div class="admin-workspaces__modal-footer-right">
+          <apiora-button
+            type="button"
+            variant="primary"
+            size="sm"
+            [loading]="resettingPassword()"
+            (clicked)="confirmResetPassword()"
+          >
+            <i class="ph ph-key" aria-hidden="true"></i>
+            <span>Generate new password</span>
+          </apiora-button>
+        </div>
+      </div>
+    } @else {
+      <apiora-button type="button" variant="secondary" size="sm" (clicked)="closeWorkspaceModal()">
+        Close
+      </apiora-button>
+      <apiora-button type="button" variant="primary" size="sm" (clicked)="copyCredentials()">
+        <i class="ph ph-copy" aria-hidden="true"></i>
+        <span>Copy credentials</span>
+      </apiora-button>
+    }
+  </apiora-modal-footer>
+</apiora-modal>
+
+<div
+  class="admin-workspaces__delete-overlay"
+  [class.admin-workspaces__delete-overlay--open]="deleteModalOpen()"
+  [attr.aria-hidden]="!deleteModalOpen()"
+  (click)="closeDeleteOverlay($event)"
+>
+  <div
+    class="admin-workspaces__delete-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="delete-workspace-title"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="admin-workspaces__delete-dialog-header">
+      <h3 id="delete-workspace-title" class="admin-workspaces__delete-dialog-title">
+        Confirm workspace deletion
+      </h3>
+      <button
+        type="button"
+        class="apiora-btn apiora-btn-icon"
+        (click)="closeDeleteModal()"
+        aria-label="Close modal"
+        title="Close"
+      >
+        <i class="ph ph-x" aria-hidden="true"></i>
+      </button>
+    </div>
+    @if (workspaceToDelete(); as workspace) {
+      <p class="admin-workspaces__delete-lead">
+        This action is irreversible. Type the workspace name to unlock deletion.
+      </p>
+      <div class="admin-workspaces__delete-target">
+        Workspace to delete: <span>{{ workspace.name }}</span>
+      </div>
+      <label for="delete-workspace-confirm" class="apiora-label admin-workspaces__label">
+        Type exact workspace name
+      </label>
+      <input
+        id="delete-workspace-confirm"
+        type="text"
+        class="apiora-input admin-workspaces__input"
+        [formControl]="deleteConfirmControl"
+        placeholder="Workspace name"
+        (input)="onDeleteConfirmInput()"
+      />
+      <p class="admin-workspaces__delete-hint" [class.admin-workspaces__delete-hint--ready]="canConfirmDelete()">
+        {{ deleteHint() }}
+      </p>
+      <div class="admin-workspaces__delete-dialog-footer">
+        <button
+          type="button"
+          class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+          (click)="closeDeleteModal()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="apiora-btn apiora-btn-xs admin-workspaces__delete-confirm-btn"
+          [class.admin-workspaces__delete-confirm-btn--ready]="canConfirmDelete()"
+          [disabled]="!canConfirmDelete() || deleting()"
+          (click)="confirmDelete()"
+        >
+          @if (deleting()) {
+            <span>Deleting…</span>
+          } @else {
+            <span>Delete workspace</span>
+          }
+        </button>
+      </div>
+    }
+  </div>
+</div>

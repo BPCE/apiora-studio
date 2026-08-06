@@ -1,0 +1,690 @@
+<div class="endpoint-detail">
+  @if (!endpoint()) {
+    <p class="endpoint-detail__placeholder">Select an endpoint or add one to edit details.</p>
+  } @else {
+    @let ep = endpoint()!;
+
+    <div class="endpoint-detail__subtabs">
+      <button
+        type="button"
+        class="endpoint-detail__subtab"
+        [class.endpoint-detail__subtab--active]="activeTab() === 'infos'"
+        (click)="tabChange.emit('infos')"
+      >
+        Info
+      </button>
+      <button
+        type="button"
+        class="endpoint-detail__subtab"
+        [class.endpoint-detail__subtab--active]="activeTab() === 'params'"
+        (click)="tabChange.emit('params')"
+      >
+        Params
+      </button>
+      <button
+        type="button"
+        class="endpoint-detail__subtab"
+        [class.endpoint-detail__subtab--active]="activeTab() === 'io'"
+        (click)="tabChange.emit('io')"
+      >
+        Input/Output
+      </button>
+      <button
+        type="button"
+        class="endpoint-detail__subtab"
+        [class.endpoint-detail__subtab--active]="activeTab() === 'errors'"
+        (click)="tabChange.emit('errors')"
+      >
+        Errors
+      </button>
+    </div>
+
+    <div class="endpoint-detail__deprecated-row">
+      <span class="endpoint-detail__deprecated-label">Deprecated</span>
+      <button
+        type="button"
+        class="endpoint-detail__deprecated-toggle"
+        role="switch"
+        [attr.aria-checked]="ep.deprecated"
+        [attr.aria-label]="ep.deprecated ? 'Endpoint is deprecated' : 'Mark endpoint as deprecated'"
+        (click)="toggleDeprecated()"
+      >
+        <span
+          class="endpoint-detail__deprecated-thumb"
+          [class.endpoint-detail__deprecated-thumb--on]="ep.deprecated"
+          aria-hidden="true"
+        ></span>
+      </button>
+    </div>
+
+    <div
+      class="endpoint-detail__url-bar"
+      title="Route from the Paths step (read-only). Path and query params from the Params tab are appended for preview."
+    >
+      <span class="sr-only">HTTP method</span>
+      <span class="sr-only">Endpoint URL</span>
+      <div class="endpoint-detail__uri-readonly" aria-readonly="true">
+        <span class="endpoint-detail__method" [class]="methodClass(ep.method)">{{ ep.method }}</span>
+        <span class="endpoint-detail__uri-display">{{ uriPreview() }}</span>
+      </div>
+    </div>
+
+    @if (activeTab() === 'infos') {
+      <div class="endpoint-detail__panel">
+        <label class="apiora-label endpoint-detail__label" [attr.for]="fieldDomId('summary')"
+          >Summary</label
+        >
+        <input
+          [id]="fieldDomId('summary')"
+          type="text"
+          class="apiora-input apiora-input-sm w-full"
+          [ngClass]="lintControlClass('summary')"
+          placeholder="e.g. List users"
+          [ngModel]="ep.action"
+          (ngModelChange)="patchInfo({ action: $event })"
+        />
+        <label class="apiora-label endpoint-detail__label" [attr.for]="fieldDomId('description')"
+          >Description</label
+        >
+        <textarea
+          [id]="fieldDomId('description')"
+          rows="3"
+          class="apiora-input apiora-input-sm w-full endpoint-detail__textarea"
+          [ngClass]="lintControlClass('description')"
+          placeholder="Describe business behavior, constraints, and key notes for this route."
+          [ngModel]="ep.description"
+          (ngModelChange)="patchInfo({ description: $event })"
+        ></textarea>
+        <label class="apiora-label endpoint-detail__label" [attr.for]="fieldDomId('operationId')"
+          >Operation ID</label
+        >
+        <input
+          [id]="fieldDomId('operationId')"
+          type="text"
+          class="apiora-input apiora-input-sm apiora-input-mono w-full"
+          [ngClass]="lintControlClass('operationId')"
+          placeholder="e.g. listUsers"
+          [ngModel]="ep.operationId"
+          (ngModelChange)="patchInfo({ operationId: $event })"
+        />
+      </div>
+    }
+
+    @if (activeTab() === 'params') {
+      <div class="endpoint-detail__panel endpoint-detail__panel--stack">
+        @for (paramKind of paramKindOrder; track paramKind) {
+          <div class="endpoint-detail__accordion">
+            <button
+              type="button"
+              class="endpoint-detail__accordion-trigger"
+              (click)="toggleParamsAccordion(paramKind)"
+            >
+              <span>{{ paramKindLabel(paramKind) }}</span>
+              <i
+                class="ph ph-caret-down endpoint-detail__caret"
+                [class.endpoint-detail__caret--open]="isParamsOpen(paramKind)"
+              ></i>
+            </button>
+            @if (isParamsOpen(paramKind)) {
+              <div class="endpoint-detail__accordion-body">
+                <div class="endpoint-detail__table-wrap">
+                  <table class="endpoint-detail__table">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Type</th>
+                        <th>Required</th>
+                        <th>Description</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of paramRows(paramKind); track $index) {
+                        <tr
+                          [class.endpoint-detail__table-row--linked]="isLinkedParamRow(row)"
+                        >
+                          <td>
+                            @if (isLinkedParamRow(row)) {
+                              <span class="endpoint-detail__readonly-value">{{
+                                row.name || 'name'
+                              }}</span>
+                            } @else {
+                              <input
+                                type="text"
+                                class="apiora-input apiora-input-sm w-full"
+                                [ngModel]="row.name"
+                                (ngModelChange)="updateParamRow(paramKind, $index, { name: $event })"
+                              />
+                            }
+                          </td>
+                          <td>
+                            @if (isLinkedParamRow(row)) {
+                              <span class="endpoint-detail__readonly-value">{{
+                                row.type || 'string'
+                              }}</span>
+                            } @else {
+                              <select
+                                class="apiora-select apiora-input-sm w-full"
+                                [ngModel]="row.type"
+                                (ngModelChange)="
+                                  updateParamRow(paramKind, $index, { type: $event })
+                                "
+                              >
+                                <option value="string">string</option>
+                                <option value="number">number</option>
+                                <option value="integer">integer</option>
+                                <option value="boolean">boolean</option>
+                              </select>
+                            }
+                          </td>
+                          <td>
+                            @if (isParamRequiredReadonly(paramKind)) {
+                              <span class="endpoint-detail__readonly-value">{{
+                                paramRequiredLabel(paramKind, row)
+                              }}</span>
+                            } @else {
+                              <select
+                                class="apiora-select apiora-input-sm w-full"
+                                [ngModel]="row.required"
+                                (ngModelChange)="
+                                  updateParamRow(paramKind, $index, { required: $event })
+                                "
+                              >
+                                <option [ngValue]="true">yes</option>
+                                <option [ngValue]="false">no</option>
+                              </select>
+                            }
+                          </td>
+                          <td>
+                            @if (isLinkedParamRow(row)) {
+                              <span class="endpoint-detail__readonly-value">{{
+                                row.description || 'description'
+                              }}</span>
+                            } @else {
+                              <input
+                                type="text"
+                                class="apiora-input apiora-input-sm w-full"
+                                [ngModel]="row.description"
+                                (ngModelChange)="
+                                  updateParamRow(paramKind, $index, { description: $event })
+                                "
+                              />
+                            }
+                          </td>
+                          <td class="endpoint-detail__table-action">
+                            <button
+                              type="button"
+                              class="endpoint-detail__row-remove"
+                              (click)="removeParamRow(paramKind, $index)"
+                            >
+                              ✕
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <div class="endpoint-detail__param-actions">
+                  <button
+                    type="button"
+                    class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                    (click)="addParamRow(paramKind)"
+                  >
+                    <i class="ph ph-plus"></i><span>Add param</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                    (click)="openParamPicker(paramKind)"
+                  >
+                    <i class="ph ph-database"></i><span>Use parameter</span>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    @if (activeTab() === 'io') {
+      <div class="endpoint-detail__panel endpoint-detail__panel--stack">
+        <div class="endpoint-detail__accordion">
+          <button
+            type="button"
+            class="endpoint-detail__accordion-trigger"
+            (click)="toggleIoAccordion('inputs')"
+          >
+            <span>Inputs</span>
+            <i
+              class="ph ph-caret-down endpoint-detail__caret"
+              [class.endpoint-detail__caret--open]="isIoOpen('inputs')"
+            ></i>
+          </button>
+          @if (isIoOpen('inputs')) {
+            <div class="endpoint-detail__accordion-body">
+              @if (ioInputView().mode === 'table') {
+                @let inputView = ioInputView();
+                <div class="endpoint-detail__table-wrap">
+                  <table class="endpoint-detail__table">
+                    <thead>
+                      <tr>
+                        <th>Content-Type</th>
+                        <th>Model</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>application/json</td>
+                        <td>
+                          <a
+                            class="endpoint-detail__modeling-link"
+                            [routerLink]="modelingStepLink()"
+                            [queryParams]="
+                              ioModelingQuery('requestBody', inputView.epKey!, inputView.doc!)
+                            "
+                          >
+                            <span class="endpoint-detail__modeling-link-label">{{
+                              inputView.label
+                            }}</span>
+                            <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
+                          </a>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <div class="endpoint-detail__io-empty">
+                  @if (ioInputView().mode === 'no-route') {
+                    <i class="ph ph-path endpoint-detail__io-empty-icon" aria-hidden="true"></i>
+                    <p>
+                      No route yet. Add a path in the
+                      <span class="endpoint-detail__io-empty-emphasis">Paths</span> step, then model
+                      the request body for this endpoint.
+                    </p>
+                    <a
+                      class="apiora-btn apiora-btn-primary apiora-btn-xs endpoint-detail__io-empty-action"
+                      [routerLink]="pathsStepLink()"
+                    >
+                      <i class="ph ph-path" aria-hidden="true"></i><span>Open Paths</span>
+                    </a>
+                  } @else if (ioInputView().mode === 'no-body-method') {
+                    <i class="ph ph-info endpoint-detail__io-empty-icon" aria-hidden="true"></i>
+                    <p>
+                      {{ ioInputView().method }} requests do not use a request body. Select a POST,
+                      PUT, or PATCH route to see an input schema.
+                    </p>
+                  } @else {
+                    <i class="ph ph-package endpoint-detail__io-empty-icon" aria-hidden="true"></i>
+                    <p>
+                      No request body modeled for this route yet. Open
+                      <span class="endpoint-detail__io-empty-emphasis">Modeling</span> and define the
+                      request body for this endpoint.
+                    </p>
+                    <a
+                      class="apiora-btn apiora-btn-primary apiora-btn-xs endpoint-detail__io-empty-action"
+                      [routerLink]="modelingStepLink()"
+                      [queryParams]="
+                        modelingLinkQuery('requestBody', ioInputView().epKey)
+                      "
+                    >
+                      <i class="ph ph-cube" aria-hidden="true"></i><span>Model in Modeling</span>
+                    </a>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="endpoint-detail__accordion">
+          <button
+            type="button"
+            class="endpoint-detail__accordion-trigger"
+            (click)="toggleIoAccordion('outputs')"
+          >
+            <span>Output</span>
+            <i
+              class="ph ph-caret-down endpoint-detail__caret"
+              [class.endpoint-detail__caret--open]="isIoOpen('outputs')"
+            ></i>
+          </button>
+          @if (isIoOpen('outputs')) {
+            <div class="endpoint-detail__accordion-body">
+              @if (ioOutputView().mode === 'table') {
+                @let outputView = ioOutputView();
+                <div class="endpoint-detail__table-wrap">
+                  <table class="endpoint-detail__table">
+                    <thead>
+                      <tr>
+                        <th>HTTP code</th>
+                        <th>Model</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td class="endpoint-detail__http-code">{{ outputView.httpCode }}</td>
+                        <td>
+                          <a
+                            class="endpoint-detail__modeling-link"
+                            [routerLink]="modelingStepLink()"
+                            [queryParams]="
+                              ioModelingQuery('response', outputView.epKey!, outputView.doc!)
+                            "
+                          >
+                            <span class="endpoint-detail__modeling-link-label">{{
+                              outputView.label
+                            }}</span>
+                            <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
+                          </a>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <div class="endpoint-detail__io-empty">
+                  @if (ioOutputView().mode === 'no-route') {
+                    <i class="ph ph-path endpoint-detail__io-empty-icon" aria-hidden="true"></i>
+                    <p>
+                      No route yet. Add a path in the
+                      <span class="endpoint-detail__io-empty-emphasis">Paths</span> step, then model
+                      the response for this endpoint.
+                    </p>
+                    <a
+                      class="apiora-btn apiora-btn-primary apiora-btn-xs endpoint-detail__io-empty-action"
+                      [routerLink]="pathsStepLink()"
+                    >
+                      <i class="ph ph-path" aria-hidden="true"></i><span>Open Paths</span>
+                    </a>
+                  } @else {
+                    <i class="ph ph-package endpoint-detail__io-empty-icon" aria-hidden="true"></i>
+                    <p>
+                      No response modeled for this route yet. Open
+                      <span class="endpoint-detail__io-empty-emphasis">Modeling</span> and define the
+                      response for this endpoint.
+                    </p>
+                    <a
+                      class="apiora-btn apiora-btn-primary apiora-btn-xs endpoint-detail__io-empty-action"
+                      [routerLink]="modelingStepLink()"
+                      [queryParams]="
+                        modelingLinkQuery('response', ioOutputView().epKey)
+                      "
+                    >
+                      <i class="ph ph-cube" aria-hidden="true"></i><span>Model in Modeling</span>
+                    </a>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    @if (activeTab() === 'errors') {
+      <div class="endpoint-detail__panel endpoint-detail__panel--stack">
+        <p class="endpoint-detail__hint">
+          Set error format, HTTP codes, and business-to-HTTP mappings for this endpoint.
+        </p>
+
+        <div class="endpoint-detail__accordion">
+          <button
+            type="button"
+            class="endpoint-detail__accordion-trigger"
+            (click)="toggleErrorsAccordion('format')"
+          >
+            <span>Error format</span>
+            <i
+              class="ph ph-caret-down endpoint-detail__caret"
+              [class.endpoint-detail__caret--open]="isErrorsOpen('format')"
+            ></i>
+          </button>
+          @if (isErrorsOpen('format')) {
+            <div class="endpoint-detail__accordion-body endpoint-detail__accordion-body--grid">
+              <div>
+                <label class="apiora-label endpoint-detail__label" for="errors-style">Style</label>
+                <select
+                  id="errors-style"
+                  class="apiora-select apiora-input-sm w-full"
+                  [ngModel]="ep.errors.style"
+                  (ngModelChange)="patchErrorsStyle($event)"
+                >
+                  <option value="rfc7807">RFC 7807 Problem Details</option>
+                  <option value="custom">Custom JSON envelope</option>
+                </select>
+              </div>
+              <div>
+                <label class="apiora-label endpoint-detail__label" for="errors-schema-ref"
+                  >Schema $ref</label
+                >
+                <input
+                  id="errors-schema-ref"
+                  type="text"
+                  class="apiora-input apiora-input-sm w-full"
+                  placeholder="#/components/schemas/Problem"
+                  [ngModel]="ep.errors.schemaRef"
+                  (ngModelChange)="patchErrors({ schemaRef: $event })"
+                />
+              </div>
+              <div class="endpoint-detail__full-width">
+                <label class="apiora-label endpoint-detail__label" for="errors-content-type"
+                  >Default Content-Type</label
+                >
+                <input
+                  id="errors-content-type"
+                  type="text"
+                  class="apiora-input apiora-input-sm w-full"
+                  [ngModel]="ep.errors.contentType"
+                  (ngModelChange)="patchErrors({ contentType: $event })"
+                />
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="endpoint-detail__accordion">
+          <button
+            type="button"
+            class="endpoint-detail__accordion-trigger"
+            (click)="toggleErrorsAccordion('http')"
+          >
+            <span>HTTP codes</span>
+            <i
+              class="ph ph-caret-down endpoint-detail__caret"
+              [class.endpoint-detail__caret--open]="isErrorsOpen('http')"
+            ></i>
+          </button>
+          @if (isErrorsOpen('http')) {
+            <div class="endpoint-detail__accordion-body">
+              <div class="endpoint-detail__table-wrap">
+                <table class="endpoint-detail__table">
+                  <thead>
+                    <tr>
+                      <th>Code</th>
+                      <th>Meaning</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of ep.errors.http; track $index) {
+                      <tr>
+                        <td>
+                          <input
+                            type="text"
+                            class="apiora-input apiora-input-sm w-full"
+                            [ngModel]="row.code"
+                            (ngModelChange)="updateErrorsHttpRow($index, { code: $event })"
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            class="apiora-input apiora-input-sm w-full"
+                            [ngModel]="row.meaning"
+                            (ngModelChange)="updateErrorsHttpRow($index, { meaning: $event })"
+                          />
+                        </td>
+                        <td class="endpoint-detail__table-action">
+                          <button
+                            type="button"
+                            class="endpoint-detail__row-remove"
+                            (click)="removeErrorsHttpRow($index)"
+                          >
+                            ✕
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <button
+                type="button"
+                class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                (click)="addErrorsHttpRow()"
+              >
+                <i class="ph ph-plus"></i><span>Add code</span>
+              </button>
+            </div>
+          }
+        </div>
+
+        <div class="endpoint-detail__accordion">
+          <button
+            type="button"
+            class="endpoint-detail__accordion-trigger"
+            (click)="toggleErrorsAccordion('mapping')"
+          >
+            <span>Business error mapping</span>
+            <i
+              class="ph ph-caret-down endpoint-detail__caret"
+              [class.endpoint-detail__caret--open]="isErrorsOpen('mapping')"
+            ></i>
+          </button>
+          @if (isErrorsOpen('mapping')) {
+            <div class="endpoint-detail__accordion-body">
+              <div class="endpoint-detail__table-wrap">
+                <table class="endpoint-detail__table">
+                  <thead>
+                    <tr>
+                      <th>Business code</th>
+                      <th>HTTP</th>
+                      <th>Message</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of ep.errors.mapping; track $index) {
+                      <tr>
+                        <td>
+                          <input
+                            type="text"
+                            class="apiora-input apiora-input-sm w-full"
+                            [ngModel]="row.businessCode"
+                            (ngModelChange)="
+                              updateErrorsMappingRow($index, { businessCode: $event })
+                            "
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            class="apiora-input apiora-input-sm w-full"
+                            [ngModel]="row.http"
+                            (ngModelChange)="updateErrorsMappingRow($index, { http: $event })"
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            class="apiora-input apiora-input-sm w-full"
+                            [ngModel]="row.message"
+                            (ngModelChange)="updateErrorsMappingRow($index, { message: $event })"
+                          />
+                        </td>
+                        <td class="endpoint-detail__table-action">
+                          <button
+                            type="button"
+                            class="endpoint-detail__row-remove"
+                            (click)="removeErrorsMappingRow($index)"
+                          >
+                            ✕
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <button
+                type="button"
+                class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                (click)="addErrorsMappingRow()"
+              >
+                <i class="ph ph-plus"></i><span>Add mapping</span>
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  }
+</div>
+
+<apiora-modal
+  [open]="paramPickerOpen()"
+  size="md"
+  labelledBy="modeling-param-picker-title"
+  (closed)="closeParamPicker()"
+>
+  <apiora-modal-header titleId="modeling-param-picker-title" (close)="closeParamPicker()">
+    Use Modeling parameter
+    <i class="ph ph-x" apioraModalCloseIcon aria-hidden="true"></i>
+  </apiora-modal-header>
+  <apiora-modal-body>
+    <p class="endpoint-detail__picker-hint">
+      Parameters defined in the Modeling step. Name, type, and description stay read-only on this
+      endpoint.
+    </p>
+    <label class="apiora-label endpoint-detail__label" for="modeling-param-picker-search"
+      >Search parameters</label
+    >
+    <input
+      id="modeling-param-picker-search"
+      type="search"
+      class="apiora-input apiora-input-sm w-full"
+      placeholder="Filter by name, type, or description"
+      [ngModel]="paramPickerSearch()"
+      (ngModelChange)="paramPickerSearch.set($event)"
+    />
+    <div class="endpoint-detail__picker-list">
+      @if (filteredPickerParameters().length === 0) {
+        <p class="endpoint-detail__picker-empty">
+          No parameters in Modeling yet. Create them in the Modeling step first.
+        </p>
+      } @else {
+        @for (param of filteredPickerParameters(); track param.id) {
+          <button
+            type="button"
+            class="endpoint-detail__picker-item"
+            (click)="selectParamFromPicker(param)"
+          >
+            <span class="endpoint-detail__picker-name">{{ param.name }}</span>
+            <span class="endpoint-detail__picker-type">{{ param.type }}</span>
+            @if (param.description) {
+              <span class="endpoint-detail__picker-description">{{ param.description }}</span>
+            }
+          </button>
+        }
+      }
+    </div>
+  </apiora-modal-body>
+  <apiora-modal-footer>
+    <apiora-button type="button" variant="secondary" size="sm" (clicked)="closeParamPicker()">
+      Cancel
+    </apiora-button>
+  </apiora-modal-footer>
+</apiora-modal>

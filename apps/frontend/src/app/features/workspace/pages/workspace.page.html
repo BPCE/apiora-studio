@@ -1,0 +1,231 @@
+<app-workspace-shell [workspaceLabel]="workspaceLabel()">
+  <section class="workspace-dashboard">
+    <div class="workspace-dashboard__hero">
+      <h1 class="workspace-dashboard__title">
+        <i class="ph ph-house workspace-dashboard__title-icon" aria-hidden="true"></i>
+        <span>Workspace</span>
+        <span class="workspace-dashboard__title-name">{{ workspaceLabel() }}</span>
+      </h1>
+
+      <h2 class="workspace-dashboard__journey-heading">API Journey</h2>
+
+      <div class="workspace-dashboard__journey">
+        <div class="workspace-dashboard__journey-line" aria-hidden="true"></div>
+        <div class="workspace-dashboard__journey-grid">
+          @for (step of journeySteps; track step.label) {
+            <div class="workspace-dashboard__journey-step" [title]="step.title">
+              <div class="workspace-dashboard__journey-icon-wrap">
+                <i
+                  class="ph {{ step.icon }} workspace-dashboard__journey-icon"
+                  aria-hidden="true"
+                ></i>
+              </div>
+              <div class="workspace-dashboard__journey-label">{{ step.label }}</div>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="workspace-dashboard__section">
+      <div class="workspace-dashboard__section-heading">
+        <span class="workspace-dashboard__section-line" aria-hidden="true"></span>
+        <h2 class="workspace-dashboard__section-title">Studio hub</h2>
+        <span
+          class="workspace-dashboard__section-line workspace-dashboard__section-line--grow"
+          aria-hidden="true"
+        ></span>
+      </div>
+      <p class="workspace-dashboard__section-lead">
+        Projects, shared assets, modeling coaching, and training resources.
+      </p>
+      <div class="workspace-dashboard__hub-grid">
+        @for (card of hubCards; track card.title) {
+          <button
+            type="button"
+            class="workspace-dashboard__hub-card workspace-dashboard__hub-card--{{ card.tone }}"
+            [title]="card.subtitle"
+            (click)="onHubCard(card)"
+          >
+            <div class="workspace-dashboard__hub-card-inner">
+              <div class="workspace-dashboard__hub-icon">
+                <i [class]="card.icon" aria-hidden="true"></i>
+              </div>
+              <div>
+                <div class="workspace-dashboard__hub-title">{{ card.title }}</div>
+                <div class="workspace-dashboard__hub-subtitle">{{ card.subtitle }}</div>
+              </div>
+            </div>
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="workspace-dashboard__section">
+      <div class="workspace-dashboard__section-heading">
+        <span class="workspace-dashboard__section-line" aria-hidden="true"></span>
+        <h2 class="workspace-dashboard__section-title">Quick actions</h2>
+        <span
+          class="workspace-dashboard__section-line workspace-dashboard__section-line--grow"
+          aria-hidden="true"
+        ></span>
+      </div>
+      <p class="workspace-dashboard__section-lead workspace-dashboard__section-lead--compact">
+        Create, import, reuse.
+      </p>
+      <div class="workspace-dashboard__quick-grid">
+        @for (action of quickActions; track action.title) {
+          <button
+            type="button"
+            class="workspace-dashboard__quick-card workspace-dashboard__quick-card--{{
+              action.tone
+            }}"
+            (click)="onQuickAction(action)"
+          >
+            <div class="workspace-dashboard__quick-icon">
+              <i class="ph {{ action.icon }}" aria-hidden="true"></i>
+            </div>
+            <div class="workspace-dashboard__quick-body">
+              <div class="workspace-dashboard__quick-title">{{ action.title }}</div>
+              <div class="workspace-dashboard__quick-subtitle">{{ action.subtitle }}</div>
+            </div>
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="workspace-dashboard__section">
+      <div class="workspace-dashboard__section-heading">
+        <span class="workspace-dashboard__section-line" aria-hidden="true"></span>
+        <h2 class="workspace-dashboard__section-title">OAS Tools</h2>
+        <span
+          class="workspace-dashboard__section-line workspace-dashboard__section-line--grow"
+          aria-hidden="true"
+        ></span>
+      </div>
+      <p class="workspace-dashboard__section-lead workspace-dashboard__section-lead--compact">
+        Compare, validate, and edit OpenAPI contracts.
+      </p>
+      <div class="workspace-dashboard__tools-grid">
+        @for (tool of oasTools; track tool.title) {
+          <button
+            type="button"
+            class="workspace-dashboard__tool-card workspace-dashboard__tool-card--{{ tool.tone }}"
+            (click)="onOasTool(tool)"
+          >
+            <div class="workspace-dashboard__tool-icon">
+              <i class="ph {{ tool.icon }}" aria-hidden="true"></i>
+            </div>
+            <div class="workspace-dashboard__tool-body">
+              <div class="workspace-dashboard__tool-title">{{ tool.title }}</div>
+              <div class="workspace-dashboard__tool-subtitle">{{ tool.subtitle }}</div>
+            </div>
+            <i class="ph ph-caret-right workspace-dashboard__tool-chevron" aria-hidden="true"></i>
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="workspace-dashboard__section workspace-dashboard__section--last">
+      <div class="workspace-dashboard__section-heading">
+        <span class="workspace-dashboard__section-line" aria-hidden="true"></span>
+        <h2 class="workspace-dashboard__section-title">Settings</h2>
+        <span
+          class="workspace-dashboard__section-line workspace-dashboard__section-line--grow"
+          aria-hidden="true"
+        ></span>
+      </div>
+      <p class="workspace-dashboard__section-lead workspace-dashboard__section-lead--compact">
+        Workspace-level tools for validation and governance.
+      </p>
+      <div class="workspace-dashboard__settings-grid">
+        @for (setting of settingsCards; track setting.title) {
+          <button
+            type="button"
+            class="workspace-dashboard__tool-card workspace-dashboard__tool-card--{{
+              setting.tone
+            }}"
+            (click)="showComingSoon(setting.comingSoonKey)"
+          >
+            <div class="workspace-dashboard__tool-icon">
+              <i class="ph {{ setting.icon }}" aria-hidden="true"></i>
+            </div>
+            <div class="workspace-dashboard__tool-body">
+              <div class="workspace-dashboard__tool-title">{{ setting.title }}</div>
+              <div class="workspace-dashboard__tool-subtitle">{{ setting.subtitle }}</div>
+            </div>
+            <i class="ph ph-caret-right workspace-dashboard__tool-chevron" aria-hidden="true"></i>
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+</app-workspace-shell>
+
+<apiora-modal
+  [open]="newRestApiModalOpen()"
+  size="md"
+  labelledBy="new-rest-api-modal-title"
+  (closed)="closeNewRestApiModal()"
+>
+  <apiora-modal-header titleId="new-rest-api-modal-title" (close)="closeNewRestApiModal()">
+    New REST API
+    <i class="ph ph-x" apioraModalCloseIcon aria-hidden="true"></i>
+  </apiora-modal-header>
+
+  <apiora-modal-body>
+    <form [formGroup]="restApiForm" (ngSubmit)="submitNewRestApi()">
+      <label for="new-rest-api-name" class="apiora-label workspace-dashboard__modal-label">
+        Project name <span class="workspace-dashboard__required">*</span>
+      </label>
+      <input
+        id="new-rest-api-name"
+        type="text"
+        class="apiora-input workspace-dashboard__modal-input"
+        formControlName="title"
+        placeholder="e.g. Customer Management API"
+        [class.workspace-dashboard__modal-input--invalid]="
+          showRestApiValidation() && restApiForm.controls.title.invalid
+        "
+      />
+      @if (restApiTitleError()) {
+        <p class="workspace-dashboard__modal-error">{{ restApiTitleError() }}</p>
+      }
+      @if (createError()) {
+        <p class="workspace-dashboard__modal-error">{{ createError() }}</p>
+      }
+
+      <div class="workspace-dashboard__openapi-version">
+        <span class="apiora-label workspace-dashboard__modal-label">OpenAPI version</span>
+        <div class="workspace-dashboard__segments">
+          <button type="button" class="apiora-segment apiora-segment-disabled" disabled>3.1</button>
+          <button type="button" class="apiora-segment apiora-segment-active">3.0</button>
+          <button type="button" class="apiora-segment apiora-segment-disabled" disabled>2.0</button>
+        </div>
+      </div>
+    </form>
+  </apiora-modal-body>
+
+  <apiora-modal-footer>
+    <apiora-button type="button" variant="secondary" size="sm" (clicked)="closeNewRestApiModal()">
+      Cancel
+    </apiora-button>
+    <apiora-button
+      type="button"
+      variant="primary"
+      size="sm"
+      [loading]="creating()"
+      (clicked)="submitNewRestApi()"
+    >
+      Create
+    </apiora-button>
+  </apiora-modal-footer>
+</apiora-modal>
+
+<app-openapi-import-modal
+  [open]="importModalOpen()"
+  [submitting]="importing()"
+  submitLabel="Open in OAS Edit"
+  (closed)="closeImportModal()"
+  (imported)="submitOpenApiImport($event)"
+/>

@@ -1,0 +1,25 @@
+.project-step-code-toolbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  padding-block: 0.25rem;
+}
+
+.project-step-code-toolbar__btn {
+  padding-inline: 0.5rem !important;
+}
+
+.project-step-code-toolbar__btn .ph {
+  font-size: 0.75rem;
+}
+
+.project-step-code-toolbar__fullscreen {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.project-step-code-toolbar__fullscreen .ph {
+  font-size: 0.75rem;
+}

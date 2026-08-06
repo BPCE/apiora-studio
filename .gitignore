@@ -1,0 +1,21 @@
+node_modules
+dist
+.angular
+.turbo
+*.log
+.DS_Store
+coverage
+.env
+.env.secrets
+.env.*.local
+
+# Backend runtime / test artifacts
+apps/backend/.storage/*
+!apps/backend/.storage/.gitkeep
+apps/backend/test/support/.env.e2e.generated
+apps/backend/test/storage-e2e
+apps/backend/test/support/storage-e2e
+*.tsbuildinfo
+
+# Your local cursor configuration
+.cursor

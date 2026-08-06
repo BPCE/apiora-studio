@@ -1,0 +1,94 @@
+@switch (scheme().type) {
+  @case ('api-key') {
+    <div class="scheme-settings__grid-2" [attr.id]="fieldId('settings')">
+      <select
+        class="apiora-select apiora-input-sm scheme-settings__input"
+        [ngClass]="controlClass('api-key-in')"
+        [attr.id]="fieldId('api-key-in')"
+        [ngModel]="scheme().apiKeyIn"
+        (ngModelChange)="patch({ apiKeyIn: $event })"
+      >
+        <option value="header">header</option>
+        <option value="query">query</option>
+        <option value="cookie">cookie</option>
+      </select>
+      <input
+        type="text"
+        class="apiora-input apiora-input-sm scheme-settings__input"
+        placeholder="Param name"
+        [ngClass]="controlClass('api-key-name')"
+        [attr.id]="fieldId('api-key-name')"
+        [ngModel]="scheme().apiKeyName"
+        (ngModelChange)="patch({ apiKeyName: $event })"
+      />
+    </div>
+  }
+  @case ('oauth2') {
+    <div class="scheme-settings__oauth" [attr.id]="fieldId('settings')">
+      <div class="scheme-settings__grid-2">
+        <select
+          class="apiora-select apiora-input-sm scheme-settings__input"
+          [ngClass]="controlClass('oauth-flows')"
+          [attr.id]="fieldId('oauth-flows')"
+          [ngModel]="scheme().oauthFlows"
+          (ngModelChange)="patch({ oauthFlows: $event })"
+        >
+          <option value="clientCredentials">clientCredentials</option>
+          <option value="password">password</option>
+          <option value="implicit">implicit</option>
+          <option value="authorizationCode">authorizationCode</option>
+        </select>
+        <input
+          type="text"
+          class="apiora-input apiora-input-sm scheme-settings__input"
+          placeholder="Token URL"
+          [ngClass]="controlClass('oauth-token-url')"
+          [attr.id]="fieldId('oauth-token-url')"
+          [ngModel]="scheme().oauthTokenUrl"
+          (ngModelChange)="patch({ oauthTokenUrl: $event })"
+        />
+      </div>
+      <input
+        type="text"
+        class="apiora-input apiora-input-sm scheme-settings__input scheme-settings__input--spaced"
+        placeholder="Authorization URL (for implicit/code)"
+        [ngClass]="controlClass('oauth-auth-url')"
+        [attr.id]="fieldId('oauth-auth-url')"
+        [ngModel]="scheme().oauthAuthUrl"
+        (ngModelChange)="patch({ oauthAuthUrl: $event })"
+      />
+      <input
+        type="text"
+        class="apiora-input apiora-input-sm scheme-settings__input scheme-settings__input--spaced"
+        placeholder="Scopes: read:users,write:users"
+        [ngClass]="controlClass('oauth-scopes')"
+        [attr.id]="fieldId('oauth-scopes')"
+        [ngModel]="scheme().oauthScopes"
+        (ngModelChange)="patch({ oauthScopes: $event })"
+      />
+      <p class="scheme-settings__hint">
+        Format scopes: separate values with commas (example: read:users,write:users).
+      </p>
+    </div>
+  }
+  @case ('openIdConnect') {
+    <input
+      type="text"
+      class="apiora-input apiora-input-sm scheme-settings__input"
+      placeholder="OpenID Connect URL"
+      [ngClass]="controlClass('openid-url')"
+      [attr.id]="fieldId('openid-url')"
+      [ngModel]="scheme().openIdUrl"
+      (ngModelChange)="patch({ openIdUrl: $event })"
+    />
+  }
+  @default {
+    <span class="scheme-settings__label" [attr.id]="fieldId('settings')">
+      @if (scheme().type === 'http-basic') {
+        HTTP Basic auth
+      } @else {
+        HTTP Bearer token (JWT)
+      }
+    </span>
+  }
+}

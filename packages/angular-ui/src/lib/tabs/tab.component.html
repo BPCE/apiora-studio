@@ -1,0 +1,10 @@
+<button
+  type="button"
+  role="tab"
+  [class]="tabClass()"
+  [attr.aria-selected]="isActive()"
+  [attr.tabindex]="isActive() ? 0 : -1"
+  (click)="select()"
+>
+  <ng-content />
+</button>

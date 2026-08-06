@@ -1,0 +1,27 @@
+<div class="fields-tree">
+  @for (field of fields(); track field.id; let last = $last) {
+    <app-modeling-field-row
+      [field]="field"
+      [fieldId]="$index.toString()"
+      [modelId]="modelId()"
+      [readOnly]="readOnly()"
+      [lintHighlight]="lintHighlight()"
+      [level]="0"
+      [isLast]="last"
+      [parentCombines]="modelCombines()"
+      [selectedFieldId]="selectedFieldId()"
+      (fieldChange)="onFieldChange($event)"
+      (selectField)="selectField.emit($event)"
+      (removeField)="onRemoveField($event)"
+      (addChild)="onAddChild($event)"
+      (nameEnter)="onNameEnter($event)"
+    />
+  }
+  @if (!readOnly()) {
+    <div class="fields-tree__add-root">
+      <button type="button" class="fields-tree__add-btn" (click)="addRootField()">
+        <i class="ph ph-plus text-xs" aria-hidden="true"></i>
+      </button>
+    </div>
+  }
+</div>

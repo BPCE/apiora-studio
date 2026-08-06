@@ -1,0 +1,7 @@
+import type { InjectionToken } from '@nestjs/common';
+
+export const WORKSPACE_PORT: InjectionToken = Symbol();
+export const PROJECT_PORT: InjectionToken = Symbol();
+export const PROJECT_LINT_PORT: InjectionToken = Symbol();
+export const STORAGE_PORT: InjectionToken = Symbol();
+export const SPECTRAL_RUNNER_PORT: InjectionToken = Symbol();

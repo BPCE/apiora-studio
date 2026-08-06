@@ -1,0 +1,278 @@
+import { NgClass } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+
+import {
+  convertFieldsToSchemaEntries,
+  fieldTypeTreeLabel,
+  isCombinationFieldType,
+  type ModelingField,
+  type ModelingFieldType,
+} from '@apiora/studio-spec';
+import { buildLintControlClass } from '../../utils/lint/core/project-lint-control.util';
+import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
+import { ModelingFieldDetailModalService } from '../modeling-field-detail-modal/modeling-field-detail-modal.service';
+import { ModelingSchemaRefPickerService } from '../modeling-schema-ref-picker/modeling-schema-ref-picker.service';
+import {
+  MODELING_FIELD_TYPE_MENU_ITEMS,
+  schemaSlotTypeMenuItems,
+} from '../modeling-type-menu/modeling-type-menu.data';
+import { ModelingTypeMenuService } from '../modeling-type-menu/modeling-type-menu.service';
+
+export type ModelingFieldNameEnterEvent = {
+  fieldId: string;
+  name: string;
+  isLast: boolean;
+  level: number;
+};
+
+@Component({
+  selector: 'app-modeling-field-row',
+  standalone: true,
+  imports: [FormsModule, NgClass, ModelingFieldRowComponent],
+  templateUrl: './modeling-field-row.component.html',
+  styleUrl: './modeling-field-row.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ModelingFieldRowComponent {
+  private readonly typeMenu = inject(ModelingTypeMenuService);
+  private readonly schemaRefPicker = inject(ModelingSchemaRefPickerService);
+  private readonly fieldDetailModal = inject(ModelingFieldDetailModalService);
+
+  readonly field = input.required<ModelingField>();
+  readonly fieldId = input.required<string>();
+  readonly modelId = input<string | null>(null);
+  readonly readOnly = input(false);
+  readonly lintHighlight = input<{
+    fieldId: string;
+    severity: LinterSeverityFilter;
+  } | null>(null);
+  readonly level = input(0);
+  readonly isLast = input(false);
+  readonly parentCombines = input(false);
+  readonly selectedFieldId = input<string | null>(null);
+
+  readonly fieldChange = output<{ fieldId: string; patch: Partial<ModelingField> }>();
+  readonly selectField = output<string>();
+  readonly removeField = output<string>();
+  readonly addChild = output<string>();
+  readonly nameEnter = output<ModelingFieldNameEnterEvent>();
+
+  protected canHaveChildren(): boolean {
+    if (this.isSchemaEntry()) {
+      return this.field().type === 'object';
+    }
+    return ['object', 'allOf', 'oneOf', 'anyOf'].includes(this.field().type);
+  }
+
+  protected hasChildren(): boolean {
+    return this.canHaveChildren() && !!this.field().children && this.field().children!.length > 0;
+  }
+
+  /** Template renderFieldsTree: full-height guide when more siblings or expanded branch. */
+  protected showTreeLineFull(): boolean {
+    return !this.isLast() || (this.hasChildren() && (this.field().expanded ?? false));
+  }
+
+  /** Template: half-height guide on last leaf row. */
+  protected showTreeLineHalf(): boolean {
+    return this.isLast() && (!this.hasChildren() || !(this.field().expanded ?? false));
+  }
+
+  /** Template: horizontal elbow for leaf property rows (no caret). */
+  protected showTreeBranch(): boolean {
+    return !this.canHaveChildren();
+  }
+
+  protected isSelected(): boolean {
+    return this.selectedFieldId() === this.fieldId();
+  }
+
+  protected fieldNameDomId(): string | null {
+    const modelId = this.modelId();
+    if (!modelId || this.isSchemaEntry()) {
+      return null;
+    }
+
+    return `modeling-field-${modelId}-${this.field().id}`;
+  }
+
+  protected lintControlClass(): string {
+    const domId = this.fieldNameDomId();
+    if (!domId) {
+      return '';
+    }
+
+    return buildLintControlClass(domId, this.lintHighlight(), 'modeling-fields-tree');
+  }
+
+  protected isCombinaison(): boolean {
+    return isCombinationFieldType(this.field().type);
+  }
+
+  /** Template isSchema: composition slot, object only (no name / type menu). */
+  protected isSchemaEntry(): boolean {
+    return !!this.field().isSchema;
+  }
+
+  protected showReqReadOnly(): boolean {
+    return !this.isSchemaEntry() && !this.parentCombines() && !this.isCombinaison();
+  }
+
+  protected typeLabel(): string {
+    return fieldTypeTreeLabel(this.field());
+  }
+
+  protected typeClass(): string {
+    const type = this.field().type;
+    const map: Record<string, string> = {
+      object: 'type-object',
+      string: 'type-string',
+      array: 'type-array',
+      number: 'type-number',
+      integer: 'type-integer',
+      boolean: 'type-boolean',
+      model: 'type-model',
+      allOf: 'type-allof',
+      oneOf: 'type-oneof',
+      anyOf: 'type-anyof',
+    };
+    return map[type] ?? 'type-default';
+  }
+
+  protected toggleExpanded(): void {
+    this.fieldChange.emit({
+      fieldId: this.fieldId(),
+      patch: { expanded: !this.field().expanded },
+    });
+  }
+
+  protected updateName(name: string): void {
+    this.fieldChange.emit({ fieldId: this.fieldId(), patch: { name } });
+  }
+
+  protected handleNameKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || this.readOnly() || this.isSchemaEntry()) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) {
+      return;
+    }
+
+    this.nameEnter.emit({
+      fieldId: this.fieldId(),
+      name: target.value,
+      isLast: this.isLast(),
+      level: this.level(),
+    });
+
+    if (!this.isLast()) {
+      target.blur();
+    }
+  }
+
+  protected toggleRequired(): void {
+    this.fieldChange.emit({
+      fieldId: this.fieldId(),
+      patch: { required: !this.field().required },
+    });
+  }
+
+  protected toggleReadOnly(): void {
+    this.fieldChange.emit({
+      fieldId: this.fieldId(),
+      patch: { readOnly: !this.field().readOnly },
+    });
+  }
+
+  protected openFieldDetail(event: MouseEvent): void {
+    event.stopPropagation();
+    this.selectField.emit(this.fieldId());
+    this.fieldDetailModal.openField(this.field(), (patch) => {
+      this.fieldChange.emit({ fieldId: this.fieldId(), patch });
+    });
+  }
+
+  protected openTypeMenu(event: MouseEvent): void {
+    event.stopPropagation();
+    this.selectField.emit(this.fieldId());
+    const anchor = event.currentTarget;
+    if (!(anchor instanceof HTMLElement)) {
+      return;
+    }
+
+    if (this.isSchemaEntry()) {
+      this.openSchemaSlotTypeMenu(anchor);
+      return;
+    }
+
+    this.typeMenu.open(anchor, MODELING_FIELD_TYPE_MENU_ITEMS, 'field', (type) => {
+      const nextType = type as ModelingFieldType;
+      if (nextType === 'model') {
+        this.schemaRefPicker.open(this.fieldId(), this.field().schemaRef ?? '', (ref) => {
+          this.fieldChange.emit({
+            fieldId: this.fieldId(),
+            patch: {
+              type: 'model',
+              schemaRef: ref,
+              children: [],
+            },
+          });
+        });
+        return;
+      }
+
+      this.fieldChange.emit({
+        fieldId: this.fieldId(),
+        patch: {
+          type: nextType,
+          schemaRef: undefined,
+          ...(isCombinationFieldType(nextType) && !isCombinationFieldType(this.field().type)
+            ? {
+                children: convertFieldsToSchemaEntries(this.field().children ?? []),
+                expanded: true,
+              }
+            : {}),
+        },
+      });
+    });
+  }
+
+  private openSchemaSlotTypeMenu(anchor: HTMLElement): void {
+    const currentType = this.field().type === 'model' ? 'model' : 'object';
+    this.typeMenu.open(anchor, schemaSlotTypeMenuItems(currentType), 'schema-slot', (type) => {
+      if (type === 'object') {
+        this.fieldChange.emit({
+          fieldId: this.fieldId(),
+          patch: {
+            type: 'object',
+            schemaRef: undefined,
+            children: this.field().children ?? [],
+            expanded: true,
+            isSchema: true,
+          },
+        });
+        return;
+      }
+      this.openSchemaRefPickerForSlot();
+    });
+  }
+
+  private openSchemaRefPickerForSlot(): void {
+    this.schemaRefPicker.open(this.fieldId(), this.field().schemaRef ?? '', (ref) => {
+      this.fieldChange.emit({
+        fieldId: this.fieldId(),
+        patch: {
+          type: 'model',
+          schemaRef: ref,
+          children: [],
+          isSchema: true,
+        },
+      });
+    });
+  }
+}

@@ -1,0 +1,9 @@
+@if (title()) {
+  <h3 class="apiora-empty-state__title">{{ title() }}</h3>
+}
+@if (description()) {
+  <p class="apiora-empty-state__description">{{ description() }}</p>
+}
+<div class="apiora-empty-state__actions">
+  <ng-content />
+</div>

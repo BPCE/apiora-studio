@@ -1,0 +1,114 @@
+.openapi-import-modal__hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.6875rem;
+  line-height: 1.45;
+  color: var(--apiora-color-text-secondary, rgb(100 116 139));
+}
+
+.openapi-import-modal__hint code {
+  font-size: 0.6875rem;
+}
+
+.openapi-import-modal__dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 1.25rem 1rem;
+  border: 2px dashed rgb(203 213 225);
+  border-radius: 0.75rem;
+  background: rgb(248 250 252 / 0.85);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+:host-context(.dark) .openapi-import-modal__dropzone {
+  border-color: rgb(51 65 85);
+  background: rgb(2 6 23 / 0.4);
+}
+
+.openapi-import-modal__dropzone--active {
+  border-color: rgb(192 38 211);
+  background: rgb(250 232 255 / 0.55);
+}
+
+.openapi-import-modal__dropzone--ready {
+  border-color: rgb(52 211 153);
+  background: rgb(236 253 245 / 0.7);
+}
+
+:host-context(.dark) .openapi-import-modal__dropzone--ready {
+  border-color: rgb(16 185 129);
+  background: rgb(6 78 59 / 0.25);
+}
+
+.openapi-import-modal__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: 0.35rem;
+  border-radius: 999px;
+  background: rgb(243 232 255);
+  color: rgb(126 34 206);
+  font-size: 1.125rem;
+}
+
+:host-context(.dark) .openapi-import-modal__icon {
+  background: rgb(59 7 100 / 0.55);
+  color: rgb(216 180 254);
+}
+
+.openapi-import-modal__drop-title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--apiora-color-text-primary, rgb(51 65 85));
+}
+
+.openapi-import-modal__drop-sub {
+  margin: 0;
+  font-size: 0.6875rem;
+  color: var(--apiora-color-text-secondary, rgb(100 116 139));
+}
+
+.openapi-import-modal__file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.openapi-import-modal__filename {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgb(167 243 208);
+  border-radius: 0.5rem;
+  background: rgb(236 253 245);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: rgb(4 120 87);
+}
+
+:host-context(.dark) .openapi-import-modal__filename {
+  border-color: rgb(6 95 70 / 0.6);
+  background: rgb(6 78 59 / 0.25);
+  color: rgb(110 231 183);
+}
+
+.openapi-import-modal__error {
+  margin: 0.5rem 0 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: rgb(220 38 38);
+}
