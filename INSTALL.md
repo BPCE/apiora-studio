@@ -14,7 +14,8 @@ cp apps/backend/.env.example apps/backend/.env
 cp apps/backend/.env.secrets.example apps/backend/.env.secrets
 pnpm --filter @apiora/backend admin:hash-password 'your-password'
 # Paste the bcrypt hash into apps/backend/.env.secrets as ADMIN_PASSWORD_HASH
-# Set ADMIN_EMAIL and JWT_SECRET (min. 32 chars)
+# Set ADMIN_EMAIL, JWT_SECRET (min. 32 chars), and POSTGRES_PASSWORD
+# Use the same Postgres password in DATABASE_URL inside apps/backend/.env
 pnpm db:setup
 pnpm dev
 ```
@@ -34,18 +35,33 @@ Run frontend alone: `pnpm dev:front` (builds workspace packages first via `prede
 
 | Template | Local copy | Purpose |
 |----------|------------|---------|
-| `apps/backend/.env.example` | `apps/backend/.env` | App + Postgres (Docker Compose) |
-| `apps/backend/.env.secrets.example` | `apps/backend/.env.secrets` | JWT, admin hash (Nest only) |
+| `apps/backend/.env.example` | `apps/backend/.env` | Application, ports, and non-secret Postgres configuration |
+| `apps/backend/.env.secrets.example` | `apps/backend/.env.secrets` | Postgres password, JWT, and admin credentials loaded by Nest and Compose |
 
-## 2. Frontend production image
+For host-based development, the password in `DATABASE_URL` must match `POSTGRES_PASSWORD`. Compose builds its internal `DATABASE_URL` automatically.
 
-`apps/frontend/Dockerfile` builds the Angular SPA (context = repository root) and serves it with nginx on port 8080.
+## 2. Run the container stack
+
+After preparing both environment files as described above, validate and start the production-style local stack:
 
 ```bash
-docker build -f apps/frontend/Dockerfile -t apiora-frontend:local .
+pnpm docker:check
+pnpm docker:up
 ```
 
-There is no backend Dockerfile in the repo yet.
+Compose builds and starts PostgreSQL, the one-shot database migration, the NestJS backend, and the Angular frontend served by nginx.
+
+| Service | URL |
+|---------|-----|
+| Frontend | http://localhost:8080 |
+| API | http://localhost:3000/v1 |
+| PostgreSQL | `127.0.0.1:5432` |
+
+```bash
+pnpm docker:ps
+pnpm docker:logs
+pnpm docker:down
+```
 
 ## Documentation
 
@@ -62,7 +78,7 @@ Browse as a site: `pnpm docs:dev` → http://localhost:3001.
 
 ```text
 apps/
-  backend/         Nest API, Postgres compose, Bruno, OpenAPI, e2e (@apiora/backend)
+  backend/         Nest API, production Dockerfile, Bruno, OpenAPI, e2e (@apiora/backend)
   frontend/        Angular app + production Dockerfile (@apiora/frontend)
   docs/            Docusaurus site over ./docs (@apiora/docs)
   storybook/       Design system catalog (@apiora/storybook)
@@ -76,6 +92,7 @@ packages/
   studio-spec/     Studio OpenAPI model & journey forms (@apiora/studio-spec)
 docs/              Product, architecture, guides, tracking (markdown source)
 scripts/           Misc root scripts
+compose.yaml       Local production-style container stack
 ```
 
 ## Useful commands
@@ -85,8 +102,10 @@ scripts/           Misc root scripts
 | `pnpm dev` | Full stack (API + frontend + package watches) |
 | `pnpm dev:back` / `dev:front` | Nest watch / Angular serve (front builds packages first) |
 | `pnpm db:setup` | Postgres (Docker Hub) + schema |
-| `pnpm docker:up` / `docker:down` | Start / stop Postgres |
-| `pnpm docker:logs` | Follow Postgres logs |
+| `pnpm docker:db:up` | Start only Postgres for host-based development |
+| `pnpm docker:check` / `docker:build` | Validate Compose / build container images |
+| `pnpm docker:up` / `docker:down` | Start / stop the complete container stack |
+| `pnpm docker:ps` / `docker:logs` | Inspect services / follow stack logs |
 | `pnpm build` | Build all workspace packages (`dist/`) |
 | `pnpm test:back` / `test:front` | Unit tests |
 | `pnpm test:back:e2e` / `test:front:e2e` | E2E tests (backend needs Docker) |

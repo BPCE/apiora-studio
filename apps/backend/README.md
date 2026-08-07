@@ -35,6 +35,9 @@ Quick path:
 pnpm install
 cp apps/backend/.env.example apps/backend/.env
 cp apps/backend/.env.secrets.example apps/backend/.env.secrets
+pnpm --filter @apiora/backend admin:hash-password 'your-password'
+# Complete POSTGRES_PASSWORD, JWT_SECRET, ADMIN_EMAIL, and ADMIN_PASSWORD_HASH
+# Use the same Postgres password in DATABASE_URL inside apps/backend/.env
 pnpm db:setup
 pnpm dev:back
 ```
@@ -45,12 +48,12 @@ API base: `http://localhost:3000/v1`.
 
 | Variable | Role |
 |----------|------|
-| `DATABASE_URL` | PostgreSQL |
+| `DATABASE_URL` / `POSTGRES_PASSWORD` | Matching PostgreSQL connection credentials for host-based development |
 | `JWT_SECRET` | Workspace tokens (min. 32 chars, in `.env.secrets`) |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD_HASH` | Single admin in `.env.secrets` (`pnpm admin:hash-password`) |
 | `APIORA_STORAGE_ROOT` | Root folder for project `spec.yaml` files (default `./.storage`) |
 
-No default admin password is shipped. After copying `.env.secrets.example`, run `pnpm admin:hash-password 'your-password'` and set `ADMIN_PASSWORD_HASH` (and `ADMIN_EMAIL`, `JWT_SECRET`).
+No default admin password is shipped. After copying `.env.secrets.example`, run `pnpm --filter @apiora/backend admin:hash-password 'your-password'` from the repository root and complete `POSTGRES_PASSWORD`, `ADMIN_PASSWORD_HASH`, `ADMIN_EMAIL`, and `JWT_SECRET`.
 
 ### File storage (project specs)
 
@@ -78,7 +81,7 @@ Collection: [`bruno/`](./bruno/). Environment: [`bruno/environments/local.bru`](
 
 After the monorepo move, **re-open** the collection in Bruno Desktop (path changed). See [`bruno/README.md`](./bruno/README.md) or [`../../docs/guides/06-bruno.md`](../../docs/guides/06-bruno.md).
 
-**Start the API** from monorepo root (`pnpm dev:back`) or here (`pnpm start:dev`). **DB:** `pnpm db:setup` from monorepo root, or `docker compose up -d` then `pnpm db:push` in this folder.
+**Start the API** from monorepo root (`pnpm dev:back`) or here (`pnpm start:dev`). **DB:** run `pnpm db:setup` from the monorepo root.
 
 ### 1. Auth and workspace
 
@@ -195,7 +198,6 @@ pnpm db:push          # apply schema
 pnpm db:migrate       # apply SQL migrations (incl. 0003 legacy cleanup)
 pnpm db:studio
 pnpm admin:hash-password "your-password"
-docker compose up -d
 ```
 
 E2E uses Testcontainers Postgres and `test/support/storage-e2e` for specs (see [`test/README.md`](./test/README.md)).

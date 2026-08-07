@@ -56,7 +56,7 @@ Generate your admin password hash (no default credentials are shipped):
 pnpm --filter @apiora/backend admin:hash-password 'your-password'
 ```
 
-Paste the printed bcrypt hash into `apps/backend/.env.secrets` as `ADMIN_PASSWORD_HASH`, set `ADMIN_EMAIL` and a strong `JWT_SECRET`, then:
+Paste the printed bcrypt hash into `apps/backend/.env.secrets` as `ADMIN_PASSWORD_HASH`. Set `ADMIN_EMAIL`, a strong `JWT_SECRET`, and `POSTGRES_PASSWORD`; for host-based development, use the same database password in `DATABASE_URL` inside `apps/backend/.env`. Then:
 
 ```bash
 pnpm db:setup
