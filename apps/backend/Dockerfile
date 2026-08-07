@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24.15.0-trixie-slim AS base
+FROM node:24.18.0-alpine3.24@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd AS node-runtime
+
+FROM node-runtime AS base
 
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
@@ -39,25 +41,28 @@ RUN pnpm --filter @apiora/oas-diagnostics build \
 RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
   pnpm deploy --filter @apiora/backend --prod /prod/backend
 
-FROM node:24.15.0-trixie-slim AS runtime
+FROM alpine:3.24@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b AS runtime
 
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV APIORA_STORAGE_ROOT=/data
+ENV HOME=/home/node
 
 WORKDIR /app
 
+COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+
 # Git is required to cache the public ruleset repository on first startup.
-RUN apt-get update \
-  && apt-get install --yes --no-install-recommends ca-certificates git \
-  && rm -rf /var/lib/apt/lists/* \
+RUN apk add --no-cache ca-certificates git libstdc++ \
+  && addgroup --gid 1000 node \
+  && adduser --disabled-password --gecos "" --home /home/node --ingroup node --uid 1000 node \
   && mkdir -p /data \
   && chown node:node /data
 
-COPY --from=build --chown=node:node /prod/backend/package.json ./package.json
-COPY --from=build --chown=node:node /prod/backend/node_modules ./node_modules
-COPY --from=build --chown=node:node /workspace/apps/backend/dist ./dist
-COPY --from=build --chown=node:node /workspace/apps/backend/drizzle ./drizzle
+COPY --from=build /prod/backend/package.json ./package.json
+COPY --from=build /prod/backend/node_modules ./node_modules
+COPY --from=build /workspace/apps/backend/dist ./dist
+COPY --from=build /workspace/apps/backend/drizzle ./drizzle
 
 USER node
 
