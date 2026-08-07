@@ -16,6 +16,7 @@ import { ProblemItemComponent, ProblemListComponent } from '@apiora/angular-ui';
 import type { ProjectLintDiagnosticResponse, ProjectLintResponse } from '@apiora/contracts';
 import { concatMap, from, takeWhile, timer } from 'rxjs';
 
+import { ProjectLintBadgeService } from '../../services/project-lint-badge.service';
 import { ProjectLintNavigationService } from '../../services/project-lint-navigation.service';
 import { ProjectsService } from '../../services/projects.service';
 import {
@@ -29,9 +30,9 @@ import {
   sortLintDiagnosticsByDefaultSeverity,
   type LinterSeverityFilter,
 } from '../../utils/lint/core/project-lint-display.util';
+import { PROJECT_LINT_POLL_DELAYS_MS } from '../../utils/lint/core/project-lint-poll.const';
 
 const LINT_ISSUES_BATCH_SIZE = 20;
-const LINT_POLL_DELAYS_MS = [0, 150, 250, 400, 600];
 
 @Component({
   selector: 'app-project-linter-panel',
@@ -45,6 +46,7 @@ export class ProjectLinterPanelComponent {
   private readonly projectsService = inject(ProjectsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly lintNavigation = inject(ProjectLintNavigationService);
+  private readonly lintBadge = inject(ProjectLintBadgeService);
 
   protected readonly highlightedLintDiagnostic = this.lintNavigation.highlightedDiagnostic;
   protected readonly lintDiagnosticsMatch = lintDiagnosticsMatch;
@@ -273,6 +275,7 @@ export class ProjectLinterPanelComponent {
         },
         error: () => {
           this.lint.set(null);
+          this.lintBadge.setCount(0);
           this.issueCountChange.emit(0);
         },
       });
@@ -285,7 +288,7 @@ export class ProjectLinterPanelComponent {
   private pollLintUntilReady(projectId: string): void {
     const generation = ++this.pollGeneration;
 
-    from(LINT_POLL_DELAYS_MS)
+    from(PROJECT_LINT_POLL_DELAYS_MS)
       .pipe(
         concatMap((delayMs) =>
           timer(delayMs).pipe(concatMap(() => this.projectsService.getLint(projectId))),
@@ -309,7 +312,9 @@ export class ProjectLinterPanelComponent {
     }
 
     this.lint.set(response);
-    this.issueCountChange.emit(countLintIssues(response.diagnostics));
+    const count = countLintIssues(response.diagnostics);
+    this.lintBadge.setCount(count);
+    this.issueCountChange.emit(count);
   }
 
   private shouldKeepStaleLint(

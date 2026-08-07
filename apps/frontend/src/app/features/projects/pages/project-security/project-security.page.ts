@@ -45,6 +45,13 @@ import { SecuritySchemeSettingsComponent } from '../../components/security-schem
 import { SwaggerPreviewComponent } from '../../components/swagger-preview/swagger-preview.component';
 import { ProjectLintNavigationService } from '../../services/project-lint-navigation.service';
 import { ProjectSpecSessionService } from '../../services/project-spec-session.service';
+import { ProjectLintBadgeService } from '../../services/project-lint-badge.service';
+import { ProjectWorkspaceStore } from '../../services/project-workspace.store';
+import {
+  fetchProjectWorkspaceBundle$,
+  rememberProjectWorkspaceBundle,
+  tryReadWarmProjectWorkspace,
+} from '../../utils/load-project-workspace.util';
 import { ProjectsService } from '../../services/projects.service';
 import {
   applyExportYamlToSpecState,
@@ -52,7 +59,6 @@ import {
   buildProjectPersistedYaml,
   completeProjectSpecSnapshots,
   createEmptyProjectSpecSnapshots,
-  loadSpecSnapshotsFromYaml,
 } from '@apiora/studio-spec';
 import { type OpenApiEndpointsDoc, listJourneyRoutes } from '@apiora/studio-spec';
 import {
@@ -64,6 +70,7 @@ import {
 } from '@apiora/studio-spec';
 import { type OpenApiNeedsForm } from '@apiora/studio-spec';
 import {
+  parsePathsFromOpenApiPathsObject,
   parsePathsFromOpenApiYaml,
   type OpenApiPathRowForm,
 } from '@apiora/studio-spec';
@@ -100,8 +107,6 @@ import {
   persistProjectStepSpec,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
-  peekSessionHydrateYaml,
-  resolveHydrateContent,
   resolveSwaggerDoc,
   type ServerSpecState,
   type StudioExtensionSnapshots,
@@ -139,6 +144,8 @@ export class ProjectSecurityPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly lintNavigation = inject(ProjectLintNavigationService);
   private readonly specSession = inject(ProjectSpecSessionService);
+  private readonly workspaceStore = inject(ProjectWorkspaceStore);
+  protected readonly lintBadge = inject(ProjectLintBadgeService);
 
   protected readonly schemeTypes = SECURITY_SCHEME_TYPES;
   protected readonly loading = signal(true);
@@ -152,7 +159,7 @@ export class ProjectSecurityPage implements OnInit {
   protected readonly activeTab = signal<'form' | 'code' | 'assistant'>('form');
   protected readonly swaggerAsideTab = signal<'swagger' | 'guidelines' | 'linter'>('swagger');
   protected readonly lintRefreshToken = signal(0);
-  protected readonly lintIssueCount = signal(0);
+  protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
     fieldId: string;
     severity: LinterSeverityFilter;
@@ -572,51 +579,44 @@ export class ProjectSecurityPage implements OnInit {
   }
 
   private loadProject(projectId: string): void {
-    this.loading.set(true);
+    const warm = tryReadWarmProjectWorkspace(projectId, this.specSession, this.workspaceStore);
+    // Warm tab-switch: never block navigation with the full-page overlay.
+    this.loading.set(!warm);
     this.loadIsLarge.set(false);
     this.autoSaveEnabled = false;
 
-    this.projectsService
-      .get(projectId)
-      .pipe(
-        switchMap((project) => {
-          // Tab switches reuse in-memory session YAML to avoid re-downloading the spec.
-          const cachedYaml = peekSessionHydrateYaml(this.specSession, projectId);
-          if (cachedYaml !== null) {
-            return of({ project, spec: { format: 'yaml' as const, content: cachedYaml } });
-          }
-          return this.projectsService.getSpec(projectId).pipe(
-            map((spec) => ({ project, spec })),
-            catchError(() => {
-              this.loading.set(false);
-              this.toast.show('Could not load project spec.', {
-                variant: 'danger',
-              });
-              void this.router.navigate(['/workspace/projects']);
-              return EMPTY;
-            }),
-          );
-        }),
-        catchError(() => {
-          this.loading.set(false);
-          this.toast.show('Project not found.', { variant: 'danger' });
-          void this.router.navigate(['/workspace/projects']);
-          return EMPTY;
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(({ project, spec }) => {
+    const source$ = warm
+      ? of(warm)
+      : fetchProjectWorkspaceBundle$(
+          projectId,
+          this.projectsService,
+          this.specSession,
+          this.workspaceStore,
+        ).pipe(
+          catchError(() => {
+            this.loading.set(false);
+            this.toast.show('Could not load project.', { variant: 'danger' });
+            void this.router.navigate(['/workspace/projects']);
+            return EMPTY;
+          }),
+        );
+
+    source$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((bundle) => {
+      const project = bundle.project;
+      const content = bundle.hydrateContent;
+      const loaded = bundle.snapshots;
         this.project.set(project);
         scheduleSyncProjectCurrentStep(
           this.destroyRef,
           this.projectsService,
           project,
           'security',
-          (synced) => this.project.set(synced),
+          (synced) => {
+            this.project.set(synced);
+            this.workspaceStore.patchProject(synced);
+          },
         );
-        const content = resolveHydrateContent(projectId, spec.content, this.specSession);
         this.loadIsLarge.set(isLargeOpenApiImport(content));
-        const loaded = loadSpecSnapshotsFromYaml(content);
         this.specVersion.set(loaded.specVersion);
         this.specExtras.set({
           paths: loaded.specExtras.paths,
@@ -627,7 +627,7 @@ export class ProjectSecurityPage implements OnInit {
         this.needsSnapshot.set(loaded.needs);
         this.endpointsSnapshot.set(loaded.endpoints);
         this.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
-        this.pathRows.set(parsePathsFromOpenApiYaml(content).filter((row) => row.path.trim()));
+        this.pathRows.set(parsePathsFromOpenApiPathsObject(loaded.specExtras.paths).filter((row) => row.path.trim()));
         this.securityForm.set(parseSecurityFromOpenApiYaml(content));
         this.allowFormSessionExport = false;
         this.formRevision.update((revision) => revision + 1);
@@ -638,10 +638,20 @@ export class ProjectSecurityPage implements OnInit {
           this.buildExportYaml(),
           this.buildCurrentYaml(),
         );
+        rememberProjectWorkspaceBundle(
+          this.projectId,
+          project,
+          content,
+          loaded,
+          this.specSession,
+          this.workspaceStore,
+        );
+
         // Form rebuild can differ from locked bytes; do not autosave that on open.
         this.lastPersistedYaml = this.buildCurrentYaml();
         this.autoSaveEnabled = true;
         this.loading.set(false);
+        this.lintBadge.refresh(this.projectId, this.destroyRef);
         this.lintFocus.applyPendingFocusOnLanding();
       });
   }
@@ -840,6 +850,7 @@ export class ProjectSecurityPage implements OnInit {
         });
         this.lastPersistedYaml = yaml;
         this.lintRefreshToken.update((token) => token + 1);
+        this.lintBadge.refresh(this.projectId, this.destroyRef, true);
       }),
       catchError(() => {
         this.toast.show('Could not save API security.', { variant: 'danger' });

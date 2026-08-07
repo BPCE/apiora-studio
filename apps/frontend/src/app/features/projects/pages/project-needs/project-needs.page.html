@@ -319,28 +319,33 @@
           </button>
         </div>
 
-        <app-swagger-preview
-          class="project-needs__swagger"
-          [class.project-needs__aside-panel--hidden]="swaggerAsideTab() !== 'swagger'"
-          [spec]="previewSpec()"
-        />
-        <div
-          class="project-needs__aside-panel project-needs__guidelines-panel"
-          [class.project-needs__aside-panel--hidden]="swaggerAsideTab() !== 'guidelines'"
-        >
-          <app-project-guidelines-panel />
-        </div>
-        <div
-          class="project-needs__aside-panel project-needs__linter-panel"
-          [class.project-needs__aside-panel--hidden]="swaggerAsideTab() !== 'linter'"
-        >
-          <app-project-linter-panel
-            [projectId]="projectId"
-            [refreshToken]="lintRefreshToken()"
-            (issueCountChange)="lintIssueCount.set($event)"
-            (diagnosticActivate)="lintFocus.onDiagnosticActivate($event)"
-          />
-        </div>
+        @if (swaggerAsideTab() === 'swagger') {
+          @defer (on idle) {
+            <app-swagger-preview
+              class="project-needs__swagger"
+              [spec]="previewSpec()"
+            />
+          } @placeholder {
+            <div class="project-needs__aside-panel project-needs__swagger-placeholder" aria-busy="true">
+              Preparing Swagger preview…
+            </div>
+          }
+        }
+        @if (swaggerAsideTab() === 'guidelines') {
+          <div class="project-needs__aside-panel project-needs__guidelines-panel">
+            <app-project-guidelines-panel />
+          </div>
+        }
+        @if (swaggerAsideTab() === 'linter') {
+          <div class="project-needs__aside-panel project-needs__linter-panel">
+            <app-project-linter-panel
+              [projectId]="projectId"
+              [refreshToken]="lintRefreshToken()"
+              (issueCountChange)="lintBadge.setCount($event)"
+              (diagnosticActivate)="lintFocus.onDiagnosticActivate($event)"
+            />
+          </div>
+        }
       </aside>
     </apiora-split-panel>
   }

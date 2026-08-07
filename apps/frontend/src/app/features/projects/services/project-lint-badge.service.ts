@@ -1,0 +1,104 @@
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { ProjectLintResponse } from '@apiora/contracts';
+import { catchError, concatMap, from, of, takeWhile, timer } from 'rxjs';
+
+import { countLintIssues } from '../utils/lint/core/project-lint-display.util';
+import { PROJECT_LINT_POLL_DELAYS_MS } from '../utils/lint/core/project-lint-poll.const';
+import { ProjectsService } from './projects.service';
+
+/**
+ * Keeps the aside Linter badge count fresh without mounting the full panel.
+ * Cleared with the rest of project client state on logout / workspace switch.
+ */
+@Injectable({ providedIn: 'root' })
+export class ProjectLintBadgeService {
+  private readonly projectsService = inject(ProjectsService);
+  private readonly issueCountSig = signal(0);
+  private pollGeneration = 0;
+  private activeProjectId: string | null = null;
+
+  readonly issueCount = this.issueCountSig.asReadonly();
+
+  setCount(count: number): void {
+    this.issueCountSig.set(count);
+  }
+
+  clear(): void {
+    this.pollGeneration += 1;
+    this.activeProjectId = null;
+    this.issueCountSig.set(0);
+  }
+
+  /**
+   * Fetch lint issue count for the badge.
+   * When results are not ready yet (`lintedAt` null), polls the same schedule as the panel.
+   */
+  refresh(projectId: string, destroyRef: DestroyRef, pollUntilReady = false): void {
+    this.activeProjectId = projectId;
+    const generation = ++this.pollGeneration;
+
+    if (!pollUntilReady) {
+      this.projectsService
+        .getLint(projectId)
+        .pipe(
+          catchError(() => of(null)),
+          takeUntilDestroyed(destroyRef),
+        )
+        .subscribe((response) => {
+          if (!this.isCurrent(generation, projectId)) {
+            return;
+          }
+          if (!response) {
+            this.issueCountSig.set(0);
+            return;
+          }
+          this.applyResponse(response);
+          if (!response.lintedAt) {
+            this.pollUntilReady(projectId, destroyRef, generation);
+          }
+        });
+      return;
+    }
+
+    this.pollUntilReady(projectId, destroyRef, generation);
+  }
+
+  private pollUntilReady(
+    projectId: string,
+    destroyRef: DestroyRef,
+    generation: number,
+  ): void {
+    from(PROJECT_LINT_POLL_DELAYS_MS)
+      .pipe(
+        concatMap((delayMs) =>
+          timer(delayMs).pipe(
+            concatMap(() =>
+              this.projectsService.getLint(projectId).pipe(catchError(() => of(null))),
+            ),
+          ),
+        ),
+        takeWhile((response) => {
+          if (!this.isCurrent(generation, projectId)) {
+            return false;
+          }
+          if (!response) {
+            this.issueCountSig.set(0);
+            return false;
+          }
+          this.applyResponse(response);
+          return !response.lintedAt;
+        }, true),
+        takeUntilDestroyed(destroyRef),
+      )
+      .subscribe();
+  }
+
+  private applyResponse(response: ProjectLintResponse): void {
+    this.issueCountSig.set(countLintIssues(response.diagnostics));
+  }
+
+  private isCurrent(generation: number, projectId: string): boolean {
+    return generation === this.pollGeneration && this.activeProjectId === projectId;
+  }
+}

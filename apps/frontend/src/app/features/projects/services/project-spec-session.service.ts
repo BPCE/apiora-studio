@@ -20,16 +20,24 @@ export type ProjectSpecSessionEntry = {
 @Injectable({ providedIn: 'root' })
 export class ProjectSpecSessionService {
   private readonly entries = new Map<string, ProjectSpecSessionEntry>();
+  /** Bumped on every set/clear — cheap cache key (avoids comparing multi-MB YAML). */
+  private revision = 0;
 
   get(projectId: string): ProjectSpecSessionEntry | null {
     return this.entries.get(projectId) ?? null;
   }
 
+  getRevision(): number {
+    return this.revision;
+  }
+
   set(projectId: string, entry: ProjectSpecSessionEntry): void {
+    this.revision += 1;
     this.entries.set(projectId, entry);
   }
 
   clear(projectId?: string): void {
+    this.revision += 1;
     if (projectId) {
       this.entries.delete(projectId);
       return;
