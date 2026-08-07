@@ -1,0 +1,42 @@
+import { Controller, Get } from '@nestjs/common';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiServiceUnavailableResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { HealthCheck, HealthCheckService } from '@nestjs/terminus';
+
+import type { HealthCheckResult } from '@nestjs/terminus';
+
+import { API_VERSION } from '@common/consts/api.const';
+import { Public } from '@infrastructure/security/decorators';
+
+import { DatabaseHealthIndicator } from './database.health-indicator';
+
+@Controller({ path: 'health', version: API_VERSION })
+@ApiTags('Health')
+@Public()
+export class HealthController {
+  constructor(
+    private readonly health: HealthCheckService,
+    private readonly database: DatabaseHealthIndicator,
+  ) {}
+
+  @Get('live')
+  @HealthCheck()
+  @ApiOperation({ summary: 'Check that the API process is running' })
+  @ApiOkResponse({ description: 'The API process is running' })
+  live(): Promise<HealthCheckResult> {
+    return this.health.check([]);
+  }
+
+  @Get('ready')
+  @HealthCheck()
+  @ApiOperation({ summary: 'Check that the API can reach PostgreSQL' })
+  @ApiOkResponse({ description: 'The API is ready to serve traffic' })
+  @ApiServiceUnavailableResponse({ description: 'PostgreSQL is unavailable' })
+  ready(): Promise<HealthCheckResult> {
+    return this.health.check([() => this.database.isHealthy('database')]);
+  }
+}

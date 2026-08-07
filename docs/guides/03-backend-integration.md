@@ -16,12 +16,10 @@ From monorepo root:
 pnpm install
 cp apps/backend/.env.example apps/backend/.env
 cp apps/backend/.env.secrets.example apps/backend/.env.secrets
-# edit JWT_SECRET and ADMIN_PASSWORD_HASH in .env.secrets
-
-cd apps/backend
-docker compose up -d
-pnpm db:push
-cd ../..
+pnpm --filter @apiora/backend admin:hash-password 'your-password'
+# Complete POSTGRES_PASSWORD, JWT_SECRET, ADMIN_EMAIL, and ADMIN_PASSWORD_HASH
+# Use the same Postgres password in DATABASE_URL inside apps/backend/.env
+pnpm db:setup
 pnpm dev:back
 ```
 

@@ -16,6 +16,8 @@ cp apps/backend/.env.example apps/backend/.env
 cp apps/backend/.env.secrets.example apps/backend/.env.secrets
 pnpm --filter @apiora/backend admin:hash-password 'your-password'
 # Paste the bcrypt hash into apps/backend/.env.secrets as ADMIN_PASSWORD_HASH
+# Set ADMIN_EMAIL, JWT_SECRET, and POSTGRES_PASSWORD
+# Use the same Postgres password in DATABASE_URL inside apps/backend/.env
 pnpm db:setup
 pnpm dev
 ```
@@ -24,11 +26,16 @@ API: http://localhost:3000/v1. Frontend: http://localhost:4200.
 
 No default admin password is shipped — generate your own hash before the first login.
 
-## Frontend production image
+## Run the container stack
+
+As an alternative to the source-based development loop, use the same prepared environment files to run the production-style stack:
 
 ```bash
-docker build -f apps/frontend/Dockerfile -t apiora-frontend:local .
+pnpm docker:check
+pnpm docker:up
 ```
+
+Frontend: http://localhost:8080. API: http://localhost:3000/v1. Stop the stack with `pnpm docker:down`.
 
 ## Next steps
 

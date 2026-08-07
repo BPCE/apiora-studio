@@ -103,7 +103,7 @@ pnpm --filter @apiora/backend test
 pnpm --filter @apiora/backend db:studio
 ```
 
-`.env`, `.env.secrets`, and `docker compose` are relative to `apps/backend/`. Copy `.env.secrets.example` to `.env.secrets` for JWT and admin secrets (keeps bcrypt `$` out of `.env`, which Docker Compose reads).
+The backend environment files live in `apps/backend/`. Root Docker scripts load both `.env` and `.env.secrets`; keep bcrypt hashes single-quoted in `.env.secrets` so Compose preserves their `$` characters.
 
 ## Node version
 
@@ -118,8 +118,8 @@ If `ng serve` cannot resolve `@apiora/contracts` or OpenAPI packages, run `pnpm 
 | `tslib cannot be found` (UI build) | `pnpm install` at monorepo root |
 | UI changes not visible in app | `pnpm build:ui` or watch |
 | bcrypt runtime error | Ensure `onlyBuiltDependencies` includes `bcrypt` (`pnpm-workspace.yaml`) |
-| API cannot connect to DB | `docker compose up -d` in `apps/backend` |
-| Docker Compose warns about unset variables | Move `ADMIN_PASSWORD_HASH` to `.env.secrets` (see `.env.secrets.example`) |
+| API cannot connect to DB | Run `pnpm docker:db:up`; ensure `POSTGRES_PASSWORD` matches the password in `DATABASE_URL` |
+| Docker Compose reports a missing variable | Complete every required value in `apps/backend/.env` and `.env.secrets` |
 | Storybook looks unstyled | Ensure `@apiora/design-tokens/index.css` is in Storybook `angular.json` styles |
 
 For install / proxy issues, see the [Apiora Studio INSTALL](../../INSTALL.md#troubleshooting-pnpm-install).
