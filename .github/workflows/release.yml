@@ -7,6 +7,16 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
+env:
+  REGISTRY: ghcr.io
+  BACKEND_IMAGE: ghcr.io/bpce/apiora-studio-backend
+  FRONTEND_IMAGE: ghcr.io/bpce/apiora-studio-frontend
+  SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -25,7 +35,11 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
       version: ${{ steps.release.outputs.version }}
+      major: ${{ steps.release.outputs.major }}
+      minor: ${{ steps.release.outputs.minor }}
+      patch: ${{ steps.release.outputs.patch }}
       release_sha: ${{ steps.release.outputs.sha }}
+      short_sha: ${{ steps.image-metadata.outputs.short_sha }}
       upload_url: ${{ steps.release.outputs.upload_url }}
     steps:
       - name: Manage release pull request and draft release
@@ -36,3 +50,264 @@ jobs:
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      - name: Prepare image metadata
+        id: image-metadata
+        if: ${{ steps.release.outputs.release_created == 'true' }}
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_MAJOR: ${{ steps.release.outputs.major }}
+          RELEASE_MINOR: ${{ steps.release.outputs.minor }}
+          RELEASE_PATCH: ${{ steps.release.outputs.patch }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag_name }}
+          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          if [[ ! "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || [[ ! "$RELEASE_MAJOR" =~ ^[0-9]+$ ]] \
+            || [[ ! "$RELEASE_MINOR" =~ ^[0-9]+$ ]] \
+            || [[ ! "$RELEASE_PATCH" =~ ^[0-9]+$ ]] \
+            || [[ "$RELEASE_VERSION" != "$RELEASE_MAJOR.$RELEASE_MINOR.$RELEASE_PATCH" ]] \
+            || [[ "$RELEASE_TAG" != "v$RELEASE_VERSION" ]]; then
+            echo "::error::Release Please returned inconsistent release metadata."
+            exit 1
+          fi
+
+          if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Release Please returned an invalid Git SHA."
+            exit 1
+          fi
+
+          printf 'short_sha=%s\n' "${RELEASE_SHA:0:12}" >> "$GITHUB_OUTPUT"
+
+  publish-backend:
+    name: Publish backend image
+    needs:
+      - release
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    permissions:
+      artifact-metadata: write
+      attestations: write
+      contents: read
+      id-token: write
+      packages: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.release_sha }}
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish backend image by digest
+        id: build
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          target: runtime
+          platforms: linux/amd64
+          outputs: type=image,name=${{ env.BACKEND_IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.title=Apiora Studio Backend
+            org.opencontainers.image.description=Backend API and database migration runner for Apiora Studio
+            org.opencontainers.image.version=${{ needs.release.outputs.version }}
+            org.opencontainers.image.revision=${{ needs.release.outputs.release_sha }}
+            org.opencontainers.image.source=${{ env.SOURCE_URL }}
+            org.opencontainers.image.licenses=Apache-2.0
+          cache-from: type=gha,scope=release-backend-amd64
+          cache-to: type=gha,mode=max,scope=release-backend-amd64
+
+      - name: Attest backend image provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.BACKEND_IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          subject-version: ${{ needs.release.outputs.version }}
+          push-to-registry: true
+
+  publish-frontend:
+    name: Publish frontend image
+    needs:
+      - release
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    permissions:
+      artifact-metadata: write
+      attestations: write
+      contents: read
+      id-token: write
+      packages: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.release_sha }}
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish frontend image by digest
+        id: build
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: .
+          file: apps/frontend/Dockerfile
+          target: runtime
+          platforms: linux/amd64
+          outputs: type=image,name=${{ env.FRONTEND_IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.title=Apiora Studio Frontend
+            org.opencontainers.image.description=Web application and reverse proxy for Apiora Studio
+            org.opencontainers.image.version=${{ needs.release.outputs.version }}
+            org.opencontainers.image.revision=${{ needs.release.outputs.release_sha }}
+            org.opencontainers.image.source=${{ env.SOURCE_URL }}
+            org.opencontainers.image.licenses=Apache-2.0
+          cache-from: type=gha,scope=release-frontend-amd64
+          cache-to: type=gha,mode=max,scope=release-frontend-amd64
+
+      - name: Attest frontend image provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.FRONTEND_IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          subject-version: ${{ needs.release.outputs.version }}
+          push-to-registry: true
+
+  tag-release-images:
+    name: Tag immutable release images
+    needs:
+      - release
+      - publish-backend
+      - publish-frontend
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create and verify immutable tags
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          SHORT_SHA: ${{ needs.release.outputs.short_sha }}
+          BACKEND_DIGEST: ${{ needs.publish-backend.outputs.digest }}
+          FRONTEND_DIGEST: ${{ needs.publish-frontend.outputs.digest }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid stable release version: $VERSION"
+            exit 1
+          fi
+          if [[ ! "$SHORT_SHA" =~ ^[0-9a-f]{12}$ ]]; then
+            echo "::error::Invalid short release SHA: $SHORT_SHA"
+            exit 1
+          fi
+
+          resolve_digest() {
+            local reference="$1"
+            docker buildx imagetools inspect "$reference" --format '{{json .Manifest}}' \
+              | jq -er '.digest'
+          }
+
+          validate_digest() {
+            local digest="$1"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::Invalid image digest: $digest"
+              exit 1
+            fi
+          }
+
+          ensure_tag_is_available() {
+            local reference="$1"
+            local expected_digest="$2"
+            local current_digest
+            local error_file
+            error_file="$(mktemp)"
+
+            if current_digest="$(resolve_digest "$reference" 2>"$error_file")"; then
+              rm -f "$error_file"
+              if [[ "$current_digest" != "$expected_digest" ]]; then
+                echo "::error::$reference already points to a different digest."
+                exit 1
+              fi
+              return
+            fi
+
+            if grep -Eqi 'manifest unknown|name unknown|not found' "$error_file"; then
+              rm -f "$error_file"
+              return
+            fi
+
+            cat "$error_file" >&2
+            rm -f "$error_file"
+            echo "::error::Unable to determine whether $reference already exists."
+            exit 1
+          }
+
+          assert_tag_digest() {
+            local reference="$1"
+            local expected_digest="$2"
+            local actual_digest
+            actual_digest="$(resolve_digest "$reference")"
+            if [[ "$actual_digest" != "$expected_digest" ]]; then
+              echo "::error::$reference does not resolve to the expected digest."
+              exit 1
+            fi
+          }
+
+          validate_digest "$BACKEND_DIGEST"
+          validate_digest "$FRONTEND_DIGEST"
+
+          ensure_tag_is_available "$BACKEND_IMAGE:$VERSION" "$BACKEND_DIGEST"
+          ensure_tag_is_available "$BACKEND_IMAGE:sha-$SHORT_SHA" "$BACKEND_DIGEST"
+          ensure_tag_is_available "$FRONTEND_IMAGE:$VERSION" "$FRONTEND_DIGEST"
+          ensure_tag_is_available "$FRONTEND_IMAGE:sha-$SHORT_SHA" "$FRONTEND_DIGEST"
+
+          docker buildx imagetools create --prefer-index=false \
+            --tag "$BACKEND_IMAGE:$VERSION" \
+            --tag "$BACKEND_IMAGE:sha-$SHORT_SHA" \
+            "$BACKEND_IMAGE@$BACKEND_DIGEST"
+          docker buildx imagetools create --prefer-index=false \
+            --tag "$FRONTEND_IMAGE:$VERSION" \
+            --tag "$FRONTEND_IMAGE:sha-$SHORT_SHA" \
+            "$FRONTEND_IMAGE@$FRONTEND_DIGEST"
+
+          assert_tag_digest "$BACKEND_IMAGE:$VERSION" "$BACKEND_DIGEST"
+          assert_tag_digest "$BACKEND_IMAGE:sha-$SHORT_SHA" "$BACKEND_DIGEST"
+          assert_tag_digest "$FRONTEND_IMAGE:$VERSION" "$FRONTEND_DIGEST"
+          assert_tag_digest "$FRONTEND_IMAGE:sha-$SHORT_SHA" "$FRONTEND_DIGEST"
