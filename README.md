@@ -4,7 +4,7 @@
 
 **Apiora** is an open-source **API Design Studio** built by [BPCE](https://github.com/BPCE): from business needs to standards-compliant OpenAPI description.
 
-✏️ Organize work in **workspaces**, **design** each API through a modular API journey (metadata, needs, paths, modeling, security, operations), and follow a **live Swagger UI preview** as you go.  
+✏️ Organize work in **workspaces**, **design** each API through a modular API journey (info, needs, paths, modeling, security, endpoints), and follow a **live Swagger UI preview** as you go.  
 
 🛡️ **Check** API compliance on the fly against your company's **governance rules** using the linter.  
 
