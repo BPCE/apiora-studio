@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24.15.0-trixie-slim AS base
+FROM node:24.18.0-alpine3.24@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd AS base
 
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
@@ -42,13 +42,15 @@ RUN pnpm --filter @apiora/oas-diagnostics build \
   && pnpm --filter @apiora/angular-ui build \
   && pnpm --filter @apiora/frontend build
 
-FROM nginxinc/nginx-unprivileged:1.30.4-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.30.4-alpine-slim@sha256:e88d990b349df8cf4aa82f16642d7a23375016638c9ace4e5c6ca25028e62e65 AS runtime
 
 ENV API_UPSTREAM=backend:3000
 ENV NGINX_ENVSUBST_FILTER=^API_UPSTREAM$
 
 COPY apps/frontend/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /workspace/apps/frontend/dist/frontend/browser /usr/share/nginx/html
+
+USER 101
 
 EXPOSE 8080
 
