@@ -47,14 +47,14 @@ export function pathRowsHaveDefinedPaths(rows: OpenApiPathRowForm[]): boolean {
 }
 
 /**
- * Paths form rows from OpenAPI `paths`, plus any Needs goals not yet covered
- * as an Action (empty-path rows are not persisted, so merge on every load).
+ * Paths form rows from an already-parsed OpenAPI `paths` object, plus any Needs
+ * goals not yet covered as an Action (empty-path rows are not persisted).
  */
-export function resolvePathRowsFromOpenApiYaml(
-  content: string,
+export function resolvePathRowsFromOpenApiPaths(
+  paths: unknown,
   needs: OpenApiNeedsForm | null | undefined,
 ): OpenApiPathRowForm[] {
-  const parsed = parsePathsFromOpenApiYaml(content);
+  const parsed = parsePathsFromOpenApiPathsObject(paths);
   const goals = extractGoalsFromNeeds(needs);
 
   if (pathRowsHaveDefinedPaths(parsed)) {
@@ -70,6 +70,18 @@ export function resolvePathRowsFromOpenApiYaml(
     method: "GET" as const,
     path: "",
   }));
+}
+
+/**
+ * Paths form rows from OpenAPI YAML, plus any Needs goals not yet covered
+ * as an Action (empty-path rows are not persisted, so merge on every load).
+ */
+export function resolvePathRowsFromOpenApiYaml(
+  content: string,
+  needs: OpenApiNeedsForm | null | undefined,
+): OpenApiPathRowForm[] {
+  const doc = parseYamlDocument(content);
+  return resolvePathRowsFromOpenApiPaths(doc?.["paths"], needs);
 }
 
 /** Append Needs goals that are not already represented by a Path Action. */
@@ -101,15 +113,10 @@ export function mergeUnmetGoalsIntoPathRows(
   return extras.length > 0 ? [...rows, ...extras] : rows;
 }
 
-export function parsePathsFromOpenApiYaml(
-  content: string,
+/** Build path rows from a parsed OpenAPI `paths` map (no YAML re-parse). */
+export function parsePathsFromOpenApiPathsObject(
+  pathsRaw: unknown,
 ): OpenApiPathRowForm[] {
-  const doc = parseYamlDocument(content);
-  if (!doc) {
-    return [createEmptyPathRow()];
-  }
-
-  const pathsRaw = doc["paths"];
   if (!pathsRaw || typeof pathsRaw !== "object" || Array.isArray(pathsRaw)) {
     return [createEmptyPathRow()];
   }
@@ -144,6 +151,13 @@ export function parsePathsFromOpenApiYaml(
   }
 
   return rows.length > 0 ? rows : [createEmptyPathRow()];
+}
+
+export function parsePathsFromOpenApiYaml(
+  content: string,
+): OpenApiPathRowForm[] {
+  const doc = parseYamlDocument(content);
+  return parsePathsFromOpenApiPathsObject(doc?.["paths"]);
 }
 
 export function buildOpenApiPathsFromRows(

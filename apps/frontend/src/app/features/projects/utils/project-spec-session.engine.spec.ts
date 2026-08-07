@@ -11,6 +11,7 @@ import {
   mergeComponentsRich,
   resolveEditorYaml,
   resolveHydrateContent,
+  peekSessionHydrateYaml,
   resolveSwaggerDoc,
 } from './project-spec-session.engine';
 import {
@@ -24,14 +25,24 @@ function createSession() {
   return {
     entries: new Map<
       string,
-      { exportYaml: string; persistedYaml: string; exportLocked: boolean }
+      {
+        exportYaml: string;
+        persistedYaml: string;
+        exportLocked: boolean;
+        lastServerOps?: number;
+      }
     >(),
     get(projectId: string) {
       return this.entries.get(projectId) ?? null;
     },
     set(
       projectId: string,
-      entry: { exportYaml: string; persistedYaml: string; exportLocked: boolean },
+      entry: {
+        exportYaml: string;
+        persistedYaml: string;
+        exportLocked: boolean;
+        lastServerOps?: number;
+      },
     ) {
       this.entries.set(projectId, entry);
     },
@@ -339,6 +350,40 @@ x-apiora-endpoints:
         `${MINIMAL_PROJECT_YAML.trimEnd()}\nx-apiora-needs:\n  whos: x\n`,
       );
       expect(resolveEditorYaml(session as never, 'p1', 'fallback')).not.toContain('x-apiora-');
+    });
+  });
+
+  describe('peekSessionHydrateYaml (tab navigation cache)', () => {
+    it('returns null when the session is empty', () => {
+      const session = createSession();
+      expect(peekSessionHydrateYaml(session as never, 'p1')).toBeNull();
+    });
+
+    it('returns persisted YAML when present so tabs can skip getSpec', () => {
+      const session = createSession();
+      hydrateSessionFromServer(session as never, 'p1', MINIMAL_PROJECT_YAML);
+      expect(peekSessionHydrateYaml(session as never, 'p1')).toContain('title: rere');
+      expect(session.get('p1')?.lastServerOps).toBeGreaterThanOrEqual(0);
+    });
+
+    it('returns empty OpenAPI YAML for a locked cleared contract', () => {
+      const session = createSession();
+      applyCodeEditorYaml(session as never, 'p1', '', '');
+      expect(peekSessionHydrateYaml(session as never, 'p1')).toContain('openapi:');
+    });
+
+    it('returns null when an unlocked session fell behind the last server ops count', () => {
+      const session = createSession();
+      hydrateSessionFromServer(session as never, 'p1', PETSTORE_YAML);
+      const previous = session.get('p1')!;
+      session.set('p1', {
+        ...previous,
+        persistedYaml: MINIMAL_PROJECT_YAML,
+        exportYaml: MINIMAL_PROJECT_YAML,
+        exportLocked: false,
+        lastServerOps: 20,
+      });
+      expect(peekSessionHydrateYaml(session as never, 'p1')).toBeNull();
     });
   });
 });

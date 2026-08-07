@@ -5,7 +5,10 @@ import {
 } from '@apiora/studio-spec';
 import { dump as dumpYaml, load as loadYaml } from 'js-yaml';
 
-import type { ProjectSpecSessionService } from '../services/project-spec-session.service';
+import type {
+  ProjectSpecSessionEntry,
+  ProjectSpecSessionService,
+} from '../services/project-spec-session.service';
 
 export const EMPTY_OPENAPI_YAML = `openapi: 3.0.0
 info:
@@ -742,6 +745,63 @@ export function resolveHydrateContent(
   return serverContent;
 }
 
+/**
+ * Returns in-memory session YAML for tab navigation, or `null` when the server
+ * spec must be fetched (first open / empty session / unlocked session behind server).
+ */
+export function peekSessionHydrateYaml(
+  session: ProjectSpecSessionService,
+  projectId: string,
+): string | null {
+  const cached = session.get(projectId);
+  if (!cached) {
+    return null;
+  }
+
+  const persisted = cached.persistedYaml.trim();
+  const exported = cached.exportYaml.trim();
+
+  if (cached.exportLocked) {
+    if (persisted) {
+      return cached.persistedYaml;
+    }
+    if (exported) {
+      return cached.exportYaml;
+    }
+    // Locked empty paste/clear: still authoritative — avoid refetching the previous server doc.
+    return EMPTY_OPENAPI_YAML;
+  }
+
+  const sessionOpenApi = (persisted || exported).trim();
+  if (!sessionOpenApi) {
+    return null;
+  }
+
+  // Mirror resolveHydrateContent's stale guard without a network round-trip when possible.
+  if (
+    cached.lastServerOps != null &&
+    countOpenApiPathOperations(sessionOpenApi) < cached.lastServerOps
+  ) {
+    return null;
+  }
+
+  if (persisted) {
+    return cached.persistedYaml;
+  }
+  return cached.exportYaml;
+}
+
+function withPreservedServerOps(
+  previous: ProjectSpecSessionEntry | null | undefined,
+  entry: Omit<ProjectSpecSessionEntry, 'lastServerOps'> &
+    Pick<Partial<ProjectSpecSessionEntry>, 'lastServerOps'>,
+): ProjectSpecSessionEntry {
+  return {
+    ...entry,
+    lastServerOps: entry.lastServerOps ?? previous?.lastServerOps,
+  };
+}
+
 /** Lock exact Code Editor text as the user-facing contract. */
 export function applyCodeEditorYaml(
   session: ProjectSpecSessionService,
@@ -749,12 +809,16 @@ export function applyCodeEditorYaml(
   editorText: string,
   persistedYaml: string,
 ): void {
+  const previous = session.get(projectId);
   const lockedExport = stripApioraStudioExtensionsFromYaml(editorText);
-  session.set(projectId, {
-    exportYaml: lockedExport,
-    persistedYaml: persistedYaml.trim() || lockedExport || EMPTY_OPENAPI_YAML,
-    exportLocked: true,
-  });
+  session.set(
+    projectId,
+    withPreservedServerOps(previous, {
+      exportYaml: lockedExport,
+      persistedYaml: persistedYaml.trim() || lockedExport || EMPTY_OPENAPI_YAML,
+      exportLocked: true,
+    }),
+  );
 }
 
 /** Form edit: merge into locked export when present. */
@@ -772,30 +836,39 @@ export function applyFormExport(
     const merged = stripApioraStudioExtensionsFromYaml(
       mergeFormExportIntoLockedDocument(EMPTY_OPENAPI_YAML, exportYaml),
     );
-    session.set(projectId, {
-      exportYaml: merged,
-      persistedYaml: nextPersisted,
-      exportLocked: true,
-    });
+    session.set(
+      projectId,
+      withPreservedServerOps(previous, {
+        exportYaml: merged,
+        persistedYaml: nextPersisted,
+        exportLocked: true,
+      }),
+    );
     return;
   }
 
   if (previousExport && previous) {
-    session.set(projectId, {
-      exportYaml: stripApioraStudioExtensionsFromYaml(
-        mergeFormExportIntoLockedDocument(previous.exportYaml, exportYaml),
-      ),
-      persistedYaml: nextPersisted,
-      exportLocked: true,
-    });
+    session.set(
+      projectId,
+      withPreservedServerOps(previous, {
+        exportYaml: stripApioraStudioExtensionsFromYaml(
+          mergeFormExportIntoLockedDocument(previous.exportYaml, exportYaml),
+        ),
+        persistedYaml: nextPersisted,
+        exportLocked: true,
+      }),
+    );
     return;
   }
 
-  session.set(projectId, {
-    exportYaml: stripApioraStudioExtensionsFromYaml(exportYaml),
-    persistedYaml: nextPersisted,
-    exportLocked: false,
-  });
+  session.set(
+    projectId,
+    withPreservedServerOps(previous, {
+      exportYaml: stripApioraStudioExtensionsFromYaml(exportYaml),
+      persistedYaml: nextPersisted,
+      exportLocked: false,
+    }),
+  );
 }
 
 export function hydrateSessionFromServer(
@@ -804,12 +877,17 @@ export function hydrateSessionFromServer(
   serverContent: string,
 ): void {
   const previous = session.get(projectId);
+  const serverOps = countOpenApiPathOperations(serverContent);
   if (previous?.exportLocked) {
-    session.set(projectId, {
-      exportYaml: stripApioraStudioExtensionsFromYaml(previous.exportYaml),
-      persistedYaml: previous.persistedYaml || previous.exportYaml || EMPTY_OPENAPI_YAML,
-      exportLocked: true,
-    });
+    session.set(
+      projectId,
+      withPreservedServerOps(previous, {
+        exportYaml: stripApioraStudioExtensionsFromYaml(previous.exportYaml),
+        persistedYaml: previous.persistedYaml || previous.exportYaml || EMPTY_OPENAPI_YAML,
+        exportLocked: true,
+        lastServerOps: serverOps,
+      }),
+    );
     return;
   }
 
@@ -818,6 +896,7 @@ export function hydrateSessionFromServer(
     exportYaml: stripped,
     persistedYaml: serverContent.trim() || EMPTY_OPENAPI_YAML,
     exportLocked: false,
+    lastServerOps: serverOps,
   });
 }
 
@@ -835,11 +914,14 @@ export function bootstrapSessionAfterPageHydrate(
 ): void {
   const previous = session.get(projectId);
   if (previous?.exportLocked) {
-    session.set(projectId, {
-      exportYaml: stripApioraStudioExtensionsFromYaml(previous.exportYaml),
-      persistedYaml: persistedYaml.trim() || previous.persistedYaml || EMPTY_OPENAPI_YAML,
-      exportLocked: true,
-    });
+    session.set(
+      projectId,
+      withPreservedServerOps(previous, {
+        exportYaml: stripApioraStudioExtensionsFromYaml(previous.exportYaml),
+        persistedYaml: persistedYaml.trim() || previous.persistedYaml || EMPTY_OPENAPI_YAML,
+        exportLocked: true,
+      }),
+    );
     return;
   }
   hydrateSessionFromServer(session, projectId, hydrateContent);
@@ -928,11 +1010,14 @@ export function syncProjectSpecSession(
   }
   if (options.preserveLockedExport && session.get(projectId)?.exportLocked) {
     const previous = session.get(projectId)!;
-    session.set(projectId, {
-      exportYaml: stripApioraStudioExtensionsFromYaml(previous.exportYaml),
-      persistedYaml: persistedYaml.trim() || previous.persistedYaml || EMPTY_OPENAPI_YAML,
-      exportLocked: true,
-    });
+    session.set(
+      projectId,
+      withPreservedServerOps(previous, {
+        exportYaml: stripApioraStudioExtensionsFromYaml(previous.exportYaml),
+        persistedYaml: persistedYaml.trim() || previous.persistedYaml || EMPTY_OPENAPI_YAML,
+        exportLocked: true,
+      }),
+    );
     return { exportLocked: true };
   }
   if (options.applyFormExport || options.unlockExport) {

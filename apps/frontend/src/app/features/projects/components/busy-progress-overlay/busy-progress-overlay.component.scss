@@ -1,0 +1,91 @@
+:host {
+  display: contents;
+}
+
+.busy-progress {
+  position: fixed;
+  inset: 0;
+  /* Above modal (1000), below toast (1100) so errors remain visible. */
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background-color: var(--apiora-color-modal-overlay, rgb(2 6 23 / 0.55));
+  backdrop-filter: blur(2px);
+  pointer-events: auto;
+  cursor: wait;
+  user-select: none;
+}
+
+.busy-progress__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  width: min(24rem, 100%);
+  padding: 1.5rem 1.35rem 1.35rem;
+  border-radius: var(--apiora-radius-lg, 0.75rem);
+  border: 1px solid var(--apiora-color-dropdown-border, rgb(226 232 240));
+  background-color: var(--apiora-color-dropdown-bg, #fff);
+  box-shadow: var(--apiora-shadow-lg, 0 20px 40px rgb(15 23 42 / 0.18));
+  text-align: center;
+  cursor: default;
+}
+
+.busy-progress__title {
+  margin: 0.35rem 0 0;
+  font-size: var(--apiora-font-size-md, 1rem);
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--apiora-color-text-primary, rgb(15 23 42));
+}
+
+.busy-progress__lead {
+  margin: 0;
+  font-size: var(--apiora-font-size-xs, 0.75rem);
+  line-height: 1.45;
+  color: var(--apiora-color-text-secondary, rgb(100 116 139));
+}
+
+.busy-progress__detail {
+  margin: 0.15rem 0 0;
+  max-width: 100%;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.5rem;
+  background: rgb(248 250 252);
+  font-size: var(--apiora-font-size-2xs, 0.6875rem);
+  font-weight: 600;
+  color: rgb(71 85 105);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:host-context(.dark) .busy-progress__detail,
+:host-context(.workspace-shell-host--dark) .busy-progress__detail {
+  background: rgb(15 23 42);
+  color: rgb(148 163 184);
+}
+
+.busy-progress__status {
+  margin: 0.45rem 0 0;
+  min-height: 2.5rem;
+  font-size: var(--apiora-font-size-sm, 0.875rem);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--apiora-color-text-primary, rgb(51 65 85));
+  animation: busy-progress-fade 0.35s ease;
+}
+
+@keyframes busy-progress-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

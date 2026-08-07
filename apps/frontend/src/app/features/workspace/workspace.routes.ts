@@ -1,11 +1,13 @@
 import { Routes } from '@angular/router';
 
 import { authGuard } from '../../core/auth/guards/auth.guard';
+import { workspaceImportInProgressGuard } from './guards/workspace-import-in-progress.guard';
 
 export const workspaceRoutes: Routes = [
   {
     path: '',
     canActivate: [authGuard],
+    canDeactivate: [workspaceImportInProgressGuard],
     loadComponent: () => import('./pages/workspace.page').then((m) => m.WorkspacePage),
   },
   {

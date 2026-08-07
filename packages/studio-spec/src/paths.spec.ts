@@ -5,6 +5,7 @@ import {
   buildOpenApiPathsFromRows,
   createEmptyPathRow,
   parsePathsFromOpenApiYaml,
+  resolvePathRowsFromOpenApiPaths,
   resolvePathRowsFromOpenApiYaml,
 } from "./paths";
 import { createEmptyOpenApiNeedsForm } from "./needs";
@@ -21,21 +22,17 @@ paths: {}
     expect(parsePathsFromOpenApiYaml(yaml)).toEqual([createEmptyPathRow()]);
   });
 
-  it("parses path operations from yaml", () => {
-    const yaml = `openapi: 3.0.3
-info:
-  title: Demo
-  version: 1.0.0
-paths:
-  /users:
-    get:
-      summary: List users
-      responses:
-        '200':
-          description: OK
-`;
+  it("resolves path rows from a parsed paths object without yaml", () => {
+    const rows = resolvePathRowsFromOpenApiPaths(
+      {
+        "/users": {
+          get: { summary: "List users", responses: { "200": { description: "OK" } } },
+        },
+      },
+      null,
+    );
 
-    expect(parsePathsFromOpenApiYaml(yaml)).toEqual([
+    expect(rows).toEqual([
       { path: "/users", method: "GET", action: "List users" },
     ]);
   });

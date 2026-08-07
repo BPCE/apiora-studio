@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { SpinnerComponent, SplitPanelComponent, ToastService } from '@apiora/angular-ui';
+import { SplitPanelComponent, ToastService } from '@apiora/angular-ui';
 import {
   catchError,
   debounceTime,
@@ -35,9 +35,22 @@ import { ProjectGuidelinesPanelComponent } from '../../components/project-guidel
 import { ProjectLinterPanelComponent } from '../../components/project-linter-panel/project-linter-panel.component';
 import { ProjectStepCodeToolbarComponent } from '../../components/project-step-code-toolbar/project-step-code-toolbar.component';
 import { ProjectStepNavComponent } from '../../components/project-step-nav/project-step-nav.component';
+import { BusyProgressOverlayComponent } from '../../components/busy-progress-overlay/busy-progress-overlay.component';
+import {
+  PROJECT_LOAD_LARGE_PROGRESS_MESSAGES,
+  PROJECT_LOAD_PROGRESS_MESSAGES,
+} from '../../config/busy-progress.messages';
+import { isLargeOpenApiImport } from '../../utils/openapi-import-size.util';
 import { SwaggerPreviewComponent } from '../../components/swagger-preview/swagger-preview.component';
 import { ProjectLintNavigationService } from '../../services/project-lint-navigation.service';
 import { ProjectSpecSessionService } from '../../services/project-spec-session.service';
+import { ProjectLintBadgeService } from '../../services/project-lint-badge.service';
+import { ProjectWorkspaceStore } from '../../services/project-workspace.store';
+import {
+  fetchProjectWorkspaceBundle$,
+  rememberProjectWorkspaceBundle,
+  tryReadWarmProjectWorkspace,
+} from '../../utils/load-project-workspace.util';
 import { ProjectsService } from '../../services/projects.service';
 import {
   applyExportYamlToSpecState,
@@ -46,7 +59,6 @@ import {
   buildProjectPersistedYaml,
   completeProjectSpecSnapshots,
   createEmptyProjectSpecSnapshots,
-  loadSpecSnapshotsFromYaml,
   parseInfoFromOpenApiYaml,
   type OpenApiEndpointsDoc,
   type OpenApiInfoForm,
@@ -64,7 +76,6 @@ import {
   persistProjectStepSpec,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
-  resolveHydrateContent,
   resolveOpenApiInfoTitle,
   resolveSwaggerDoc,
   type ServerSpecState,
@@ -89,12 +100,12 @@ const AUTO_SAVE_DEBOUNCE_MS = 600;
     ReactiveFormsModule,
     WorkspaceShellComponent,
     ProjectStepNavComponent,
+    BusyProgressOverlayComponent,
     SwaggerPreviewComponent,
     OpenApiYamlEditorComponent,
     ProjectLinterPanelComponent,
     ProjectGuidelinesPanelComponent,
     ProjectStepCodeToolbarComponent,
-    SpinnerComponent,
     SplitPanelComponent,
   ],
   templateUrl: './project-info.page.html',
@@ -111,12 +122,21 @@ export class ProjectInfoPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly lintNavigation = inject(ProjectLintNavigationService);
   private readonly specSession = inject(ProjectSpecSessionService);
+  private readonly workspaceStore = inject(ProjectWorkspaceStore);
+  protected readonly lintBadge = inject(ProjectLintBadgeService);
 
   protected readonly loading = signal(true);
+  protected readonly loadIsLarge = signal(false);
+  protected readonly loadProgressTitle = computed(() =>
+    this.loadIsLarge() ? 'Loading a large OpenAPI contract' : 'Loading project',
+  );
+  protected readonly loadProgressMessages = computed(() =>
+    this.loadIsLarge() ? PROJECT_LOAD_LARGE_PROGRESS_MESSAGES : PROJECT_LOAD_PROGRESS_MESSAGES,
+  );
   protected readonly activeTab = signal<'form' | 'code' | 'assistant'>('form');
   protected readonly swaggerAsideTab = signal<'swagger' | 'guidelines' | 'linter'>('swagger');
   protected readonly lintRefreshToken = signal(0);
-  protected readonly lintIssueCount = signal(0);
+  protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
     fieldId: string;
     severity: LinterSeverityFilter;
@@ -360,34 +380,32 @@ export class ProjectInfoPage implements OnInit {
   }
 
   private loadProject(projectId: string): void {
-    this.loading.set(true);
+    const warm = tryReadWarmProjectWorkspace(projectId, this.specSession, this.workspaceStore);
+    // Warm tab-switch: never block navigation with the full-page overlay.
+    this.loading.set(!warm);
+    this.loadIsLarge.set(false);
     this.autoSaveEnabled = false;
 
-    this.projectsService
-      .get(projectId)
-      .pipe(
-        switchMap((project) =>
-          this.projectsService.getSpec(projectId).pipe(
-            map((spec) => ({ project, spec })),
-            catchError(() => {
-              this.loading.set(false);
-              this.toast.show('Could not load project spec.', {
-                variant: 'danger',
-              });
-              void this.router.navigate(['/workspace/projects']);
-              return EMPTY;
-            }),
-          ),
-        ),
-        catchError(() => {
-          this.loading.set(false);
-          this.toast.show('Project not found.', { variant: 'danger' });
-          void this.router.navigate(['/workspace/projects']);
-          return EMPTY;
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(({ project, spec }) => {
+    const source$ = warm
+      ? of(warm)
+      : fetchProjectWorkspaceBundle$(
+          projectId,
+          this.projectsService,
+          this.specSession,
+          this.workspaceStore,
+        ).pipe(
+          catchError(() => {
+            this.loading.set(false);
+            this.toast.show('Could not load project.', { variant: 'danger' });
+            void this.router.navigate(['/workspace/projects']);
+            return EMPTY;
+          }),
+        );
+
+    source$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((bundle) => {
+      const project = bundle.project;
+      const content = bundle.hydrateContent;
+      const loaded = bundle.snapshots;
         try {
           this.project.set(project);
           scheduleSyncProjectCurrentStep(
@@ -395,11 +413,13 @@ export class ProjectInfoPage implements OnInit {
             this.projectsService,
             project,
             'info',
-            (synced) => this.project.set(synced),
+            (synced) => {
+            this.project.set(synced);
+            this.workspaceStore.patchProject(synced);
+          },
           );
 
-          const content = resolveHydrateContent(projectId, spec.content, this.specSession);
-          const loaded = loadSpecSnapshotsFromYaml(content);
+          this.loadIsLarge.set(isLargeOpenApiImport(content));
           this.specVersion.set(loaded.specVersion);
           this.specExtras.set(loaded.specExtras);
           this.needsSnapshot.set(loaded.needs);
@@ -428,8 +448,17 @@ export class ProjectInfoPage implements OnInit {
             this.buildExportYaml(),
             this.buildCurrentYaml(),
           );
+          rememberProjectWorkspaceBundle(
+            this.projectId,
+            project,
+            content,
+            loaded,
+            this.specSession,
+            this.workspaceStore,
+          );
           this.autoSaveEnabled = true;
           this.loading.set(false);
+          this.lintBadge.refresh(this.projectId, this.destroyRef);
           if (this.route.snapshot.queryParamMap.get('tab') === 'code') {
             this.activeTab.set('code');
             this.codeEditor?.notifyFormRevision();
@@ -618,6 +647,7 @@ export class ProjectInfoPage implements OnInit {
         });
         this.lastPersistedYaml = yaml;
         this.lintRefreshToken.update((token) => token + 1);
+        this.lintBadge.refresh(this.projectId, this.destroyRef, true);
       }),
       catchError(() => {
         this.toast.show('Could not save API info.', { variant: 'danger' });

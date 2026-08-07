@@ -1,0 +1,27 @@
+@if (open()) {
+  <div
+    class="busy-progress"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="busy-progress-title"
+    aria-describedby="busy-progress-status"
+  >
+    <div class="busy-progress__card">
+      <apiora-spinner size="md" label="Busy" />
+
+      <h2 id="busy-progress-title" class="busy-progress__title">{{ title() }}</h2>
+
+      <p class="busy-progress__lead">{{ lead() }}</p>
+
+      @if (detail()) {
+        <p class="busy-progress__detail" [title]="detail()">{{ detail() }}</p>
+      }
+
+      @for (_ of [statusMessage()]; track statusKey()) {
+        <p id="busy-progress-status" class="busy-progress__status">
+          {{ statusMessage() }}
+        </p>
+      }
+    </div>
+  </div>
+}

@@ -1,12 +1,14 @@
-<app-workspace-shell class="project-editor-shell" [workspaceLabel]="workspaceLabel()">
+<app-workspace-shell class="project-editor-shell" [workspaceLabel]="workspaceLabel()" [interactionLocked]="loading()">
   <app-project-step-nav apioraProjectStepNav [projectId]="projectId" activeStep="info" />
 
-  @if (loading()) {
-    <div class="project-info__loading" aria-busy="true">
-      <apiora-spinner />
-      <span>Loading project…</span>
-    </div>
-  } @else {
+  <app-busy-progress-overlay
+    [open]="loading()"
+    [title]="loadProgressTitle()"
+    lead="Please wait — navigation is disabled until the project is ready."
+    [messages]="loadProgressMessages()"
+  />
+
+  @if (!loading()) {
     <apiora-split-panel
       class="project-info"
       [ratio]="50"
@@ -349,28 +351,33 @@
           </button>
         </div>
 
-        <app-swagger-preview
-          class="project-info__swagger"
-          [class.project-info__aside-panel--hidden]="swaggerAsideTab() !== 'swagger'"
-          [spec]="previewSpec()"
-        />
-        <div
-          class="project-info__aside-panel project-info__guidelines-panel"
-          [class.project-info__aside-panel--hidden]="swaggerAsideTab() !== 'guidelines'"
-        >
-          <app-project-guidelines-panel />
-        </div>
-        <div
-          class="project-info__aside-panel project-info__linter-panel"
-          [class.project-info__aside-panel--hidden]="swaggerAsideTab() !== 'linter'"
-        >
-          <app-project-linter-panel
-            [projectId]="projectId"
-            [refreshToken]="lintRefreshToken()"
-            (issueCountChange)="lintIssueCount.set($event)"
-            (diagnosticActivate)="lintFocus.onDiagnosticActivate($event)"
-          />
-        </div>
+        @if (swaggerAsideTab() === 'swagger') {
+          @defer (on idle) {
+            <app-swagger-preview
+              class="project-info__swagger"
+              [spec]="previewSpec()"
+            />
+          } @placeholder {
+            <div class="project-info__aside-panel project-info__swagger-placeholder" aria-busy="true">
+              Preparing Swagger preview…
+            </div>
+          }
+        }
+        @if (swaggerAsideTab() === 'guidelines') {
+          <div class="project-info__aside-panel project-info__guidelines-panel">
+            <app-project-guidelines-panel />
+          </div>
+        }
+        @if (swaggerAsideTab() === 'linter') {
+          <div class="project-info__aside-panel project-info__linter-panel">
+            <app-project-linter-panel
+              [projectId]="projectId"
+              [refreshToken]="lintRefreshToken()"
+              (issueCountChange)="lintBadge.setCount($event)"
+              (diagnosticActivate)="lintFocus.onDiagnosticActivate($event)"
+            />
+          </div>
+        }
       </aside>
     </apiora-split-panel>
   }

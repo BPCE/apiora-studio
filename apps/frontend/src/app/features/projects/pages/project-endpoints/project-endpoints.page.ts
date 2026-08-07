@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { SpinnerComponent, SplitPanelComponent, ToastService } from '@apiora/angular-ui';
+import { SplitPanelComponent, ToastService } from '@apiora/angular-ui';
 import {
   catchError,
   debounceTime,
@@ -20,6 +20,7 @@ import {
   EMPTY,
   filter,
   map,
+  of,
   switchMap,
   tap,
 } from 'rxjs';
@@ -38,9 +39,22 @@ import { ProjectGuidelinesPanelComponent } from '../../components/project-guidel
 import { ProjectLinterPanelComponent } from '../../components/project-linter-panel/project-linter-panel.component';
 import { ProjectStepCodeToolbarComponent } from '../../components/project-step-code-toolbar/project-step-code-toolbar.component';
 import { ProjectStepNavComponent } from '../../components/project-step-nav/project-step-nav.component';
+import { BusyProgressOverlayComponent } from '../../components/busy-progress-overlay/busy-progress-overlay.component';
+import {
+  PROJECT_LOAD_LARGE_PROGRESS_MESSAGES,
+  PROJECT_LOAD_PROGRESS_MESSAGES,
+} from '../../config/busy-progress.messages';
+import { isLargeOpenApiImport } from '../../utils/openapi-import-size.util';
 import { SwaggerPreviewComponent } from '../../components/swagger-preview/swagger-preview.component';
 import { ProjectLintNavigationService } from '../../services/project-lint-navigation.service';
 import { ProjectSpecSessionService } from '../../services/project-spec-session.service';
+import { ProjectLintBadgeService } from '../../services/project-lint-badge.service';
+import { ProjectWorkspaceStore } from '../../services/project-workspace.store';
+import {
+  fetchProjectWorkspaceBundle$,
+  rememberProjectWorkspaceBundle,
+  tryReadWarmProjectWorkspace,
+} from '../../utils/load-project-workspace.util';
 import { ProjectsService } from '../../services/projects.service';
 import {
   applyExportYamlToSpecState,
@@ -48,7 +62,6 @@ import {
   buildProjectPersistedYaml,
   completeProjectSpecSnapshots,
   createEmptyProjectSpecSnapshots,
-  loadSpecSnapshotsFromYaml,
 } from '@apiora/studio-spec';
 import {
   type ApiEndpointForm,
@@ -70,12 +83,10 @@ import {
   type OpenApiInfoForm,
   type OpenApiSpecExtras,
 } from '@apiora/studio-spec';
-import {
-  type OpenApiNeedsForm,
-  parseNeedsFromOpenApiYaml,
-} from '@apiora/studio-spec';
+import { type OpenApiNeedsForm } from '@apiora/studio-spec';
 import {
   type OpenApiPathRowForm,
+  parsePathsFromOpenApiPathsObject,
   parsePathsFromOpenApiYaml,
 } from '@apiora/studio-spec';
 import {
@@ -102,7 +113,6 @@ import {
   persistProjectStepSpec,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
-  resolveHydrateContent,
   resolveSwaggerDoc,
   type ServerSpecState,
   type StudioExtensionSnapshots,
@@ -118,12 +128,12 @@ const LIST_SPLIT_CSS_VAR = '--endpoints-list-width';
   imports: [
     WorkspaceShellComponent,
     ProjectStepNavComponent,
+    BusyProgressOverlayComponent,
     SwaggerPreviewComponent,
     OpenApiYamlEditorComponent,
     ProjectLinterPanelComponent,
     ProjectGuidelinesPanelComponent,
     ProjectStepCodeToolbarComponent,
-    SpinnerComponent,
     SplitPanelComponent,
     EndpointsListComponent,
     EndpointDetailComponent,
@@ -141,12 +151,21 @@ export class ProjectEndpointsPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly lintNavigation = inject(ProjectLintNavigationService);
   private readonly specSession = inject(ProjectSpecSessionService);
+  private readonly workspaceStore = inject(ProjectWorkspaceStore);
+  protected readonly lintBadge = inject(ProjectLintBadgeService);
 
   protected readonly loading = signal(true);
+  protected readonly loadIsLarge = signal(false);
+  protected readonly loadProgressTitle = computed(() =>
+    this.loadIsLarge() ? 'Loading a large OpenAPI contract' : 'Loading project',
+  );
+  protected readonly loadProgressMessages = computed(() =>
+    this.loadIsLarge() ? PROJECT_LOAD_LARGE_PROGRESS_MESSAGES : PROJECT_LOAD_PROGRESS_MESSAGES,
+  );
   protected readonly activeTab = signal<'form' | 'code' | 'assistant'>('form');
   protected readonly swaggerAsideTab = signal<'swagger' | 'guidelines' | 'linter'>('swagger');
   protected readonly lintRefreshToken = signal(0);
-  protected readonly lintIssueCount = signal(0);
+  protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
     fieldId: string;
     severity: LinterSeverityFilter;
@@ -446,13 +465,16 @@ export class ProjectEndpointsPage implements OnInit {
     }));
   }
 
-  private resolveEndpointsDoc(content: string): OpenApiEndpointsDoc {
+  private resolveEndpointsDoc(
+    content: string,
+    pathsObject?: unknown,
+  ): OpenApiEndpointsDoc {
     const parsed = parseEndpointsFromOpenApiYaml(content);
     if (parsed.endpoints.some((ep) => ep.path.trim())) {
       return parsed;
     }
 
-    const fromPathRows = this.endpointsFromStoredPathRows(content);
+    const fromPathRows = this.endpointsFromStoredPathRows(content, pathsObject);
     if (fromPathRows.length > 0) {
       return {
         apioraEndpointsVersion: parsed.apioraEndpointsVersion,
@@ -464,10 +486,15 @@ export class ProjectEndpointsPage implements OnInit {
     return createEmptyEndpointsDoc();
   }
 
-  private endpointsFromStoredPathRows(content: string): ApiEndpointForm[] {
-    const rows = parsePathsFromOpenApiYaml(content).filter(
-      (row: OpenApiPathRowForm) => row.path.trim() || row.action.trim(),
-    );
+  private endpointsFromStoredPathRows(
+    content: string,
+    pathsObject?: unknown,
+  ): ApiEndpointForm[] {
+    const rows = (
+      pathsObject !== undefined
+        ? parsePathsFromOpenApiPathsObject(pathsObject)
+        : parsePathsFromOpenApiYaml(content)
+    ).filter((row: OpenApiPathRowForm) => row.path.trim() || row.action.trim());
     return endpointsFromPathRows(rows);
   }
 
@@ -481,44 +508,44 @@ export class ProjectEndpointsPage implements OnInit {
   }
 
   private loadProject(projectId: string): void {
-    this.loading.set(true);
+    const warm = tryReadWarmProjectWorkspace(projectId, this.specSession, this.workspaceStore);
+    // Warm tab-switch: never block navigation with the full-page overlay.
+    this.loading.set(!warm);
+    this.loadIsLarge.set(false);
     this.autoSaveEnabled = false;
 
-    this.projectsService
-      .get(projectId)
-      .pipe(
-        switchMap((project) =>
-          this.projectsService.getSpec(projectId).pipe(
-            map((spec) => ({ project, spec })),
-            catchError(() => {
-              this.loading.set(false);
-              this.toast.show('Could not load project spec.', {
-                variant: 'danger',
-              });
-              void this.router.navigate(['/workspace/projects']);
-              return EMPTY;
-            }),
-          ),
-        ),
-        catchError(() => {
-          this.loading.set(false);
-          this.toast.show('Project not found.', { variant: 'danger' });
-          void this.router.navigate(['/workspace/projects']);
-          return EMPTY;
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(({ project, spec }) => {
+    const source$ = warm
+      ? of(warm)
+      : fetchProjectWorkspaceBundle$(
+          projectId,
+          this.projectsService,
+          this.specSession,
+          this.workspaceStore,
+        ).pipe(
+          catchError(() => {
+            this.loading.set(false);
+            this.toast.show('Could not load project.', { variant: 'danger' });
+            void this.router.navigate(['/workspace/projects']);
+            return EMPTY;
+          }),
+        );
+
+    source$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((bundle) => {
+      const project = bundle.project;
+      const content = bundle.hydrateContent;
+      const loaded = bundle.snapshots;
         this.project.set(project);
         scheduleSyncProjectCurrentStep(
           this.destroyRef,
           this.projectsService,
           project,
           'endpoints',
-          (synced) => this.project.set(synced),
+          (synced) => {
+            this.project.set(synced);
+            this.workspaceStore.patchProject(synced);
+          },
         );
-        const content = resolveHydrateContent(projectId, spec.content, this.specSession);
-        const loaded = loadSpecSnapshotsFromYaml(content);
+        this.loadIsLarge.set(isLargeOpenApiImport(content));
         this.specVersion.set(loaded.specVersion);
         this.specExtras.set({
           paths: loaded.specExtras.paths,
@@ -529,7 +556,7 @@ export class ProjectEndpointsPage implements OnInit {
         this.needsSnapshot.set(loaded.needs);
         this.securitySnapshot.set(parseSecurityFromOpenApiYaml(content));
 
-        const endpointsDoc = this.resolveEndpointsDoc(content);
+        const endpointsDoc = this.resolveEndpointsDoc(content, loaded.specExtras.paths);
         this.endpointsDoc.set(endpointsDoc);
         this.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
         this.selectedEndpointId.set(endpointsDoc.endpoints[0]?.id ?? null);
@@ -543,10 +570,20 @@ export class ProjectEndpointsPage implements OnInit {
           this.buildExportYaml(),
           this.buildCurrentYaml(),
         );
+        rememberProjectWorkspaceBundle(
+          this.projectId,
+          project,
+          content,
+          loaded,
+          this.specSession,
+          this.workspaceStore,
+        );
+
         // Form rebuild can differ from locked bytes; do not autosave that on open.
         this.lastPersistedYaml = this.buildCurrentYaml();
         this.autoSaveEnabled = true;
         this.loading.set(false);
+        this.lintBadge.refresh(this.projectId, this.destroyRef);
         this.applyEndpointsDeepLinkFromQuery();
         this.lintFocus.applyPendingFocusOnLanding();
       });
@@ -773,6 +810,7 @@ export class ProjectEndpointsPage implements OnInit {
         });
         this.lastPersistedYaml = yaml;
         this.lintRefreshToken.update((token) => token + 1);
+        this.lintBadge.refresh(this.projectId, this.destroyRef, true);
       }),
       catchError(() => {
         this.toast.show('Could not save API endpoints.', { variant: 'danger' });

@@ -19,3 +19,6 @@ apps/backend/test/support/storage-e2e
 
 # Your local cursor configuration
 .cursor
+
+# Generated large OpenAPI fixtures (regenerate with scripts/generate-petstore-large.py)
+scripts/petstore-large-10k.yaml

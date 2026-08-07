@@ -2,25 +2,37 @@
   [open]="open()"
   size="md"
   labelledBy="openapi-import-modal-title"
+  [closeOnBackdrop]="!submitting()"
+  [closeOnEscape]="!submitting()"
   (closed)="close()"
 >
-  <apiora-modal-header titleId="openapi-import-modal-title" (close)="close()">
+  <apiora-modal-header
+    titleId="openapi-import-modal-title"
+    [showClose]="!submitting()"
+    (close)="close()"
+  >
     Import OpenAPI
     <i class="ph ph-x" apioraModalCloseIcon aria-hidden="true"></i>
   </apiora-modal-header>
 
   <apiora-modal-body>
     <p class="openapi-import-modal__hint">
-      Drop a file here, or browse your files. Accepted formats:
-      <code>.yaml</code>, <code>.yml</code>, <code>.json</code>.
+      @if (submitting()) {
+        Importing your OpenAPI file. Please wait — do not leave this page.
+      } @else {
+        Drop a file here, or browse your files. Accepted formats:
+        <code>.yaml</code>, <code>.yml</code>, <code>.json</code>.
+      }
     </p>
 
     <div
       class="openapi-import-modal__dropzone"
       [class.openapi-import-modal__dropzone--active]="dragOver()"
       [class.openapi-import-modal__dropzone--ready]="ready()"
+      [class.openapi-import-modal__dropzone--disabled]="submitting()"
       role="button"
-      tabindex="0"
+      [attr.tabindex]="submitting() ? -1 : 0"
+      [attr.aria-disabled]="submitting()"
       aria-label="Drop OpenAPI file here or browse files"
       (click)="browse()"
       (keydown)="onDropzoneKeydown($event)"
@@ -65,7 +77,7 @@
       type="button"
       variant="primary"
       size="sm"
-      [disabled]="!ready()"
+      [disabled]="!ready() || submitting()"
       [loading]="submitting()"
       (clicked)="submit()"
     >

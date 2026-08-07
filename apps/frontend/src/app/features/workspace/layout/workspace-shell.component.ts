@@ -35,6 +35,8 @@ const PROJECT_EDITOR_URL =
   host: {
     class: 'workspace-shell-host',
     '[class.workspace-shell-host--dark]': 'theme.isDark()',
+    '[class.workspace-shell-host--locked]': 'interactionLocked()',
+    '[attr.aria-busy]': 'interactionLocked() || switching() ? "true" : null',
   },
 })
 export class WorkspaceShellComponent implements OnInit {
@@ -47,6 +49,8 @@ export class WorkspaceShellComponent implements OnInit {
   protected readonly theme = inject(ThemeService);
 
   readonly workspaceLabel = input('Workspace');
+  /** When true, blocks header/nav clicks (e.g. during OpenAPI import). */
+  readonly interactionLocked = input(false);
 
   protected readonly switchPanelOpen = signal(false);
   protected readonly oasMenuOpen = signal(false);

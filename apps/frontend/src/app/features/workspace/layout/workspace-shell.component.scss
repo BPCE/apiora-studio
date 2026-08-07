@@ -7,6 +7,18 @@
   color: var(--apiora-color-text-primary);
 }
 
+:host.workspace-shell-host--locked {
+  cursor: wait;
+}
+
+:host.workspace-shell-host--locked .workspace-shell__header,
+:host.workspace-shell-host--locked .workspace-shell__resume,
+:host.workspace-shell-host--locked .workspace-shell__step-chrome,
+:host.workspace-shell-host--locked .workspace-shell__main {
+  pointer-events: none;
+  user-select: none;
+}
+
 .workspace-shell__loader {
   position: fixed;
   inset: 0;
