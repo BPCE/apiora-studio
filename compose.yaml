@@ -1,0 +1,114 @@
+x-backend-image: &backend-image apiora-backend:${IMAGE_TAG:-local}
+x-backend-build: &backend-build
+  context: .
+  dockerfile: apps/backend/Dockerfile
+x-hardened-service: &hardened-service
+  read_only: true
+  init: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  postgres:
+    <<: *hardened-service
+    image: postgres:16.14-alpine3.24@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+    user: '70:70'
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in apps/backend/.env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in apps/backend/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in apps/backend/.env.secrets}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,uid=70,gid=70
+      - /var/run/postgresql:rw,nosuid,size=8m,uid=70,gid=70,mode=3775
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready --username "$${POSTGRES_USER}" --dbname "$${POSTGRES_DB}"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    pids_limit: 256
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  migrate:
+    <<: *hardened-service
+    image: *backend-image
+    build: *backend-build
+    command: ['node', 'dist/src/infrastructure/database/migrate.js']
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:?Set POSTGRES_USER in apps/backend/.env}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in apps/backend/.env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in apps/backend/.env.secrets}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000
+    pids_limit: 128
+    restart: 'no'
+
+  backend:
+    <<: *hardened-service
+    image: *backend-image
+    build: *backend-build
+    env_file:
+      - path: ./apps/backend/.env
+        required: true
+      - path: ./apps/backend/.env.secrets
+        required: true
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:?Set POSTGRES_USER in apps/backend/.env}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in apps/backend/.env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in apps/backend/.env.secrets}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in apps/backend/.env.secrets}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in apps/backend/.env.secrets}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?Set ADMIN_PASSWORD_HASH in apps/backend/.env.secrets}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS in apps/backend/.env}
+      APIORA_STORAGE_ROOT: /data
+      DEFAULT_RULESET_URL: ${DEFAULT_RULESET_URL:?Set DEFAULT_RULESET_URL in apps/backend/.env}
+      DEFAULT_RULESET_REF: ${DEFAULT_RULESET_REF:-main}
+    ports:
+      - '127.0.0.1:${BACKEND_PORT:-3000}:3000'
+    volumes:
+      - apiora_data:/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000
+    pids_limit: 256
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  frontend:
+    <<: *hardened-service
+    image: apiora-frontend:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+    environment:
+      API_UPSTREAM: backend:3000
+    ports:
+      - '127.0.0.1:${FRONTEND_PORT:-8080}:8080'
+    depends_on:
+      backend:
+        condition: service_healthy
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=8m,uid=101,gid=101
+      - /etc/nginx/conf.d:rw,noexec,nosuid,size=1m,uid=101,gid=101,mode=0755
+    pids_limit: 128
+    stop_grace_period: 10s
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  apiora_data:
