@@ -46,5 +46,15 @@
   "devDependencies": {
     "concurrently": "^10.0.3"
   },
+  "pnpm": {
+    "overrides": {
+      "body-parser@2": "2.3.0",
+      "brace-expansion@1": "1.1.18",
+      "fast-uri@3": "3.1.5",
+      "js-yaml@4": "4.3.1",
+      "multer@2": "2.2.0",
+      "protobufjs@7": "7.6.5"
+    }
+  },
   "license": "Apache-2.0"
 }
