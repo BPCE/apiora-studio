@@ -1,26 +1,23 @@
-![bpce_group_logo](./apps/frontend/public/img/RVB_GROUPE_BPCE.jpg)
+![apiora_logo](./apps/frontend/public/img/logo-reveal.png)
 
 # Apiora Studio
 
-**Apiora** is an open-source **API Design Studio** built by [BPCE](https://github.com/BPCE): from business needs to standards-compliant OpenAPI, without losing sight of the contract.
+**Apiora** is an open-source **API Design Studio** built by [BPCE](https://github.com/BPCE): from business needs to standards-compliant OpenAPI description.
 
-Organize work in a **workspace**, design each API through a modular journey (metadata, needs, paths, modeling, security, operations), and follow a **live Swagger UI preview** as you go.
+✏️ Organize work in **workspaces**, **design** each API through a modular API journey (metadata, needs, paths, modeling, security, operations), and follow a **live Swagger UI preview** as you go.  
 
-## A propos / About
+🛡️ **Check** API compliance on the fly against your company's **governance rules** using the linter.  
 
-Apiora Studio s’inscrit dans la démarche Open Source du Groupe BPCE : contribuer à des projets utiles à l’écosystème, fédérer une communauté autour d’outils différenciants, et valoriser nos expertises internes.
 
----
+🚀 **Export** the OpenAPI document to your registry and **publish** it on your portal.
+
+![apiora_journey](./apps/frontend/public/img/api-journey.png)
+
+## About
 
 Apiora Studio is part of the BPCE Group’s Open Source approach: contribute to projects that matter for the ecosystem, unite a community around differentiating tools, and enhance our internal expertise.
 
-## Nos valeurs / Our Values
-
-- 🤝 **Contribuer** — un studio OpenAPI réutilisable, transparent, et ouvert aux contributions
-- 👫 **Fédérer** — un parcours API partagé pour les équipes métier, design et ingénierie
-- 🥇 **Valoriser** — des règles Spectral, des contrats partagés, et un design system prêts pour la production
-
----
+## Our Values
 
 - 🤝 **Contribute** — a reusable, transparent OpenAPI studio open to contributions
 - 👫 **Unite** — a shared API journey for business, design, and engineering teams
