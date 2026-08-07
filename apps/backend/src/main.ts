@@ -1,8 +1,13 @@
 import { VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { SwaggerModule } from '@nestjs/swagger';
+import { json, urlencoded } from 'express';
 
-import { API_VERSION, API_VERSION_URI_PREFIX } from '@common/consts/api.const';
+import {
+  API_VERSION,
+  API_VERSION_URI_PREFIX,
+  HTTP_REQUEST_BODY_LIMIT,
+} from '@common/consts/api.const';
 import { ClassValidatorValidationPipe } from '@common/pipes/class-validator-validation.pipe';
 import { ZodValidationPipe } from '@common/pipes/zod-validation.pipe';
 
@@ -11,8 +16,12 @@ import { buildOpenApiDocument } from './openapi/swagger';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // Disable Nest's default 100kb body parser so large OpenAPI YAML imports can be saved.
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
   app.enableShutdownHooks();
+
+  app.use(json({ limit: HTTP_REQUEST_BODY_LIMIT }));
+  app.use(urlencoded({ extended: true, limit: HTTP_REQUEST_BODY_LIMIT }));
 
   app.enableVersioning({
     type: VersioningType.URI,

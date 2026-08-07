@@ -72,10 +72,16 @@ export class OpenApiImportModalComponent {
   }
 
   protected browse(): void {
+    if (this.submitting()) {
+      return;
+    }
     this.fileInputRef()?.nativeElement.click();
   }
 
   protected onFileInputChange(event: Event): void {
+    if (this.submitting()) {
+      return;
+    }
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
@@ -87,6 +93,9 @@ export class OpenApiImportModalComponent {
   protected onDragOver(event: DragEvent): void {
     event.preventDefault();
     event.stopPropagation();
+    if (this.submitting()) {
+      return;
+    }
     this.dragOver.set(true);
   }
 
@@ -100,6 +109,9 @@ export class OpenApiImportModalComponent {
     event.preventDefault();
     event.stopPropagation();
     this.dragOver.set(false);
+    if (this.submitting()) {
+      return;
+    }
     const file = event.dataTransfer?.files?.[0];
     if (file) {
       this.readFile(file);
@@ -107,6 +119,9 @@ export class OpenApiImportModalComponent {
   }
 
   protected onDropzoneKeydown(event: KeyboardEvent): void {
+    if (this.submitting()) {
+      return;
+    }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       this.browse();

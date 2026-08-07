@@ -21,7 +21,6 @@ import {
   ModalComponent,
   ModalFooterComponent,
   ModalHeaderComponent,
-  SpinnerComponent,
   SplitPanelComponent,
   ToastService,
 } from '@apiora/angular-ui';
@@ -32,6 +31,7 @@ import {
   EMPTY,
   filter,
   map,
+  of,
   switchMap,
   tap,
 } from 'rxjs';
@@ -61,6 +61,12 @@ import { ProjectGuidelinesPanelComponent } from '../../components/project-guidel
 import { ProjectLinterPanelComponent } from '../../components/project-linter-panel/project-linter-panel.component';
 import { ProjectStepCodeToolbarComponent } from '../../components/project-step-code-toolbar/project-step-code-toolbar.component';
 import { ProjectStepNavComponent } from '../../components/project-step-nav/project-step-nav.component';
+import { BusyProgressOverlayComponent } from '../../components/busy-progress-overlay/busy-progress-overlay.component';
+import {
+  PROJECT_LOAD_LARGE_PROGRESS_MESSAGES,
+  PROJECT_LOAD_PROGRESS_MESSAGES,
+} from '../../config/busy-progress.messages';
+import { isLargeOpenApiImport } from '../../utils/openapi-import-size.util';
 import { SwaggerPreviewComponent } from '../../components/swagger-preview/swagger-preview.component';
 import { ProjectLintNavigationService } from '../../services/project-lint-navigation.service';
 import { ProjectSpecSessionService } from '../../services/project-spec-session.service';
@@ -147,6 +153,7 @@ import {
   persistProjectStepSpec,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
+  peekSessionHydrateYaml,
   resolveHydrateContent,
   resolveSwaggerDoc,
   type ServerSpecState,
@@ -222,12 +229,12 @@ const DEFAULT_FOLDER_OPEN: Record<ModelingExplorerFolderKey, boolean> = {
     NgClass,
     WorkspaceShellComponent,
     ProjectStepNavComponent,
+    BusyProgressOverlayComponent,
     SwaggerPreviewComponent,
     OpenApiYamlEditorComponent,
     ProjectLinterPanelComponent,
     ProjectGuidelinesPanelComponent,
     ProjectStepCodeToolbarComponent,
-    SpinnerComponent,
     SplitPanelComponent,
     ModelingExplorerComponent,
     ModelingFieldsTreeComponent,
@@ -261,6 +268,13 @@ export class ProjectModelingPage implements OnInit {
   private readonly detailModal = inject(ModelingFieldDetailModalService);
 
   protected readonly loading = signal(true);
+  protected readonly loadIsLarge = signal(false);
+  protected readonly loadProgressTitle = computed(() =>
+    this.loadIsLarge() ? 'Loading a large OpenAPI contract' : 'Loading project',
+  );
+  protected readonly loadProgressMessages = computed(() =>
+    this.loadIsLarge() ? PROJECT_LOAD_LARGE_PROGRESS_MESSAGES : PROJECT_LOAD_PROGRESS_MESSAGES,
+  );
   protected readonly activeTab = signal<'form' | 'code' | 'assistant'>('form');
   protected readonly swaggerAsideTab = signal<'swagger' | 'guidelines' | 'linter'>('swagger');
   protected readonly lintRefreshToken = signal(0);
@@ -1706,13 +1720,19 @@ export class ProjectModelingPage implements OnInit {
 
   private loadProject(projectId: string): void {
     this.loading.set(true);
+    this.loadIsLarge.set(false);
     this.autoSaveEnabled = false;
 
     this.projectsService
       .get(projectId)
       .pipe(
-        switchMap((project) =>
-          this.projectsService.getSpec(projectId).pipe(
+        switchMap((project) => {
+          // Tab switches reuse in-memory session YAML to avoid re-downloading the spec.
+          const cachedYaml = peekSessionHydrateYaml(this.specSession, projectId);
+          if (cachedYaml !== null) {
+            return of({ project, spec: { format: 'yaml' as const, content: cachedYaml } });
+          }
+          return this.projectsService.getSpec(projectId).pipe(
             map((spec) => ({ project, spec })),
             catchError(() => {
               this.loading.set(false);
@@ -1722,8 +1742,8 @@ export class ProjectModelingPage implements OnInit {
               void this.router.navigate(['/workspace/projects']);
               return EMPTY;
             }),
-          ),
-        ),
+          );
+        }),
         catchError(() => {
           this.loading.set(false);
           this.toast.show('Project not found.', { variant: 'danger' });
@@ -1742,6 +1762,7 @@ export class ProjectModelingPage implements OnInit {
           (synced) => this.project.set(synced),
         );
         const content = resolveHydrateContent(projectId, spec.content, this.specSession);
+        this.loadIsLarge.set(isLargeOpenApiImport(content));
         const loaded = loadSpecSnapshotsFromYaml(content);
         this.specVersion.set(loaded.specVersion);
         this.pathsSnapshot.set(loaded.specExtras.paths);

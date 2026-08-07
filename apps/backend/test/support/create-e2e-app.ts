@@ -1,12 +1,13 @@
 import { VersioningType } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { json, urlencoded } from 'express';
 
 import type { INestApplication } from '@nestjs/common';
 import type { TestingModule } from '@nestjs/testing';
 import type { App } from 'supertest/types';
 
 import { AppModule } from '@app/app.module';
-import { API_VERSION } from '@common/consts/api.const';
+import { API_VERSION, HTTP_REQUEST_BODY_LIMIT } from '@common/consts/api.const';
 import { ClassValidatorValidationPipe } from '@common/pipes/class-validator-validation.pipe';
 import { ZodValidationPipe } from '@common/pipes/zod-validation.pipe';
 
@@ -17,7 +18,10 @@ export const createE2EApp = async (): Promise<INestApplication<App>> => {
 
   const app: INestApplication<App> = moduleFixture.createNestApplication({
     logger: false,
+    bodyParser: false,
   });
+  app.use(json({ limit: HTTP_REQUEST_BODY_LIMIT }));
+  app.use(urlencoded({ extended: true, limit: HTTP_REQUEST_BODY_LIMIT }));
 
   app.enableVersioning({
     type: VersioningType.URI,

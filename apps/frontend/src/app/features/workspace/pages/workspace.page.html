@@ -1,4 +1,4 @@
-<app-workspace-shell [workspaceLabel]="workspaceLabel()">
+<app-workspace-shell [workspaceLabel]="workspaceLabel()" [interactionLocked]="importing()">
   <section class="workspace-dashboard">
     <div class="workspace-dashboard__hero">
       <h1 class="workspace-dashboard__title">
@@ -228,4 +228,12 @@
   submitLabel="Open in OAS Edit"
   (closed)="closeImportModal()"
   (imported)="submitOpenApiImport($event)"
+/>
+
+<app-busy-progress-overlay
+  [open]="importing()"
+  [title]="importProgressTitle()"
+  lead="Please wait — navigation is disabled until the import finishes."
+  [detail]="importFileName()"
+  [messages]="importProgressMessages()"
 />

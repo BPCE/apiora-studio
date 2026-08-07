@@ -1,12 +1,14 @@
-<app-workspace-shell class="project-editor-shell" [workspaceLabel]="workspaceLabel()">
+<app-workspace-shell class="project-editor-shell" [workspaceLabel]="workspaceLabel()" [interactionLocked]="loading()">
   <app-project-step-nav apioraProjectStepNav [projectId]="projectId" activeStep="endpoints" />
 
-  @if (loading()) {
-    <div class="project-endpoints__loading" aria-busy="true">
-      <apiora-spinner />
-      <span>Loading project…</span>
-    </div>
-  } @else {
+  <app-busy-progress-overlay
+    [open]="loading()"
+    [title]="loadProgressTitle()"
+    lead="Please wait — navigation is disabled until the project is ready."
+    [messages]="loadProgressMessages()"
+  />
+
+  @if (!loading()) {
     <apiora-split-panel
       class="project-endpoints"
       [ratio]="50"

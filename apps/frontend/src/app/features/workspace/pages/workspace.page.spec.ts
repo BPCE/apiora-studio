@@ -23,6 +23,9 @@ describe('WorkspacePage', () => {
   let component: WorkspaceTestApi;
   const list = vi.fn();
   const create = vi.fn();
+  const saveSpec = vi.fn();
+  const get = vi.fn();
+  const deleteProject = vi.fn();
   let toastShow: ReturnType<typeof vi.fn>;
 
   const sampleProject: Project = {
@@ -41,6 +44,12 @@ describe('WorkspacePage', () => {
   };
 
   beforeEach(async () => {
+    list.mockClear();
+    create.mockClear();
+    saveSpec.mockClear();
+    get.mockClear();
+    deleteProject.mockClear();
+
     list.mockReturnValue(
       of({
         items: [sampleProject],
@@ -50,6 +59,9 @@ describe('WorkspacePage', () => {
       }),
     );
     create.mockReturnValue(of(sampleProject));
+    saveSpec.mockReturnValue(of({ format: 'yaml', content: 'openapi: 3.0.3\n' }));
+    get.mockReturnValue(of(sampleProject));
+    deleteProject.mockReturnValue(of(undefined));
     toastShow = vi.fn();
 
     await TestBed.configureTestingModule({
@@ -73,7 +85,7 @@ describe('WorkspacePage', () => {
         },
         {
           provide: ProjectsService,
-          useValue: { list, create },
+          useValue: { list, create, saveSpec, get, delete: deleteProject },
         },
         { provide: ToastService, useValue: { show: toastShow } },
       ],
@@ -116,5 +128,64 @@ describe('WorkspacePage', () => {
     fixture.detectChanges();
 
     expect(list).toHaveBeenCalled();
+  });
+
+  it('rolls back the created project when OpenAPI import saveSpec fails', () => {
+    const created: Project = {
+      ...sampleProject,
+      id: 'p-import',
+      title: 'Swagger Petstore Large',
+      slug: 'swagger-petstore-large',
+    };
+    create.mockReturnValue(of(created));
+    saveSpec.mockReturnValue(throwError(() => new Error('request entity too large')));
+
+    const page = fixture.componentInstance as unknown as {
+      submitOpenApiImport(result: { yaml: string; fileName: string }): void;
+      importing(): boolean;
+    };
+
+    page.submitOpenApiImport({
+      yaml: 'openapi: 3.0.3\ninfo:\n  title: Swagger Petstore Large\n  version: 1.0.0\npaths: {}\n',
+      fileName: 'petstore-large-10k.yaml',
+    });
+
+    expect(create).toHaveBeenCalledWith({ title: 'Swagger Petstore Large' });
+    expect(saveSpec).toHaveBeenCalledWith('p-import', expect.any(String));
+    expect(deleteProject).toHaveBeenCalledWith('p-import');
+    expect(get).not.toHaveBeenCalled();
+    expect(page.importing()).toBe(false);
+    expect(toastShow).toHaveBeenCalledWith('Could not import OpenAPI file. Try again.', {
+      variant: 'danger',
+    });
+  });
+
+  it('keeps the project when saveSpec succeeds without calling get', () => {
+    const created: Project = {
+      ...sampleProject,
+      id: 'p-ok',
+      title: 'Payments API',
+      slug: 'payments-api',
+    };
+    create.mockReturnValue(of(created));
+    saveSpec.mockReturnValue(of({ format: 'yaml', content: 'openapi: 3.0.3\n' }));
+
+    const page = fixture.componentInstance as unknown as {
+      submitOpenApiImport(result: { yaml: string; fileName: string }): void;
+      importing(): boolean;
+    };
+
+    page.submitOpenApiImport({
+      yaml: 'openapi: 3.0.3\ninfo:\n  title: Payments API\n  version: 1.0.0\npaths: {}\n',
+      fileName: 'payments.yaml',
+    });
+
+    expect(saveSpec).toHaveBeenCalledWith('p-ok', expect.any(String));
+    expect(deleteProject).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
+    expect(page.importing()).toBe(false);
+    expect(toastShow).toHaveBeenCalledWith('Imported "Payments API" into the editor.', {
+      variant: 'success',
+    });
   });
 });

@@ -32,6 +32,7 @@ export {
   resolveCodeEditorYaml,
   resolveEditorYaml,
   resolveHydrateContent,
+  peekSessionHydrateYaml,
   resolveProjectSpecContent,
   resolveSwaggerDoc,
   resolveSwaggerPreviewDocument,

@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  HostListener,
   inject,
   OnInit,
   signal,
@@ -19,7 +20,7 @@ import {
   ToastService,
 } from '@apiora/angular-ui';
 import { resolveImportedOpenApiProjectTitle } from '@apiora/studio-spec';
-import { switchMap } from 'rxjs';
+import { catchError, map, of, switchMap, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../core/auth/utils/jwt-workspace';
@@ -27,6 +28,11 @@ import {
   OpenApiImportModalComponent,
   type OpenApiImportResult,
 } from '../../projects/components/openapi-import-modal/openapi-import-modal.component';
+import { BusyProgressOverlayComponent } from '../../projects/components/busy-progress-overlay/busy-progress-overlay.component';
+import {
+  OPENAPI_IMPORT_LARGE_PROGRESS_MESSAGES,
+  OPENAPI_IMPORT_PROGRESS_MESSAGES,
+} from '../../projects/config/busy-progress.messages';
 import { ProjectsService } from '../../projects/services/projects.service';
 import { resolveProjectCreateError } from '../../projects/utils/resolve-project-create-error.util';
 import {
@@ -37,6 +43,8 @@ import {
   WORKSPACE_SETTINGS,
 } from '../config/workspace-dashboard.data';
 import { WorkspaceShellComponent } from '../layout/workspace-shell.component';
+import { isLargeOpenApiImport } from '../../projects/utils/openapi-import-size.util';
+import { resolveProjectImportError } from '../utils/resolve-project-import-error.util';
 
 @Component({
   selector: 'app-workspace-page',
@@ -50,6 +58,7 @@ import { WorkspaceShellComponent } from '../layout/workspace-shell.component';
     ModalBodyComponent,
     ModalFooterComponent,
     OpenApiImportModalComponent,
+    BusyProgressOverlayComponent,
   ],
   templateUrl: './workspace.page.html',
   styleUrl: './workspace.page.scss',
@@ -71,10 +80,24 @@ export class WorkspacePage implements OnInit {
 
   protected readonly creating = signal(false);
   protected readonly importing = signal(false);
+  protected readonly importFileName = signal('');
+  protected readonly importIsLarge = signal(false);
   protected readonly newRestApiModalOpen = signal(false);
   protected readonly importModalOpen = signal(false);
   protected readonly showRestApiValidation = signal(false);
   protected readonly createError = signal('');
+
+  protected readonly importProgressTitle = computed(() =>
+    this.importIsLarge()
+      ? 'Importing a large OpenAPI contract'
+      : 'Importing OpenAPI contract',
+  );
+
+  protected readonly importProgressMessages = computed(() =>
+    this.importIsLarge()
+      ? OPENAPI_IMPORT_LARGE_PROGRESS_MESSAGES
+      : OPENAPI_IMPORT_PROGRESS_MESSAGES,
+  );
 
   protected readonly workspaceLabel = computed(() => {
     const token = this.auth.token();
@@ -90,6 +113,21 @@ export class WorkspacePage implements OnInit {
       validators: [Validators.required],
     }),
   });
+
+  /** Used by `workspaceImportInProgressGuard` to block route changes mid-import. */
+  isImportInProgress(): boolean {
+    return this.importing();
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  protected onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.importing()) {
+      return;
+    }
+    event.preventDefault();
+    // Chromium still requires returnValue to be set for the native confirm dialog.
+    event.returnValue = true;
+  }
 
   ngOnInit(): void {
     this.projectsService
@@ -150,15 +188,24 @@ export class WorkspacePage implements OnInit {
     }
 
     const title = resolveImportedOpenApiProjectTitle(result.yaml, result.fileName);
+    this.importFileName.set(result.fileName);
+    this.importIsLarge.set(isLargeOpenApiImport(result.yaml));
     this.importing.set(true);
 
     this.projectsService
       .create({ title })
       .pipe(
         switchMap((project) =>
-          this.projectsService
-            .saveSpec(project.id, result.yaml)
-            .pipe(switchMap(() => this.projectsService.get(project.id))),
+          this.projectsService.saveSpec(project.id, result.yaml).pipe(
+            // Only roll back when saveSpec fails — not when a later step fails.
+            catchError((saveError: unknown) =>
+              this.projectsService.delete(project.id).pipe(
+                catchError(() => of(null)),
+                switchMap(() => throwError(() => saveError)),
+              ),
+            ),
+            map(() => project),
+          ),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
@@ -166,6 +213,8 @@ export class WorkspacePage implements OnInit {
         next: (project) => {
           this.importing.set(false);
           this.importModalOpen.set(false);
+          this.importFileName.set('');
+          this.importIsLarge.set(false);
           this.toast.show(`Imported "${project.title}" into the editor.`, {
             variant: 'success',
           });
@@ -175,7 +224,9 @@ export class WorkspacePage implements OnInit {
         },
         error: (error: unknown) => {
           this.importing.set(false);
-          this.toast.show(resolveProjectCreateError(error), { variant: 'danger' });
+          this.importFileName.set('');
+          this.importIsLarge.set(false);
+          this.toast.show(resolveProjectImportError(error), { variant: 'danger' });
         },
       });
   }

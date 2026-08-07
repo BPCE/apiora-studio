@@ -41,6 +41,12 @@
   background: rgb(236 253 245 / 0.7);
 }
 
+.openapi-import-modal__dropzone--disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+  pointer-events: none;
+}
+
 :host-context(.dark) .openapi-import-modal__dropzone--ready {
   border-color: rgb(16 185 129);
   background: rgb(6 78 59 / 0.25);

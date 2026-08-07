@@ -10,6 +10,11 @@ export type ProjectSpecSessionEntry = {
    * Form patches merge into it; tab navigation must not resurrect server content.
    */
   exportLocked: boolean;
+  /**
+   * Path-operation count from the last successful server `getSpec`.
+   * Used to skip re-fetch on tab switch unless the unlocked session fell behind.
+   */
+  lastServerOps?: number;
 };
 
 @Injectable({ providedIn: 'root' })
