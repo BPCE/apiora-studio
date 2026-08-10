@@ -360,7 +360,9 @@ jobs:
       - publish-release-assets
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
-      contents: read
+      # contents:write is required so GITHUB_TOKEN can see draft releases
+      # (contents:read hides drafts → `gh release view` / tag lookup 404).
+      contents: write
       packages: write
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -549,11 +551,20 @@ jobs:
             exit 1
           fi
 
-          release_state="$(gh release view "$RELEASE_TAG" \
-            --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,tagName)"
-          if ! jq --exit-status --arg tag "$RELEASE_TAG" '
-            .tagName == $tag and .isDraft == true and .isPrerelease == false
-          ' <<< "$release_state" > /dev/null; then
+          # List releases (includes drafts). Do not use GET /releases/tags/{tag}:
+          # that endpoint 404s for unpublished draft releases.
+          releases="$(gh api --paginate --slurp \
+            -H 'Accept: application/vnd.github+json' \
+            -H "X-GitHub-Api-Version: $GH_API_VERSION" \
+            "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
+          release_json="$(jq --compact-output --exit-status --arg tag "$RELEASE_TAG" '
+            [.[][] | select(.tag_name == $tag)]
+            | if length == 1 then .[0]
+              else error("expected exactly one release for tag " + $tag)
+              end
+          ' <<< "$releases")"
+          if [[ "$(jq --raw-output '.draft' <<< "$release_json")" != "true" ]] \
+            || [[ "$(jq --raw-output '.prerelease' <<< "$release_json")" != "false" ]]; then
             echo "::error::Expected an unpublished stable draft release."
             exit 1
           fi
