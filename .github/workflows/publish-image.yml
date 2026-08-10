@@ -47,12 +47,9 @@ permissions: {}
 
 jobs:
   publish:
-    name: Build, publish and attest image
+    name: Build and publish image
     permissions:
-      artifact-metadata: write
-      attestations: write
       contents: read
-      id-token: write
       packages: write
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -84,6 +81,10 @@ jobs:
           file: ${{ inputs.dockerfile }}
           target: runtime
           platforms: linux/amd64
+          # Provenance attestations require GitHub Artifact Attestations, unavailable
+          # on the BPCE private-org plan until the repository is public.
+          provenance: false
+          sbom: false
           outputs: type=image,name=${{ inputs.image }},push-by-digest=true,name-canonical=true,push=true
           labels: |
             org.opencontainers.image.title=${{ inputs.title }}
@@ -94,11 +95,3 @@ jobs:
             org.opencontainers.image.licenses=Apache-2.0
           cache-from: type=gha,scope=${{ inputs.cache_scope }}
           cache-to: type=gha,mode=max,scope=${{ inputs.cache_scope }}
-
-      - name: Attest image provenance
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ${{ inputs.image }}
-          subject-digest: ${{ steps.build.outputs.digest }}
-          subject-version: ${{ inputs.version }}
-          push-to-registry: true

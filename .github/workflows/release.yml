@@ -82,10 +82,7 @@ jobs:
       - release
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
-      artifact-metadata: write
-      attestations: write
       contents: read
-      id-token: write
       packages: write
     uses: ./.github/workflows/publish-image.yml
     with:
@@ -105,10 +102,7 @@ jobs:
       - release
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
-      artifact-metadata: write
-      attestations: write
       contents: read
-      id-token: write
       packages: write
     uses: ./.github/workflows/publish-image.yml
     with:
@@ -129,10 +123,7 @@ jobs:
       - publish-backend
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
-      artifact-metadata: write
-      attestations: write
       contents: read
-      id-token: write
       packages: write
     uses: ./.github/workflows/publish-sbom.yml
     with:
@@ -150,10 +141,7 @@ jobs:
       - publish-frontend
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
-      artifact-metadata: write
-      attestations: write
       contents: read
-      id-token: write
       packages: write
     uses: ./.github/workflows/publish-sbom.yml
     with:
@@ -372,7 +360,6 @@ jobs:
       - publish-release-assets
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
-      attestations: read
       contents: read
       packages: write
     runs-on: ubuntu-24.04
@@ -388,7 +375,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Verify attestations and publish image tags
+      - name: Publish image tags
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MAJOR: ${{ needs.release.outputs.major }}
@@ -543,23 +530,6 @@ jobs:
             assert_tag_digest "$reference" "$expected_digest"
           }
 
-          verify_image_attestations() {
-            local image="$1"
-            local digest="$2"
-
-            gh attestation verify "oci://$image@$digest" \
-              --repo "$GITHUB_REPOSITORY" \
-              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/publish-image.yml" \
-              --bundle-from-oci \
-              --deny-self-hosted-runners
-            gh attestation verify "oci://$image@$digest" \
-              --repo "$GITHUB_REPOSITORY" \
-              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/publish-sbom.yml" \
-              --predicate-type 'https://spdx.dev/Document/v2.3' \
-              --bundle-from-oci \
-              --deny-self-hosted-runners
-          }
-
           validate_digest "$BACKEND_DIGEST"
           validate_digest "$FRONTEND_DIGEST"
 
@@ -588,8 +558,8 @@ jobs:
             exit 1
           fi
 
-          verify_image_attestations "$BACKEND_IMAGE" "$BACKEND_DIGEST"
-          verify_image_attestations "$FRONTEND_IMAGE" "$FRONTEND_DIGEST"
+          # Artifact attestation verification is deferred until the repository is public
+          # and GitHub Artifact Attestations are enabled for the BPCE organization.
 
           ensure_tag_is_available "$BACKEND_IMAGE:$VERSION" "$BACKEND_DIGEST"
           ensure_tag_is_available "$BACKEND_IMAGE:sha-$SHORT_SHA" "$BACKEND_DIGEST"
