@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/BPCE/apiora-studio/compare/v0.2.0...v0.2.1) (2026-08-10)
+
+
+### Bug Fixes
+
+* **ci:** skip artifact attestations until the repo is public ([#7](https://github.com/BPCE/apiora-studio/issues/7)) ([3798dd9](https://github.com/BPCE/apiora-studio/commit/3798dd98856f6f3a6f9852c01c1aad65a758e5f0))
+
 ## [0.2.0](https://github.com/BPCE/apiora-studio/compare/v0.1.0...v0.2.0) (2026-08-10)
 
 
