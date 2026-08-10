@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/BPCE/apiora-studio/compare/v0.2.1...v0.2.2) (2026-08-10)
+
+
+### Bug Fixes
+
+* **ci:** allow draft release visibility when tagging images ([#9](https://github.com/BPCE/apiora-studio/issues/9)) ([b498b2d](https://github.com/BPCE/apiora-studio/commit/b498b2d51e13fc8edc435e22e1222f6df4405968))
+
 ## [0.2.1](https://github.com/BPCE/apiora-studio/compare/v0.2.0...v0.2.1) (2026-08-10)
 
 
