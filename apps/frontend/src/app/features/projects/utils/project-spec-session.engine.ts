@@ -126,7 +126,7 @@ function isStubbyComponentsOverlay(locked: unknown, next: unknown): boolean {
     return true;
   }
 
-  for (const [key, value] of Object.entries(nextRec)) {
+  for (const value of Object.values(nextRec)) {
     if (value == null) {
       continue;
     }

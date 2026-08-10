@@ -7,7 +7,11 @@
     "pnpm": ">=9 <10"
   },
   "scripts": {
-    "build": "pnpm -r --filter './packages/**' run build",
+    "build": "turbo run build --filter='./packages/*'",
+    "build:all": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
     "build:openapi": "pnpm --filter @apiora/oas-diagnostics build && pnpm --filter @apiora/oas-parser build && pnpm --filter @apiora/oas-spectral build && pnpm --filter @apiora/studio-spec build",
     "test:openapi": "pnpm --filter @apiora/oas-diagnostics test && pnpm --filter @apiora/oas-spectral test && pnpm --filter @apiora/oas-parser test && pnpm --filter @apiora/studio-spec test",
     "predev": "pnpm build",
@@ -48,7 +52,8 @@
     "docs:preview": "pnpm --filter @apiora/docs preview"
   },
   "devDependencies": {
-    "concurrently": "^10.0.3"
+    "concurrently": "^10.0.3",
+    "turbo": "2.10.7"
   },
   "pnpm": {
     "overrides": {
