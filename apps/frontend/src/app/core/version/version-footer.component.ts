@@ -15,37 +15,8 @@ type BackendVersionResponse = { service?: string; version?: string };
 @Component({
   selector: 'app-version-footer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <footer class="version-footer" aria-label="Application versions">
-      <span>front {{ frontendVersion() }}</span>
-      <span class="version-footer__sep" aria-hidden="true">·</span>
-      <span>back {{ backendVersion() }}</span>
-    </footer>
-  `,
-  styles: `
-    .version-footer {
-      position: fixed;
-      right: 0.75rem;
-      bottom: 0.5rem;
-      z-index: 40;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.2rem 0.45rem;
-      border-radius: 0.35rem;
-      font-size: 0.7rem;
-      line-height: 1.2;
-      letter-spacing: 0.02em;
-      color: color-mix(in srgb, CanvasText 55%, transparent);
-      background: color-mix(in srgb, Canvas 72%, transparent);
-      pointer-events: none;
-      user-select: none;
-    }
-
-    .version-footer__sep {
-      opacity: 0.6;
-    }
-  `,
+  templateUrl: './version-footer.component.html',
+  styleUrl: './version-footer.component.scss',
 })
 export class VersionFooterComponent {
   private readonly http = inject(HttpClient);
