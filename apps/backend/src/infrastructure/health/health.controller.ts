@@ -48,7 +48,9 @@ export class HealthController {
 
   @Get('version')
   @ApiOperation({ summary: 'Return the backend release version' })
-  @ApiOkResponse({ description: 'Backend service name and semver from the release' })
+  @ApiOkResponse({
+    description: 'Backend service name and semver from the release',
+  })
   version(): AppVersionResponse {
     return {
       service: 'backend',
