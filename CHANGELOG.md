@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.3](https://github.com/BPCE/apiora-studio/compare/v0.2.2...v0.2.3) (2026-08-13)
+
+
+### Bug Fixes
+
+* **backend:** format health version ApiOkResponse for prettier ([#14](https://github.com/BPCE/apiora-studio/issues/14)) ([2dc408f](https://github.com/BPCE/apiora-studio/commit/2dc408f9544d5b434913e79787d3c13aa8427ae1))
+
 ## [0.2.2](https://github.com/BPCE/apiora-studio/compare/v0.2.1...v0.2.2) (2026-08-10)
 
 
