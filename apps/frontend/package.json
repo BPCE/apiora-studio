@@ -5,6 +5,8 @@
   "description": "Apiora platform Angular application",
   "scripts": {
     "ng": "ng",
+    "prestart": "node scripts/write-version.mjs",
+    "prebuild": "node scripts/write-version.mjs",
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",

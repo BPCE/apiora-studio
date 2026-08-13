@@ -57,6 +57,15 @@ describe('[UNIT] HealthController', () => {
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
+  it('returns the backend release version', () => {
+    process.env.APP_VERSION = '9.9.9';
+    expect(controller.version()).toEqual({
+      service: 'backend',
+      version: '9.9.9',
+    });
+    delete process.env.APP_VERSION;
+  });
+
   it('reports service unavailable when PostgreSQL cannot be reached', async () => {
     const execute = jest.fn().mockRejectedValue(new Error('connection failed'));
     (getDb as jest.Mock).mockReturnValue({ execute });

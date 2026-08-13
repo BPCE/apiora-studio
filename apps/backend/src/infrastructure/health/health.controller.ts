@@ -12,7 +12,13 @@ import type { HealthCheckResult } from '@nestjs/terminus';
 import { API_VERSION } from '@common/consts/api.const';
 import { Public } from '@infrastructure/security/decorators';
 
+import { resolveAppVersion } from './app-version';
 import { DatabaseHealthIndicator } from './database.health-indicator';
+
+export type AppVersionResponse = {
+  service: 'backend';
+  version: string;
+};
 
 @Controller({ path: 'health', version: API_VERSION })
 @ApiTags('Health')
@@ -38,5 +44,15 @@ export class HealthController {
   @ApiServiceUnavailableResponse({ description: 'PostgreSQL is unavailable' })
   ready(): Promise<HealthCheckResult> {
     return this.health.check([() => this.database.isHealthy('database')]);
+  }
+
+  @Get('version')
+  @ApiOperation({ summary: 'Return the backend release version' })
+  @ApiOkResponse({ description: 'Backend service name and semver from the release' })
+  version(): AppVersionResponse {
+    return {
+      service: 'backend',
+      version: resolveAppVersion(),
+    };
   }
 }

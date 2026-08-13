@@ -26,6 +26,7 @@ RUN --mount=type=cache,id=pnpm-frontend,target=/pnpm/store \
 
 FROM deps AS build
 
+COPY version.txt ./version.txt
 COPY packages/contracts ./packages/contracts
 COPY packages/design-tokens ./packages/design-tokens
 COPY packages/angular-ui ./packages/angular-ui
@@ -33,6 +34,9 @@ COPY packages/oas-diagnostics ./packages/oas-diagnostics
 COPY packages/oas-parser ./packages/oas-parser
 COPY packages/studio-spec ./packages/studio-spec
 COPY apps/frontend ./apps/frontend
+
+# Bake release version into the SPA (served as /version.json).
+RUN node apps/frontend/scripts/write-version.mjs
 
 RUN pnpm --filter @apiora/oas-diagnostics build \
   && pnpm --filter @apiora/oas-parser build \

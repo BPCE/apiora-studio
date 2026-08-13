@@ -63,6 +63,7 @@ COPY --from=build /prod/backend/package.json ./package.json
 COPY --from=build /prod/backend/node_modules ./node_modules
 COPY --from=build /workspace/apps/backend/dist ./dist
 COPY --from=build /workspace/apps/backend/drizzle ./drizzle
+COPY version.txt ./version.txt
 
 USER node
 
