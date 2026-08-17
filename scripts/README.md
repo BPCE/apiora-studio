@@ -2,6 +2,31 @@
 
 Utility scripts for local development and stress testing.
 
+YAML fixtures written under `scripts/` are **gitignored**. Keep the generators in the repo and regenerate locally when needed.
+
+## Small lists fixture
+
+`generate-orders-with-lists.py` builds a short OpenAPI 3.0 contract to test array modeling:
+
+- `Order.items`: array of `LineItem` objects
+- `Order.extraCharges`: array of inline objects
+- `POST /orders/batch` and `GET /orders`: body/response that are arrays of `Order`
+
+### Generate
+
+Requires Python 3:
+
+```bash
+python3 scripts/generate-orders-with-lists.py
+```
+
+This writes `scripts/orders-with-lists.yaml`.
+
+### Use
+
+1. Generate the YAML with the command above.
+2. In Apiora Studio, open **Import OpenAPI** and select `scripts/orders-with-lists.yaml`.
+
 ## Large Petstore OpenAPI fixture
 
 `generate-petstore-large.py` builds a Petstore-style OpenAPI 3.0 YAML with **more than 10 000 lines**, useful for testing large contract import and editor load.
@@ -15,8 +40,6 @@ python3 scripts/generate-petstore-large.py
 ```
 
 This writes `scripts/petstore-large-10k.yaml` (about 2 MB / ~82 000 lines).
-
-That output file is **gitignored** — keep only the generator in the repo and regenerate locally when needed.
 
 ### Use
 

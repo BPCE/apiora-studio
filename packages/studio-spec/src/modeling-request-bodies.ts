@@ -1,6 +1,7 @@
 import { load } from "js-yaml";
 
 import {
+  hydrateModelingEndpointSchemasFromOpenApiPaths,
   parseModelingEndpointSchemasPayload,
   serializeModelingEndpointSchemasForExtension,
   type ModelingEndpointSchemasDoc,
@@ -21,10 +22,18 @@ export function parseModelingRequestBodiesFromOpenApiYaml(
   content: string,
 ): ModelingEndpointSchemasDoc {
   const doc = parseYamlDocument(content);
-  if (!doc || !(APIORA_MODELING_REQUEST_BODIES_KEY in doc)) {
+  if (!doc) {
     return parseModelingEndpointSchemasPayload(null);
   }
-  return parseModelingEndpointSchemasPayload(doc[APIORA_MODELING_REQUEST_BODIES_KEY]);
+  const fromExtension =
+    APIORA_MODELING_REQUEST_BODIES_KEY in doc
+      ? parseModelingEndpointSchemasPayload(doc[APIORA_MODELING_REQUEST_BODIES_KEY])
+      : parseModelingEndpointSchemasPayload(null);
+  return hydrateModelingEndpointSchemasFromOpenApiPaths(
+    fromExtension,
+    doc["paths"],
+    "requestBody",
+  );
 }
 
 export function serializeModelingRequestBodiesForExtension(

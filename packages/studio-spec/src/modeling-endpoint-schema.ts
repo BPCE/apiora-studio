@@ -2,6 +2,7 @@ import {
   buildSchemaFromModel,
   isSwaggerPlaceholderSchema,
   normalizeModelingField,
+  tryParseModelFromSchema,
   type ModelingField,
   type ModelingModelType,
 } from "./modeling";
@@ -137,6 +138,7 @@ export function parseModelingEndpointSchemaDoc(
     typeRaw === "allOf" ||
     typeRaw === "oneOf" ||
     typeRaw === "anyOf" ||
+    typeRaw === "array" ||
     typeRaw === "object"
       ? typeRaw
       : "object";
@@ -154,5 +156,56 @@ export function parseModelingEndpointSchemaDoc(
     fields,
     exemple: String(record["exemple"] ?? ""),
     schemaExtras,
+  });
+}
+
+/** Convert an OpenAPI request/response schema into a modeling endpoint schema. */
+export function modelingEndpointSchemaFromOpenApiSchema(
+  schema: unknown,
+): ModelingEndpointSchemaDoc | null {
+  if (!schema || typeof schema !== "object" || Array.isArray(schema)) {
+    return null;
+  }
+
+  const record = schema as Record<string, unknown>;
+  const ref = record["$ref"];
+  if (typeof ref === "string" && ref.trim()) {
+    return normalizeModelingEndpointSchemaDoc({
+      sourceMode: "ref",
+      schemaRef: ref.trim(),
+      type: "object",
+      fields: [],
+      exemple: "",
+      schemaExtras: {},
+    });
+  }
+
+  const hasArray = record["type"] === "array" && record["items"] != null;
+  const hasComposition = ["allOf", "oneOf", "anyOf"].some((keyword) =>
+    Array.isArray(record[keyword]),
+  );
+  const propertiesRaw = record["properties"];
+  const hasProperties =
+    !!propertiesRaw &&
+    typeof propertiesRaw === "object" &&
+    !Array.isArray(propertiesRaw) &&
+    Object.keys(propertiesRaw as Record<string, unknown>).length > 0;
+
+  if (!hasComposition && !hasProperties && !hasArray) {
+    return null;
+  }
+
+  const model = tryParseModelFromSchema("EndpointSchema", schema);
+  if (!model) {
+    return null;
+  }
+
+  return normalizeModelingEndpointSchemaDoc({
+    sourceMode: "inline",
+    schemaRef: "",
+    type: model.type,
+    fields: model.fields,
+    exemple: model.exemple,
+    schemaExtras: model.schemaExtras,
   });
 }

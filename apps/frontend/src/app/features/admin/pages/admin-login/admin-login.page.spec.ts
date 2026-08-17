@@ -95,4 +95,32 @@ describe('AdminLoginPage', () => {
     expect(component.loginFailed()).toBe(true);
     expect(router.navigate).not.toHaveBeenCalled();
   });
+
+  it('uses a submit button so Enter submits the form', () => {
+    const submit = fixture.nativeElement.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement;
+    expect(submit).not.toBeNull();
+    expect(submit.textContent).toContain('Login as admin');
+  });
+
+  it('submits when Enter is pressed in the password field', () => {
+    component.form.patchValue({
+      email: 'admin@apiora.studio',
+      password: 'secret',
+    });
+    fixture.detectChanges();
+
+    const password = fixture.nativeElement.querySelector(
+      '.admin-login__form input[type="password"]',
+    ) as HTMLInputElement;
+    password.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+
+    const req = httpMock.expectOne(`${API_BASE_URL}/admin/auth/login`);
+    req.flush({ token: adminJwt() });
+
+    expect(router.navigate).toHaveBeenCalledWith(['/admin']);
+  });
 });

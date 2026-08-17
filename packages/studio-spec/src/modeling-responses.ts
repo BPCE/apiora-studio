@@ -1,7 +1,7 @@
 import { load } from "js-yaml";
 
 import {
-  ensureModelingEndpointSchema,
+  hydrateModelingEndpointSchemasFromOpenApiPaths,
   parseModelingEndpointSchemasPayload,
   serializeModelingEndpointSchemasForExtension,
   type ModelingEndpointSchemasDoc,
@@ -21,10 +21,18 @@ export function parseModelingResponsesFromOpenApiYaml(
   content: string,
 ): ModelingEndpointSchemasDoc {
   const doc = parseYamlDocument(content);
-  if (!doc || !(APIORA_MODELING_RESPONSES_KEY in doc)) {
+  if (!doc) {
     return parseModelingEndpointSchemasPayload(null);
   }
-  return parseModelingEndpointSchemasPayload(doc[APIORA_MODELING_RESPONSES_KEY]);
+  const fromExtension =
+    APIORA_MODELING_RESPONSES_KEY in doc
+      ? parseModelingEndpointSchemasPayload(doc[APIORA_MODELING_RESPONSES_KEY])
+      : parseModelingEndpointSchemasPayload(null);
+  return hydrateModelingEndpointSchemasFromOpenApiPaths(
+    fromExtension,
+    doc["paths"],
+    "response",
+  );
 }
 
 export function serializeModelingResponsesForExtension(

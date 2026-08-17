@@ -90,6 +90,7 @@ import {
   endpointKeyFromParts,
   ensureModelingRequestBodySchema,
   ensureModelingResponseSchema,
+  hydrateModelingEndpointSchemasFromOpenApiPaths,
   httpBaseDisplayLabel,
   listModelingExplorerRoutes,
   methodBadgeClass,
@@ -1059,8 +1060,13 @@ export class ProjectModelingPage implements OnInit {
     this.activeExplorerSection.set('requestBodies');
     this.explorerFolderOpen.update((state) => ({ ...state, requestBodies: true }));
     this.modelingRequestBodies.update((doc) => {
-      ensureModelingRequestBodySchema(doc, key);
-      return { ...doc, schemas: { ...doc.schemas } };
+      const hydrated = hydrateModelingEndpointSchemasFromOpenApiPaths(
+        doc,
+        this.pathsSnapshot(),
+        'requestBody',
+      );
+      ensureModelingRequestBodySchema(hydrated, key);
+      return { ...hydrated, schemas: { ...hydrated.schemas } };
     });
     this.bumpSave();
   }
@@ -1080,8 +1086,13 @@ export class ProjectModelingPage implements OnInit {
     this.activeExplorerSection.set('responses');
     this.explorerFolderOpen.update((state) => ({ ...state, responses: true }));
     this.modelingResponses.update((doc) => {
-      ensureModelingResponseSchema(doc, key);
-      return { ...doc, schemas: { ...doc.schemas } };
+      const hydrated = hydrateModelingEndpointSchemasFromOpenApiPaths(
+        doc,
+        this.pathsSnapshot(),
+        'response',
+      );
+      ensureModelingResponseSchema(hydrated, key);
+      return { ...hydrated, schemas: { ...hydrated.schemas } };
     });
     this.bumpSave();
   }
@@ -1189,6 +1200,7 @@ export class ProjectModelingPage implements OnInit {
     const map: Record<string, string> = {
       model: 'project-modeling__model-type--model',
       object: 'project-modeling__model-type--object',
+      array: 'project-modeling__model-type--array',
       allOf: 'project-modeling__model-type--allof',
       oneOf: 'project-modeling__model-type--oneof',
       anyOf: 'project-modeling__model-type--anyof',
@@ -1461,6 +1473,7 @@ export class ProjectModelingPage implements OnInit {
     schemas: Record<string, unknown>,
     requestBodies: ModelingEndpointSchemasDoc,
     responses: ModelingEndpointSchemasDoc,
+    paths: Record<string, unknown>,
   ): {
     models: ModelingModel[];
     requestBodies: ModelingEndpointSchemasDoc;
@@ -1478,15 +1491,25 @@ export class ProjectModelingPage implements OnInit {
       ),
     }));
     this.passthroughSchemas.set(partition.passthroughSchemas);
+    const hydratedRequestBodies = hydrateModelingEndpointSchemasFromOpenApiPaths(
+      requestBodies,
+      paths,
+      'requestBody',
+    );
+    const hydratedResponses = hydrateModelingEndpointSchemasFromOpenApiPaths(
+      responses,
+      paths,
+      'response',
+    );
     return {
       models,
       requestBodies: reconcileEndpointDocInlineFields(
-        reconcileUnresolvedModelingSchemaRefs(models, requestBodies, passthroughNames),
+        reconcileUnresolvedModelingSchemaRefs(models, hydratedRequestBodies, passthroughNames),
         models,
         passthroughNames,
       ),
       responses: reconcileEndpointDocInlineFields(
-        reconcileUnresolvedModelingSchemaRefs(models, responses, passthroughNames),
+        reconcileUnresolvedModelingSchemaRefs(models, hydratedResponses, passthroughNames),
         models,
         passthroughNames,
       ),
@@ -1786,6 +1809,7 @@ export class ProjectModelingPage implements OnInit {
           schemas,
           loaded.modelingRequestBodies,
           loaded.modelingResponses,
+          loaded.specExtras.paths,
         );
         this.models.set(reconciled.models);
         this.modelingRequestBodies.set(reconciled.requestBodies);
@@ -1993,6 +2017,7 @@ export class ProjectModelingPage implements OnInit {
       schemas,
       this.modelingRequestBodies(),
       this.modelingResponses(),
+      applied.snapshots.specExtras.paths,
     );
     this.models.set(reconciled.models);
     this.modelingRequestBodies.set(reconciled.requestBodies);

@@ -183,8 +183,8 @@
     <i class="ph ph-x" apioraModalCloseIcon aria-hidden="true"></i>
   </apiora-modal-header>
 
-  <apiora-modal-body>
-    <form [formGroup]="projectForm" (ngSubmit)="submitNewProject()">
+  <form [formGroup]="projectForm" (ngSubmit)="submitNewProject()">
+    <apiora-modal-body>
       <label for="new-project-name" class="apiora-label projects-list__modal-label">
         Project name <span class="projects-list__required">*</span>
       </label>
@@ -236,23 +236,17 @@
           <button type="button" class="apiora-segment apiora-segment-disabled" disabled>2.0</button>
         </div>
       </div>
-    </form>
-  </apiora-modal-body>
+    </apiora-modal-body>
 
-  <apiora-modal-footer>
-    <apiora-button type="button" variant="secondary" size="sm" (clicked)="closeNewProjectModal()">
-      Cancel
-    </apiora-button>
-    <apiora-button
-      type="button"
-      variant="primary"
-      size="sm"
-      [disabled]="creating()"
-      (clicked)="submitNewProject()"
-    >
-      Create
-    </apiora-button>
-  </apiora-modal-footer>
+    <apiora-modal-footer>
+      <apiora-button type="button" variant="secondary" size="sm" (clicked)="closeNewProjectModal()">
+        Cancel
+      </apiora-button>
+      <apiora-button type="submit" variant="primary" size="sm" [disabled]="creating()">
+        Create
+      </apiora-button>
+    </apiora-modal-footer>
+  </form>
 </apiora-modal>
 
 <apiora-modal
