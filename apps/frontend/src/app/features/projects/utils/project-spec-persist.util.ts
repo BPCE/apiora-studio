@@ -130,6 +130,12 @@ export function mergeOpenApiSpecExtras(
     merged.security = base.security;
   }
 
+  if (patch.passthrough !== undefined) {
+    merged.passthrough = patch.passthrough;
+  } else if (base.passthrough !== undefined) {
+    merged.passthrough = base.passthrough;
+  }
+
   return merged;
 }
 

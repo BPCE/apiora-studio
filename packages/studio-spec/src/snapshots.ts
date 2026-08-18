@@ -12,7 +12,7 @@ import {
   type OpenApiSpecExtras,
   parseInfoFromOpenApiYaml,
   parseOpenApiSpecExtras,
-  parseOpenApiSpecVersion,
+  parseOpenApiSpecIdentity,
 } from "./info";
 import {
   createEmptyModelingParametersDoc,
@@ -30,6 +30,11 @@ import {
   type ModelingEndpointSchemasDoc as ModelingResponsesDoc,
 } from "./modeling-responses";
 import { type OpenApiNeedsForm, parseNeedsFromOpenApiYaml } from "./needs";
+import {
+  DEFAULT_OPENAPI_IDENTITY,
+  resolveSnapshotsIdentity,
+  type SpecIdentity,
+} from "./spec-adapter";
 import { parseYamlText } from "./yaml";
 
 /**
@@ -39,6 +44,7 @@ import { parseYamlText } from "./yaml";
  */
 export interface OpenApiProjectSpecSnapshots {
   specVersion: string;
+  specIdentity?: SpecIdentity;
   specExtras: OpenApiSpecExtras;
   needs: OpenApiNeedsForm | null;
   endpoints: OpenApiEndpointsDoc | null;
@@ -49,7 +55,8 @@ export interface OpenApiProjectSpecSnapshots {
 
 export function createEmptyProjectSpecSnapshots(): OpenApiProjectSpecSnapshots {
   return {
-    specVersion: "3.0.3",
+    specVersion: DEFAULT_OPENAPI_IDENTITY.version,
+    specIdentity: { ...DEFAULT_OPENAPI_IDENTITY },
     specExtras: { paths: {}, components: { schemas: {} } },
     needs: null,
     endpoints: null,
@@ -62,6 +69,7 @@ export function createEmptyProjectSpecSnapshots(): OpenApiProjectSpecSnapshots {
 export function completeProjectSpecSnapshots(
   partial: {
     specVersion: string;
+    specIdentity?: SpecIdentity;
     specExtras: OpenApiSpecExtras;
     needs?: OpenApiNeedsForm | null;
     endpoints?: OpenApiEndpointsDoc | null;
@@ -71,8 +79,13 @@ export function completeProjectSpecSnapshots(
   },
 ): OpenApiProjectSpecSnapshots {
   const empty = createEmptyProjectSpecSnapshots();
+  const specIdentity = resolveSnapshotsIdentity(
+    partial.specVersion,
+    partial.specIdentity,
+  );
   return {
-    specVersion: partial.specVersion,
+    specVersion: specIdentity.version,
+    specIdentity,
     specExtras: partial.specExtras,
     needs: partial.needs ?? empty.needs,
     endpoints: partial.endpoints ?? empty.endpoints,
@@ -96,8 +109,10 @@ export function modelingSnapshotsFromProjectSnapshots(
 export function loadSpecSnapshotsFromYaml(
   content: string,
 ): OpenApiProjectSpecSnapshots {
+  const specIdentity = parseOpenApiSpecIdentity(content);
   return {
-    specVersion: parseOpenApiSpecVersion(content),
+    specVersion: specIdentity.version,
+    specIdentity,
     specExtras: parseOpenApiSpecExtras(content),
     needs: parseNeedsFromOpenApiYaml(content),
     endpoints: parseEndpointsFromOpenApiYaml(content),
@@ -119,6 +134,7 @@ export function buildProjectExportYaml(
     snapshots.needs,
     snapshots.endpoints,
     modelingSnapshotsFromProjectSnapshots(snapshots),
+    snapshots.specIdentity,
   );
 }
 
@@ -134,6 +150,7 @@ export function buildProjectPersistedYaml(
     snapshots.needs,
     snapshots.endpoints,
     modelingSnapshotsFromProjectSnapshots(snapshots),
+    snapshots.specIdentity,
   );
 }
 
@@ -172,6 +189,7 @@ export function applyExportYamlToSpecState(
       },
       snapshots: {
         specVersion: "3.0.0",
+        specIdentity: { family: "openapi", version: "3.0.0" },
         specExtras: {
           paths: {},
           components: createEmptyOpenApiComponents(),
@@ -190,11 +208,13 @@ export function applyExportYamlToSpecState(
     return { ok: false };
   }
 
+  const specIdentity = parseOpenApiSpecIdentity(trimmed);
   return {
     ok: true,
     info: parseInfoFromOpenApiYaml(trimmed),
     snapshots: {
-      specVersion: parseOpenApiSpecVersion(trimmed),
+      specVersion: specIdentity.version,
+      specIdentity,
       specExtras: parseOpenApiSpecExtras(trimmed),
       needs: studioSnapshots.needs,
       endpoints: studioSnapshots.endpoints,

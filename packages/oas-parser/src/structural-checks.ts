@@ -3,6 +3,8 @@ import { yamlLineForPointer } from '@apiora/oas-diagnostics';
 
 import type { CheckProblem } from '@apiora/oas-diagnostics';
 
+import { detectSpecIdentity } from './spec-identity';
+
 const HTTP_OPS = [
   'get',
   'put',
@@ -162,19 +164,78 @@ const lintPaths = (
   }
 };
 
+const lintSwagger2 = (
+  doc: Record<string, unknown>,
+  rawYaml: string,
+  out: CheckProblem[],
+): void => {
+  if (
+    doc.definitions !== undefined &&
+    (!doc.definitions ||
+      typeof doc.definitions !== 'object' ||
+      Array.isArray(doc.definitions))
+  ) {
+    out.push(
+      attachRow(
+        {
+          severity: 'error',
+          code: 'swagger-definitions-object',
+          message: '"definitions" must be an object when present.',
+        },
+        rawYaml,
+        ['definitions'],
+      ),
+    );
+  }
+
+  if (doc.host !== undefined && !isNonEmptyString(doc.host)) {
+    out.push(
+      attachRow(
+        {
+          severity: 'error',
+          code: 'swagger-host-string',
+          message: '"host" must be a non-empty string when present.',
+        },
+        rawYaml,
+        ['host'],
+      ),
+    );
+  }
+
+  if (doc.basePath !== undefined && !isNonEmptyString(doc.basePath)) {
+    out.push(
+      attachRow(
+        {
+          severity: 'error',
+          code: 'swagger-basepath-string',
+          message: '"basePath" must be a non-empty string when present.',
+        },
+        rawYaml,
+        ['basePath'],
+      ),
+    );
+  }
+};
+
 export const runStructuralChecks = (
   doc: Record<string, unknown>,
   rawYaml: string,
 ): CheckProblem[] => {
   const out: CheckProblem[] = [];
+  const identity = detectSpecIdentity(doc);
+  const hasSwagger = identity.family === 'swagger';
+  const hasOpenapi = isNonEmptyString(doc.openapi);
+  const hasSwaggerField =
+    typeof doc.swagger === 'string' || typeof doc.swagger === 'number';
 
-  if (!isNonEmptyString(doc.openapi)) {
+  if (!hasOpenapi && !hasSwaggerField) {
     out.push(
       attachRow(
         {
           severity: 'error',
           code: 'oas-openapi-version',
-          message: 'Missing or empty "openapi" version field (expected 3.x).',
+          message:
+            'Missing or empty version field (expected "openapi" 3.x or "swagger" 2.0).',
         },
         rawYaml,
         ['openapi'],
@@ -226,7 +287,11 @@ export const runStructuralChecks = (
     );
   }
 
-  lintServers(doc, rawYaml, out);
+  if (hasSwagger) {
+    lintSwagger2(doc, rawYaml, out);
+  } else {
+    lintServers(doc, rawYaml, out);
+  }
   lintPaths(doc, rawYaml, out);
 
   if (doc.tags !== undefined && !Array.isArray(doc.tags)) {
@@ -244,6 +309,7 @@ export const runStructuralChecks = (
   }
 
   if (
+    !hasSwagger &&
     doc.components !== undefined &&
     (!doc.components ||
       typeof doc.components !== 'object' ||

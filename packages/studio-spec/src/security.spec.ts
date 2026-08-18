@@ -80,4 +80,23 @@ paths:
     >;
     expect(op.security).toEqual([{ ApiKey: ["read"] }]);
   });
+
+  it("parses swagger 2 securityDefinitions", () => {
+    const yaml = `
+swagger: "2.0"
+info:
+  title: Test
+  version: 1.0.0
+security:
+  - BasicAuth: []
+securityDefinitions:
+  BasicAuth:
+    type: basic
+paths: {}
+`;
+    const form = parseSecurityFromOpenApiYaml(yaml);
+    expect(form.schemes).toHaveLength(1);
+    expect(form.schemes[0]).toMatchObject({ name: "BasicAuth", type: "http-basic" });
+    expect(form.globalRequirements).toEqual([{ scheme: "BasicAuth", scopes: [] }]);
+  });
 });

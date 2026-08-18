@@ -12,6 +12,15 @@ describe('checkOpenApi', () => {
     expect(result.problems).toEqual([]);
   });
 
+  it('accepts a minimal Swagger 2 document', () => {
+    const result = checkOpenApi(
+      'swagger: "2.0"\ninfo:\n  title: Demo\n  version: 1.0.0\npaths: {}\n',
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.problems).toEqual([]);
+  });
+
   it('reports structural problems', () => {
     const result = checkOpenApi('openapi: 3.0.3\npaths: {}\n');
 

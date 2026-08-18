@@ -1,5 +1,6 @@
 import { load } from "js-yaml";
 
+import { canonicalizeSpecDocument } from "./spec-adapter";
 import {
   buildOpenApiPathsFromRows,
   OPENAPI_HTTP_METHODS,
@@ -106,7 +107,8 @@ export function parseSecurityFromOpenApiYaml(
     return createEmptySecurityForm();
   }
 
-  const componentsRaw = doc["components"];
+  const canonical = canonicalizeSpecDocument(doc);
+  const componentsRaw = canonical?.document["components"];
   const components =
     componentsRaw &&
     typeof componentsRaw === "object" &&
@@ -132,7 +134,7 @@ export function parseSecurityFromOpenApiYaml(
   }
 
   const globalRequirements: GlobalSecurityRequirementForm[] = [];
-  const securityRaw = doc["security"];
+  const securityRaw = canonical?.document["security"];
   if (Array.isArray(securityRaw)) {
     for (const entry of securityRaw) {
       const req = parseSecurityRequirementEntry(entry);
@@ -143,7 +145,7 @@ export function parseSecurityFromOpenApiYaml(
   }
 
   const endpointOverrides = parseEndpointOverridesFromPaths(
-    doc["paths"],
+    canonical?.document["paths"],
     globalRequirements,
   );
 

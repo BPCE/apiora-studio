@@ -71,6 +71,28 @@ describe('[UNIT] SaveProjectSpecUseCase - save project spec', () => {
     expect(result).toEqual({ format: 'yaml', content: VALID_SPEC });
   });
 
+  it('updates project specVersion when the YAML dialect changes', async () => {
+    const project = buildProjectModel();
+    projectPort.findById.mockResolvedValue(project);
+    projectPort.update.mockResolvedValue({ ...project, specVersion: '2.0' });
+    storagePort.writeText.mockResolvedValue(undefined);
+
+    await useCase.execute({
+      workspaceId: project.workspaceId,
+      projectId: project.id,
+      content: `swagger: "2.0"
+info:
+  title: Legacy
+  version: 1.0.0
+paths: {}
+`,
+    });
+
+    expect(projectPort.update.mock.calls).toEqual([
+      [project.workspaceId, project.id, { specVersion: '2.0' }],
+    ]);
+  });
+
   it('does not sync project title from info.title on save', async () => {
     const project = buildProjectModel({
       title: 'Old API',

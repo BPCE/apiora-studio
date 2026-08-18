@@ -22,6 +22,7 @@ describe("modeling-schema-ref", () => {
     expect(schemaRefMatchesModelName("#/components/schemas/Model1", "Model1")).toBe(
       true,
     );
+    expect(schemaRefMatchesModelName("#/definitions/Model1", "Model1")).toBe(true);
     expect(schemaRefMatchesModelName("#/components/schemas/Model1", "User")).toBe(
       false,
     );

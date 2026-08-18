@@ -1,5 +1,6 @@
 import {
   formatProjectStep,
+  formatProjectSpecLabel,
   formatProjectTypeLabel,
   formatProjectUpdatedDate,
   matchesProjectVersionFilter,
@@ -24,6 +25,11 @@ describe('project-format', () => {
   it('formats project type labels', () => {
     expect(formatProjectTypeLabel('rest')).toBe('REST');
     expect(formatProjectTypeLabel('asyncapi')).toBe('AsyncAPI');
+  });
+
+  it('formats spec dialect labels', () => {
+    expect(formatProjectSpecLabel('3.0.3')).toBe('OpenAPI 3.0.3');
+    expect(formatProjectSpecLabel('2.0')).toBe('Swagger 2.0');
   });
 
   it('matches version filters by document major version', () => {

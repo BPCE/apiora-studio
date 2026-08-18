@@ -36,6 +36,25 @@ paths: {}
     expect(parseInfoFromOpenApiYaml(yaml).servers).toHaveLength(2);
   });
 
+  it('reads swagger 2.0 instead of defaulting to OpenAPI 3.0.3', () => {
+    const yaml = `swagger: "2.0"
+info:
+  title: Legacy API
+  version: 1.0.0
+host: api.example.com
+basePath: /v1
+paths: {}
+`;
+    expect(parseOpenApiSpecVersion(yaml)).toBe('2.0');
+    expect(parseInfoFromOpenApiYaml(yaml).servers).toEqual([
+      { url: 'https://api.example.com/v1', description: '' },
+    ]);
+    expect(buildOpenApiSpecYaml(parseInfoFromOpenApiYaml(yaml), '2.0', {
+      paths: {},
+      components: { schemas: {} },
+    })).toContain('swagger:');
+  });
+
   it('parses an explicit empty servers array', () => {
     const yaml = `openapi: 3.0.3
 info:
