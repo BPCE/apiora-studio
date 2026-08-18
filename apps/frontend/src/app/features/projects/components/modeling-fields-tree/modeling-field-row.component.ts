@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 
 import {
   convertFieldsToSchemaEntries,
+  createEmptyModelingField,
+  fieldTypeAllowsChildren,
   fieldTypeTreeLabel,
   isCombinationFieldType,
   type ModelingField,
@@ -62,7 +64,17 @@ export class ModelingFieldRowComponent {
     if (this.isSchemaEntry()) {
       return this.field().type === 'object';
     }
-    return ['object', 'allOf', 'oneOf', 'anyOf'].includes(this.field().type);
+    return fieldTypeAllowsChildren(this.field().type);
+  }
+
+  protected canAddChild(): boolean {
+    if (!this.canHaveChildren()) {
+      return false;
+    }
+    if (this.field().type === 'array') {
+      return !this.field().children?.length;
+    }
+    return true;
   }
 
   protected hasChildren(): boolean {
@@ -231,6 +243,12 @@ export class ModelingFieldRowComponent {
         patch: {
           type: nextType,
           schemaRef: undefined,
+          ...(nextType === 'array' && !this.field().children?.length
+            ? {
+                children: [{ ...createEmptyModelingField(), name: 'items' }],
+                expanded: true,
+              }
+            : {}),
           ...(isCombinationFieldType(nextType) && !isCombinationFieldType(this.field().type)
             ? {
                 children: convertFieldsToSchemaEntries(this.field().children ?? []),

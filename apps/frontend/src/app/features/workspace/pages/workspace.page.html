@@ -173,8 +173,8 @@
     <i class="ph ph-x" apioraModalCloseIcon aria-hidden="true"></i>
   </apiora-modal-header>
 
-  <apiora-modal-body>
-    <form [formGroup]="restApiForm" (ngSubmit)="submitNewRestApi()">
+  <form [formGroup]="restApiForm" (ngSubmit)="submitNewRestApi()">
+    <apiora-modal-body>
       <label for="new-rest-api-name" class="apiora-label workspace-dashboard__modal-label">
         Project name <span class="workspace-dashboard__required">*</span>
       </label>
@@ -203,23 +203,17 @@
           <button type="button" class="apiora-segment apiora-segment-disabled" disabled>2.0</button>
         </div>
       </div>
-    </form>
-  </apiora-modal-body>
+    </apiora-modal-body>
 
-  <apiora-modal-footer>
-    <apiora-button type="button" variant="secondary" size="sm" (clicked)="closeNewRestApiModal()">
-      Cancel
-    </apiora-button>
-    <apiora-button
-      type="button"
-      variant="primary"
-      size="sm"
-      [loading]="creating()"
-      (clicked)="submitNewRestApi()"
-    >
-      Create
-    </apiora-button>
-  </apiora-modal-footer>
+    <apiora-modal-footer>
+      <apiora-button type="button" variant="secondary" size="sm" (clicked)="closeNewRestApiModal()">
+        Cancel
+      </apiora-button>
+      <apiora-button type="submit" variant="primary" size="sm" [loading]="creating()">
+        Create
+      </apiora-button>
+    </apiora-modal-footer>
+  </form>
 </apiora-modal>
 
 <app-openapi-import-modal

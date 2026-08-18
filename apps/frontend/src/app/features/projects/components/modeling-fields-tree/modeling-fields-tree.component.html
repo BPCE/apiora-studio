@@ -17,7 +17,7 @@
       (nameEnter)="onNameEnter($event)"
     />
   }
-  @if (!readOnly()) {
+  @if (!readOnly() && canAddRootField()) {
     <div class="fields-tree__add-root">
       <button type="button" class="fields-tree__add-btn" (click)="addRootField()">
         <i class="ph ph-plus text-xs" aria-hidden="true"></i>

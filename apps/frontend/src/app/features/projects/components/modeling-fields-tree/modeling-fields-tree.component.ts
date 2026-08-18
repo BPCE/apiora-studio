@@ -39,6 +39,13 @@ export class ModelingFieldsTreeComponent {
     return isCombinationFieldType(this.modelType());
   }
 
+  protected canAddRootField(): boolean {
+    if (this.modelType() === 'array') {
+      return this.fields().length === 0;
+    }
+    return true;
+  }
+
   protected addRootField(): void {
     const next = this.createRootField();
     const fields = [...this.fields(), next];
@@ -105,14 +112,21 @@ export class ModelingFieldsTreeComponent {
   }
 
   private createRootField(): ModelingField {
-    return isCombinationFieldType(this.modelType())
-      ? createEmptySchemaEntryField()
-      : createEmptyModelingField();
+    if (isCombinationFieldType(this.modelType())) {
+      return createEmptySchemaEntryField();
+    }
+    if (this.modelType() === 'array') {
+      return { ...createEmptyModelingField(), name: 'items' };
+    }
+    return createEmptyModelingField();
   }
 
   private createFieldForParent(parent: ModelingField | null): ModelingField {
     if (parent && isCombinationFieldType(parent.type)) {
       return createEmptySchemaEntryField();
+    }
+    if (parent?.type === 'array') {
+      return { ...createEmptyModelingField(), name: 'items' };
     }
 
     return createEmptyModelingField();

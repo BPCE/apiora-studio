@@ -161,4 +161,12 @@ describe('LandingPage', () => {
     httpMock.expectOne(`${API_BASE_URL}/auth/login`);
     httpMock.expectNone(`${API_BASE_URL}/auth/login`);
   });
+
+  it('uses a submit button so Enter submits the form', () => {
+    const submit = fixture.nativeElement.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement;
+    expect(submit).not.toBeNull();
+    expect(submit.textContent).toContain('Join workspace');
+  });
 });

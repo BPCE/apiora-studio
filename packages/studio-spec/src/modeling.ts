@@ -13,6 +13,7 @@ export const MODELING_FIELD_TYPES = [
 
 export const MODELING_MODEL_TYPES = [
   "object",
+  "array",
   "allOf",
   "oneOf",
   "anyOf",
@@ -182,6 +183,12 @@ export function isCombinationFieldType(
   return type === "allOf" || type === "oneOf" || type === "anyOf";
 }
 
+export function fieldTypeAllowsChildren(
+  type: ModelingFieldType | ModelingModelType,
+): boolean {
+  return type === "object" || type === "array" || isCombinationFieldType(type);
+}
+
 /** When a field becomes a composition keyword, its children turn into schema slots. */
 export function convertFieldsToSchemaEntries(
   children: ModelingField[],
@@ -213,6 +220,13 @@ export function convertRootFieldsForModelCombination(
 }
 
 export function fieldTypeTreeLabel(field: ModelingField): string {
+  if (field.type === "array") {
+    const item = field.children?.[0];
+    if (!item) {
+      return "array";
+    }
+    return `${fieldTypeTreeLabel(item)}[]`;
+  }
   if (field.type !== "model") {
     return field.type || "string";
   }
@@ -362,6 +376,21 @@ export function tryParseModelFromSchema(
     }
   }
 
+  if (record["type"] === "array") {
+    const itemField = record["items"]
+      ? parseFieldFromSchema("items", record["items"], [])
+      : null;
+    return {
+      id: createModelingModelId(),
+      name,
+      type: "array",
+      shared: false,
+      fields: itemField ? [itemField] : [],
+      exemple: "",
+      schemaExtras: pickSchemaExtras(record),
+    };
+  }
+
   if (record["type"] !== "object" && !record["properties"]) {
     return null;
   }
@@ -429,6 +458,15 @@ export function buildSchemaFromModel(
     return {
       ...extras,
       [modelType]: list.length > 0 ? list : [{ type: "object" }],
+    };
+  }
+
+  if (modelType === "array") {
+    const item = model.fields[0];
+    return {
+      ...extras,
+      type: "array",
+      items: item ? buildFieldSchema(item) : { type: "string" },
     };
   }
 

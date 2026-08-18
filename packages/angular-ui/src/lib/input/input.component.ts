@@ -93,7 +93,56 @@ export class InputComponent implements ControlValueAccessor {
     this.onTouched();
   }
 
+  /** Enter submits the nearest form when it has an enabled submit button. */
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.isComposing || event.repeat) {
+      return;
+    }
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+    if (!(event.target instanceof HTMLInputElement)) {
+      return;
+    }
+
+    const form = event.target.form ?? event.target.closest('form');
+    if (!form) {
+      return;
+    }
+
+    const submitter = findEnabledSubmitter(form);
+    if (!submitter) {
+      return;
+    }
+
+    event.preventDefault();
+    if (typeof form.requestSubmit === 'function') {
+      form.requestSubmit(submitter);
+      return;
+    }
+    submitter.click();
+  }
+
   protected togglePasswordVisibility(): void {
     this.passwordVisible.update((visible) => !visible);
   }
+}
+
+function findEnabledSubmitter(
+  form: HTMLFormElement,
+): HTMLButtonElement | HTMLInputElement | undefined {
+  const candidates = Array.from(
+    document.querySelectorAll<HTMLButtonElement | HTMLInputElement>(
+      'button[type="submit"], input[type="submit"]',
+    ),
+  );
+  return candidates.find((element) => {
+    if (element.disabled) {
+      return false;
+    }
+    if (element.form === form) {
+      return true;
+    }
+    return element.form == null && form.contains(element);
+  });
 }

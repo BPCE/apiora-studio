@@ -23,6 +23,7 @@
     [attr.aria-required]="required() ? 'true' : null"
     [value]="value()"
     (input)="onInput($event)"
+    (keydown)="onKeydown($event)"
     (blur)="onBlur()"
   />
   @if (isPassword()) {

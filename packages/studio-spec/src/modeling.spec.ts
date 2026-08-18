@@ -7,6 +7,8 @@ import {
   createEmptySchemaEntryField,
   createModelingFieldId,
   createNewModelingModel,
+  fieldTypeAllowsChildren,
+  fieldTypeTreeLabel,
   normalizeModelingField,
   partitionSchemasForModeling,
   tryParseModelFromSchema,
@@ -300,6 +302,53 @@ describe("openapi-spec-modeling.util", () => {
       nullable: false,
       fieldDefault: "",
       enumText: "",
+    });
+  });
+
+  it("parses array properties with an items child", () => {
+    const model = tryParseModelFromSchema("Pet", {
+      type: "object",
+      properties: {
+        tags: {
+          type: "array",
+          items: { $ref: "#/components/schemas/Tag" },
+        },
+        photoUrls: {
+          type: "array",
+          items: { type: "string" },
+        },
+      },
+    });
+
+    const tags = model?.fields.find((field) => field.name === "tags");
+    const photos = model?.fields.find((field) => field.name === "photoUrls");
+    expect(tags?.type).toBe("array");
+    expect(tags?.children).toHaveLength(1);
+    expect(tags?.children?.[0]).toMatchObject({
+      name: "items",
+      type: "model",
+      schemaRef: "#/components/schemas/Tag",
+    });
+    expect(fieldTypeTreeLabel(tags!)).toBe("Tag[]");
+    expect(fieldTypeTreeLabel(photos!)).toBe("string[]");
+    expect(fieldTypeAllowsChildren("array")).toBe(true);
+  });
+
+  it("parses a root array schema of objects", () => {
+    const model = tryParseModelFromSchema("PetList", {
+      type: "array",
+      items: { $ref: "#/components/schemas/Pet" },
+    });
+
+    expect(model?.type).toBe("array");
+    expect(model?.fields[0]).toMatchObject({
+      name: "items",
+      type: "model",
+      schemaRef: "#/components/schemas/Pet",
+    });
+    expect(buildSchemaFromModel(model!)).toEqual({
+      type: "array",
+      items: { $ref: "#/components/schemas/Pet" },
     });
   });
 });
