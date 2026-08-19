@@ -1,4 +1,7 @@
-import { detectSpecIdentity, validateProjectSpecYaml } from '@apiora/oas-parser';
+import {
+  detectSpecIdentity,
+  validateProjectSpecYaml,
+} from '@apiora/oas-parser';
 import { Inject, Injectable } from '@nestjs/common';
 import { parse } from 'yaml';
 
