@@ -71,13 +71,11 @@ export class SaveProjectSpecUseCase {
       return;
     }
 
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    if (!isSpecMapping(parsed)) {
       return;
     }
 
-    const specVersion = detectSpecIdentity(
-      parsed as Record<string, unknown>,
-    ).version;
+    const specVersion = detectSpecIdentity(parsed).version;
     if (!specVersion || specVersion === project.specVersion) {
       return;
     }
@@ -86,4 +84,8 @@ export class SaveProjectSpecUseCase {
       specVersion,
     });
   }
+}
+
+function isSpecMapping(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
