@@ -77,6 +77,17 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "prebundle": {
+              "exclude": [
+                "@apiora/studio-spec",
+                "@apiora/oas-parser",
+                "@apiora/oas-diagnostics",
+                "@apiora/contracts",
+                "@apiora/angular-ui"
+              ]
+            }
+          },
           "configurations": {
             "production": {
               "buildTarget": "frontend:build:production"

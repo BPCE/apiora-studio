@@ -1,9 +1,8 @@
 import { defineConfig } from 'vite';
 
 /**
- * Workspace packages are rebuilt during dev (`pnpm build` / `build:watch`).
- * Excluding them from Vite pre-bundling avoids a stale `.angular/cache/.../vite/deps`
- * snapshot when new exports are added to `@apiora/studio-spec` or siblings.
+ * Used by Vitest (`runnerConfig`). `ng serve` prebundling is configured in
+ * angular.json `serve.options.prebundle.exclude` — Vite's own optimizeDeps is ignored there.
  */
 export default defineConfig({
   optimizeDeps: {
