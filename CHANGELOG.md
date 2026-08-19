@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.4](https://github.com/BPCE/apiora-studio/compare/v0.2.3...v0.2.4) (2026-08-18)
+
+
+### Bug Fixes
+
+* **modeling:** restore imported schemas, array trees, and Enter submit ([#16](https://github.com/BPCE/apiora-studio/issues/16)) ([8dd31f0](https://github.com/BPCE/apiora-studio/commit/8dd31f05e5b2c33b3cc57aa5c79dbee0bee04b51))
+
 ## [0.2.3](https://github.com/BPCE/apiora-studio/compare/v0.2.2...v0.2.3) (2026-08-13)
 
 
