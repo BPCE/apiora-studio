@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/BPCE/apiora-studio/compare/v0.3.0...v0.4.0) (2026-08-20)
+
+
+### Features
+
+* **workspace:** reload the hub after switching workspace ([#20](https://github.com/BPCE/apiora-studio/issues/20)) ([e8080b3](https://github.com/BPCE/apiora-studio/commit/e8080b34e851947d8d28583891e7e43589e04680))
+
 ## [0.3.0](https://github.com/BPCE/apiora-studio/compare/v0.2.4...v0.3.0) (2026-08-20)
 
 
