@@ -113,6 +113,32 @@
   color: var(--apiora-color-text-muted);
 }
 
+.field-row__name--display {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.field-row__edit-btn {
+  flex-shrink: 0;
+  padding: 0.125rem 0.25rem;
+  border: none;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--apiora-color-text-muted);
+  cursor: pointer;
+}
+
+.field-row__edit-btn:hover {
+  background: rgb(241 245 249);
+  color: var(--apiora-color-text-primary);
+}
+
+:host-context(.dark) .field-row__edit-btn:hover {
+  background: rgb(30 41 59);
+}
+
 .field-row__colon {
   font-size: 0.6875rem;
   color: var(--apiora-color-text-muted);

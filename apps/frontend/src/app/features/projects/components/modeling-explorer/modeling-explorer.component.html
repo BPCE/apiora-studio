@@ -73,16 +73,37 @@
                   (click)="selectModelRow(model.id, $event)"
                 >
                   <i class="ph ph-cube modeling-explorer__model-icon" aria-hidden="true"></i>
-                  <input
-                    type="text"
-                    class="modeling-explorer__model-name"
-                    [id]="modelNameFieldId(model.id)"
-                    [ngClass]="lintControlClass(model.id)"
-                    [value]="model.name"
-                    (focus)="selectModelFromInput(model.id, $event)"
-                    (click)="selectModelFromInput(model.id, $event)"
-                    (input)="updateModelName.emit({ id: model.id, name: $any($event.target).value })"
-                  />
+                  @if (editingModelId() === model.id) {
+                    <input
+                      #modelNameInput
+                      type="text"
+                      class="modeling-explorer__model-name"
+                      [id]="modelNameFieldId(model.id)"
+                      [ngClass]="lintControlClass(model.id)"
+                      [value]="model.name"
+                      (click)="$event.stopPropagation()"
+                      (input)="updateModelName.emit({ id: model.id, name: $any($event.target).value })"
+                      (keydown)="handleModelNameKeydown($event, model.id)"
+                      (blur)="stopEditingModel()"
+                    />
+                  } @else {
+                    <span
+                      class="modeling-explorer__model-name"
+                      [id]="modelNameFieldId(model.id)"
+                      [ngClass]="lintControlClass(model.id)"
+                      tabindex="-1"
+                      >{{ model.name }}</span
+                    >
+                    <button
+                      type="button"
+                      class="modeling-explorer__edit"
+                      title="Rename model"
+                      aria-label="Rename model"
+                      (click)="startEditingModel(model.id, $event)"
+                    >
+                      <i class="ph ph-pencil-simple-line text-xs" aria-hidden="true"></i>
+                    </button>
+                  }
                   <button
                     type="button"
                     class="modeling-explorer__delete"

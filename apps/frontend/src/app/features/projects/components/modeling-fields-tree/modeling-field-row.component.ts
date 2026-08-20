@@ -1,5 +1,16 @@
 import { NgClass } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -37,9 +48,14 @@ export type ModelingFieldNameEnterEvent = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ModelingFieldRowComponent {
+  private readonly injector = inject(Injector);
   private readonly typeMenu = inject(ModelingTypeMenuService);
   private readonly schemaRefPicker = inject(ModelingSchemaRefPickerService);
   private readonly fieldDetailModal = inject(ModelingFieldDetailModalService);
+  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
+
+  protected readonly editingName = signal(false);
+  private nameBeforeEdit = '';
 
   readonly field = input.required<ModelingField>();
   readonly fieldId = input.required<string>();
@@ -59,6 +75,18 @@ export class ModelingFieldRowComponent {
   readonly removeField = output<string>();
   readonly addChild = output<string>();
   readonly nameEnter = output<ModelingFieldNameEnterEvent>();
+
+  constructor() {
+    afterNextRender(
+      () => {
+        if (this.readOnly() || this.isSchemaEntry() || this.field().name.trim()) {
+          return;
+        }
+        this.beginNameEdit();
+      },
+      { injector: this.injector },
+    );
+  }
 
   protected canHaveChildren(): boolean {
     if (this.isSchemaEntry()) {
@@ -163,8 +191,45 @@ export class ModelingFieldRowComponent {
     this.fieldChange.emit({ fieldId: this.fieldId(), patch: { name } });
   }
 
+  protected startNameEdit(event: MouseEvent): void {
+    event.stopPropagation();
+    this.selectField.emit(this.fieldId());
+    this.beginNameEdit();
+  }
+
+  protected commitNameEdit(): void {
+    this.editingName.set(false);
+  }
+
+  private beginNameEdit(): void {
+    this.nameBeforeEdit = this.field().name;
+    this.editingName.set(true);
+    afterNextRender(
+      () => {
+        const input = this.nameInput()?.nativeElement;
+        if (!input) {
+          return;
+        }
+        input.focus();
+        input.select();
+      },
+      { injector: this.injector },
+    );
+  }
+
   protected handleNameKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Enter' || this.readOnly() || this.isSchemaEntry()) {
+    if (this.readOnly() || this.isSchemaEntry()) {
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.updateName(this.nameBeforeEdit);
+      this.editingName.set(false);
+      return;
+    }
+
+    if (event.key !== 'Enter') {
       return;
     }
 
@@ -175,16 +240,13 @@ export class ModelingFieldRowComponent {
       return;
     }
 
+    this.editingName.set(false);
     this.nameEnter.emit({
       fieldId: this.fieldId(),
       name: target.value,
       isLast: this.isLast(),
       level: this.level(),
     });
-
-    if (!this.isLast()) {
-      target.blur();
-    }
   }
 
   protected toggleRequired(): void {

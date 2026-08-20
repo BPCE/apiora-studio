@@ -50,8 +50,9 @@
       >
       <span class="field-row__colon">:</span>
       <span class="field-row__type-label" [class]="typeClass()">{{ typeLabel() }}</span>
-    } @else {
+    } @else if (editingName()) {
       <input
+        #nameInput
         type="text"
         class="field-row__name"
         [class.field-row__name--empty]="!field().name"
@@ -61,8 +62,29 @@
         (ngModelChange)="updateName($event)"
         placeholder="(empty)"
         (click)="$event.stopPropagation()"
+        (blur)="commitNameEdit()"
         (keydown)="handleNameKeydown($event)"
       />
+    } @else {
+      <span
+        class="field-row__name field-row__name--display"
+        [class.field-row__name--empty]="!field().name"
+        [id]="fieldNameDomId() ?? undefined"
+        [ngClass]="lintControlClass()"
+        tabindex="-1"
+        >{{ field().name || '(empty)' }}</span
+      >
+      <button
+        type="button"
+        class="field-row__edit-btn"
+        title="Edit name"
+        aria-label="Edit field name"
+        (click)="startNameEdit($event)"
+      >
+        <i class="ph ph-pencil-simple-line text-xs" aria-hidden="true"></i>
+      </button>
+    }
+    @if (!readOnly() && !isSchemaEntry()) {
       <span class="field-row__colon">:</span>
       <span
         class="field-row__type-trigger modeling-type-menu__trigger"

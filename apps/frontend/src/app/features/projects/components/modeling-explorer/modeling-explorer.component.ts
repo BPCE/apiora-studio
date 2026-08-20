@@ -1,5 +1,16 @@
 import { NgClass } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import type { ModelingModel, ModelingParameter, OpenApiHttpMethod } from '@apiora/studio-spec';
@@ -39,7 +50,12 @@ export const MODELING_EXPLORER_FOLDERS: {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ModelingExplorerComponent {
+  private readonly injector = inject(Injector);
+  private readonly modelNameInput = viewChild<ElementRef<HTMLInputElement>>('modelNameInput');
+
   protected readonly explorerFolders = MODELING_EXPLORER_FOLDERS;
+  protected readonly editingModelId = signal<string | null>(null);
+  private modelNameBeforeEdit = '';
 
   readonly models = input.required<ModelingModel[]>();
   readonly journeyRoutes = input<ModelingRouteListItem[]>([]);
@@ -137,10 +153,40 @@ export class ModelingExplorerComponent {
     this.selectModel.emit(modelId);
   }
 
-  protected selectModelFromInput(modelId: string, event: Event): void {
+  protected startEditingModel(modelId: string, event: Event): void {
     event.stopPropagation();
-    if (!this.isModelSelected(modelId)) {
-      this.selectModel.emit(modelId);
+    const model = this.models().find((item) => item.id === modelId);
+    this.modelNameBeforeEdit = model?.name ?? '';
+    this.editingModelId.set(modelId);
+    this.selectModel.emit(modelId);
+    afterNextRender(
+      () => {
+        const input = this.modelNameInput()?.nativeElement;
+        if (!input) {
+          return;
+        }
+        input.focus();
+        input.select();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected stopEditingModel(): void {
+    this.editingModelId.set(null);
+  }
+
+  protected handleModelNameKeydown(event: KeyboardEvent, modelId: string): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.updateModelName.emit({ id: modelId, name: this.modelNameBeforeEdit });
+      this.editingModelId.set(null);
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      this.editingModelId.set(null);
     }
   }
 
