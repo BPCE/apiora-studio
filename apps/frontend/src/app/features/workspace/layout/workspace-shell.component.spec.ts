@@ -1,0 +1,150 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormGroup } from '@angular/forms';
+import { provideRouter, Router } from '@angular/router';
+import { ToastService } from '@apiora/angular-ui';
+import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import { AuthService } from '../../../core/auth/services/auth.service';
+import { ProjectsService } from '../../projects/services/projects.service';
+import { WorkspaceShellComponent } from './workspace-shell.component';
+
+type ShellTestApi = {
+  switchForm: FormGroup;
+  switching(): boolean;
+  submitSwitchWorkspace(): void;
+  workspaceError(): string;
+  emailError(): string;
+  passwordError(): string;
+};
+
+describe('WorkspaceShellComponent', () => {
+  let fixture: ComponentFixture<WorkspaceShellComponent>;
+  let component: ShellTestApi;
+  let router: Router;
+  const login = vi.fn();
+  const list = vi.fn();
+  const toastShow = vi.fn();
+
+  beforeEach(async () => {
+    login.mockReset();
+    list.mockReset();
+    toastShow.mockClear();
+    login.mockReturnValue(of({ token: 'new-jwt' }));
+    list.mockReturnValue(
+      of({
+        items: [],
+        page: 1,
+        limit: 20,
+        hasNext: false,
+      }),
+    );
+
+    await TestBed.configureTestingModule({
+      imports: [WorkspaceShellComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([{ path: 'workspace', children: [] }]),
+        {
+          provide: AuthService,
+          useValue: {
+            token: () => null,
+            login,
+            logout: vi.fn(),
+          },
+        },
+        { provide: ProjectsService, useValue: { list } },
+        { provide: ToastService, useValue: { show: toastShow } },
+      ],
+    }).compileComponents();
+
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    fixture = TestBed.createComponent(WorkspaceShellComponent);
+    component = fixture.componentInstance as unknown as ShellTestApi;
+    fixture.detectChanges();
+  });
+
+  it('does not call login when the switch form is empty', () => {
+    component.submitSwitchWorkspace();
+
+    expect(component.workspaceError()).toBe('Workspace is required.');
+    expect(component.emailError()).toBe('Email is required.');
+    expect(component.passwordError()).toBe('Password is required.');
+    expect(login).not.toHaveBeenCalled();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('shows a password reveal control and a submit button in the switch panel', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const openButton = compiled.querySelector(
+      'button[aria-controls="switch-workspace-panel"]',
+    ) as HTMLButtonElement | null;
+    openButton?.click();
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.apiora-input__toggle')).not.toBeNull();
+    expect(compiled.querySelector('button[type="submit"]')?.textContent).toContain(
+      'Switch workspace',
+    );
+  });
+
+  it('logs in and opens the workspace dashboard of the new session', () => {
+    component.switchForm.patchValue({
+      workspace: 'Acme',
+      email: 'team@acme.test',
+      password: 'secret',
+    });
+
+    component.submitSwitchWorkspace();
+
+    expect(login).toHaveBeenCalledWith({
+      email: 'team@acme.test',
+      password: 'secret',
+    });
+    expect(toastShow).toHaveBeenCalledWith('Workspace switched.', { variant: 'success' });
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/workspace');
+    expect(component.switching()).toBe(false);
+  });
+
+  it('reloads the dashboard when already on /workspace', async () => {
+    Object.defineProperty(router, 'url', { configurable: true, get: () => '/workspace' });
+    component.switchForm.patchValue({
+      workspace: 'Acme',
+      email: 'team@acme.test',
+      password: 'secret',
+    });
+
+    component.submitSwitchWorkspace();
+    await Promise.resolve();
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/', { skipLocationChange: true });
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/workspace');
+  });
+
+  it('keeps the current workspace when credentials are rejected', () => {
+    login.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 401,
+            error: { message: 'Invalid credentials' },
+          }),
+      ),
+    );
+    component.switchForm.patchValue({
+      workspace: 'Acme',
+      email: 'team@acme.test',
+      password: 'wrong',
+    });
+
+    component.submitSwitchWorkspace();
+
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+    expect(toastShow).toHaveBeenCalledWith('Invalid credentials', { variant: 'danger' });
+    expect(component.switching()).toBe(false);
+  });
+});

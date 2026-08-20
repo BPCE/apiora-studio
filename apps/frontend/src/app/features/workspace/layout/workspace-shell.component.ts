@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,7 +14,14 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import type { Project } from '@apiora/contracts';
-import { SpinnerComponent, ThemeService, ToastService } from '@apiora/angular-ui';
+import {
+  ButtonComponent,
+  FieldComponent,
+  InputComponent,
+  SpinnerComponent,
+  ThemeService,
+  ToastService,
+} from '@apiora/angular-ui';
 import { filter, map, startWith } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
@@ -28,7 +36,14 @@ const PROJECT_EDITOR_URL =
 @Component({
   selector: 'app-workspace-shell',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, SpinnerComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    SpinnerComponent,
+    FieldComponent,
+    InputComponent,
+    ButtonComponent,
+  ],
   templateUrl: './workspace-shell.component.html',
   styleUrl: './workspace-shell.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,6 +70,7 @@ export class WorkspaceShellComponent implements OnInit {
   protected readonly switchPanelOpen = signal(false);
   protected readonly oasMenuOpen = signal(false);
   protected readonly switching = signal(false);
+  protected readonly showSwitchValidation = signal(false);
   protected readonly resumeProject = signal<Project | null>(null);
 
   private readonly currentUrl = toSignal(
@@ -87,7 +103,10 @@ export class WorkspaceShellComponent implements OnInit {
   });
 
   protected readonly switchForm = new FormGroup({
-    workspace: new FormControl('', { nonNullable: true }),
+    workspace: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
     email: new FormControl('', {
       nonNullable: true,
       validators: [Validators.required, Validators.email],
@@ -162,11 +181,45 @@ export class WorkspaceShellComponent implements OnInit {
       return;
     }
     this.switchPanelOpen.set(false);
+    this.showSwitchValidation.set(false);
+  }
+
+  protected workspaceError(): string {
+    if (!this.showSwitchValidation()) {
+      return '';
+    }
+    return this.switchFieldError('workspace', 'Workspace is required.');
+  }
+
+  protected emailError(): string {
+    if (!this.showSwitchValidation()) {
+      return '';
+    }
+    const control = this.switchForm.controls.email;
+    if (control.hasError('required')) {
+      return 'Email is required.';
+    }
+    if (control.hasError('email')) {
+      return 'Enter a valid email.';
+    }
+    return '';
+  }
+
+  protected passwordError(): string {
+    if (!this.showSwitchValidation()) {
+      return '';
+    }
+    return this.switchFieldError('password', 'Password is required.');
   }
 
   protected submitSwitchWorkspace(): void {
-    if (this.switching() || this.switchForm.invalid) {
-      this.switchForm.markAllAsTouched();
+    if (this.switching()) {
+      return;
+    }
+
+    this.showSwitchValidation.set(true);
+    this.switchForm.markAllAsTouched();
+    if (this.switchForm.invalid) {
       return;
     }
 
@@ -180,16 +233,29 @@ export class WorkspaceShellComponent implements OnInit {
         next: () => {
           this.switching.set(false);
           this.switchPanelOpen.set(false);
+          this.showSwitchValidation.set(false);
           this.switchForm.reset();
           this.toast.show('Workspace switched.', { variant: 'success' });
+          void this.openSwitchedWorkspace();
         },
-        error: () => {
+        error: (error: unknown) => {
           this.switching.set(false);
-          this.toast.show('Could not switch workspace. Check your credentials.', {
+          this.toast.show(this.resolveSwitchError(error), {
             variant: 'danger',
           });
         },
       });
+  }
+
+  private switchFieldError(
+    controlName: 'workspace' | 'password',
+    requiredMessage: string,
+  ): string {
+    const control = this.switchForm.controls[controlName];
+    if (!control.touched || !control.hasError('required')) {
+      return '';
+    }
+    return requiredMessage;
   }
 
   private loadResumeProject(): void {
@@ -208,5 +274,24 @@ export class WorkspaceShellComponent implements OnInit {
           this.resumeProject.set(null);
         },
       });
+  }
+
+  private async openSwitchedWorkspace(): Promise<void> {
+    const path = this.router.url.split('?')[0] ?? '';
+    if (path === '/workspace') {
+      await this.router.navigateByUrl('/', { skipLocationChange: true });
+    }
+    await this.router.navigateByUrl('/workspace');
+  }
+
+  private resolveSwitchError(error: unknown): string {
+    if (!(error instanceof HttpErrorResponse)) {
+      return 'Could not switch workspace. Check your credentials.';
+    }
+    const body = error.error as { message?: string } | null;
+    if (typeof body?.message === 'string' && body.message.length > 0) {
+      return body.message;
+    }
+    return 'Could not switch workspace. Check your credentials.';
   }
 }

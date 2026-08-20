@@ -135,73 +135,69 @@
             role="dialog"
             aria-label="Switch workspace"
           >
-            <form [formGroup]="switchForm" (ngSubmit)="submitSwitchWorkspace()">
-              <div class="workspace-shell__switch-field">
-                <label
-                  for="switch-workspace-name"
-                  class="apiora-label workspace-shell__switch-label"
-                >
-                  Workspace
-                </label>
-                <input
+            <form class="workspace-shell__switch-form" [formGroup]="switchForm" (ngSubmit)="submitSwitchWorkspace()">
+              <apiora-field
+                label="Workspace"
+                controlId="switch-workspace-name"
+                [required]="true"
+                [error]="workspaceError()"
+              >
+                <apiora-input
                   id="switch-workspace-name"
-                  type="text"
-                  class="apiora-input workspace-shell__switch-input"
+                  size="sm"
                   formControlName="workspace"
                   placeholder="Workspace name"
+                  autocomplete="organization"
+                  [invalid]="showSwitchValidation() && switchForm.controls.workspace.invalid"
                 />
-              </div>
-              <div class="workspace-shell__switch-field">
-                <label
-                  for="switch-workspace-email"
-                  class="apiora-label workspace-shell__switch-label"
-                >
-                  Email
-                </label>
-                <input
+              </apiora-field>
+              <apiora-field
+                label="Email"
+                controlId="switch-workspace-email"
+                [required]="true"
+                [error]="emailError()"
+              >
+                <apiora-input
                   id="switch-workspace-email"
+                  size="sm"
                   type="email"
-                  class="apiora-input workspace-shell__switch-input"
+                  autocomplete="username"
                   formControlName="email"
                   placeholder="you@example.com"
+                  [invalid]="showSwitchValidation() && switchForm.controls.email.invalid"
                 />
-              </div>
-              <div class="workspace-shell__switch-field">
-                <label
-                  for="switch-workspace-password"
-                  class="apiora-label workspace-shell__switch-label"
-                >
-                  Password
-                </label>
-                <input
+              </apiora-field>
+              <apiora-field
+                label="Password"
+                controlId="switch-workspace-password"
+                [required]="true"
+                [error]="passwordError()"
+              >
+                <apiora-input
                   id="switch-workspace-password"
+                  size="sm"
                   type="password"
-                  class="apiora-input workspace-shell__switch-input"
+                  autocomplete="current-password"
                   formControlName="password"
                   placeholder="••••••••"
+                  [invalid]="showSwitchValidation() && switchForm.controls.password.invalid"
                 />
-              </div>
-              <button
+              </apiora-field>
+              <apiora-button
                 type="submit"
-                class="apiora-btn apiora-btn-primary workspace-shell__switch-submit"
+                variant="primary"
+                size="sm"
+                [fullWidth]="true"
+                [loading]="switching()"
                 [disabled]="switching()"
               >
-                Switch workspace
-              </button>
+                <i class="ph ph-sign-in" aria-hidden="true"></i>
+                <span>Switch workspace</span>
+              </apiora-button>
             </form>
           </div>
         }
       </div>
-
-      <button
-        type="button"
-        class="apiora-btn apiora-btn-icon"
-        title="Sign out and return to the landing page."
-        aria-label="Logout"
-        (click)="logout()"
-      >
-        <i class="ph ph-power" aria-hidden="true"></i>
-      </button>
 
       <button
         type="button"
@@ -220,6 +216,16 @@
           [class.workspace-shell__theme-icon--hidden]="!theme.isDark()"
           aria-hidden="true"
         ></i>
+      </button>
+
+      <button
+        type="button"
+        class="apiora-btn apiora-btn-icon"
+        title="Sign out and return to the landing page."
+        aria-label="Logout"
+        (click)="logout()"
+      >
+        <i class="ph ph-power" aria-hidden="true"></i>
       </button>
     </div>
   </div>
