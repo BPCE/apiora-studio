@@ -1,5 +1,6 @@
 import { load } from "js-yaml";
 
+import { canonicalizeSpecDocument } from "./spec-adapter";
 import {
   hydrateModelingEndpointSchemasFromOpenApiPaths,
   parseModelingEndpointSchemasPayload,
@@ -28,9 +29,10 @@ export function parseModelingResponsesFromOpenApiYaml(
     APIORA_MODELING_RESPONSES_KEY in doc
       ? parseModelingEndpointSchemasPayload(doc[APIORA_MODELING_RESPONSES_KEY])
       : parseModelingEndpointSchemasPayload(null);
+  const canonical = canonicalizeSpecDocument(doc);
   return hydrateModelingEndpointSchemasFromOpenApiPaths(
     fromExtension,
-    doc["paths"],
+    canonical?.document["paths"] ?? doc["paths"],
     "response",
   );
 }

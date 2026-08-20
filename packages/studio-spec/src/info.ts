@@ -1,4 +1,11 @@
 import { dump, load } from "js-yaml";
+import { detectSpecIdentity, type SpecIdentity } from "@apiora/oas-parser";
+
+import {
+  canonicalizeSpecDocument,
+  resolveSnapshotsIdentity,
+  serializeCanonicalDocument,
+} from "./spec-adapter";
 
 import {
   APIORA_ENDPOINTS_EXTENSION_KEY,
@@ -58,11 +65,12 @@ export interface OpenApiInfoForm {
 }
 
 export interface OpenApiDocument {
-  openapi: string;
+  openapi?: string;
+  swagger?: string;
   info: Record<string, unknown>;
   servers?: { url: string; description?: string }[];
   paths: Record<string, unknown>;
-  components: Record<string, unknown>;
+  components?: Record<string, unknown>;
   tags?: { name: string; description?: string }[];
   [key: string]: unknown;
 }
@@ -74,6 +82,8 @@ export interface OpenApiSpecExtras {
   tags?: { name: string; description?: string }[];
   /** Root-level OpenAPI `security` requirements. */
   security?: Record<string, string[]>[];
+  /** Root keys the studio does not model; restored on serialize. */
+  passthrough?: Record<string, unknown>;
 }
 
 export function createEmptyOpenApiComponents(): Record<string, unknown> {
@@ -162,11 +172,12 @@ export function applyInfoExtensionsToInfoBlock(
 }
 
 export function parseOpenApiSpecVersion(content: string): string {
+  return parseOpenApiSpecIdentity(content).version;
+}
+
+export function parseOpenApiSpecIdentity(content: string): SpecIdentity {
   const doc = parseYamlDocument(content);
-  const version = doc?.["openapi"];
-  return typeof version === "string" && version.trim()
-    ? version.trim()
-    : "3.0.3";
+  return detectSpecIdentity(doc);
 }
 
 export function parseInfoFromOpenApiYaml(content: string): OpenApiInfoForm {
@@ -176,7 +187,12 @@ export function parseInfoFromOpenApiYaml(content: string): OpenApiInfoForm {
     return base;
   }
 
-  const infoRaw = doc["info"];
+  const canonical = canonicalizeSpecDocument(doc);
+  if (!canonical) {
+    return base;
+  }
+
+  const infoRaw = canonical.document["info"];
   const info =
     infoRaw && typeof infoRaw === "object" && !Array.isArray(infoRaw)
       ? (infoRaw as Record<string, unknown>)
@@ -217,8 +233,14 @@ export function parseInfoFromOpenApiYaml(content: string): OpenApiInfoForm {
       value: serializeInfoExtensionValueForForm(value),
     }));
 
-  const serversRaw = doc["servers"];
-  if (Array.isArray(serversRaw)) {
+  const serversRaw = canonical.document["servers"];
+  if (canonical.identity.family === "swagger") {
+    base.servers = Array.isArray(serversRaw)
+      ? serversRaw
+          .map((entry) => parseServerEntry(entry))
+          .filter((server): server is OpenApiServerForm => server !== null)
+      : [];
+  } else if (Array.isArray(serversRaw)) {
     base.servers = serversRaw
       .map((entry) => parseServerEntry(entry))
       .filter((server): server is OpenApiServerForm => server !== null);
@@ -233,13 +255,18 @@ export function parseOpenApiSpecExtras(content: string): OpenApiSpecExtras {
     return { paths: {}, components: createEmptyOpenApiComponents() };
   }
 
-  const pathsRaw = doc["paths"];
+  const canonical = canonicalizeSpecDocument(doc);
+  if (!canonical) {
+    return { paths: {}, components: createEmptyOpenApiComponents() };
+  }
+
+  const pathsRaw = canonical.document["paths"];
   const paths =
     pathsRaw && typeof pathsRaw === "object" && !Array.isArray(pathsRaw)
       ? (pathsRaw as Record<string, unknown>)
       : {};
 
-  const componentsRaw = doc["components"];
+  const componentsRaw = canonical.document["components"];
   const components =
     componentsRaw &&
     typeof componentsRaw === "object" &&
@@ -256,7 +283,7 @@ export function parseOpenApiSpecExtras(content: string): OpenApiSpecExtras {
     components["schemas"] = {};
   }
 
-  const tagsRaw = doc["tags"];
+  const tagsRaw = canonical.document["tags"];
   const tags = Array.isArray(tagsRaw)
     ? tagsRaw
         .map((entry) => parseTagEntry(entry))
@@ -265,11 +292,26 @@ export function parseOpenApiSpecExtras(content: string): OpenApiSpecExtras {
         )
     : undefined;
 
-  return {
+  const securityRaw = canonical.document["security"];
+  const security = Array.isArray(securityRaw)
+    ? (securityRaw as Record<string, string[]>[])
+    : undefined;
+
+  const extras: OpenApiSpecExtras = {
     paths,
     components,
     tags,
   };
+
+  if (security?.length) {
+    extras.security = security;
+  }
+
+  if (Object.keys(canonical.passthrough).length > 0) {
+    extras.passthrough = canonical.passthrough;
+  }
+
+  return extras;
 }
 
 export interface BuildOpenApiDocumentOptions {
@@ -302,7 +344,9 @@ export function buildOpenApiDocument(
   endpoints: OpenApiEndpointsDoc | null = null,
   options: BuildOpenApiDocumentOptions = {},
   modeling: ModelingStudioSnapshots | null = null,
+  specIdentity?: SpecIdentity,
 ): OpenApiDocument {
+  const identity = resolveSnapshotsIdentity(specVersion, specIdentity);
   const title = info.title.trim();
   const version = info.version.trim();
   const infoBlock: Record<string, unknown> = {
@@ -352,8 +396,7 @@ export function buildOpenApiDocument(
         : { url: server.url },
     );
 
-  const document: OpenApiDocument = {
-    openapi: specVersion,
+  const canonical: Record<string, unknown> = {
     info: infoBlock,
     paths: extras.paths,
     components: extras.components,
@@ -361,39 +404,45 @@ export function buildOpenApiDocument(
   };
 
   if (extras.tags?.length) {
-    document.tags = extras.tags;
+    canonical["tags"] = extras.tags;
   }
 
   if (extras.security?.length) {
-    document["security"] = extras.security;
+    canonical["security"] = extras.security;
   }
+
+  const native = serializeCanonicalDocument(
+    canonical,
+    identity,
+    extras.passthrough ?? {},
+  );
 
   const needsExtension = needs ? serializeNeedsForExtension(needs) : null;
   if (needsExtension) {
-    document[APIORA_NEEDS_EXTENSION_KEY] = needsExtension;
+    native[APIORA_NEEDS_EXTENSION_KEY] = needsExtension;
   }
 
   if (endpoints) {
-    document[APIORA_ENDPOINTS_EXTENSION_KEY] =
+    native[APIORA_ENDPOINTS_EXTENSION_KEY] =
       serializeEndpointsForExtension(endpoints);
   }
 
   if (modeling?.requestBodies) {
-    document[APIORA_MODELING_REQUEST_BODIES_KEY] =
+    native[APIORA_MODELING_REQUEST_BODIES_KEY] =
       serializeModelingRequestBodiesForExtension(modeling.requestBodies);
   }
 
   if (modeling?.responses) {
-    document[APIORA_MODELING_RESPONSES_KEY] =
+    native[APIORA_MODELING_RESPONSES_KEY] =
       serializeModelingResponsesForExtension(modeling.responses);
   }
 
   if (modeling?.parameters) {
-    document[APIORA_MODELING_PARAMETERS_KEY] =
+    native[APIORA_MODELING_PARAMETERS_KEY] =
       serializeModelingParametersForExtension(modeling.parameters);
   }
 
-  return document;
+  return native as OpenApiDocument;
 }
 
 export function buildOpenApiSpecYaml(
@@ -406,6 +455,7 @@ export function buildOpenApiSpecYaml(
   needs: OpenApiNeedsForm | null = null,
   endpoints: OpenApiEndpointsDoc | null = null,
   modeling: ModelingStudioSnapshots | null = null,
+  specIdentity?: SpecIdentity,
 ): string {
   return dumpYaml(
     buildOpenApiDocument(
@@ -416,6 +466,7 @@ export function buildOpenApiSpecYaml(
       endpoints,
       {},
       modeling,
+      specIdentity,
     ),
   );
 }
@@ -431,6 +482,7 @@ export function buildOpenApiSpecYamlForExport(
   needs: OpenApiNeedsForm | null = null,
   endpoints: OpenApiEndpointsDoc | null = null,
   modeling: ModelingStudioSnapshots | null = null,
+  specIdentity?: SpecIdentity,
 ): string {
   const document = buildOpenApiDocument(
     info,
@@ -440,6 +492,7 @@ export function buildOpenApiSpecYamlForExport(
     endpoints,
     {},
     modeling,
+    specIdentity,
   );
   return dumpYaml(omitApioraStudioExtensions(document));
 }

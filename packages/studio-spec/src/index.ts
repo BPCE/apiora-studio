@@ -1,3 +1,4 @@
+export * from "./spec-adapter";
 export * from "./modeling-endpoint-schema";
 export * from "./modeling-endpoint-schemas";
 export * from "./modeling-parameters";

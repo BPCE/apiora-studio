@@ -6,6 +6,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const frontendRoot = join(here, '..');
 const repoRoot = join(frontendRoot, '..', '..');
 const versionPath = join(repoRoot, 'version.txt');
+/** Generated at start/build; gitignored so local bumps stay out of commits. */
 const outPath = join(frontendRoot, 'public', 'version.json');
 
 const version = readFileSync(versionPath, 'utf8').trim() || 'dev';

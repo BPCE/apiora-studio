@@ -28,6 +28,7 @@ import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-she
 import { ProjectsService } from '../../services/projects.service';
 import {
   formatProjectStep,
+  formatProjectSpecLabel,
   formatProjectTypeLabel,
   formatProjectUpdatedDate,
   matchesProjectVersionFilter,
@@ -138,6 +139,7 @@ export class ProjectsListPage implements OnInit {
   }
 
   protected formatProjectStep = formatProjectStep;
+  protected formatProjectSpecLabel = formatProjectSpecLabel;
   protected formatProjectTypeLabel = formatProjectTypeLabel;
   protected formatProjectUpdatedDate = formatProjectUpdatedDate;
   protected projectCardHoverClass = projectCardHoverClass;

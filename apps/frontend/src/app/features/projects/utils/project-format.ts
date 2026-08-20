@@ -1,4 +1,5 @@
 import type { Project, ProjectStep, ProjectType } from '@apiora/contracts';
+import { specIdentityFromVersion } from '@apiora/studio-spec';
 
 const STEP_LABELS: Record<ProjectStep, string> = {
   info: 'Info',
@@ -37,6 +38,14 @@ export function projectStepRouteSegment(
 
 export function formatProjectTypeLabel(type: ProjectType): string {
   return TYPE_LABELS[type] ?? type;
+}
+
+export function formatProjectSpecLabel(specVersion: string): string {
+  const identity = specIdentityFromVersion(specVersion);
+  if (identity.family === 'swagger') {
+    return `Swagger ${identity.version}`;
+  }
+  return `OpenAPI ${identity.version}`;
 }
 
 export function formatProjectUpdatedDate(iso: string): string {

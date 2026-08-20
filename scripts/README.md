@@ -27,6 +27,26 @@ This writes `scripts/orders-with-lists.yaml`.
 1. Generate the YAML with the command above.
 2. In Apiora Studio, open **Import OpenAPI** and select `scripts/orders-with-lists.yaml`.
 
+## Small Swagger 2.0 lists fixture
+
+`generate-orders-with-lists-swagger2.py` is the same Orders contract as Swagger 2.0 (`definitions`, `in: body`, `host` / `basePath`). Use it to check import → journey → export stays `swagger: "2.0"`.
+
+### Generate
+
+Requires Python 3:
+
+```bash
+python3 scripts/generate-orders-with-lists-swagger2.py
+```
+
+This writes `scripts/orders-with-lists-swagger2.yaml`.
+
+### Use
+
+1. Generate the YAML with the command above.
+2. In Apiora Studio, open **Import OpenAPI** and select `scripts/orders-with-lists-swagger2.yaml`.
+3. Walk Info / Paths / Modeling / Security / Endpoints, then export: the file must still be Swagger 2.0 (`definitions`, not `components`).
+
 ## Large Petstore OpenAPI fixture
 
 `generate-petstore-large.py` builds a Petstore-style OpenAPI 3.0 YAML with **more than 10 000 lines**, useful for testing large contract import and editor load.

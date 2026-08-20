@@ -257,6 +257,9 @@
 .modeling-explorer__model-name {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   border: none;
   background: transparent;
   outline: none;
@@ -264,6 +267,7 @@
   color: inherit;
 }
 
+.modeling-explorer__edit,
 .modeling-explorer__delete {
   flex-shrink: 0;
   padding: 0.125rem;
@@ -275,9 +279,20 @@
   cursor: pointer;
 }
 
+.modeling-explorer__model-row:hover .modeling-explorer__edit,
+.modeling-explorer__model-row--active .modeling-explorer__edit,
 .modeling-explorer__model-row:hover .modeling-explorer__delete,
 .modeling-explorer__model-row--active .modeling-explorer__delete {
   opacity: 1;
+}
+
+.modeling-explorer__edit:hover:not(:disabled) {
+  background: rgb(241 245 249);
+  color: var(--apiora-color-text-primary);
+}
+
+:host-context(.dark) .modeling-explorer__edit:hover:not(:disabled) {
+  background: rgb(30 41 59);
 }
 
 .modeling-explorer__delete:hover:not(:disabled) {

@@ -1,5 +1,6 @@
 import { load } from "js-yaml";
 
+import { canonicalizeSpecDocument } from "./spec-adapter";
 import {
   buildOpenApiSchemaFromModelingEndpointDoc,
   defaultResponseCodeForMethod,
@@ -197,7 +198,9 @@ export function parseEndpointsFromOpenApiYaml(
     return fromExtension;
   }
 
-  const fromPaths = endpointsFromOpenApiPaths(doc["paths"]);
+  const fromPaths = endpointsFromOpenApiPaths(
+    canonicalizeSpecDocument(doc)?.document["paths"] ?? doc["paths"],
+  );
   if (fromPaths.length > 0) {
     syncEndpointIdCounterFromList(fromPaths);
     return {

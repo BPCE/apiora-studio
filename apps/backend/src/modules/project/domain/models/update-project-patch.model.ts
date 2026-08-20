@@ -4,4 +4,5 @@ export interface UpdateProjectPatchModel {
   title?: string;
   slug?: string;
   currentStep?: ProjectStep;
+  specVersion?: string;
 }
