@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/BPCE/apiora-studio/compare/v0.2.4...v0.3.0) (2026-08-20)
+
+
+### Features
+
+* **spec:** round-trip Swagger 2.0 without upgrading to OpenAPI 3 ([#18](https://github.com/BPCE/apiora-studio/issues/18)) ([719b557](https://github.com/BPCE/apiora-studio/commit/719b557c80445312e746c54488fc6ff29ad83776))
+
 ## [0.2.4](https://github.com/BPCE/apiora-studio/compare/v0.2.3...v0.2.4) (2026-08-18)
 
 
