@@ -1,0 +1,73 @@
+<app-workspace-shell class="oas-tool-shell" [workspaceLabel]="workspaceLabel()">
+  <app-oas-tool-layout
+    startIcon="ph-check-circle"
+    startTitle="OAS Check"
+    endIcon="ph-list-checks"
+    endTitle="Validation results"
+    startAriaLabel="OpenAPI editor"
+    endAriaLabel="Validation results"
+  >
+    <div oasToolStartActions class="oas-tool__action-row">
+      <apiora-button variant="secondary" size="xs" [compact]="true" (clicked)="openImport()">
+        <i class="ph ph-upload-simple" aria-hidden="true"></i>
+        <span>Load file</span>
+      </apiora-button>
+      <apiora-button variant="primary" size="xs" [compact]="true" (clicked)="check()">
+        <i class="ph ph-check-circle" aria-hidden="true"></i>
+        <span>Check</span>
+      </apiora-button>
+    </div>
+
+    <div oasToolStart class="oas-check__editor">
+      <apiora-field label="Rule set" controlId="check-ruleset" class="oas-check__ruleset">
+        <apiora-select id="check-ruleset" size="sm" [formControl]="rulesetControl">
+          @for (option of rulesetOptions; track option.id) {
+            <option [value]="option.id">{{ option.label }}</option>
+          }
+        </apiora-select>
+      </apiora-field>
+      <app-oas-yaml-editor
+        ariaLabel="OpenAPI spec editor"
+        [yaml]="yaml()"
+        (yamlChange)="yaml.set($event)"
+      />
+    </div>
+
+    <div oasToolEndActions class="oas-tool__action-row oas-check__end-actions">
+      @if (summary(); as counts) {
+        <div class="oas-check__counts" aria-live="polite">
+          <span class="oas-check__count">
+            <span class="oas-check__dot oas-check__dot--error"></span>
+            <strong>{{ counts.error }}</strong> errors
+          </span>
+          <span class="oas-check__count">
+            <span class="oas-check__dot oas-check__dot--warn"></span>
+            <strong>{{ counts.warn }}</strong> warnings
+          </span>
+          <span class="oas-check__count">
+            <span class="oas-check__dot oas-check__dot--info"></span>
+            <strong>{{ counts.info }}</strong> info
+          </span>
+        </div>
+      }
+      <apiora-button variant="secondary" size="xs" [compact]="true" (clicked)="clear()">
+        <i class="ph ph-trash" aria-hidden="true"></i>
+        <span>Clear</span>
+      </apiora-button>
+    </div>
+
+    <app-oas-check-results
+      oasToolEnd
+      [problems]="result()?.problems ?? null"
+      (problemActivate)="onProblemActivate($event)"
+    />
+  </app-oas-tool-layout>
+</app-workspace-shell>
+
+<app-openapi-import-modal
+  [open]="importOpen()"
+  heading="Load OpenAPI file"
+  submitLabel="Load in editor"
+  (closed)="closeImport()"
+  (imported)="onImported($event)"
+/>

@@ -82,6 +82,8 @@
               "exclude": [
                 "@apiora/studio-spec",
                 "@apiora/oas-parser",
+                "@apiora/oas-check",
+                "@apiora/oas-diff",
                 "@apiora/oas-diagnostics",
                 "@apiora/contracts",
                 "@apiora/angular-ui"

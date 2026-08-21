@@ -258,13 +258,15 @@
   color: var(--apiora-color-text-secondary);
   cursor: pointer;
   text-align: left;
+  text-decoration: none;
 }
 
 .workspace-shell__oas-item .ph {
   font-size: 0.75rem;
 }
 
-.workspace-shell__oas-item:hover {
+.workspace-shell__oas-item:hover,
+.workspace-shell__oas-item--active {
   background: var(--apiora-color-nav-bg-hover);
 }
 
@@ -307,13 +309,15 @@
   display: none;
 }
 
-/* Project editor: same flex chain as template info.html (body > step chrome > main split). */
-:host.project-editor-shell.workspace-shell-host {
+/* Project editor / OAS tools: fill the viewport and keep the split panes from scrolling the page. */
+:host.project-editor-shell.workspace-shell-host,
+:host.oas-tool-shell.workspace-shell-host {
   max-height: 100dvh;
   overflow: hidden;
 }
 
-:host.project-editor-shell .workspace-shell__header {
+:host.project-editor-shell .workspace-shell__header,
+:host.oas-tool-shell .workspace-shell__header {
   flex-shrink: 0;
 }
 
@@ -321,11 +325,13 @@
   display: none;
 }
 
-:host.project-editor-shell .workspace-shell__step-chrome {
+:host.project-editor-shell .workspace-shell__step-chrome,
+:host.oas-tool-shell .workspace-shell__step-chrome {
   flex-shrink: 0;
 }
 
-:host.project-editor-shell .workspace-shell__main {
+:host.project-editor-shell .workspace-shell__main,
+:host.oas-tool-shell .workspace-shell__main {
   display: flex;
   flex: 1;
   flex-direction: column;

@@ -28,7 +28,7 @@ All views read and update the **same user contract** (`spec.yaml`), not separate
 | `workspace` | Shipped (hub + project shortcuts) |
 | `projects` + journey steps | Shipped (REST + `PUT /spec` + lint UI) |
 | `shared-assets` | Planned (coming soon on workspace hub) |
-| `oas-tools` | Planned |
+| `oas-tools` | Shipped (Diff, Check, Edit) |
 | `rules` | Planned |
 | `assistant` | UI tab placeholder on journey steps; product logic planned |
 

@@ -1,0 +1,73 @@
+@import '../../styles/oas-tool-action-row';
+
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.oas-check__editor {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--apiora-color-panel-border);
+  border-radius: 0.5rem;
+  background: rgb(248 250 252 / 0.8);
+}
+
+.oas-check__editor app-oas-yaml-editor {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+:host-context(.dark) .oas-check__editor {
+  background: rgb(15 23 42 / 0.6);
+}
+
+.oas-check__ruleset {
+  flex-shrink: 0;
+}
+
+.oas-check__end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.oas-check__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.6875rem;
+  color: var(--apiora-color-text-secondary);
+}
+
+.oas-check__count {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.oas-check__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+}
+
+.oas-check__dot--error {
+  background: rgb(239 68 68);
+}
+
+.oas-check__dot--warn {
+  background: rgb(245 158 11);
+}
+
+.oas-check__dot--info {
+  background: rgb(59 130 246);
+}

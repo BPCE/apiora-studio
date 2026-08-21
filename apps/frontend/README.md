@@ -13,7 +13,7 @@ Official Angular application for the Apiora platform.
 - `@apiora/angular-ui` (source via tsconfig paths in local dev)
 - `@apiora/contracts`
 - `@apiora/design-tokens`
-- `@apiora/oas-diagnostics` / `@apiora/oas-parser`
+- `@apiora/oas-diagnostics` / `@apiora/oas-parser` / `@apiora/oas-check` / `@apiora/oas-diff`
 - `@apiora/studio-spec` (source via tsconfig paths in local dev)
 
 The app compiles `@apiora/angular-ui` and `@apiora/studio-spec` from source via TypeScript paths (local DX). Production Docker builds still use package `dist/` output.

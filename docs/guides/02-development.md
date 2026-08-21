@@ -88,7 +88,7 @@ pnpm test:ui
 
 ## Working on OpenAPI packages
 
-Under `pnpm dev`, `oas-diagnostics`, `oas-parser`, `oas-spectral`, and `studio-spec` all rebuild on change. For a focused loop:
+Under `pnpm dev`, `oas-diagnostics`, `oas-parser`, `oas-check`, `oas-diff`, `oas-spectral`, and `studio-spec` all rebuild on change. For a focused loop:
 
 ```bash
 pnpm --filter @apiora/oas-parser build:watch

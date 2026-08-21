@@ -1,0 +1,62 @@
+@import '../../styles/oas-tool-action-row';
+
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.oas-edit__editor {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  height: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--apiora-color-panel-border);
+  border-radius: 0.5rem;
+  background: rgb(248 250 252 / 0.8);
+}
+
+.oas-edit__editor app-oas-yaml-editor {
+  flex: 1 1 0%;
+  min-height: 0;
+  height: 100%;
+}
+
+:host-context(.dark) .oas-edit__editor {
+  background: rgb(15 23 42 / 0.6);
+}
+
+.oas-edit__parse-error {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: rgb(220 38 38);
+}
+
+:host-context(.dark) .oas-edit__parse-error {
+  color: rgb(248 113 113);
+}
+
+.oas-edit__preview {
+  display: flex;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.oas-edit__swagger {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.oas-edit__preview-placeholder {
+  margin: 0;
+  padding: 1.5rem;
+  font-size: 0.75rem;
+  color: var(--apiora-color-text-secondary);
+}

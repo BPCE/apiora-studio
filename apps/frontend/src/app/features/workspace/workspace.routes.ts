@@ -14,4 +14,8 @@ export const workspaceRoutes: Routes = [
     path: 'projects',
     loadChildren: () => import('../projects/projects.routes').then((m) => m.projectsRoutes),
   },
+  {
+    path: 'oas',
+    loadChildren: () => import('../oas-tools/oas-tools.routes').then((m) => m.oasToolsRoutes),
+  },
 ];

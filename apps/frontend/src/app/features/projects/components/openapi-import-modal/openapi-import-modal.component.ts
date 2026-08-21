@@ -41,6 +41,7 @@ export type OpenApiImportResult = {
 })
 export class OpenApiImportModalComponent {
   readonly open = input(false);
+  readonly heading = input('Import OpenAPI');
   readonly submitLabel = input('Open in OAS Edit');
   readonly submitting = input(false);
 

@@ -8,6 +8,8 @@ Shared libraries for `@apiora/oas-diagnostics`, `@apiora/oas-parser`, `@apiora/o
 |---------|--------|------|---------|
 | `@apiora/oas-diagnostics` | [oas-diagnostics](../../packages/oas-diagnostics/README.md) | Shared diagnostic types, Spectral mapping, YAML line resolution | Browser + Node |
 | `@apiora/oas-parser` | [oas-parser](../../packages/oas-parser/README.md) | Syntax + structural validation (`checkOpenApi`) | Browser + Node |
+| `@apiora/oas-check` | [oas-check](../../packages/oas-check/README.md) | Selectable style rulesets for OAS Check (`checkOpenApiWithRuleset`) | Browser + Node |
+| `@apiora/oas-diff` | [oas-diff](../../packages/oas-diff/README.md) | Semantic OpenAPI diff (`diffOpenApi`) | Browser + Node |
 | `@apiora/oas-spectral` | [oas-spectral](../../packages/oas-spectral/README.md) | Spectral lint + ruleset resolution (`lintOpenApiContent`) | Node only |
 | `@apiora/studio-spec` | [studio-spec](../../packages/studio-spec/README.md) | Studio OpenAPI spec model: journey step forms, `x-apiora` extensions, YAML build/parse | Browser + Node |
 
@@ -15,7 +17,6 @@ Planned later:
 
 | Package | Role |
 |---------|------|
-| `@apiora/oas-diff` | Semantic OpenAPI diff |
 | Admin ruleset catalogue API | `rulesets_global` + project `active_ruleset_id` |
 
 ## `@apiora/oas-parser` vs `@apiora/oas-spectral`
@@ -40,12 +41,14 @@ Planned later:
 @apiora/oas-diagnostics
         │
         ├── @apiora/oas-parser
+        │       ├── @apiora/oas-check
+        │       └── @apiora/oas-diff
         └── @apiora/oas-spectral
                 │
         @apiora/studio-spec (frontend studio journey; depends on oas-parser + oas-diagnostics)
                 │
         apps/backend (worker + PUT /spec admission)
-        apps/frontend (YAML editor, journey step forms, spec snapshots)
+        apps/frontend (YAML editor, journey step forms, spec snapshots, OAS tools)
         (future) apps/vscode-extension
 ```
 
@@ -63,6 +66,9 @@ Planned later:
 | UI | Package / API |
 |----|---------|
 | YAML editor Problems (on type) | `checkOpenApiForEditor` from `@apiora/studio-spec` |
+| OAS Diff | `diffOpenApi` from `@apiora/oas-diff` |
+| OAS Check | `checkOpenApiWithRuleset` from `@apiora/oas-check` |
+| OAS Edit | Ace YAML editor + Swagger preview (local draft) |
 | Journey step forms (Info, Needs, Paths, …) | `@apiora/studio-spec` parse/build helpers |
 | Spec snapshots (form ↔ YAML sync) | `loadSpecSnapshotsFromYaml`, `buildProjectPersistedYaml` from `@apiora/studio-spec` |
 | Lint field navigation (UI) | `apps/frontend/.../utils/lint/` (`core/`, `navigation/`, `bridge/`; uses `@apiora/studio-spec` types) |
@@ -96,6 +102,8 @@ Or per package:
 pnpm --filter @apiora/oas-diagnostics build
 pnpm --filter @apiora/oas-spectral test
 pnpm --filter @apiora/oas-parser test
+pnpm --filter @apiora/oas-check test
+pnpm --filter @apiora/oas-diff test
 pnpm --filter @apiora/studio-spec build
 pnpm --filter @apiora/studio-spec test
 ```

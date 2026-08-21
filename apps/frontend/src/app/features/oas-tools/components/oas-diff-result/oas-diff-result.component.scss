@@ -1,0 +1,218 @@
+:host {
+  display: block;
+  min-height: 0;
+  overflow: auto;
+}
+
+.oas-diff-result--idle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 12rem;
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+.oas-diff-result__hero-icon {
+  font-size: 3.5rem;
+  color: rgb(203 213 225);
+}
+
+:host-context(.dark) .oas-diff-result__hero-icon {
+  color: rgb(51 65 85);
+}
+
+.oas-diff-result__error {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid rgb(254 202 202);
+  border-radius: 0.5rem;
+  background: rgb(254 242 242);
+  color: rgb(185 28 28);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+:host-context(.dark) .oas-diff-result__error {
+  border-color: rgb(127 29 29 / 0.6);
+  background: rgb(69 10 10 / 0.35);
+  color: rgb(252 165 165);
+}
+
+.oas-diff-result__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.oas-diff-result__chip {
+  border-radius: 999px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.oas-diff-result__chip--removed {
+  background: rgb(254 226 226);
+  color: rgb(185 28 28);
+}
+
+.oas-diff-result__chip--changed {
+  background: rgb(254 243 199);
+  color: rgb(146 64 14);
+}
+
+.oas-diff-result__chip--added {
+  background: rgb(209 250 229);
+  color: rgb(4 120 87);
+}
+
+.oas-diff-result__identical {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  color: rgb(4 120 87);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.oas-diff-result__changes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.oas-diff-result__change {
+  border: 1px solid var(--apiora-color-panel-border);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+}
+
+.oas-diff-result__op {
+  display: inline-block;
+  margin-right: 0.5rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.625rem;
+}
+
+.oas-diff-result__change--add .oas-diff-result__op {
+  color: rgb(4 120 87);
+}
+
+.oas-diff-result__change--remove .oas-diff-result__op {
+  color: rgb(185 28 28);
+}
+
+.oas-diff-result__change--replace .oas-diff-result__op {
+  color: rgb(146 64 14);
+}
+
+.oas-diff-result__path {
+  font-size: 0.6875rem;
+  color: var(--apiora-color-text-secondary);
+}
+
+.oas-diff-result__values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0.25rem 0 0;
+  font-family: ui-monospace, monospace;
+  font-size: 0.6875rem;
+}
+
+.oas-diff-result__before {
+  color: rgb(185 28 28);
+}
+
+.oas-diff-result__after {
+  color: rgb(4 120 87);
+}
+
+.oas-diff-result__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--apiora-color-panel-border);
+  border-radius: 0.5rem;
+  background: var(--apiora-color-panel-border);
+}
+
+.oas-diff-result__col-head {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.oas-diff-result__col-head--old {
+  background: rgb(254 242 242);
+  color: rgb(185 28 28);
+}
+
+.oas-diff-result__col-head--new {
+  background: rgb(236 253 245);
+  color: rgb(4 120 87);
+}
+
+:host-context(.dark) .oas-diff-result__col-head--old {
+  background: rgb(127 29 29 / 0.2);
+  color: rgb(252 165 165);
+}
+
+:host-context(.dark) .oas-diff-result__col-head--new {
+  background: rgb(6 78 59 / 0.25);
+  color: rgb(110 231 183);
+}
+
+.oas-diff-result__cell {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.125rem 0.75rem;
+  background: var(--apiora-color-panel-bg);
+  font-family: ui-monospace, monospace;
+  font-size: 0.6875rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.oas-diff-result__cell--removed {
+  border-left: 2px solid rgb(239 68 68);
+  background: rgb(254 242 242);
+  color: rgb(185 28 28);
+}
+
+.oas-diff-result__cell--added {
+  border-left: 2px solid rgb(16 185 129);
+  background: rgb(236 253 245);
+  color: rgb(4 120 87);
+}
+
+:host-context(.dark) .oas-diff-result__cell--removed {
+  background: rgb(127 29 29 / 0.2);
+  color: rgb(252 165 165);
+}
+
+:host-context(.dark) .oas-diff-result__cell--added {
+  background: rgb(6 78 59 / 0.25);
+  color: rgb(167 243 208);
+}
+
+.oas-diff-result__line-no {
+  flex-shrink: 0;
+  min-width: 1.5rem;
+  color: rgb(148 163 184);
+}
+
+.oas-diff-result__line-text {
+  min-width: 0;
+}

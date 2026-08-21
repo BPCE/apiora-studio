@@ -61,7 +61,7 @@
         <button
           type="button"
           class="apiora-top-nav-link workspace-shell__nav-btn"
-          [class.apiora-top-nav-link-active]="oasMenuOpen()"
+          [class.apiora-top-nav-link-active]="activeNav() === 'oas-tools' || oasMenuOpen()"
           [attr.aria-expanded]="oasMenuOpen()"
           aria-haspopup="true"
           (click)="$event.stopPropagation(); toggleOasMenu()"
@@ -73,33 +73,36 @@
 
         @if (oasMenuOpen()) {
           <div class="workspace-shell__oas-panel" role="menu">
-            <button
-              type="button"
+            <a
+              routerLink="/workspace/oas/diff"
+              routerLinkActive="workspace-shell__oas-item--active"
               class="workspace-shell__oas-item"
               role="menuitem"
-              (click)="showComingSoon('OAS Diff'); closeOasMenu()"
+              (click)="closeOasMenu()"
             >
               <i class="ph ph-git-diff" aria-hidden="true"></i>
               <span>OAS Diff</span>
-            </button>
-            <button
-              type="button"
+            </a>
+            <a
+              routerLink="/workspace/oas/check"
+              routerLinkActive="workspace-shell__oas-item--active"
               class="workspace-shell__oas-item"
               role="menuitem"
-              (click)="showComingSoon('OAS Check'); closeOasMenu()"
+              (click)="closeOasMenu()"
             >
               <i class="ph ph-check-circle" aria-hidden="true"></i>
               <span>OAS Check</span>
-            </button>
-            <button
-              type="button"
+            </a>
+            <a
+              routerLink="/workspace/oas/edit"
+              routerLinkActive="workspace-shell__oas-item--active"
               class="workspace-shell__oas-item"
               role="menuitem"
-              (click)="openImportOpenApi(); closeOasMenu()"
+              (click)="closeOasMenu()"
             >
               <i class="ph ph-pencil-simple-line" aria-hidden="true"></i>
               <span>OAS Edit</span>
-            </button>
+            </a>
           </div>
         }
       </div>

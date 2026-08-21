@@ -68,6 +68,8 @@ flowchart TB
 |---------|------|
 | `@apiora/contracts` | Zod API schemas shared by backend and frontend |
 | `@apiora/oas-parser` | Structural YAML/OpenAPI validation |
+| `@apiora/oas-check` | Selectable style rulesets (OAS Check) |
+| `@apiora/oas-diff` | Semantic OpenAPI document comparison |
 | `@apiora/oas-spectral` | Spectral lint (backend worker) |
 | `@apiora/oas-diagnostics` | Diagnostic types and Spectral mapping |
 | `@apiora/studio-spec` | Studio journey model, `x-apiora` extensions, YAML build/parse |

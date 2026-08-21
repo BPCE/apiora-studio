@@ -1,0 +1,72 @@
+<app-workspace-shell class="oas-tool-shell" [workspaceLabel]="workspaceLabel()">
+  <app-oas-tool-layout
+    startIcon="ph-git-diff"
+    startTitle="OAS Diff"
+    endIcon="ph-git-diff"
+    endTitle="Comparison result"
+    startAriaLabel="OpenAPI editors"
+    endAriaLabel="Comparison result"
+  >
+    <div oasToolStartActions class="oas-tool__action-row">
+      <apiora-button variant="primary" size="xs" [compact]="true" (clicked)="compare()">
+        <i class="ph ph-git-diff" aria-hidden="true"></i>
+        <span>Compare</span>
+      </apiora-button>
+    </div>
+
+    <div oasToolStart class="oas-diff__editors">
+      <section class="oas-diff__editor">
+        <div class="oas-diff__editor-head">
+          <div class="oas-diff__editor-label">
+            <i class="ph ph-file-code oas-diff__editor-icon oas-diff__editor-icon--old" aria-hidden="true"></i>
+            <span>Spec 1 (older)</span>
+          </div>
+          <apiora-button variant="secondary" size="xs" [compact]="true" (clicked)="openImport('older')">
+            <i class="ph ph-upload-simple" aria-hidden="true"></i>
+            <span>Load file</span>
+          </apiora-button>
+        </div>
+        <app-oas-yaml-editor
+          ariaLabel="OpenAPI spec 1"
+          [yaml]="olderYaml()"
+          (yamlChange)="olderYaml.set($event)"
+        />
+      </section>
+
+      <section class="oas-diff__editor">
+        <div class="oas-diff__editor-head">
+          <div class="oas-diff__editor-label">
+            <i class="ph ph-file-code oas-diff__editor-icon oas-diff__editor-icon--new" aria-hidden="true"></i>
+            <span>Spec 2 (newer)</span>
+          </div>
+          <apiora-button variant="secondary" size="xs" [compact]="true" (clicked)="openImport('newer')">
+            <i class="ph ph-upload-simple" aria-hidden="true"></i>
+            <span>Load file</span>
+          </apiora-button>
+        </div>
+        <app-oas-yaml-editor
+          ariaLabel="OpenAPI spec 2"
+          [yaml]="newerYaml()"
+          (yamlChange)="newerYaml.set($event)"
+        />
+      </section>
+    </div>
+
+    <div oasToolEndActions class="oas-tool__action-row">
+      <apiora-button variant="secondary" size="xs" [compact]="true" (clicked)="clear()">
+        <i class="ph ph-trash" aria-hidden="true"></i>
+        <span>Clear</span>
+      </apiora-button>
+    </div>
+
+    <app-oas-diff-result oasToolEnd [result]="result()" />
+  </app-oas-tool-layout>
+</app-workspace-shell>
+
+<app-openapi-import-modal
+  [open]="importOpen()"
+  heading="Load OpenAPI file"
+  submitLabel="Load in editor"
+  (closed)="closeImport()"
+  (imported)="onImported($event)"
+/>

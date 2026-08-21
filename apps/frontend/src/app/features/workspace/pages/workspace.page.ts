@@ -283,11 +283,7 @@ export class WorkspacePage implements OnInit {
   }
 
   protected onOasTool(tool: (typeof WORKSPACE_OAS_TOOLS)[number]): void {
-    if (tool.action === 'import-openapi') {
-      this.openImportModal();
-      return;
-    }
-    this.showComingSoon(tool.comingSoonKey);
+    void this.router.navigateByUrl(tool.route);
   }
 
   protected showComingSoon(key: string): void {

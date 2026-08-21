@@ -88,6 +88,8 @@ packages/
   design-tokens/   CSS / JSON / TS design tokens (@apiora/design-tokens)
   oas-diagnostics/ OpenAPI diagnostic types (@apiora/oas-diagnostics)
   oas-parser/      OpenAPI syntax & structure checks (@apiora/oas-parser)
+  oas-check/       Selectable OpenAPI style rulesets (@apiora/oas-check)
+  oas-diff/        Semantic OpenAPI diff (@apiora/oas-diff)
   oas-spectral/    Spectral lint + ruleset resolution (@apiora/oas-spectral)
   studio-spec/     Studio OpenAPI model & journey forms (@apiora/studio-spec)
 docs/              Product, architecture, guides, tracking (markdown source)

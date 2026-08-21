@@ -1,0 +1,37 @@
+@if (idle()) {
+  <div class="oas-check-results oas-check-results--idle">
+    <i class="ph ph-check-circle oas-check-results__hero-icon" aria-hidden="true"></i>
+    <apiora-empty-state description='Edit the spec on the left, then click "Check".' />
+  </div>
+} @else if (success()) {
+  <div class="oas-check-results oas-check-results--ok">
+    <i class="ph ph-check-circle oas-check-results__ok-icon" aria-hidden="true"></i>
+    <p class="oas-check-results__ok-title">Validation successful</p>
+    <p class="oas-check-results__ok-copy">The spec meets the selected ruleset.</p>
+  </div>
+} @else {
+  <div class="oas-check-results">
+    @if (grouped(); as groupedProblems) {
+      @for (group of groups; track group.id) {
+        @if (groupedProblems[group.id].length > 0) {
+          <section class="oas-check-results__section oas-check-results__section--{{ group.id }}">
+            <h3 class="oas-check-results__section-title">
+              <i class="ph {{ group.icon }}" aria-hidden="true"></i>
+              {{ group.label }} ({{ groupedProblems[group.id].length }})
+            </h3>
+            <apiora-problem-list>
+              @for (problem of groupedProblems[group.id]; track problem.code + (problem.path ?? '') + $index) {
+                <apiora-problem-item
+                  [severity]="checkProblemToUiSeverity(problem.severity)"
+                  [message]="problem.message"
+                  [meta]="checkProblemMeta(problem)"
+                  (activated)="problemActivate.emit(problem)"
+                />
+              }
+            </apiora-problem-list>
+          </section>
+        }
+      }
+    }
+  </div>
+}

@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import type { Project } from '@apiora/contracts';
 import {
   ButtonComponent,
@@ -28,7 +28,7 @@ import { AuthService } from '../../../core/auth/services/auth.service';
 import { ProjectsService } from '../../projects/services/projects.service';
 import { projectStepRouteSegment } from '../../projects/utils/project-format';
 
-type WorkspaceNavId = 'workspace' | 'projects';
+type WorkspaceNavId = 'workspace' | 'projects' | 'oas-tools';
 
 const PROJECT_EDITOR_URL =
   /\/workspace\/projects\/[^/]+\/(info|needs|paths|modeling|security|endpoints)(?:\/|\?|#|$)/;
@@ -39,6 +39,7 @@ const PROJECT_EDITOR_URL =
   imports: [
     ReactiveFormsModule,
     RouterLink,
+    RouterLinkActive,
     SpinnerComponent,
     FieldComponent,
     InputComponent,
@@ -83,7 +84,14 @@ export class WorkspaceShellComponent implements OnInit {
   );
 
   protected readonly activeNav = computed((): WorkspaceNavId => {
-    return this.currentUrl().startsWith('/workspace/projects') ? 'projects' : 'workspace';
+    const url = this.currentUrl();
+    if (url.startsWith('/workspace/projects')) {
+      return 'projects';
+    }
+    if (url.startsWith('/workspace/oas')) {
+      return 'oas-tools';
+    }
+    return 'workspace';
   });
 
   protected readonly showResumeBanner = computed(() => {
@@ -166,10 +174,6 @@ export class WorkspaceShellComponent implements OnInit {
       return;
     }
     this.oasMenuOpen.set(false);
-  }
-
-  protected openImportOpenApi(): void {
-    void this.router.navigate(['/workspace'], { queryParams: { import: 'openapi' } });
   }
 
   protected showComingSoon(label: string): void {
