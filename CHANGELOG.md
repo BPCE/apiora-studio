@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/BPCE/apiora-studio/compare/v0.4.0...v0.5.0) (2026-08-24)
+
+
+### Features
+
+* **oas-tools:** add Diff, Check, and Edit workspace tools ([#22](https://github.com/BPCE/apiora-studio/issues/22)) ([9b0f0bb](https://github.com/BPCE/apiora-studio/commit/9b0f0bbd4c8e96f7576a49f2c1b118408f191974))
+
 ## [0.4.0](https://github.com/BPCE/apiora-studio/compare/v0.3.0...v0.4.0) (2026-08-20)
 
 
