@@ -1,0 +1,71 @@
+<app-workspace-shell [workspaceLabel]="workspaceLabel()">
+  <section class="workspace-guidelines">
+    <header class="workspace-guidelines__hero">
+      <div class="workspace-guidelines__icon" aria-hidden="true">
+        <i class="ph ph-book-open"></i>
+      </div>
+      <div>
+        <h1 class="workspace-guidelines__title">Guidelines</h1>
+        <p class="workspace-guidelines__eyebrow">Workspace</p>
+      </div>
+    </header>
+
+    <p class="workspace-guidelines__lead">
+      API design guidelines published by administrators. Teams read them here and in each project
+      aside.
+    </p>
+
+    @if (guidelines().length === 0) {
+      <p class="workspace-guidelines__empty">No guideline yet.</p>
+    } @else {
+      <div class="workspace-guidelines__layout">
+        <aside class="workspace-guidelines__list" aria-label="Guidelines">
+          <div class="workspace-guidelines__list-heading">
+            <h2 class="workspace-guidelines__section-title">Topics</h2>
+            <label class="sr-only" for="workspace-guideline-sort">Sort guidelines</label>
+            <select
+              id="workspace-guideline-sort"
+              class="apiora-select apiora-input-sm workspace-guidelines__sort"
+              [value]="sortBy()"
+              (change)="onSortChange($event)"
+            >
+              <option value="recent">Most recent</option>
+              <option value="title-asc">Title A–Z</option>
+              <option value="title-desc">Title Z–A</option>
+            </select>
+          </div>
+
+          <ul class="workspace-guidelines__items">
+            @for (guideline of guidelines(); track guideline.id) {
+              <li>
+                <button
+                  type="button"
+                  class="workspace-guidelines__item"
+                  [class.workspace-guidelines__item--selected]="isSelected(guideline.id)"
+                  [attr.aria-current]="isSelected(guideline.id) ? 'true' : null"
+                  (click)="selectGuideline(guideline)"
+                >
+                  <span class="workspace-guidelines__item-title">{{ guideline.title }}</span>
+                  <span class="workspace-guidelines__item-meta">{{ lastLabel(guideline) }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        </aside>
+
+        <article class="workspace-guidelines__reader" aria-live="polite">
+          @if (selectedGuideline(); as guideline) {
+            <header class="workspace-guidelines__reader-header">
+              <p class="workspace-guidelines__reader-eyebrow">Guideline</p>
+              <h2 class="workspace-guidelines__reader-title">{{ guideline.title }}</h2>
+              <p class="workspace-guidelines__reader-meta">
+                Last updated {{ lastLabel(guideline) }}
+              </p>
+            </header>
+            <div class="workspace-guidelines__markdown" [innerHTML]="selectedHtml()"></div>
+          }
+        </article>
+      </div>
+    }
+  </section>
+</app-workspace-shell>

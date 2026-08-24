@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { ToastService } from '@apiora/angular-ui';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -16,11 +16,13 @@ type WorkspaceTestApi = {
   openNewRestApiModal(): void;
   submitNewRestApi(): void;
   restApiForm: { patchValue(value: { title: string }): void };
+  onSetting(setting: { title: string; route?: string; comingSoonKey?: string }): void;
 };
 
 describe('WorkspacePage', () => {
   let fixture: ComponentFixture<WorkspacePage>;
   let component: WorkspaceTestApi;
+  let navigateByUrl: ReturnType<typeof vi.fn>;
   const list = vi.fn();
   const create = vi.fn();
   const saveSpec = vi.fn();
@@ -93,6 +95,8 @@ describe('WorkspacePage', () => {
 
     fixture = TestBed.createComponent(WorkspacePage);
     component = fixture.componentInstance as unknown as WorkspaceTestApi;
+    const router = TestBed.inject(Router);
+    navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     fixture.detectChanges();
   });
 
@@ -187,5 +191,15 @@ describe('WorkspacePage', () => {
     expect(toastShow).toHaveBeenCalledWith('Imported "Payments API" into the editor.', {
       variant: 'success',
     });
+  });
+
+  it('opens workspace guidelines from the settings card', () => {
+    component.onSetting({
+      title: 'Guidelines',
+      route: '/workspace/guidelines',
+    });
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/workspace/guidelines');
+    expect(toastShow).not.toHaveBeenCalled();
   });
 });
