@@ -1,0 +1,37 @@
+<apiora-split-panel
+  class="oas-tool"
+  [ratio]="ratio()"
+  [min]="min()"
+  [max]="max()"
+  stackPrimary="start"
+>
+  <section apioraSplitStart class="oas-tool__pane" [attr.aria-label]="startAriaLabel()">
+    <header class="oas-tool__chrome">
+      <div class="oas-tool__heading">
+        <i class="ph {{ startIcon() }} oas-tool__heading-icon" aria-hidden="true"></i>
+        <h1 class="oas-tool__title">{{ startTitle() }}</h1>
+      </div>
+      <div class="oas-tool__actions">
+        <ng-content select="[oasToolStartActions]" />
+      </div>
+    </header>
+    <div class="oas-tool__body">
+      <ng-content select="[oasToolStart]" />
+    </div>
+  </section>
+
+  <aside apioraSplitEnd class="oas-tool__pane oas-tool__pane--aside" [attr.aria-label]="endAriaLabel()">
+    <header class="oas-tool__chrome">
+      <div class="oas-tool__heading">
+        <i class="ph {{ endIcon() }} oas-tool__heading-icon" aria-hidden="true"></i>
+        <h2 class="oas-tool__title">{{ endTitle() }}</h2>
+      </div>
+      <div class="oas-tool__actions">
+        <ng-content select="[oasToolEndActions]" />
+      </div>
+    </header>
+    <div class="oas-tool__body oas-tool__body--aside">
+      <ng-content select="[oasToolEnd]" />
+    </div>
+  </aside>
+</apiora-split-panel>

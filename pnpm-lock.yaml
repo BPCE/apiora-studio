@@ -261,9 +261,15 @@ importers:
       '@apiora/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@apiora/oas-check':
+        specifier: workspace:*
+        version: link:../../packages/oas-check
       '@apiora/oas-diagnostics':
         specifier: workspace:*
         version: link:../../packages/oas-diagnostics
+      '@apiora/oas-diff':
+        specifier: workspace:*
+        version: link:../../packages/oas-diff
       '@apiora/oas-parser':
         specifier: workspace:*
         version: link:../../packages/oas-parser
@@ -471,7 +477,45 @@ importers:
         specifier: ^5.2.8
         version: 5.2.8
 
+  packages/oas-check:
+    dependencies:
+      '@apiora/oas-diagnostics':
+        specifier: workspace:*
+        version: link:../oas-diagnostics
+      '@apiora/oas-parser':
+        specifier: workspace:*
+        version: link:../oas-parser
+    devDependencies:
+      tsup:
+        specifier: ^8.5.0
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.15)(tsx@4.22.3)(typescript@5.9.3)(yaml@2.9.0)
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.8
+        version: 4.1.7(@types/node@26.1.2)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@7.3.2(@types/node@26.1.2)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(terser@5.47.1)(tsx@4.22.3)(yaml@2.9.0))
+
   packages/oas-diagnostics:
+    devDependencies:
+      tsup:
+        specifier: ^8.5.0
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.15)(tsx@4.22.3)(typescript@5.9.3)(yaml@2.9.0)
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.0.8
+        version: 4.1.7(@types/node@26.1.2)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@7.3.2(@types/node@26.1.2)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(terser@5.47.1)(tsx@4.22.3)(yaml@2.9.0))
+
+  packages/oas-diff:
+    dependencies:
+      '@apiora/oas-diagnostics':
+        specifier: workspace:*
+        version: link:../oas-diagnostics
+      '@apiora/oas-parser':
+        specifier: workspace:*
+        version: link:../oas-parser
     devDependencies:
       tsup:
         specifier: ^8.5.0

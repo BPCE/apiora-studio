@@ -26,6 +26,8 @@
     "@apiora/design-tokens": "workspace:*",
     "@apiora/oas-diagnostics": "workspace:*",
     "@apiora/oas-parser": "workspace:*",
+    "@apiora/oas-check": "workspace:*",
+    "@apiora/oas-diff": "workspace:*",
     "@apiora/studio-spec": "workspace:*",
     "@phosphor-icons/web": "^2.1.2",
     "ace-builds": "1.35.2",

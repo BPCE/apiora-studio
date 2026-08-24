@@ -25,7 +25,7 @@ pnpm db:setup
 pnpm dev
 ```
 
-`pnpm dev` builds workspace packages once (`predev`), then watches **contracts**, **oas-diagnostics**, **oas-parser**, **oas-spectral**, **studio-spec**, and **angular-ui**, plus the backend (`start:dev`) and frontend (`ng serve`). Prefer `pnpm dev` for day-to-day work.
+`pnpm dev` builds workspace packages once (`predev`), then watches **contracts**, **oas-diagnostics**, **oas-parser**, **oas-check**, **oas-diff**, **oas-spectral**, **studio-spec**, and **angular-ui**, plus the backend (`start:dev`) and frontend (`ng serve`). Prefer `pnpm dev` for day-to-day work.
 
 Solo apps: `pnpm dev:back`, or `pnpm dev:front` (rebuilds packages first).
 
@@ -45,6 +45,8 @@ Browse the same content as a static site: `pnpm docs:dev` (port 3001). See [Docu
 | Shared API contracts | `packages/contracts/` | `@apiora/contracts` |
 | OpenAPI diagnostics | `packages/oas-diagnostics/` | `@apiora/oas-diagnostics` |
 | OpenAPI parser | `packages/oas-parser/` | `@apiora/oas-parser` |
+| OpenAPI check | `packages/oas-check/` | `@apiora/oas-check` |
+| OpenAPI diff | `packages/oas-diff/` | `@apiora/oas-diff` |
 | OpenAPI Spectral lint | `packages/oas-spectral/` | `@apiora/oas-spectral` |
 | Studio spec model | `packages/studio-spec/` | `@apiora/studio-spec` |
 | Design tokens | `packages/design-tokens/` | `@apiora/design-tokens` |
@@ -60,6 +62,8 @@ Implementation tracking (checkboxes, API inventory): [Backend tracking](./tracki
 - [@apiora/contracts](../packages/contracts/README.md)
 - [@apiora/oas-diagnostics](../packages/oas-diagnostics/README.md)
 - [@apiora/oas-parser](../packages/oas-parser/README.md)
+- [@apiora/oas-check](../packages/oas-check/README.md)
+- [@apiora/oas-diff](../packages/oas-diff/README.md)
 - [@apiora/oas-spectral](../packages/oas-spectral/README.md)
 - [@apiora/studio-spec](../packages/studio-spec/README.md)
 - [OpenAPI tooling architecture](./architecture/10-openapi-tooling-packages.md)

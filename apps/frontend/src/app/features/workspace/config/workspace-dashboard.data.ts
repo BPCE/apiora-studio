@@ -27,8 +27,7 @@ export interface WorkspaceToolCard {
   title: string;
   subtitle: string;
   tone: 'teal' | 'emerald' | 'purple';
-  action?: 'import-openapi' | 'coming-soon';
-  comingSoonKey: string;
+  route: string;
 }
 
 export interface WorkspaceSettingCard {
@@ -161,22 +160,21 @@ export const WORKSPACE_OAS_TOOLS: WorkspaceToolCard[] = [
     title: 'OAS Diff',
     subtitle: 'Compare API contracts',
     tone: 'teal',
-    comingSoonKey: 'oas-diff',
+    route: '/workspace/oas/diff',
   },
   {
     icon: 'ph-check-circle',
     title: 'OAS Check',
     subtitle: 'Analyze your API contract',
     tone: 'emerald',
-    comingSoonKey: 'oas-check',
+    route: '/workspace/oas/check',
   },
   {
     icon: 'ph-pencil-simple-line',
     title: 'OAS Edit',
     subtitle: 'Edit OpenAPI files',
     tone: 'purple',
-    action: 'import-openapi',
-    comingSoonKey: 'oas-edit',
+    route: '/workspace/oas/edit',
   },
 ];
 

@@ -1,0 +1,11 @@
+/* Mockup: `flex items-center gap-2`. Page-scoped so projected chrome actually gets it. */
+.oas-tool__action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.oas-tool__action-row > * + * {
+  margin-inline-start: 0.5rem;
+}

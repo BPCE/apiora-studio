@@ -1,0 +1,53 @@
+<app-workspace-shell class="oas-tool-shell" [workspaceLabel]="workspaceLabel()">
+  <app-oas-tool-layout
+    startIcon="ph-pencil-simple-line"
+    startTitle="OAS Edit"
+    endIcon="ph-browser"
+    endTitle="Swagger UI preview"
+    startAriaLabel="OpenAPI YAML editor"
+    endAriaLabel="Swagger UI preview"
+  >
+    <div oasToolStartActions class="oas-tool__action-row">
+      <apiora-button variant="secondary" size="xs" [compact]="true" (clicked)="openImport()">
+        <i class="ph ph-upload-simple" aria-hidden="true"></i>
+        <span>Load file</span>
+      </apiora-button>
+    </div>
+
+    <div oasToolStart class="oas-edit__editor">
+      <app-oas-yaml-editor
+        ariaLabel="OpenAPI YAML editor"
+        [yaml]="yaml()"
+        (yamlChange)="onYamlChange($event)"
+      />
+      @if (preview().parseError; as message) {
+        <p class="oas-edit__parse-error" role="alert">
+          Preview shows a placeholder until the document is valid: {{ message }}
+        </p>
+      }
+    </div>
+
+    <div oasToolEndActions class="oas-tool__action-row">
+      <apiora-button variant="secondary" size="xs" [compact]="true" (clicked)="exportYaml()">
+        <i class="ph ph-export" aria-hidden="true"></i>
+        <span>Export</span>
+      </apiora-button>
+    </div>
+
+    <div oasToolEnd class="oas-edit__preview">
+      @defer (on idle) {
+        <app-swagger-preview class="oas-edit__swagger" [spec]="preview().spec" />
+      } @placeholder {
+        <p class="oas-edit__preview-placeholder">Preparing Swagger preview…</p>
+      }
+    </div>
+  </app-oas-tool-layout>
+</app-workspace-shell>
+
+<app-openapi-import-modal
+  [open]="importOpen()"
+  heading="Load OpenAPI file"
+  submitLabel="Load in editor"
+  (closed)="closeImport()"
+  (imported)="onImported($event)"
+/>

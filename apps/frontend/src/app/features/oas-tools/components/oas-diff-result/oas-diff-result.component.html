@@ -1,0 +1,72 @@
+@if (idle()) {
+  <div class="oas-diff-result oas-diff-result--idle">
+    <i class="ph ph-git-diff oas-diff-result__hero-icon" aria-hidden="true"></i>
+    <apiora-empty-state description='Edit both specs on the left, then click "Compare".' />
+  </div>
+} @else if (error(); as message) {
+  <p class="oas-diff-result__error" role="alert">{{ message }}</p>
+} @else if (success(); as diff) {
+  <div class="oas-diff-result">
+    <div class="oas-diff-result__summary" aria-live="polite">
+      <span class="oas-diff-result__chip oas-diff-result__chip--removed">
+        {{ diff.summary.removed }} removed
+      </span>
+      <span class="oas-diff-result__chip oas-diff-result__chip--changed">
+        {{ diff.summary.changed }} changed
+      </span>
+      <span class="oas-diff-result__chip oas-diff-result__chip--added">
+        {{ diff.summary.added }} added
+      </span>
+    </div>
+
+    @if (diff.identical) {
+      <div class="oas-diff-result__identical">
+        <i class="ph ph-check-circle" aria-hidden="true"></i>
+        <p>The two documents are semantically identical.</p>
+      </div>
+    } @else {
+      <ul class="oas-diff-result__changes">
+        @for (change of diff.changes; track change.path + change.op) {
+          <li class="oas-diff-result__change oas-diff-result__change--{{ change.op }}">
+            <span class="oas-diff-result__op">{{ change.op }}</span>
+            <code class="oas-diff-result__path">{{ change.path }}</code>
+            @if (change.op === 'replace') {
+              <p class="oas-diff-result__values">
+                <span class="oas-diff-result__before">{{ formatDiffValue(change.before) }}</span>
+                <span aria-hidden="true">→</span>
+                <span class="oas-diff-result__after">{{ formatDiffValue(change.after) }}</span>
+              </p>
+            }
+          </li>
+        }
+      </ul>
+    }
+
+    <div class="oas-diff-result__grid" role="table" aria-label="Canonical JSON comparison">
+      <div class="oas-diff-result__col-head oas-diff-result__col-head--old">
+        <i class="ph ph-minus-circle" aria-hidden="true"></i>
+        Spec 1 (older)
+      </div>
+      <div class="oas-diff-result__col-head oas-diff-result__col-head--new">
+        <i class="ph ph-plus-circle" aria-hidden="true"></i>
+        Spec 2 (newer)
+      </div>
+      @for (pair of diff.lines; track $index) {
+        <div
+          class="oas-diff-result__cell oas-diff-result__cell--{{ pair.left.kind }}"
+          role="cell"
+        >
+          <span class="oas-diff-result__line-no">{{ pair.left.number ?? '' }}</span>
+          <span class="oas-diff-result__line-text">{{ pair.left.text }}</span>
+        </div>
+        <div
+          class="oas-diff-result__cell oas-diff-result__cell--{{ pair.right.kind }}"
+          role="cell"
+        >
+          <span class="oas-diff-result__line-no">{{ pair.right.number ?? '' }}</span>
+          <span class="oas-diff-result__line-text">{{ pair.right.text }}</span>
+        </div>
+      }
+    </div>
+  </div>
+}

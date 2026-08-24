@@ -1,0 +1,64 @@
+@use '../../styles/oas-tool-action-row' as *;
+
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.oas-diff__editors {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  height: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--apiora-color-panel-border);
+  border-radius: 0.5rem;
+  background: rgb(248 250 252 / 0.8);
+}
+
+:host-context(.dark) .oas-diff__editors {
+  background: rgb(15 23 42 / 0.6);
+}
+
+.oas-diff__editor {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.oas-diff__editor app-oas-yaml-editor {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.oas-diff__editor-head {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.375rem;
+}
+
+.oas-diff__editor-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--apiora-color-text-secondary);
+}
+
+.oas-diff__editor-icon--old {
+  color: rgb(239 68 68);
+}
+
+.oas-diff__editor-icon--new {
+  color: rgb(16 185 129);
+}
