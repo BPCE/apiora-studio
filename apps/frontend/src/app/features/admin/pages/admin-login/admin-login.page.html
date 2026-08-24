@@ -7,23 +7,26 @@
       </a>
       <div class="admin-login__header-row">
         <h1 class="admin-login__title">Admin access</h1>
-        <button
-          type="button"
-          class="apiora-btn apiora-btn-icon"
-          (click)="toggleTheme()"
-          aria-label="Toggle light or dark theme"
-        >
-          <i
-            class="ph ph-sun"
-            [class.admin-login__theme-icon--hidden]="theme.isDark()"
-            aria-hidden="true"
-          ></i>
-          <i
-            class="ph ph-moon"
-            [class.admin-login__theme-icon--hidden]="!theme.isDark()"
-            aria-hidden="true"
-          ></i>
-        </button>
+        <div class="admin-login__header-actions">
+          <app-version-footer />
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-icon"
+            (click)="toggleTheme()"
+            aria-label="Toggle light or dark theme"
+          >
+            <i
+              class="ph ph-sun"
+              [class.admin-login__theme-icon--hidden]="theme.isDark()"
+              aria-hidden="true"
+            ></i>
+            <i
+              class="ph ph-moon"
+              [class.admin-login__theme-icon--hidden]="!theme.isDark()"
+              aria-hidden="true"
+            ></i>
+          </button>
+        </div>
       </div>
       <p class="admin-login__lead">
         Sign in to manage workspaces, users, and governance settings.

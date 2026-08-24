@@ -33,6 +33,13 @@ export const adminRoutes: Routes = [
             (m) => m.AdminWorkspacesPage,
           ),
       },
+      {
+        path: 'guidelines',
+        loadComponent: () =>
+          import('./pages/admin-guidelines/admin-guidelines.page').then(
+            (m) => m.AdminGuidelinesPage,
+          ),
+      },
     ],
   },
 ];

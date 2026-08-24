@@ -21,6 +21,7 @@ import {
 } from '@apiora/angular-ui';
 
 import { AdminAuthService } from '../../../../core/admin-auth/services/admin-auth.service';
+import { VersionFooterComponent } from '../../../../core/version/version-footer.component';
 
 @Component({
   selector: 'app-admin-login-page',
@@ -31,6 +32,7 @@ import { AdminAuthService } from '../../../../core/admin-auth/services/admin-aut
     FieldComponent,
     InputComponent,
     ButtonComponent,
+    VersionFooterComponent,
   ],
   templateUrl: './admin-login.page.html',
   styleUrl: './admin-login.page.scss',

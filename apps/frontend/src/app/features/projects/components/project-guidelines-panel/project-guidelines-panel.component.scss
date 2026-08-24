@@ -16,6 +16,13 @@
   color: var(--apiora-color-text-muted);
 }
 
+.project-guidelines-panel__empty {
+  margin: 0;
+  padding: 1.25rem 1rem;
+  font-size: 0.75rem;
+  color: var(--apiora-color-text-muted);
+}
+
 .project-guidelines-panel__list {
   flex: 1;
   min-height: 0;

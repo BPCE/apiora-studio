@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
@@ -46,6 +46,7 @@ describe('WorkspaceShellComponent', () => {
       imports: [WorkspaceShellComponent],
       providers: [
         provideZonelessChangeDetection(),
+        provideHttpClient(),
         provideRouter([{ path: 'workspace', children: [] }]),
         {
           provide: AuthService,

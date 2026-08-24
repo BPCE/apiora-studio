@@ -1,0 +1,297 @@
+<section class="admin-guidelines__create">
+  <div class="admin-guidelines__create-glow" aria-hidden="true"></div>
+  <div class="admin-guidelines__create-inner">
+    <div class="admin-guidelines__section-heading admin-guidelines__section-heading--create">
+      <span class="admin-guidelines__section-heading-line" aria-hidden="true"></span>
+      <h2 class="admin-guidelines__section-title">
+        {{ isEditing() ? 'Edit guideline' : 'Create guideline' }}
+      </h2>
+      <span
+        class="admin-guidelines__section-heading-line admin-guidelines__section-heading-line--grow"
+        aria-hidden="true"
+      ></span>
+    </div>
+
+    <form class="admin-guidelines__form" [formGroup]="form" (ngSubmit)="submit()">
+      <fieldset class="admin-guidelines__form-grid">
+        <legend class="sr-only">Create or update a guideline</legend>
+
+        <apiora-field
+          class="admin-guidelines__field"
+          label="Title"
+          controlId="guideline-title"
+          [required]="true"
+          [error]="titleError()"
+        >
+          <apiora-input
+            id="guideline-title"
+            type="text"
+            formControlName="title"
+            placeholder="Pagination policy"
+            autocomplete="off"
+            [invalid]="showValidation() && form.controls.title.invalid"
+          />
+        </apiora-field>
+
+        <apiora-field
+          class="admin-guidelines__field admin-guidelines__field--content"
+          label="Content"
+          controlId="guideline-content"
+          [required]="true"
+          hint="Markdown: lists, `code`, and **bold**."
+          [error]="contentError()"
+        >
+          <apiora-textarea
+            inputId="guideline-content"
+            formControlName="content"
+            placeholder="Describe the expected design behavior."
+            [rows]="4"
+            [invalid]="showValidation() && form.controls.content.invalid"
+          />
+        </apiora-field>
+
+        <div class="admin-guidelines__form-submit">
+          <button type="submit" class="apiora-btn apiora-btn-primary admin-guidelines__create-btn">
+            @if (isEditing()) {
+              <i class="ph ph-floppy-disk admin-guidelines__create-btn-icon" aria-hidden="true"></i>
+              <span>Save guideline</span>
+            } @else {
+              <i class="ph ph-plus admin-guidelines__create-btn-icon" aria-hidden="true"></i>
+              <span>Create guideline</span>
+            }
+          </button>
+        </div>
+      </fieldset>
+    </form>
+
+    @if (feedback(); as message) {
+      <p
+        class="admin-guidelines__feedback"
+        [class.admin-guidelines__feedback--ok]="message.ok"
+        [class.admin-guidelines__feedback--error]="!message.ok"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {{ message.text }}
+      </p>
+    }
+  </div>
+</section>
+
+<section class="admin-guidelines__list">
+  <div class="admin-guidelines__list-glow" aria-hidden="true"></div>
+  <div class="admin-guidelines__list-inner">
+    <div class="admin-guidelines__section-heading admin-guidelines__section-heading--list">
+      <span class="admin-guidelines__section-heading-line" aria-hidden="true"></span>
+      <h2 class="admin-guidelines__section-title">Guidelines</h2>
+      <span
+        class="admin-guidelines__section-heading-line admin-guidelines__section-heading-line--grow"
+        aria-hidden="true"
+      ></span>
+      @if (guidelines().length > 0) {
+        <label class="sr-only" for="guideline-sort">Sort guidelines</label>
+        <select
+          id="guideline-sort"
+          class="apiora-select apiora-input-sm admin-guidelines__sort"
+          [value]="sortBy()"
+          (change)="onSortChange($event)"
+        >
+          <option value="recent">Most recent</option>
+          <option value="title-asc">Title A–Z</option>
+          <option value="title-desc">Title Z–A</option>
+        </select>
+      }
+    </div>
+
+    @if (guidelines().length === 0) {
+      <p class="admin-guidelines__empty">No guideline yet.</p>
+    } @else {
+      <div class="admin-guidelines__table-wrap">
+        <table class="admin-guidelines__table">
+          <thead>
+            <tr>
+              <th scope="col">Title</th>
+              <th scope="col">Content</th>
+              <th scope="col">Last</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (guideline of guidelines(); track guideline.id) {
+              <tr
+                class="admin-guidelines__table-row"
+                [class.admin-guidelines__table-row--selected]="isSelected(guideline.id)"
+                tabindex="0"
+                [attr.aria-selected]="isSelected(guideline.id)"
+                (click)="openDrawer(guideline)"
+                (keydown)="onRowKeydown($event, guideline)"
+              >
+                <td class="admin-guidelines__title-cell">{{ guideline.title }}</td>
+                <td class="admin-guidelines__preview-cell">{{ preview(guideline.content) }}</td>
+                <td class="admin-guidelines__last-cell">{{ lastLabel(guideline) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</section>
+
+<div
+  class="admin-guidelines__drawer-overlay"
+  [class.admin-guidelines__drawer-overlay--open]="drawerOpen()"
+  [attr.aria-hidden]="!drawerOpen()"
+  (click)="closeDrawerOverlay($event)"
+>
+  <aside
+    class="admin-guidelines__drawer"
+    [attr.role]="drawerOpen() ? 'dialog' : null"
+    [attr.aria-modal]="drawerOpen() ? 'true' : null"
+    [attr.aria-labelledby]="drawerOpen() ? 'guideline-drawer-title' : null"
+    (click)="$event.stopPropagation()"
+  >
+    @if (selectedGuideline(); as guideline) {
+      <header class="admin-guidelines__drawer-header">
+        <div class="admin-guidelines__drawer-heading">
+          <p class="admin-guidelines__drawer-eyebrow">Guideline</p>
+          <h3 id="guideline-drawer-title" class="admin-guidelines__drawer-title">
+            {{ guideline.title }}
+          </h3>
+          <p class="admin-guidelines__drawer-meta">Last updated {{ lastLabel(guideline) }}</p>
+        </div>
+        <button
+          type="button"
+          class="apiora-btn apiora-btn-icon"
+          (click)="closeDrawer()"
+          aria-label="Close drawer"
+          title="Close"
+        >
+          <i class="ph ph-x" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="admin-guidelines__drawer-body">
+        <div class="admin-guidelines__markdown" [innerHTML]="selectedHtml()"></div>
+      </div>
+
+      <footer class="admin-guidelines__drawer-footer">
+        <div class="admin-guidelines__drawer-nav">
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+            [disabled]="!canShowPrevious()"
+            (click)="showPrevious()"
+          >
+            <i class="ph ph-caret-left" aria-hidden="true"></i>
+            <span>Previous</span>
+          </button>
+          <span class="admin-guidelines__drawer-position">
+            {{ selectedIndex() + 1 }} / {{ guidelines().length }}
+          </span>
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+            [disabled]="!canShowNext()"
+            (click)="showNext()"
+          >
+            <span>Next</span>
+            <i class="ph ph-caret-right" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="admin-guidelines__drawer-actions">
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+            (click)="deleteSelected()"
+          >
+            Delete
+          </button>
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+            (click)="closeDrawer()"
+          >
+            Close
+          </button>
+          <button type="button" class="apiora-btn apiora-btn-primary apiora-btn-xs" (click)="editSelected()">
+            Edit
+          </button>
+        </div>
+      </footer>
+    }
+  </aside>
+</div>
+
+<div
+  class="admin-guidelines__delete-overlay"
+  [class.admin-guidelines__delete-overlay--open]="deleteModalOpen()"
+  [attr.aria-hidden]="!deleteModalOpen()"
+  (click)="closeDeleteOverlay($event)"
+>
+  <div
+    class="admin-guidelines__delete-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="delete-guideline-title"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="admin-guidelines__delete-dialog-header">
+      <h3 id="delete-guideline-title" class="admin-guidelines__delete-dialog-title">
+        Confirm guideline deletion
+      </h3>
+      <button
+        type="button"
+        class="apiora-btn apiora-btn-icon"
+        (click)="closeDeleteModal()"
+        aria-label="Close modal"
+        title="Close"
+      >
+        <i class="ph ph-x" aria-hidden="true"></i>
+      </button>
+    </div>
+    @if (guidelineToDelete(); as guideline) {
+      <p class="admin-guidelines__delete-lead">
+        This action is irreversible. Type the guideline title to unlock deletion.
+      </p>
+      <div class="admin-guidelines__delete-target">
+        Guideline to delete: <span>{{ guideline.title }}</span>
+      </div>
+      <label for="delete-guideline-confirm" class="apiora-label admin-guidelines__label">
+        Type exact guideline title
+      </label>
+      <input
+        id="delete-guideline-confirm"
+        type="text"
+        class="apiora-input admin-guidelines__input"
+        [formControl]="deleteConfirmControl"
+        placeholder="Guideline title"
+        (input)="onDeleteConfirmInput()"
+      />
+      <p
+        class="admin-guidelines__delete-hint"
+        [class.admin-guidelines__delete-hint--ready]="canConfirmDelete()"
+      >
+        {{ deleteHint() }}
+      </p>
+      <div class="admin-guidelines__delete-dialog-footer">
+        <button
+          type="button"
+          class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+          (click)="closeDeleteModal()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="apiora-btn apiora-btn-xs admin-guidelines__delete-confirm-btn"
+          [class.admin-guidelines__delete-confirm-btn--ready]="canConfirmDelete()"
+          [disabled]="!canConfirmDelete()"
+          (click)="confirmDelete()"
+        >
+          Delete guideline
+        </button>
+      </div>
+    }
+  </div>
+</div>

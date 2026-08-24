@@ -67,6 +67,12 @@
   box-shadow: 0 10px 24px rgb(192 38 211 / 12%);
 }
 
+.admin-module-card--guidelines:hover {
+  transform: translateY(-2px);
+  border-color: #a78bfa;
+  box-shadow: 0 10px 24px rgb(124 58 237 / 12%);
+}
+
 .admin-module-card--disabled {
   opacity: 0.72;
   cursor: not-allowed;
@@ -142,6 +148,10 @@
 
 .admin-module-card--workspaces:hover .admin-module-card__chevron {
   color: #c026d3;
+}
+
+.admin-module-card--guidelines:hover .admin-module-card__chevron {
+  color: #7c3aed;
 }
 
 .sr-only {
