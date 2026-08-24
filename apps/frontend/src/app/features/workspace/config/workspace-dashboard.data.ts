@@ -35,7 +35,8 @@ export interface WorkspaceSettingCard {
   title: string;
   subtitle: string;
   tone: 'orange' | 'violet';
-  comingSoonKey: string;
+  comingSoonKey?: string;
+  route?: string;
 }
 
 export const WORKSPACE_JOURNEY_STEPS: WorkspaceJourneyStep[] = [
@@ -191,6 +192,6 @@ export const WORKSPACE_SETTINGS: WorkspaceSettingCard[] = [
     title: 'Guidelines',
     subtitle: 'Design standards and practices',
     tone: 'violet',
-    comingSoonKey: 'guidelines',
+    route: '/workspace/guidelines',
   },
 ];

@@ -41,6 +41,7 @@ import {
   WORKSPACE_OAS_TOOLS,
   WORKSPACE_QUICK_ACTIONS,
   WORKSPACE_SETTINGS,
+  type WorkspaceSettingCard,
 } from '../config/workspace-dashboard.data';
 import { WorkspaceShellComponent } from '../layout/workspace-shell.component';
 import { isLargeOpenApiImport } from '../../projects/utils/openapi-import-size.util';
@@ -284,6 +285,14 @@ export class WorkspacePage implements OnInit {
 
   protected onOasTool(tool: (typeof WORKSPACE_OAS_TOOLS)[number]): void {
     void this.router.navigateByUrl(tool.route);
+  }
+
+  protected onSetting(setting: WorkspaceSettingCard): void {
+    if (setting.route) {
+      void this.router.navigateByUrl(setting.route);
+      return;
+    }
+    this.showComingSoon(setting.comingSoonKey ?? 'feature');
   }
 
   protected showComingSoon(key: string): void {

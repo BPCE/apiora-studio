@@ -18,4 +18,12 @@ export const workspaceRoutes: Routes = [
     path: 'oas',
     loadChildren: () => import('../oas-tools/oas-tools.routes').then((m) => m.oasToolsRoutes),
   },
+  {
+    path: 'guidelines',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/workspace-guidelines/workspace-guidelines.page').then(
+        (m) => m.WorkspaceGuidelinesPage,
+      ),
+  },
 ];
