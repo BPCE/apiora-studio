@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/BPCE/apiora-studio/compare/v0.5.1...v0.6.0) (2026-08-24)
+
+
+### Features
+
+* **admin:** add markdown guidelines CRUD and move version badges to nav ([#24](https://github.com/BPCE/apiora-studio/issues/24)) ([4c1bd62](https://github.com/BPCE/apiora-studio/commit/4c1bd62d1d06a8536a9430f27866b921ac668859))
+* **workspace:** show admin-published guidelines in the hub ([#28](https://github.com/BPCE/apiora-studio/issues/28)) ([bb5faf3](https://github.com/BPCE/apiora-studio/commit/bb5faf3110655c23e372be85016899d7fd461e68))
+
 ## [0.5.1](https://github.com/BPCE/apiora-studio/compare/v0.5.0...v0.5.1) (2026-08-24)
 
 
