@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/BPCE/apiora-studio/compare/v0.5.0...v0.5.1) (2026-08-24)
+
+
+### Bug Fixes
+
+* **frontend:** include oas-check and oas-diff in the Docker image build ([#25](https://github.com/BPCE/apiora-studio/issues/25)) ([e7df0be](https://github.com/BPCE/apiora-studio/commit/e7df0be89a622b2b52eaace5437c1a408bfd15d3))
+
 ## [0.5.0](https://github.com/BPCE/apiora-studio/compare/v0.4.0...v0.5.0) (2026-08-24)
 
 
