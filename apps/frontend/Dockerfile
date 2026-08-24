@@ -18,6 +18,8 @@ COPY packages/design-tokens/package.json ./packages/design-tokens/
 COPY packages/angular-ui/package.json ./packages/angular-ui/
 COPY packages/oas-diagnostics/package.json ./packages/oas-diagnostics/
 COPY packages/oas-parser/package.json ./packages/oas-parser/
+COPY packages/oas-check/package.json ./packages/oas-check/
+COPY packages/oas-diff/package.json ./packages/oas-diff/
 COPY packages/studio-spec/package.json ./packages/studio-spec/
 COPY apps/frontend/package.json ./apps/frontend/
 
@@ -32,6 +34,8 @@ COPY packages/design-tokens ./packages/design-tokens
 COPY packages/angular-ui ./packages/angular-ui
 COPY packages/oas-diagnostics ./packages/oas-diagnostics
 COPY packages/oas-parser ./packages/oas-parser
+COPY packages/oas-check ./packages/oas-check
+COPY packages/oas-diff ./packages/oas-diff
 COPY packages/studio-spec ./packages/studio-spec
 COPY apps/frontend ./apps/frontend
 
@@ -40,6 +44,8 @@ RUN node apps/frontend/scripts/write-version.mjs
 
 RUN pnpm --filter @apiora/oas-diagnostics build \
   && pnpm --filter @apiora/oas-parser build \
+  && pnpm --filter @apiora/oas-check build \
+  && pnpm --filter @apiora/oas-diff build \
   && pnpm --filter @apiora/studio-spec build \
   && pnpm --filter @apiora/contracts build \
   && pnpm --filter @apiora/design-tokens build \
