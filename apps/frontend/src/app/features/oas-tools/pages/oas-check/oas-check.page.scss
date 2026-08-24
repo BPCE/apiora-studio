@@ -1,4 +1,4 @@
-@import '../../styles/oas-tool-action-row';
+@use '../../styles/oas-tool-action-row' as *;
 
 :host {
   display: flex;
