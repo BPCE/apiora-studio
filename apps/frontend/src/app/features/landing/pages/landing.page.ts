@@ -27,6 +27,7 @@ import {
 
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { DOCS_URL } from '../../../core/config/docs-url';
+import { VersionFooterComponent } from '../../../core/version/version-footer.component';
 
 @Component({
   selector: 'app-landing-page',
@@ -37,6 +38,7 @@ import { DOCS_URL } from '../../../core/config/docs-url';
     FieldComponent,
     InputComponent,
     ButtonComponent,
+    VersionFooterComponent,
   ],
   templateUrl: './landing.page.html',
   styleUrl: './landing.page.scss',

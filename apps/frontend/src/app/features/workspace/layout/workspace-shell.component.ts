@@ -25,6 +25,7 @@ import {
 import { filter, map, startWith } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
+import { VersionFooterComponent } from '../../../core/version/version-footer.component';
 import { ProjectsService } from '../../projects/services/projects.service';
 import { projectStepRouteSegment } from '../../projects/utils/project-format';
 
@@ -44,6 +45,7 @@ const PROJECT_EDITOR_URL =
     FieldComponent,
     InputComponent,
     ButtonComponent,
+    VersionFooterComponent,
   ],
   templateUrl: './workspace-shell.component.html',
   styleUrl: './workspace-shell.component.scss',

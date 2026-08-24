@@ -1,0 +1,672 @@
+.admin-guidelines__create,
+.admin-guidelines__list {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgb(226 232 240 / 0.9);
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.95);
+  box-shadow:
+    0 4px 6px -1px rgb(15 23 42 / 0.1),
+    0 2px 4px -2px rgb(15 23 42 / 0.1),
+    0 0 0 1px rgb(226 232 240 / 0.6);
+  backdrop-filter: blur(4px);
+}
+
+.admin-guidelines__create {
+  margin-bottom: 1.25rem;
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__create,
+:host-context(.admin-layout-host--dark) .admin-guidelines__list {
+  border-color: rgb(51 65 85 / 0.8);
+  background: rgb(15 23 42 / 0.9);
+  box-shadow:
+    0 4px 6px -1px rgb(0 0 0 / 0.3),
+    0 0 0 1px rgb(51 65 85 / 0.5);
+}
+
+.admin-guidelines__create-glow,
+.admin-guidelines__list-glow {
+  pointer-events: none;
+  position: absolute;
+  width: 9rem;
+  height: 9rem;
+  border-radius: 999px;
+  background: rgb(139 92 246 / 12%);
+  filter: blur(48px);
+}
+
+.admin-guidelines__create-glow {
+  top: -4rem;
+  right: -3rem;
+}
+
+.admin-guidelines__list-glow {
+  right: -2.5rem;
+  bottom: -3rem;
+  width: 8rem;
+  height: 8rem;
+  background: rgb(139 92 246 / 10%);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__create-glow,
+:host-context(.admin-layout-host--dark) .admin-guidelines__list-glow {
+  background: rgb(124 58 237 / 10%);
+}
+
+.admin-guidelines__create-inner,
+.admin-guidelines__list-inner {
+  position: relative;
+  padding: 1rem;
+}
+
+@media (min-width: 640px) {
+  .admin-guidelines__create-inner,
+  .admin-guidelines__list-inner {
+    padding: 1.25rem;
+  }
+}
+
+.admin-guidelines__section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.admin-guidelines__section-heading--create {
+  margin-bottom: 0.75rem;
+}
+
+.admin-guidelines__section-heading--list {
+  margin-bottom: 1rem;
+}
+
+.admin-guidelines__section-heading-line {
+  width: 2rem;
+  height: 1px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgb(139 92 246 / 50%), transparent);
+}
+
+.admin-guidelines__section-heading-line--grow {
+  width: auto;
+  min-width: 1.5rem;
+  flex: 1;
+  background: linear-gradient(270deg, rgb(203 213 225 / 70%), transparent);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__section-heading-line--grow {
+  background: linear-gradient(270deg, rgb(71 85 105 / 70%), transparent);
+}
+
+.admin-guidelines__section-title {
+  margin: 0;
+  flex-shrink: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgb(15 23 42);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__section-title {
+  color: rgb(241 245 249);
+}
+
+.admin-guidelines__form {
+  display: block;
+  min-width: 0;
+}
+
+.admin-guidelines__form-grid {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+@media (min-width: 640px) {
+  .admin-guidelines__form-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.admin-guidelines__field {
+  min-width: 0;
+}
+
+.admin-guidelines__field--content {
+  grid-column: 1 / -1;
+}
+
+:host ::ng-deep .admin-guidelines__field.apiora-field > apiora-label .apiora-label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: rgb(51 65 85);
+}
+
+:host-context(.admin-layout-host--dark)
+  ::ng-deep
+  .admin-guidelines__field.apiora-field
+  > apiora-label
+  .apiora-label {
+  color: rgb(203 213 225);
+}
+
+:host ::ng-deep .admin-guidelines__field.apiora-field .apiora-input,
+:host ::ng-deep .admin-guidelines__field.apiora-field .apiora-textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  border-radius: 0.5rem;
+}
+
+.admin-guidelines__form-submit {
+  display: flex;
+  min-width: 0;
+  grid-column: 1 / -1;
+  justify-content: stretch;
+}
+
+@media (min-width: 640px) {
+  .admin-guidelines__form-submit {
+    justify-content: flex-end;
+  }
+}
+
+.admin-guidelines__create-btn.apiora-btn-primary {
+  width: 100%;
+  justify-content: center;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+
+@media (min-width: 640px) {
+  .admin-guidelines__create-btn.apiora-btn-primary {
+    width: auto;
+  }
+}
+
+.admin-guidelines__create-btn-icon {
+  font-size: 0.75rem;
+}
+
+.admin-guidelines__feedback {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
+}
+
+.admin-guidelines__feedback--ok {
+  color: rgb(5 150 105);
+}
+
+.admin-guidelines__feedback--error {
+  color: rgb(220 38 38);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__feedback--ok {
+  color: rgb(52 211 153);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__feedback--error {
+  color: rgb(248 113 113);
+}
+
+.admin-guidelines__empty {
+  margin: 0;
+  padding: 1rem 0.75rem;
+  font-size: 0.75rem;
+  text-align: center;
+  color: rgb(100 116 139);
+}
+
+.admin-guidelines__sort.apiora-select {
+  width: auto;
+  min-width: 9.5rem;
+  flex-shrink: 0;
+  padding: 0.35rem 1.75rem 0.35rem 0.5rem;
+  font-size: 0.6875rem;
+}
+
+.admin-guidelines__table-wrap {
+  overflow-x: auto;
+  border: 1px solid rgb(241 245 249);
+  border-radius: 0.5rem;
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__table-wrap {
+  border-color: rgb(30 41 59 / 0.8);
+}
+
+.admin-guidelines__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+  text-align: left;
+}
+
+.admin-guidelines__table thead {
+  background: rgb(248 250 252 / 0.9);
+  color: rgb(100 116 139);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__table thead {
+  background: rgb(30 41 59 / 50%);
+  color: rgb(148 163 184);
+}
+
+.admin-guidelines__table th {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid rgb(226 232 240);
+  font-weight: 500;
+}
+
+.admin-guidelines__table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid rgb(241 245 249);
+  vertical-align: middle;
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__table th,
+:host-context(.admin-layout-host--dark) .admin-guidelines__table td {
+  border-color: rgb(30 41 59);
+}
+
+.admin-guidelines__table-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.admin-guidelines__table-row:hover {
+  background: rgb(245 243 255 / 70%);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__table-row:hover {
+  background: rgb(76 29 149 / 18%);
+}
+
+.admin-guidelines__table-row--selected {
+  background: rgb(237 233 254 / 80%);
+  box-shadow: inset 3px 0 0 #7c3aed;
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__table-row--selected {
+  background: rgb(76 29 149 / 32%);
+  box-shadow: inset 3px 0 0 #a78bfa;
+}
+
+.admin-guidelines__table-row:focus-visible {
+  outline: 2px solid rgb(124 58 237 / 55%);
+  outline-offset: -2px;
+}
+
+.admin-guidelines__title-cell {
+  min-width: 8rem;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.admin-guidelines__preview-cell {
+  max-width: 28rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgb(100 116 139);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__preview-cell {
+  color: rgb(148 163 184);
+}
+
+.admin-guidelines__last-cell {
+  white-space: nowrap;
+  color: rgb(100 116 139);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__last-cell {
+  color: rgb(148 163 184);
+}
+
+.admin-guidelines__drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: flex-end;
+  background: rgb(2 6 23 / 40%);
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    visibility 0.2s ease;
+}
+
+.admin-guidelines__drawer-overlay--open {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__drawer-overlay {
+  background: rgb(2 6 23 / 60%);
+}
+
+.admin-guidelines__drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(32rem, 100%);
+  height: 100%;
+  background: #fff;
+  border-left: 1px solid rgb(226 232 240);
+  box-shadow: -12px 0 32px rgb(15 23 42 / 12%);
+  transform: translateX(100%);
+  transition: transform 0.22s ease;
+}
+
+.admin-guidelines__drawer-overlay--open .admin-guidelines__drawer {
+  transform: translateX(0);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__drawer {
+  background: rgb(15 23 42);
+  border-left-color: rgb(51 65 85);
+}
+
+.admin-guidelines__drawer-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid rgb(226 232 240);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__drawer-header {
+  border-bottom-color: rgb(51 65 85);
+}
+
+.admin-guidelines__drawer-heading {
+  min-width: 0;
+}
+
+.admin-guidelines__drawer-eyebrow {
+  margin: 0;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(109 40 217 / 90%);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__drawer-eyebrow {
+  color: rgb(196 181 253 / 90%);
+}
+
+.admin-guidelines__drawer-title {
+  margin: 0.25rem 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: rgb(15 23 42);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__drawer-title {
+  color: rgb(241 245 249);
+}
+
+.admin-guidelines__drawer-meta {
+  margin: 0.35rem 0 0;
+  font-size: 0.6875rem;
+  color: rgb(100 116 139);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__drawer-meta {
+  color: rgb(148 163 184);
+}
+
+.admin-guidelines__drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem 1.25rem;
+}
+
+.admin-guidelines__markdown {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: rgb(51 65 85);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__markdown {
+  color: rgb(203 213 225);
+}
+
+.admin-guidelines__markdown ::ng-deep p {
+  margin: 0;
+}
+
+.admin-guidelines__markdown ::ng-deep p + p,
+.admin-guidelines__markdown ::ng-deep p + ul,
+.admin-guidelines__markdown ::ng-deep ul + p {
+  margin-top: 0.75rem;
+}
+
+.admin-guidelines__markdown ::ng-deep ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+
+.admin-guidelines__markdown ::ng-deep li + li {
+  margin-top: 0.3rem;
+}
+
+.admin-guidelines__markdown ::ng-deep .project-guidelines-panel__code {
+  padding: 0.125rem 0.3rem;
+  border-radius: 0.25rem;
+  background: rgb(241 245 249);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+}
+
+:host-context(.admin-layout-host--dark)
+  .admin-guidelines__markdown
+  ::ng-deep
+  .project-guidelines-panel__code {
+  background: rgb(30 41 59);
+}
+
+.admin-guidelines__drawer-footer {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid rgb(226 232 240);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__drawer-footer {
+  border-top-color: rgb(51 65 85);
+}
+
+.admin-guidelines__drawer-nav,
+.admin-guidelines__drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.admin-guidelines__drawer-position {
+  min-width: 3.25rem;
+  text-align: center;
+  font-size: 0.6875rem;
+  color: rgb(100 116 139);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__drawer-position {
+  color: rgb(148 163 184);
+}
+
+.admin-guidelines__label {
+  display: block;
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.6875rem;
+}
+
+.admin-guidelines__input.apiora-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  border-radius: 0.5rem;
+}
+
+.admin-guidelines__delete-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+  background: rgb(2 6 23 / 50%);
+  backdrop-filter: blur(1px);
+}
+
+.admin-guidelines__delete-overlay--open {
+  display: flex;
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__delete-overlay {
+  background: rgb(2 6 23 / 70%);
+}
+
+.admin-guidelines__delete-dialog {
+  width: 100%;
+  max-width: 32rem;
+  padding: 1rem;
+  border: 1px solid rgb(226 232 240);
+  border-radius: 0.75rem;
+  background: #fff;
+  box-shadow: 0 20px 25px -5px rgb(15 23 42 / 0.15);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__delete-dialog {
+  border-color: rgb(51 65 85);
+  background: rgb(15 23 42);
+}
+
+.admin-guidelines__delete-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.admin-guidelines__delete-dialog-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgb(15 23 42);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__delete-dialog-title {
+  color: rgb(241 245 249);
+}
+
+.admin-guidelines__delete-lead {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: rgb(71 85 105);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__delete-lead {
+  color: rgb(203 213 225);
+}
+
+.admin-guidelines__delete-target {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #fde68a;
+  border-radius: 0.5rem;
+  background: #fffbeb;
+  font-size: 0.6875rem;
+  color: #b45309;
+}
+
+.admin-guidelines__delete-target span {
+  font-weight: 600;
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__delete-target {
+  border-color: rgb(120 53 15 / 50%);
+  background: rgb(69 26 3 / 25%);
+  color: #fcd34d;
+}
+
+.admin-guidelines__delete-hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.6875rem;
+  color: rgb(100 116 139);
+}
+
+.admin-guidelines__delete-hint--ready {
+  color: rgb(225 29 72);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__delete-hint--ready {
+  color: rgb(251 113 133);
+}
+
+.admin-guidelines__delete-dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.admin-guidelines__delete-confirm-btn.apiora-btn {
+  justify-content: center;
+}
+
+.admin-guidelines__delete-confirm-btn--ready.apiora-btn {
+  border-color: transparent;
+  background: rgb(225 29 72);
+  color: #fff;
+}
+
+.admin-guidelines__delete-confirm-btn--ready.apiora-btn:hover:not(:disabled) {
+  background: rgb(244 63 94);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

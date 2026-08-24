@@ -1,4 +1,32 @@
-@if (isWorkspacesPage()) {
+<ng-template #headerActions>
+  <div class="admin-layout__header-actions">
+    <app-version-footer />
+    @if (adminAuth.email(); as email) {
+      <span class="admin-layout__session-meta">Connected as {{ email }}</span>
+    }
+    <button
+      type="button"
+      class="apiora-btn apiora-btn-icon"
+      (click)="toggleTheme()"
+      aria-label="Toggle light or dark theme"
+      title="Switch between light and dark interface theme."
+    >
+      <i class="ph ph-sun" [class.admin-layout__theme-icon--hidden]="theme.isDark()" aria-hidden="true"></i>
+      <i class="ph ph-moon" [class.admin-layout__theme-icon--hidden]="!theme.isDark()" aria-hidden="true"></i>
+    </button>
+    <button
+      type="button"
+      class="apiora-btn apiora-btn-icon"
+      (click)="logout()"
+      title="Sign out and return to the admin login page."
+      aria-label="Logout"
+    >
+      <i class="ph ph-power" aria-hidden="true"></i>
+    </button>
+  </div>
+</ng-template>
+
+@if (headerKind() === 'workspaces') {
   <header class="admin-layout__header admin-layout__header--chrome">
     <div class="admin-layout__header-brand">
       <div class="admin-layout__header-icon admin-layout__header-icon--workspaces" aria-hidden="true">
@@ -14,30 +42,25 @@
         </h1>
       </div>
     </div>
-    <div class="admin-layout__header-actions">
-      @if (adminAuth.email(); as email) {
-        <span class="admin-layout__session-meta">Connected as {{ email }}</span>
-      }
-      <button
-        type="button"
-        class="apiora-btn apiora-btn-icon"
-        (click)="toggleTheme()"
-        aria-label="Toggle light or dark theme"
-        title="Switch between light and dark interface theme."
-      >
-        <i class="ph ph-sun" [class.admin-layout__theme-icon--hidden]="theme.isDark()" aria-hidden="true"></i>
-        <i class="ph ph-moon" [class.admin-layout__theme-icon--hidden]="!theme.isDark()" aria-hidden="true"></i>
-      </button>
-      <button
-        type="button"
-        class="apiora-btn apiora-btn-icon"
-        (click)="logout()"
-        title="Sign out and return to the admin login page."
-        aria-label="Logout"
-      >
-        <i class="ph ph-power" aria-hidden="true"></i>
-      </button>
+    <ng-container [ngTemplateOutlet]="headerActions" />
+  </header>
+} @else if (headerKind() === 'guidelines') {
+  <header class="admin-layout__header admin-layout__header--chrome">
+    <div class="admin-layout__header-brand">
+      <div class="admin-layout__header-icon admin-layout__header-icon--guidelines" aria-hidden="true">
+        <i class="ph-fill ph-notebook"></i>
+      </div>
+      <div class="admin-layout__header-text">
+        <p class="admin-layout__header-eyebrow admin-layout__header-eyebrow--guidelines">
+          Admin · Guidelines
+        </p>
+        <h1 class="admin-layout__header-title">
+          <span class="admin-layout__header-title-accent admin-layout__header-title-accent--violet">Guidelines</span>
+          <span class="admin-layout__header-title-base"> management</span>
+        </h1>
+      </div>
     </div>
+    <ng-container [ngTemplateOutlet]="headerActions" />
   </header>
 } @else {
   <header class="admin-layout__header admin-layout__header--chrome">
@@ -52,30 +75,7 @@
         </h1>
       </div>
     </div>
-    <div class="admin-layout__header-actions">
-      @if (adminAuth.email(); as email) {
-        <span class="admin-layout__session-meta">Connected as {{ email }}</span>
-      }
-      <button
-        type="button"
-        class="apiora-btn apiora-btn-icon"
-        (click)="toggleTheme()"
-        aria-label="Toggle light or dark theme"
-        title="Switch between light and dark interface theme."
-      >
-        <i class="ph ph-sun" [class.admin-layout__theme-icon--hidden]="theme.isDark()" aria-hidden="true"></i>
-        <i class="ph ph-moon" [class.admin-layout__theme-icon--hidden]="!theme.isDark()" aria-hidden="true"></i>
-      </button>
-      <button
-        type="button"
-        class="apiora-btn apiora-btn-icon"
-        (click)="logout()"
-        title="Sign out and return to the admin login page."
-        aria-label="Logout"
-      >
-        <i class="ph ph-power" aria-hidden="true"></i>
-      </button>
-    </div>
+    <ng-container [ngTemplateOutlet]="headerActions" />
   </header>
 }
 

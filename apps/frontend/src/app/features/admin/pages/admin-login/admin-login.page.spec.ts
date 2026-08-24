@@ -50,6 +50,10 @@ describe('AdminLoginPage', () => {
     fixture = TestBed.createComponent(AdminLoginPage);
     component = fixture.componentInstance as unknown as AdminLoginTestApi;
     fixture.detectChanges();
+    httpMock.match('/version.json').forEach((req) => req.flush({ version: 'test' }));
+    httpMock
+      .match(`${API_BASE_URL}/health/version`)
+      .forEach((req) => req.flush({ version: 'test' }));
   });
 
   afterEach(() => {

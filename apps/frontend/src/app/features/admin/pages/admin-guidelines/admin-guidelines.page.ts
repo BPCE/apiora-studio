@@ -1,0 +1,361 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  HostListener,
+  inject,
+  signal,
+} from '@angular/core';
+import {
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
+import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
+import {
+  FieldComponent,
+  InputComponent,
+  TextareaComponent,
+} from '@apiora/angular-ui';
+
+import { GuidelinesCatalogService } from '../../../../core/guidelines/guidelines-catalog.service';
+import {
+  GUIDELINE_CONTENT_MAX,
+  GUIDELINE_TITLE_MAX,
+  type Guideline,
+} from '../../../../core/guidelines/guideline.types';
+import {
+  guidelineLastActivity,
+  sortGuidelines,
+  truncateGuidelinePreview,
+  type GuidelineSort,
+} from '../../../../core/guidelines/guidelines-catalog.util';
+import { renderGuidelineMarkdown } from '../../../../core/guidelines/render-guideline-markdown';
+
+@Component({
+  selector: 'app-admin-guidelines-page',
+  standalone: true,
+  imports: [ReactiveFormsModule, FieldComponent, InputComponent, TextareaComponent],
+  templateUrl: './admin-guidelines.page.html',
+  styleUrl: './admin-guidelines.page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AdminGuidelinesPage {
+  private readonly catalog = inject(GuidelinesCatalogService);
+  private readonly sanitizer = inject(DomSanitizer);
+
+  protected readonly titleMax = GUIDELINE_TITLE_MAX;
+  protected readonly contentMax = GUIDELINE_CONTENT_MAX;
+  protected readonly showValidation = signal(false);
+  protected readonly feedback = signal<{ text: string; ok: boolean } | null>(null);
+  protected readonly editingId = signal<string | null>(null);
+  protected readonly selectedId = signal<string | null>(null);
+  protected readonly deleteModalOpen = signal(false);
+  protected readonly guidelineToDelete = signal<Guideline | null>(null);
+  private readonly deleteConfirmRevision = signal(0);
+
+  protected readonly sortBy = signal<GuidelineSort>('recent');
+  protected readonly guidelines = computed(() =>
+    sortGuidelines(this.catalog.guidelines(), this.sortBy()),
+  );
+  protected readonly isEditing = computed(() => this.editingId() !== null);
+  protected readonly selectedGuideline = computed(() => {
+    const id = this.selectedId();
+    if (!id) {
+      return null;
+    }
+    return this.guidelines().find((item) => item.id === id) ?? null;
+  });
+  protected readonly selectedIndex = computed(() => {
+    const id = this.selectedId();
+    if (!id) {
+      return -1;
+    }
+    return this.guidelines().findIndex((item) => item.id === id);
+  });
+  protected readonly drawerOpen = computed(() => this.selectedGuideline() !== null);
+  protected readonly canShowPrevious = computed(() => this.selectedIndex() > 0);
+  protected readonly canShowNext = computed(
+    () => this.selectedIndex() >= 0 && this.selectedIndex() < this.guidelines().length - 1,
+  );
+  protected readonly selectedHtml = computed<SafeHtml>(() => {
+    const guideline = this.selectedGuideline();
+    if (!guideline) {
+      return this.sanitizer.bypassSecurityTrustHtml('');
+    }
+    return this.sanitizer.bypassSecurityTrustHtml(renderGuidelineMarkdown(guideline.content));
+  });
+
+  protected readonly form = new FormGroup({
+    title: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(GUIDELINE_TITLE_MAX)],
+    }),
+    content: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(GUIDELINE_CONTENT_MAX)],
+    }),
+  });
+
+  protected readonly deleteConfirmControl = new FormControl('', {
+    nonNullable: true,
+  });
+
+  protected preview(content: string): string {
+    return truncateGuidelinePreview(content);
+  }
+
+  protected lastLabel(guideline: Guideline): string {
+    const date = new Date(guidelineLastActivity(guideline));
+    if (Number.isNaN(date.getTime())) {
+      return '—';
+    }
+    return new Intl.DateTimeFormat(undefined, {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    }).format(date);
+  }
+
+  protected onSortChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (value === 'recent' || value === 'title-asc' || value === 'title-desc') {
+      this.sortBy.set(value);
+    }
+  }
+
+  protected isSelected(id: string): boolean {
+    return this.selectedId() === id;
+  }
+
+  protected openDrawer(guideline: Guideline): void {
+    this.selectedId.set(guideline.id);
+  }
+
+  protected onRowKeydown(event: KeyboardEvent, guideline: Guideline): void {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.openDrawer(guideline);
+    }
+  }
+
+  protected closeDrawer(): void {
+    this.selectedId.set(null);
+  }
+
+  protected closeDrawerOverlay(event: MouseEvent): void {
+    if (event.target === event.currentTarget) {
+      this.closeDrawer();
+    }
+  }
+
+  protected showPrevious(): void {
+    const index = this.selectedIndex();
+    if (index <= 0) {
+      return;
+    }
+    const previous = this.guidelines()[index - 1];
+    if (previous) {
+      this.selectedId.set(previous.id);
+    }
+  }
+
+  protected showNext(): void {
+    const items = this.guidelines();
+    const index = this.selectedIndex();
+    if (index < 0 || index >= items.length - 1) {
+      return;
+    }
+    const next = items[index + 1];
+    if (next) {
+      this.selectedId.set(next.id);
+    }
+  }
+
+  protected editSelected(): void {
+    const guideline = this.selectedGuideline();
+    if (!guideline) {
+      return;
+    }
+    this.startEdit(guideline);
+    this.closeDrawer();
+  }
+
+  protected deleteSelected(): void {
+    const guideline = this.selectedGuideline();
+    if (!guideline) {
+      return;
+    }
+    this.openDeleteModal(guideline);
+  }
+
+  protected submit(): void {
+    this.showValidation.set(true);
+    this.form.markAllAsTouched();
+    if (this.form.invalid) {
+      return;
+    }
+
+    const payload = this.form.getRawValue();
+    const editingId = this.editingId();
+    const result = editingId
+      ? this.catalog.update(editingId, payload)
+      : this.catalog.create(payload);
+
+    if (!result.ok) {
+      this.feedback.set({ text: result.message, ok: false });
+      return;
+    }
+
+    this.editingId.set(null);
+    this.form.reset();
+    this.showValidation.set(false);
+    this.feedback.set({
+      text: editingId ? 'Guideline updated.' : 'Guideline created.',
+      ok: true,
+    });
+  }
+
+  protected startEdit(guideline: Guideline): void {
+    this.editingId.set(guideline.id);
+    this.form.setValue({ title: guideline.title, content: guideline.content });
+    this.showValidation.set(false);
+    this.feedback.set({
+      text: 'Editing guideline: update title/content then save.',
+      ok: true,
+    });
+  }
+
+  protected openDeleteModal(guideline: Guideline): void {
+    this.guidelineToDelete.set(guideline);
+    this.deleteConfirmControl.reset('');
+    this.deleteConfirmRevision.set(0);
+    this.deleteModalOpen.set(true);
+  }
+
+  protected closeDeleteModal(): void {
+    this.deleteModalOpen.set(false);
+    this.guidelineToDelete.set(null);
+    this.deleteConfirmControl.reset('');
+    this.deleteConfirmRevision.set(0);
+  }
+
+  protected canConfirmDelete(): boolean {
+    this.deleteConfirmRevision();
+    const guideline = this.guidelineToDelete();
+    if (!guideline) {
+      return false;
+    }
+    return this.deleteConfirmControl.value.trim() === guideline.title;
+  }
+
+  protected deleteHint(): string {
+    return this.canConfirmDelete()
+      ? 'Title matched. Deletion is unlocked.'
+      : 'The delete button is disabled until the title matches exactly.';
+  }
+
+  protected onDeleteConfirmInput(): void {
+    this.deleteConfirmRevision.update((revision) => revision + 1);
+  }
+
+  protected closeDeleteOverlay(event: MouseEvent): void {
+    if (event.target === event.currentTarget) {
+      this.closeDeleteModal();
+    }
+  }
+
+  protected confirmDelete(): void {
+    const guideline = this.guidelineToDelete();
+    if (!guideline || !this.canConfirmDelete()) {
+      return;
+    }
+
+    if (this.editingId() === guideline.id) {
+      this.editingId.set(null);
+      this.form.reset();
+      this.showValidation.set(false);
+    }
+
+    const items = this.guidelines();
+    const index = items.findIndex((item) => item.id === guideline.id);
+    const wasSelected = this.selectedId() === guideline.id;
+    this.catalog.delete(guideline.id);
+    this.closeDeleteModal();
+    this.feedback.set({ text: 'Guideline deleted.', ok: true });
+
+    if (!wasSelected) {
+      return;
+    }
+
+    const remaining = this.guidelines();
+    if (remaining.length === 0) {
+      this.closeDrawer();
+      return;
+    }
+    const next = remaining[Math.min(Math.max(index, 0), remaining.length - 1)];
+    if (next) {
+      this.selectedId.set(next.id);
+    }
+  }
+
+  protected titleError(): string {
+    if (!this.showValidation()) {
+      return '';
+    }
+    const control = this.form.controls.title;
+    if (control.hasError('required')) {
+      return 'Title is required.';
+    }
+    if (control.hasError('maxlength')) {
+      return `Title must be at most ${GUIDELINE_TITLE_MAX} characters.`;
+    }
+    return '';
+  }
+
+  protected contentError(): string {
+    if (!this.showValidation()) {
+      return '';
+    }
+    const control = this.form.controls.content;
+    if (control.hasError('required')) {
+      return 'Content is required.';
+    }
+    if (control.hasError('maxlength')) {
+      return `Content must be at most ${GUIDELINE_CONTENT_MAX} characters.`;
+    }
+    return '';
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  protected onDocumentKeydown(event: KeyboardEvent): void {
+    if (this.deleteModalOpen()) {
+      if (event.key === 'Escape') {
+        this.closeDeleteModal();
+      }
+      return;
+    }
+
+    if (!this.drawerOpen()) {
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      this.closeDrawer();
+      return;
+    }
+
+    const target = event.target as HTMLElement | null;
+    if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
+      return;
+    }
+
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.showNext();
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.showPrevious();
+    }
+  }
+}
