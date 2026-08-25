@@ -101,10 +101,10 @@
 ## 6. Cleanup and API comfort
 
 - [x] SQL migration `0003`: drop `project_step_drafts`, legacy `projects` columns, `project_status` enum
-- [ ] Storage `exists()`: `stat` instead of double `readFile` on `GET /spec`
+- [x] Storage `exists()`: `stat` instead of double `readFile` on `GET /spec`
 - [ ] `PATCH`: `activeRulesetId` when rulesets column / feature is ready
-- [ ] Optional: `GET /spec` with `Accept: text/yaml` (raw body, tooling comfort)
-- [ ] Clean obsolete Bruno variables (`*DraftVersion` in `local.bru`)
+- [x] Optional: `GET /spec` with `Accept: text/yaml` (raw body, tooling comfort)
+- [x] Clean obsolete Bruno variables (`*DraftVersion` in `local.bru`)
 
 ---
 
@@ -128,3 +128,4 @@
 | 2026-05-20 | Tracking docs: `02-api-implemented.md`, Bruno journey, admin/workspace/projects inventory |
 | 2026-05-20 | Spectral lint: `project_lint_state`, scheduler, `GET /lint` |
 | 2026-06-18 | Frontend studio wired to REST API (journey steps, `PUT /spec`, lint UI) |
+| 2026-08-25 | `exists()` via `stat`; `GET /spec` raw YAML via `Accept`; Bruno `*DraftVersion` gone |

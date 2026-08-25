@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -11,6 +12,7 @@ import {
   Post,
   Put,
   Query,
+  Res,
   UseFilters,
 } from '@nestjs/common';
 import {
@@ -27,7 +29,10 @@ import {
   ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
+  getSchemaPath,
 } from '@nestjs/swagger';
+
+import type { Response } from 'express';
 
 import { API_VERSION } from '@common/consts/api.const';
 import {
@@ -53,6 +58,7 @@ import { ListProjectsResponseMapper } from '@modules/project/api/mappers/respons
 import { ProjectLintResponseMapper } from '@modules/project/api/mappers/responses/project-lint-response.mapper';
 import { ProjectResponseMapper } from '@modules/project/api/mappers/responses/project-response.mapper';
 import { ProjectSpecResponseMapper } from '@modules/project/api/mappers/responses/project-spec-response.mapper';
+import { prefersRawYaml } from '@modules/project/api/utils/prefers-raw-yaml.util';
 import { CreateProjectUseCase } from '@modules/project/domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from '@modules/project/domain/use-cases/delete-project.use-case';
 import { GetProjectUseCase } from '@modules/project/domain/use-cases/get-project.use-case';
@@ -133,7 +139,11 @@ export class ProjectController {
 
   @Get(':projectId/spec')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Get project OpenAPI spec (yaml or json)' })
+  @ApiOperation({
+    summary: 'Get project OpenAPI spec (yaml or json)',
+    description:
+      'JSON `{ format, content }` by default. Send `Accept: text/yaml` for a raw YAML body. `format=json` always returns the JSON envelope.',
+  })
   @ApiParam({ name: 'projectId', format: 'uuid' })
   @ApiQuery({
     name: 'format',
@@ -141,15 +151,26 @@ export class ProjectController {
     enum: ['yaml', 'json'],
     example: 'yaml',
   })
-  @ApiOkResponse({ type: ProjectSpecResponseDto })
+  @ApiOkResponse({
+    content: {
+      'application/json': {
+        schema: { $ref: getSchemaPath(ProjectSpecResponseDto) },
+      },
+      'text/yaml': {
+        schema: { type: 'string' },
+      },
+    },
+  })
   @ApiNotFoundResponse({ type: ErrorResponseDto })
   @ApiUnauthorizedResponse({ type: ErrorResponseDto })
   @ApiForbiddenResponse({ type: ErrorResponseDto })
   async getSpec(
     @WorkspaceId() workspaceId: string,
     @Param('projectId', ParseUUIDPipe) projectId: string,
-    @Query('format') format?: string,
-  ): Promise<ProjectSpecResponseDto> {
+    @Headers('accept') accept: string | undefined,
+    @Query('format') format: string | undefined,
+    @Res() response: Response,
+  ): Promise<void> {
     const resolvedFormat: ProjectSpecFormat =
       format === 'json' ? 'json' : 'yaml';
     const spec: ProjectSpecModel = await this.getProjectSpecUseCase.execute(
@@ -158,7 +179,16 @@ export class ProjectController {
       resolvedFormat,
     );
 
-    return ProjectSpecResponseMapper.toResponse(spec);
+    if (resolvedFormat === 'yaml' && prefersRawYaml(accept)) {
+      response.setHeader('Content-Type', 'text/yaml; charset=utf-8');
+      response.setHeader('Vary', 'Accept');
+      response.status(HttpStatus.OK).send(spec.content);
+      return;
+    }
+
+    response
+      .status(HttpStatus.OK)
+      .json(ProjectSpecResponseMapper.toResponse(spec));
   }
 
   @Get(':projectId/lint')

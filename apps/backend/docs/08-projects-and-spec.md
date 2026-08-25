@@ -53,11 +53,13 @@ Replaced entirely by `PUT /v1/projects/:projectId/spec` with body:
 { "content": "<full yaml string>" }
 ```
 
-Read via `GET /v1/projects/:projectId/spec?format=yaml|json`. Response shape:
+Read via `GET /v1/projects/:projectId/spec?format=yaml|json`. Default response (and any client whose `Accept` prefers JSON, including Angular):
 
 ```json
 { "format": "yaml", "content": "openapi: 3.0.3\ninfo:\n..." }
 ```
+
+Send `Accept: text/yaml` (also `application/yaml` / `application/x-yaml`) to get the YAML string as the HTTP body (`Content-Type: text/yaml`). `format=json` always returns the JSON envelope.
 
 ## Lint (Spectral)
 
@@ -104,7 +106,7 @@ GET    /v1/projects
 GET    /v1/projects/:projectId
 PATCH  /v1/projects/:projectId          # title, currentStep
 DELETE /v1/projects/:projectId          # DB + spec file
-GET    /v1/projects/:projectId/spec     # format=yaml|json
+GET    /v1/projects/:projectId/spec     # format=yaml|json; Accept: text/yaml for raw YAML
 PUT    /v1/projects/:projectId/spec     # { content }
 GET    /v1/projects/:projectId/lint
 ```

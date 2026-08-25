@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve } from 'node:path';
 
 import { Injectable } from '@nestjs/common';
@@ -42,10 +42,13 @@ export class LocalFsStorageAdapter implements StoragePort {
 
   async exists(key: string): Promise<boolean> {
     try {
-      await readFile(this.resolvePath(key));
-      return true;
-    } catch {
-      return false;
+      const info = await stat(this.resolvePath(key));
+      return info.isFile();
+    } catch (error) {
+      if (isMissingPathError(error)) {
+        return false;
+      }
+      throw error;
     }
   }
 
@@ -77,3 +80,11 @@ export class LocalFsStorageAdapter implements StoragePort {
     return fullPath;
   }
 }
+
+const isMissingPathError = (error: unknown): boolean => {
+  if (typeof error !== 'object' || error === null || !('code' in error)) {
+    return false;
+  }
+  const code = error.code;
+  return code === 'ENOENT' || code === 'ENOTDIR';
+};
