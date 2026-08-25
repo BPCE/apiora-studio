@@ -202,4 +202,14 @@ describe('WorkspacePage', () => {
     expect(navigateByUrl).toHaveBeenCalledWith('/workspace/guidelines');
     expect(toastShow).not.toHaveBeenCalled();
   });
+
+  it('opens the workspace linter from the settings card', () => {
+    component.onSetting({
+      title: 'Linter',
+      route: '/workspace/linter',
+    });
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/workspace/linter');
+    expect(toastShow).not.toHaveBeenCalled();
+  });
 });

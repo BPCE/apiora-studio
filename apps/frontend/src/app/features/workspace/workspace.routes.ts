@@ -26,4 +26,10 @@ export const workspaceRoutes: Routes = [
         (m) => m.WorkspaceGuidelinesPage,
       ),
   },
+  {
+    path: 'linter',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/workspace-linter/workspace-linter.page').then((m) => m.WorkspaceLinterPage),
+  },
 ];
