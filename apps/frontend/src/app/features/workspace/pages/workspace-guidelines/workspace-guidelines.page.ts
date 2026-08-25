@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 
+import { EmptyStateComponent } from '@apiora/angular-ui';
+
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
 import { GuidelinesCatalogService } from '../../../../core/guidelines/guidelines-catalog.service';
@@ -16,7 +18,7 @@ import { WorkspaceShellComponent } from '../../layout/workspace-shell.component'
 @Component({
   selector: 'app-workspace-guidelines-page',
   standalone: true,
-  imports: [WorkspaceShellComponent],
+  imports: [WorkspaceShellComponent, EmptyStateComponent],
   templateUrl: './workspace-guidelines.page.html',
   styleUrl: './workspace-guidelines.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -11,12 +11,17 @@
     </header>
 
     <p class="workspace-guidelines__lead">
-      API design guidelines published by administrators. Teams read them here and in each project
-      aside.
+      One playbook for APIs that feel consistent. Browse it here, and keep it at hand as you design each project.
     </p>
 
     @if (guidelines().length === 0) {
-      <p class="workspace-guidelines__empty">No guideline yet.</p>
+      <div class="workspace-guidelines__empty">
+        <i class="ph ph-book-open workspace-guidelines__empty-icon" aria-hidden="true"></i>
+        <apiora-empty-state
+          title="No guidelines yet"
+          description="Administrators have not published any API design guidelines for this workspace."
+        />
+      </div>
     } @else {
       <div class="workspace-guidelines__layout">
         <aside class="workspace-guidelines__list" aria-label="Guidelines">

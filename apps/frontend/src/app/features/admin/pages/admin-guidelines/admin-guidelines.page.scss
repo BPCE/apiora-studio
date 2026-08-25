@@ -221,11 +221,21 @@
 }
 
 .admin-guidelines__empty {
-  margin: 0;
-  padding: 1rem 0.75rem;
-  font-size: 0.75rem;
-  text-align: center;
-  color: rgb(100 116 139);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 12rem;
+  padding: 1.5rem 1rem;
+}
+
+.admin-guidelines__empty-icon {
+  font-size: 2.25rem;
+  color: rgb(167 139 250);
+}
+
+:host-context(.admin-layout-host--dark) .admin-guidelines__empty-icon {
+  color: rgb(139 92 246);
 }
 
 .admin-guidelines__sort.apiora-select {
