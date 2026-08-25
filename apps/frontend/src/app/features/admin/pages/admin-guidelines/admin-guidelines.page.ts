@@ -6,14 +6,10 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import {
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import {
+  EmptyStateComponent,
   FieldComponent,
   InputComponent,
   TextareaComponent,
@@ -36,7 +32,13 @@ import { renderGuidelineMarkdown } from '../../../../core/guidelines/render-guid
 @Component({
   selector: 'app-admin-guidelines-page',
   standalone: true,
-  imports: [ReactiveFormsModule, FieldComponent, InputComponent, TextareaComponent],
+  imports: [
+    ReactiveFormsModule,
+    FieldComponent,
+    InputComponent,
+    TextareaComponent,
+    EmptyStateComponent,
+  ],
   templateUrl: './admin-guidelines.page.html',
   styleUrl: './admin-guidelines.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

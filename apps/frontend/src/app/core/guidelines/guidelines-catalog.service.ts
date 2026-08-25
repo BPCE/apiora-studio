@@ -1,35 +1,38 @@
 import { Injectable, signal } from '@angular/core';
 
 import {
+  GUIDELINES_CATALOG_REVISION,
+  GUIDELINES_REVISION_KEY,
   GUIDELINES_STORAGE_KEY,
   type Guideline,
 } from './guideline.types';
 import {
   createGuidelineRecord,
   parseGuidelinesJson,
-  seedGuidelines,
   updateGuidelineRecord,
   type GuidelineMutationResult,
 } from './guidelines-catalog.util';
-
-const readStoredGuidelines = (): Guideline[] => {
-  if (typeof localStorage === 'undefined') {
-    return seedGuidelines();
-  }
-  const stored = parseGuidelinesJson(localStorage.getItem(GUIDELINES_STORAGE_KEY));
-  if (stored) {
-    return stored;
-  }
-  const seeded = seedGuidelines();
-  localStorage.setItem(GUIDELINES_STORAGE_KEY, JSON.stringify(seeded));
-  return seeded;
-};
 
 const persistGuidelines = (items: readonly Guideline[]): void => {
   if (typeof localStorage === 'undefined') {
     return;
   }
   localStorage.setItem(GUIDELINES_STORAGE_KEY, JSON.stringify(items));
+};
+
+const readStoredGuidelines = (): Guideline[] => {
+  if (typeof localStorage === 'undefined') {
+    return [];
+  }
+
+  const revision = localStorage.getItem(GUIDELINES_REVISION_KEY);
+  if (revision !== GUIDELINES_CATALOG_REVISION) {
+    persistGuidelines([]);
+    localStorage.setItem(GUIDELINES_REVISION_KEY, GUIDELINES_CATALOG_REVISION);
+    return [];
+  }
+
+  return parseGuidelinesJson(localStorage.getItem(GUIDELINES_STORAGE_KEY)) ?? [];
 };
 
 @Injectable({ providedIn: 'root' })

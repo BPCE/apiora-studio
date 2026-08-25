@@ -1,4 +1,3 @@
-import { DEFAULT_GUIDELINES } from './default-guidelines.data';
 import type { Guideline } from './guideline.types';
 import { GUIDELINE_CONTENT_MAX, GUIDELINE_TITLE_MAX } from './guideline.types';
 
@@ -8,13 +7,9 @@ export type GuidelineMutationResult =
 
 export type GuidelineSort = 'recent' | 'title-asc' | 'title-desc';
 
-export const guidelineLastActivity = (item: Guideline): string =>
-  item.updatedAt ?? item.createdAt;
+export const guidelineLastActivity = (item: Guideline): string => item.updatedAt ?? item.createdAt;
 
-export const sortGuidelines = (
-  items: readonly Guideline[],
-  sortBy: GuidelineSort,
-): Guideline[] => {
+export const sortGuidelines = (items: readonly Guideline[], sortBy: GuidelineSort): Guideline[] => {
   const copy = [...items];
   if (sortBy === 'title-asc') {
     return copy.sort((left, right) =>
@@ -34,7 +29,9 @@ export const sortGuidelines = (
 export const makeGuidelineId = (): string =>
   `gl-${Date.now()}-${Math.floor(Math.random() * 10_000)}`;
 
-export const normalizeGuideline = (item: Partial<Guideline> & { description?: string }): Guideline => {
+export const normalizeGuideline = (
+  item: Partial<Guideline> & { description?: string },
+): Guideline => {
   const title = String(item.title ?? '').trim();
   const content = String(item.content ?? item.description ?? '').trim();
   return {
@@ -45,14 +42,6 @@ export const normalizeGuideline = (item: Partial<Guideline> & { description?: st
     updatedAt: item.updatedAt ?? null,
   };
 };
-
-export const seedGuidelines = (): Guideline[] =>
-  DEFAULT_GUIDELINES.map((item) =>
-    normalizeGuideline({
-      ...item,
-      createdAt: new Date().toISOString(),
-    }),
-  );
 
 const validateFields = (title: string, content: string): string | null => {
   if (!title || !content) {

@@ -3,7 +3,11 @@
 </p>
 
 @if (visibleGuidelines().length === 0) {
-  <p class="project-guidelines-panel__empty">No guideline yet.</p>
+  <div class="project-guidelines-panel__empty">
+    <i class="ph ph-book-open project-guidelines-panel__empty-icon" aria-hidden="true"></i>
+    <p class="project-guidelines-panel__empty-title">No guidelines yet</p>
+    <p>Published guidelines will appear here.</p>
+  </div>
 } @else {
   <div class="project-guidelines-panel__list" role="list">
     @for (guideline of visibleGuidelines(); track guideline.id) {

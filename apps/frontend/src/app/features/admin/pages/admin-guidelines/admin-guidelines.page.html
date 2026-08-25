@@ -105,7 +105,13 @@
     </div>
 
     @if (guidelines().length === 0) {
-      <p class="admin-guidelines__empty">No guideline yet.</p>
+      <div class="admin-guidelines__empty">
+        <i class="ph ph-notebook admin-guidelines__empty-icon" aria-hidden="true"></i>
+        <apiora-empty-state
+          title="No guideline yet"
+          description="Create the first guideline to share design standards with workspace teams."
+        />
+      </div>
     } @else {
       <div class="admin-guidelines__table-wrap">
         <table class="admin-guidelines__table">
@@ -214,7 +220,11 @@
           >
             Close
           </button>
-          <button type="button" class="apiora-btn apiora-btn-primary apiora-btn-xs" (click)="editSelected()">
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-primary apiora-btn-xs"
+            (click)="editSelected()"
+          >
             Edit
           </button>
         </div>

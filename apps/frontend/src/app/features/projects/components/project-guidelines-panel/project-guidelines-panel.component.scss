@@ -17,10 +17,37 @@
 }
 
 .project-guidelines-panel__empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
   margin: 0;
-  padding: 1.25rem 1rem;
+  padding: 1.5rem 1rem;
+  text-align: center;
   font-size: 0.75rem;
   color: var(--apiora-color-text-muted);
+}
+
+.project-guidelines-panel__empty-icon {
+  font-size: 1.75rem;
+  color: rgb(167 139 250);
+}
+
+:host-context(.dark) .project-guidelines-panel__empty-icon {
+  color: rgb(139 92 246);
+}
+
+.project-guidelines-panel__empty-title {
+  margin: 0.35rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--apiora-color-text-primary);
+}
+
+.project-guidelines-panel__empty p {
+  margin: 0;
 }
 
 .project-guidelines-panel__list {

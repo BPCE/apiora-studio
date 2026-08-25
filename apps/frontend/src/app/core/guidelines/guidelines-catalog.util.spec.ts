@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { createGuidelineRecord, parseGuidelinesJson, sortGuidelines, updateGuidelineRecord } from './guidelines-catalog.util';
+import {
+  createGuidelineRecord,
+  parseGuidelinesJson,
+  sortGuidelines,
+  updateGuidelineRecord,
+} from './guidelines-catalog.util';
 import { renderGuidelineMarkdown } from './render-guideline-markdown';
 
 describe('guidelines catalog', () => {
@@ -64,7 +69,10 @@ describe('guidelines catalog', () => {
       updatedAt: null,
     };
 
-    expect(sortGuidelines([older, newer], 'recent').map((item) => item.id)).toEqual(['gl-2', 'gl-1']);
+    expect(sortGuidelines([older, newer], 'recent').map((item) => item.id)).toEqual([
+      'gl-2',
+      'gl-1',
+    ]);
     expect(sortGuidelines([newer, older], 'title-asc').map((item) => item.title)).toEqual([
       'Pagination',
       'Versioning',

@@ -5,7 +5,10 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/services/auth.service';
-import { GUIDELINES_STORAGE_KEY } from '../../../../core/guidelines/guideline.types';
+import {
+  GUIDELINES_REVISION_KEY,
+  GUIDELINES_STORAGE_KEY,
+} from '../../../../core/guidelines/guideline.types';
 import { GuidelinesCatalogService } from '../../../../core/guidelines/guidelines-catalog.service';
 import { ProjectsService } from '../../../projects/services/projects.service';
 import { WorkspaceGuidelinesPage } from './workspace-guidelines.page';
@@ -16,13 +19,18 @@ type GuidelinesPageApi = {
   selectGuideline(guideline: { id: string; title: string; content: string }): void;
 };
 
+const clearGuidelinesStorage = (): void => {
+  globalThis.localStorage?.removeItem(GUIDELINES_STORAGE_KEY);
+  globalThis.localStorage?.removeItem(GUIDELINES_REVISION_KEY);
+};
+
 describe('WorkspaceGuidelinesPage', () => {
   let fixture: ComponentFixture<WorkspaceGuidelinesPage>;
   let page: GuidelinesPageApi;
   let catalog: GuidelinesCatalogService;
 
   beforeEach(async () => {
-    globalThis.localStorage?.removeItem(GUIDELINES_STORAGE_KEY);
+    clearGuidelinesStorage();
 
     await TestBed.configureTestingModule({
       imports: [WorkspaceGuidelinesPage],
@@ -47,21 +55,16 @@ describe('WorkspaceGuidelinesPage', () => {
   });
 
   afterEach(() => {
-    globalThis.localStorage?.removeItem(GUIDELINES_STORAGE_KEY);
+    clearGuidelinesStorage();
   });
 
-  it('reads the admin catalog and selects the first guideline', () => {
-    expect(page.guidelines().length).toBeGreaterThan(0);
-
-    const first = page.guidelines()[0];
-    expect(first).toBeDefined();
-    expect(page.selectedGuideline()?.id).toBe(first?.id);
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain(first?.title ?? '');
-    expect(
-      compiled.querySelector('.workspace-guidelines__markdown')?.innerHTML.length,
-    ).toBeGreaterThan(0);
+  it('shows an empty state when the catalog has no guidelines', () => {
+    expect(page.guidelines()).toEqual([]);
+    expect(page.selectedGuideline()).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('No guidelines yet');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Administrators have not published any API design guidelines',
+    );
   });
 
   it('shows a guideline created in the admin catalog', () => {
@@ -78,16 +81,5 @@ describe('WorkspaceGuidelinesPage', () => {
 
     expect(page.selectedGuideline()?.title).toBe('Rate limiting');
     expect(fixture.nativeElement.textContent).toContain('Retry-After');
-  });
-
-  it('shows an empty state when the catalog has no guidelines', () => {
-    for (const item of [...catalog.guidelines()]) {
-      catalog.delete(item.id);
-    }
-    fixture.detectChanges();
-
-    expect(page.guidelines()).toEqual([]);
-    expect(page.selectedGuideline()).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('No guideline yet.');
   });
 });

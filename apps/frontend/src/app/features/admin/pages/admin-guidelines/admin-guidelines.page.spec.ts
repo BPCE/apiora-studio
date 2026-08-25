@@ -2,7 +2,10 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
 
-import { GUIDELINES_STORAGE_KEY } from '../../../../core/guidelines/guideline.types';
+import {
+  GUIDELINES_REVISION_KEY,
+  GUIDELINES_STORAGE_KEY,
+} from '../../../../core/guidelines/guideline.types';
 import { AdminGuidelinesPage } from './admin-guidelines.page';
 
 type AdminGuidelinesTestApi = {
@@ -14,12 +17,17 @@ type AdminGuidelinesTestApi = {
   feedback(): { text: string; ok: boolean } | null;
 };
 
+const clearGuidelinesStorage = (): void => {
+  globalThis.localStorage?.removeItem(GUIDELINES_STORAGE_KEY);
+  globalThis.localStorage?.removeItem(GUIDELINES_REVISION_KEY);
+};
+
 describe('AdminGuidelinesPage', () => {
   let fixture: ComponentFixture<AdminGuidelinesPage>;
   let page: AdminGuidelinesTestApi;
 
   beforeEach(async () => {
-    globalThis.localStorage?.removeItem(GUIDELINES_STORAGE_KEY);
+    clearGuidelinesStorage();
 
     await TestBed.configureTestingModule({
       imports: [AdminGuidelinesPage],
@@ -32,18 +40,20 @@ describe('AdminGuidelinesPage', () => {
   });
 
   afterEach(() => {
-    globalThis.localStorage?.removeItem(GUIDELINES_STORAGE_KEY);
+    clearGuidelinesStorage();
   });
 
-  it('seeds default guidelines and can create another', () => {
-    expect(page.guidelines().length).toBeGreaterThan(0);
-
-    page.form.patchValue({
-      title: 'Rate limiting',
-      content: 'Document `Retry-After` on 429 responses.',
-    });
+  const createGuideline = (title: string, content: string): void => {
+    page.form.patchValue({ title, content });
     page.submit();
     fixture.detectChanges();
+  };
+
+  it('starts empty and can create a guideline', () => {
+    expect(page.guidelines()).toEqual([]);
+    expect(fixture.nativeElement.textContent).toContain('No guideline yet');
+
+    createGuideline('Rate limiting', 'Document `Retry-After` on 429 responses.');
 
     expect(page.guidelines().some((item) => item.title === 'Rate limiting')).toBe(true);
     expect(page.guidelines()[0]?.title).toBe('Rate limiting');
@@ -52,6 +62,9 @@ describe('AdminGuidelinesPage', () => {
   });
 
   it('can sort the table by title', () => {
+    createGuideline('Versioning', 'Use /v1.');
+    createGuideline('Pagination', 'Use cursors.');
+
     const api = fixture.componentInstance as unknown as AdminGuidelinesTestApi & {
       sortBy(): string;
       onSortChange(event: Event): void;
@@ -66,6 +79,9 @@ describe('AdminGuidelinesPage', () => {
   });
 
   it('opens a read-only drawer on the selected row and can move to the next guideline', () => {
+    createGuideline('Versioning', 'Use /v1.');
+    createGuideline('Pagination', 'Use cursors.');
+
     const api = fixture.componentInstance as unknown as AdminGuidelinesTestApi & {
       openDrawer(guideline: { id: string; title: string; content: string }): void;
       showNext(): void;
@@ -100,6 +116,8 @@ describe('AdminGuidelinesPage', () => {
   });
 
   it('deletes a guideline after the title is confirmed', () => {
+    createGuideline('Pagination', 'Use cursors.');
+
     const first = page.guidelines()[0];
     expect(first).toBeTruthy();
     if (!first) {
