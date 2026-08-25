@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/BPCE/apiora-studio/compare/v0.7.0...v0.8.0) (2026-08-25)
+
+
+### Features
+
+* **workspace:** open the hub Linter card on a Spectral overview ([#32](https://github.com/BPCE/apiora-studio/issues/32)) ([e54d4e1](https://github.com/BPCE/apiora-studio/commit/e54d4e1a0ea585804528dd6e9d4e3bb6c2288690))
+
 ## [0.7.0](https://github.com/BPCE/apiora-studio/compare/v0.6.0...v0.7.0) (2026-08-25)
 
 
