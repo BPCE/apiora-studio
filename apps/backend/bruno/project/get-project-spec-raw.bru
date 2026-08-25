@@ -1,0 +1,33 @@
+meta {
+  name: get project spec (raw yaml)
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/v1/projects/{{projectId}}/spec
+  body: none
+  auth: inherit
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Accept: text/yaml
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("content-type is yaml", function() {
+    expect(String(res.getHeader("content-type"))).to.include("yaml");
+  });
+
+  test("body is raw YAML not a JSON envelope", function() {
+    const body = res.getBody();
+    expect(body.format).to.equal(undefined);
+    const text = typeof body === "string" ? body : JSON.stringify(body);
+    expect(text).to.include("openapi:");
+  });
+}

@@ -50,7 +50,7 @@ All **project** routes below require: `Authorization: Bearer <token>` (workspace
 
 | Method | Route | Body / query | Effect |
 |--------|-------|--------------|--------|
-| `GET` | `/v1/projects/:projectId/spec` | `format=yaml` (default) or `json` | Read `spec.yaml`; response `{ format, content }` |
+| `GET` | `/v1/projects/:projectId/spec` | `format=yaml` (default) or `json` | Read `spec.yaml`; JSON `{ format, content }` by default. `Accept: text/yaml` (or `application/yaml` / `application/x-yaml`) returns a raw YAML body. `format=json` always stays a JSON envelope. Studio `Accept: application/json, text/plain, */*` is unchanged. |
 | `PUT` | `/v1/projects/:projectId/spec` | `{ content }` (YAML string) | Replace entire file; parseable YAML validation; **async lint** (~400 ms) |
 | `GET` | `/v1/projects/:projectId/lint` | - | Cache of last Spectral run (default OAS ruleset) |
 
@@ -126,9 +126,7 @@ E2E project: `apps/backend/test/e2e/project/*.e2e.spec.ts` (create, list/get, ge
 | `admin/` | `login`, `login-invalid-password` |
 | `workspace/` | `create-workspace`, `list-workspaces` |
 | `auth/` | `login`, `login-invalid-password` |
-| `project/` | `create-project`, `list-projects`, `get-project`, `get-project-spec`, `put-project-spec`, `get-project-lint`, `update-project`, `delete-project` |
-
-Obsolete variables still in `environments/local.bru` (`*DraftVersion`): legacy autosave; safe to ignore.
+| `project/` | `create-project`, `list-projects`, `get-project`, `get-project-spec`, `get-project-spec-raw`, `put-project-spec`, `get-project-lint`, `update-project`, `delete-project` |
 
 ---
 

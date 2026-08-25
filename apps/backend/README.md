@@ -73,7 +73,7 @@ apps/backend/.storage/w/<workspace-uuid>/projects/<project-uuid>/spec.yaml
 - Content is **gitignored** (only `.storage/.gitkeep` is versioned).
 - Change `APIORA_STORAGE_ROOT` in `.env` if you want another path (absolute or relative to `apps/backend/`).
 
-To inspect a spec: open that path in the IDE, or call `GET /v1/projects/:projectId/spec?format=yaml`.
+To inspect a spec: open that path in the IDE, or call `GET /v1/projects/:projectId/spec?format=yaml` (JSON `{ format, content }`). For a raw YAML body, send `Accept: text/yaml` (Bruno: `get-project-spec-raw`).
 
 ## Bruno: full test journey
 
@@ -98,6 +98,7 @@ After the monorepo move, **re-open** the collection in Bruno Desktop (path chang
 | 4 | `project/create-project` | DB row + initial `spec.yaml` on disk; sets `projectId` |
 | 5 | `project/get-project` | Metadata (`title`, `slug`, `currentStep`, …) |
 | 6 | `project/get-project-spec` | `{ format, content }` with YAML string (multiline in JSON) |
+| 6b | `project/get-project-spec-raw` | Optional: same spec as raw YAML (`Accept: text/yaml`) |
 | 7 | `project/list-projects` | Paginated list |
 
 ### 3. Edit spec and lint
@@ -158,7 +159,7 @@ GET    /v1/projects
 GET    /v1/projects/:projectId
 PATCH  /v1/projects/:projectId
 DELETE /v1/projects/:projectId
-GET    /v1/projects/:projectId/spec?format=yaml|json
+GET    /v1/projects/:projectId/spec?format=yaml|json   # Accept: text/yaml → raw YAML body
 PUT    /v1/projects/:projectId/spec
 GET    /v1/projects/:projectId/lint
 ```
