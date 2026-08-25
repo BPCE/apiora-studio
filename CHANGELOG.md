@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/BPCE/apiora-studio/compare/v0.6.0...v0.7.0) (2026-08-25)
+
+
+### Features
+
+* **workspace:** start guidelines empty and polish the hub reader ([#29](https://github.com/BPCE/apiora-studio/issues/29)) ([6d7f3cb](https://github.com/BPCE/apiora-studio/commit/6d7f3cb3ccb2dbdfad569ddaba67ebb02cbb4fd3))
+
 ## [0.6.0](https://github.com/BPCE/apiora-studio/compare/v0.5.1...v0.6.0) (2026-08-24)
 
 
