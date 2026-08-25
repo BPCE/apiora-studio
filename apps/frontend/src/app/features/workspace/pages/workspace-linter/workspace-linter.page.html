@@ -1,0 +1,93 @@
+<app-workspace-shell [workspaceLabel]="workspaceLabel()">
+  <section class="workspace-linter">
+    <header class="workspace-linter__hero">
+      <div class="workspace-linter__icon" aria-hidden="true">
+        <i class="ph ph-seal-check"></i>
+      </div>
+      <div>
+        <h1 class="workspace-linter__title">Linter</h1>
+        <p class="workspace-linter__eyebrow">Workspace</p>
+      </div>
+    </header>
+
+    <p class="workspace-linter__lead">
+      Spectral checks run after each save in a project. Open a contract below to see issues in the
+      Linter tab, or check a file that is not in this workspace yet.
+    </p>
+
+    <div class="workspace-linter__actions">
+      <button type="button" class="workspace-linter__action" (click)="openOasCheck()">
+        <span class="workspace-linter__action-icon" aria-hidden="true">
+          <i class="ph ph-check-circle"></i>
+        </span>
+        <span class="workspace-linter__action-body">
+          <span class="workspace-linter__action-title">OAS Check</span>
+          <span class="workspace-linter__action-subtitle">
+            Paste or load any OpenAPI file and run Spectral on it.
+          </span>
+        </span>
+        <i class="ph ph-caret-right workspace-linter__action-chevron" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <h2 class="workspace-linter__section-title">Project checks</h2>
+
+    @if (loading()) {
+      <div class="workspace-linter__loading">
+        <apiora-spinner />
+      </div>
+    } @else if (loadFailed()) {
+      <div class="workspace-linter__empty">
+        <i class="ph ph-warning-circle workspace-linter__empty-icon" aria-hidden="true"></i>
+        <apiora-empty-state
+          title="Could not load lint results"
+          description="Try again in a moment, or open a project and use the Linter tab."
+        />
+      </div>
+    } @else if (rows().length === 0) {
+      <div class="workspace-linter__empty">
+        <i class="ph ph-seal-check workspace-linter__empty-icon" aria-hidden="true"></i>
+        <apiora-empty-state
+          title="No projects yet"
+          description="Create a REST API from the hub, then come back to review Spectral results."
+        />
+      </div>
+    } @else {
+      <ul class="workspace-linter__list">
+        @for (row of rows(); track row.project.id) {
+          <li>
+            <button
+              type="button"
+              class="workspace-linter__item workspace-linter__item--{{ itemTone(row) }}"
+              (click)="openProjectLinter(row)"
+            >
+              <span class="workspace-linter__item-icon" aria-hidden="true">
+                <i class="ph {{ itemIcon(row) }}"></i>
+              </span>
+              <span class="workspace-linter__item-body">
+                <span class="workspace-linter__item-title">{{ row.project.title }}</span>
+                @if (lintCounts(row); as counts) {
+                  <span class="workspace-linter__item-counts">
+                    <span class="workspace-linter__count">
+                      <span class="workspace-linter__dot workspace-linter__dot--error"></span>
+                      <strong>{{ counts.error }}</strong>
+                      {{ counts.error === 1 ? 'error' : 'errors' }}
+                    </span>
+                    <span class="workspace-linter__count">
+                      <span class="workspace-linter__dot workspace-linter__dot--warn"></span>
+                      <strong>{{ counts.warn }}</strong>
+                      {{ counts.warn === 1 ? 'warning' : 'warnings' }}
+                    </span>
+                  </span>
+                } @else {
+                  <span class="workspace-linter__item-meta">{{ lintSummary(row) }}</span>
+                }
+              </span>
+              <i class="ph ph-caret-right workspace-linter__item-chevron" aria-hidden="true"></i>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</app-workspace-shell>

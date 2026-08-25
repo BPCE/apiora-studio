@@ -183,9 +183,9 @@ export const WORKSPACE_SETTINGS: WorkspaceSettingCard[] = [
   {
     icon: 'ph-seal-check',
     title: 'Linter',
-    subtitle: 'Spectral rules and corporate checks',
+    subtitle: 'Spectral checks on projects and files',
     tone: 'orange',
-    comingSoonKey: 'linter',
+    route: '/workspace/linter',
   },
   {
     icon: 'ph-book-open',

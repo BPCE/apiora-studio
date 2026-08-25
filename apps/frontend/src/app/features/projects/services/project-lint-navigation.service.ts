@@ -40,6 +40,11 @@ export class ProjectLintNavigationService {
 
   readonly highlightedDiagnostic = this.asideDiagnosticHighlight.asReadonly();
 
+  openProjectLinter(projectId: string, step: ProjectStep): void {
+    this.pendingLinterAsideStep.set(step);
+    void this.router.navigate(['/workspace/projects', projectId, projectStepRouteSegment(step)]);
+  }
+
   activate(
     projectId: string,
     currentStep: ProjectStep,
