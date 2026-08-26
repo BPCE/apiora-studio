@@ -79,6 +79,26 @@ describe('ProjectsService', () => {
     req.flush(project);
   });
 
+  it('imports a project via POST /projects/import', () => {
+    const project: Project = {
+      ...sampleProject,
+      id: '44444444-4444-4444-8444-444444444444',
+      title: 'Payments API',
+      slug: 'payments-api',
+    };
+    const body = {
+      content: 'openapi: 3.0.3\ninfo:\n  title: Payments API\n  version: 1.0.0\npaths: {}\n',
+      title: 'Payments API',
+    };
+
+    service.importProject(body).subscribe((res) => expect(res).toEqual(project));
+
+    const req = httpMock.expectOne(`${API_BASE_URL}/projects/import`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(body);
+    req.flush(project);
+  });
+
   it('deletes a project via DELETE', () => {
     service.delete('p1').subscribe((body) => expect(body).toBeNull());
 

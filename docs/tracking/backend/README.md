@@ -22,7 +22,7 @@ The studio frontend is **wired to the REST API** (projects, spec, lint). Flows a
 | File spec (`GET` / `PUT`)                          | **Done**                              |
 | Spectral lint + `GET /lint`                        | **Done** (async after `PUT` / create) |
 | Frontend studio (journey + `PUT /spec` + lint UI)  | **Done**                              |
-| OpenAPI import                                     | To do                                 |
+| OpenAPI import                                     | **Done**                              |
 | Yjs / WebSocket collaboration                      | To do                                 |
 | DB cleanup (`project_step_drafts`, legacy columns) | Done (`0003`)                         |
 
@@ -32,11 +32,12 @@ The studio frontend is **wired to the REST API** (projects, spec, lint). Flows a
 2. `workspace/create-workspace` → team credentials
 3. `auth/login` → `token` (workspace JWT)
 4. `project/create-project` → `projectId` + initial `spec.yaml` on disk
-5. `project/get-project-spec` → read YAML
-6. `project/put-project-spec` → replace full contract (async lint ~400 ms)
-7. `project/get-project-lint` → cached Spectral diagnostics
-8. `project/update-project` → rename (`title`) or `currentStep` (sync `info.title` when title changes)
-9. `project/list-projects` / `project/get-project` / `project/delete-project`
+5. `project/import-project` → create from YAML/JSON (or `import-project-replace` with `projectId`)
+6. `project/get-project-spec` → read YAML
+7. `project/put-project-spec` → replace full contract (async lint ~400 ms)
+8. `project/get-project-lint` → cached Spectral diagnostics
+9. `project/update-project` → rename (`title`) or `currentStep` (sync `info.title` when title changes)
+10. `project/list-projects` / `project/get-project` / `project/delete-project`
 
 Collection: `apps/backend/bruno/`. Environment: `apps/backend/bruno/environments/local.bru`.
 

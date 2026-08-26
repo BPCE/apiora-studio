@@ -1251,6 +1251,104 @@
         ]
       }
     },
+    "/projects/import": {
+      "post": {
+        "description": "Accepts YAML or JSON OpenAPI text. Omit `projectId` to create a project; set it to replace an existing project spec in the same workspace.",
+        "operationId": "ProjectController_importProject",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportProjectRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponseDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Import an OpenAPI document (create project or replace spec)",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
     "/projects/{projectId}/spec": {
       "get": {
         "description": "JSON `{ format, content }` by default. Send `Accept: text/yaml` for a raw YAML body. `format=json` always returns the JSON envelope.",
@@ -2251,6 +2349,33 @@
           "createdAt",
           "updatedAt"
         ]
+      },
+      "ImportProjectRequestDto": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12000000,
+            "example": "openapi: 3.0.3\ninfo:\n  title: Payments API\n  version: 1.0.0\npaths: {}\n",
+            "description": "OpenAPI document as YAML or JSON text. JSON is normalized to YAML server-side."
+          },
+          "title": {
+            "type": "string",
+            "example": "Payments API",
+            "description": "Optional project title. Defaults to OpenAPI info.title, then \"Imported API\".",
+            "minLength": 1
+          },
+          "projectId": {
+            "type": "string",
+            "description": "When set, replace the existing project spec (same workspace). When omitted, create a new project.",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "additionalProperties": false
       },
       "ListProjectsResponseDto": {
         "type": "object",

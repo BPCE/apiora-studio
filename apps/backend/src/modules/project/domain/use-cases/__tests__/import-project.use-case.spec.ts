@@ -1,0 +1,199 @@
+import { mock, mockReset } from 'jest-mock-extended';
+
+import type { MockProxy } from 'jest-mock-extended';
+
+import { slugify } from '@common/utils/slugify.util';
+import {
+  ProjectNotFoundError,
+  ProjectSlugAlreadyExistsError,
+  ProjectValidationError,
+} from '@modules/project/domain/errors/project.error';
+import { buildProjectModel } from '@modules/project/domain/models/__fixtures__/project-model.fixture';
+import { ImportProjectUseCase } from '@modules/project/domain/use-cases/import-project.use-case';
+
+import type { StoragePort } from '@infrastructure/storage/storage.port';
+import type { ImportProjectModel } from '@modules/project/domain/models/import-project.model';
+import type { ProjectPort } from '@modules/project/domain/ports/project.port';
+import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint.port';
+import type { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
+
+const VALID_YAML = `openapi: 3.0.3
+info:
+  title: Payments API
+  version: 1.0.0
+paths: {}
+`;
+
+const VALID_JSON = JSON.stringify({
+  openapi: '3.0.3',
+  info: { title: 'JSON Payments', version: '1.0.0' },
+  paths: {},
+});
+
+function buildImportModel(
+  overrides: Partial<ImportProjectModel> = {},
+): ImportProjectModel {
+  return {
+    workspaceId: 'c757faef-c973-4fc0-9ff2-f7f13fed3324',
+    content: VALID_YAML,
+    projectType: 'rest',
+    ...overrides,
+  };
+}
+
+describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
+  let useCase: ImportProjectUseCase;
+  const projectPort: MockProxy<ProjectPort> = mock<ProjectPort>();
+  const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
+  const projectLintPort: MockProxy<ProjectLintPort> = mock<ProjectLintPort>();
+  const projectLintScheduler: MockProxy<ProjectLintScheduler> =
+    mock<ProjectLintScheduler>();
+
+  beforeEach(() => {
+    mockReset(projectPort);
+    mockReset(storagePort);
+    mockReset(projectLintPort);
+    mockReset(projectLintScheduler);
+    useCase = new ImportProjectUseCase(
+      projectPort,
+      storagePort,
+      projectLintPort,
+      projectLintScheduler,
+    );
+  });
+
+  it('creates a project from YAML and writes the imported spec', async () => {
+    const model = buildImportModel();
+    const slug = slugify('Payments API');
+    const created = buildProjectModel({
+      workspaceId: model.workspaceId,
+      title: 'Payments API',
+      slug,
+    });
+
+    projectPort.findBySlug
+      .calledWith(model.workspaceId, slug)
+      .mockResolvedValue(null);
+    projectPort.create.mockResolvedValue(created);
+    storagePort.writeText.mockResolvedValue(undefined);
+
+    const result = await useCase.execute(model);
+
+    expect(result.created).toBe(true);
+    expect(result.project).toEqual(created);
+    expect(storagePort.writeText.mock.calls).toHaveLength(1);
+    const [, yamlContent] = storagePort.writeText.mock.calls[0];
+    expect(yamlContent).toContain('title: Payments API');
+    expect(projectLintScheduler.schedule.mock.calls).toEqual([
+      [created.workspaceId, created.id],
+    ]);
+  });
+
+  it('normalizes JSON content to YAML on create', async () => {
+    const model = buildImportModel({ content: VALID_JSON });
+    const slug = slugify('JSON Payments');
+    const created = buildProjectModel({
+      workspaceId: model.workspaceId,
+      title: 'JSON Payments',
+      slug,
+    });
+
+    projectPort.findBySlug.mockResolvedValue(null);
+    projectPort.create.mockResolvedValue(created);
+    storagePort.writeText.mockResolvedValue(undefined);
+
+    const result = await useCase.execute(model);
+
+    expect(result.created).toBe(true);
+    const [, yamlContent] = storagePort.writeText.mock.calls[0];
+    expect(yamlContent).toContain('openapi: 3.0.3');
+    expect(yamlContent).toContain('title: JSON Payments');
+    expect(yamlContent.trimStart().startsWith('{')).toBe(false);
+  });
+
+  it('uses an explicit title over info.title', async () => {
+    const model = buildImportModel({ title: 'Custom Title' });
+    const slug = slugify('Custom Title');
+    const created = buildProjectModel({
+      workspaceId: model.workspaceId,
+      title: 'Custom Title',
+      slug,
+    });
+
+    projectPort.findBySlug.mockResolvedValue(null);
+    projectPort.create.mockResolvedValue(created);
+    storagePort.writeText.mockResolvedValue(undefined);
+
+    await useCase.execute(model);
+
+    expect(projectPort.create.mock.calls[0][0].title).toBe('Custom Title');
+  });
+
+  it('replaces an existing project spec when projectId is set', async () => {
+    const existing = buildProjectModel({
+      title: 'Old Title',
+      slug: 'old-title',
+    });
+    const model = buildImportModel({
+      projectId: existing.id,
+      content: VALID_YAML,
+    });
+    const updated = buildProjectModel({
+      ...existing,
+      title: 'Payments API',
+      slug: 'payments-api',
+    });
+
+    projectPort.findById
+      .calledWith(model.workspaceId, existing.id)
+      .mockResolvedValue(existing);
+    projectPort.findBySlug.mockResolvedValue(null);
+    projectPort.update.mockResolvedValue(updated);
+    storagePort.writeText.mockResolvedValue(undefined);
+    projectLintPort.markPending.mockResolvedValue(undefined);
+
+    const result = await useCase.execute(model);
+
+    expect(result.created).toBe(false);
+    expect(result.project).toEqual(updated);
+    expect(storagePort.writeText.mock.calls).toHaveLength(1);
+    expect(projectLintPort.markPending.mock.calls).toEqual([[existing.id]]);
+    expect(projectLintScheduler.schedule.mock.calls).toEqual([
+      [model.workspaceId, existing.id],
+    ]);
+  });
+
+  it('throws when replace targets a missing project', async () => {
+    const model = buildImportModel({
+      projectId: '488870b5-0f9f-4aca-9c65-eb5d96b235cf',
+    });
+    projectPort.findById.mockResolvedValue(null);
+
+    await expect(useCase.execute(model)).rejects.toBeInstanceOf(
+      ProjectNotFoundError,
+    );
+    expect(storagePort.writeText.mock.calls).toHaveLength(0);
+  });
+
+  it('throws when the project slug already exists on create', async () => {
+    const model = buildImportModel();
+    const slug = slugify('Payments API');
+    projectPort.findBySlug
+      .calledWith(model.workspaceId, slug)
+      .mockResolvedValue(buildProjectModel({ slug }));
+
+    await expect(useCase.execute(model)).rejects.toBeInstanceOf(
+      ProjectSlugAlreadyExistsError,
+    );
+    expect(projectPort.create.mock.calls).toHaveLength(0);
+  });
+
+  it('rejects invalid OpenAPI content', async () => {
+    const model = buildImportModel({ content: 'not: valid: openapi: [[' });
+
+    await expect(useCase.execute(model)).rejects.toBeInstanceOf(
+      ProjectValidationError,
+    );
+    expect(projectPort.create.mock.calls).toHaveLength(0);
+  });
+});

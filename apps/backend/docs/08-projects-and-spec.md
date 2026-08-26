@@ -2,19 +2,19 @@
 
 ## Purpose
 
-A **project** is a REST API design in a workspace. Its **OpenAPI contract** is a **single file** on disk (`spec.yaml`). Teams can read and replace it via REST today; **Yjs collaboration** and **import** are planned.
+A **project** is a REST API design in a workspace. Its **OpenAPI contract** is a **single file** on disk (`spec.yaml`). Teams can create, import, read, and replace it via REST today; **Yjs collaboration** is planned.
 
 ## Implemented vs planned
 
 | Feature | Status |
 |---------|--------|
 | `POST /projects` + initial `spec.yaml` | Implemented |
+| `POST /projects/import` (YAML/JSON, create or replace) | Implemented |
 | `GET` / `PUT /projects/:id/spec` | Implemented |
 | `PATCH /projects/:id` (metadata, sync `info.title`) | Implemented |
 | `GET /projects/:id/lint` (Spectral cache) | Implemented |
-| Lint after create / put (async, 400 ms debounce) | Implemented |
+| Lint after create / import / put (async, 400 ms debounce) | Implemented |
 | Yjs + WebSocket | Planned |
-| `POST /projects/import` | Planned |
 | Admin rulesets + `active_ruleset_id` | Planned |
 | `PATCH .../steps/:step` (`project_step_drafts`) | **Removed** from API |
 
@@ -102,6 +102,7 @@ Design and scalability notes: [../../../docs/tracking/backend/03-lint-spectral-d
 
 ```text
 POST   /v1/projects
+POST   /v1/projects/import          # YAML/JSON; omit projectId to create (201), set to replace (200)
 GET    /v1/projects
 GET    /v1/projects/:projectId
 PATCH  /v1/projects/:projectId          # title, currentStep
@@ -114,7 +115,6 @@ GET    /v1/projects/:projectId/lint
 Planned:
 
 ```text
-POST   /v1/projects/import
 WS     project:{projectId}              # Yjs
 ```
 
@@ -140,6 +140,28 @@ sequenceDiagram
   API->>FS: write template spec.yaml
   API->>L: schedule lint (async)
   API-->>C: 201
+```
+
+### Import OpenAPI
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant API as Nest
+  participant DB as PostgreSQL
+  participant FS as spec.yaml
+  participant L as Lint scheduler
+  C->>API: POST /projects/import
+  alt create (no projectId)
+    API->>DB: INSERT projects
+    API->>FS: write imported YAML
+    API-->>C: 201
+  else replace (projectId set)
+    API->>FS: replace spec.yaml
+    API->>DB: optional title/slug/specVersion patch
+    API-->>C: 200
+  end
+  API->>L: schedule lint (async)
 ```
 
 ### Edit spec (today: PUT)

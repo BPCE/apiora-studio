@@ -1,0 +1,303 @@
+import {
+  detectSpecIdentity,
+  validateProjectSpecYaml,
+} from '@apiora/oas-parser';
+import { Inject, Injectable } from '@nestjs/common';
+import { parse, stringify } from 'yaml';
+
+import {
+  DEFAULT_PROJECT_DOCUMENT_VERSION,
+  DEFAULT_PROJECT_SPEC_VERSION,
+  DEFAULT_PROJECT_STEP,
+  PROJECT_TYPES,
+  SPEC_FAMILIES,
+  SUPPORTED_CREATE_PROJECT_TYPES,
+  SUPPORTED_OPENAPI_VERSIONS,
+} from '@common/consts/project.const';
+import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
+import { slugify } from '@common/utils/slugify.util';
+import {
+  PROJECT_LINT_PORT,
+  PROJECT_PORT,
+  STORAGE_PORT,
+} from '@infrastructure/tokens/port.tokens';
+import { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
+
+import {
+  ProjectNotFoundError,
+  ProjectSlugAlreadyExistsError,
+  ProjectValidationError,
+} from '../errors/project.error';
+
+import type { ProjectType, SpecFamily } from '@common/consts/project.const';
+import type { StoragePort } from '@infrastructure/storage/storage.port';
+import type { ImportProjectModel } from '../models/import-project.model';
+import type { ProjectModel } from '../models/project.model';
+import type { ProjectPort } from '../ports/project.port';
+import type { ProjectLintPort } from '../ports/project-lint.port';
+
+export interface ImportProjectResult {
+  project: ProjectModel;
+  created: boolean;
+}
+
+@Injectable()
+export class ImportProjectUseCase {
+  constructor(
+    @Inject(PROJECT_PORT) private readonly projectPort: ProjectPort,
+    @Inject(STORAGE_PORT) private readonly storagePort: StoragePort,
+    @Inject(PROJECT_LINT_PORT)
+    private readonly projectLintPort: ProjectLintPort,
+    private readonly projectLintScheduler: ProjectLintScheduler,
+  ) {}
+
+  async execute(model: ImportProjectModel): Promise<ImportProjectResult> {
+    this.validateProjectType(model.projectType);
+
+    const yaml = this.normalizeToYaml(model.content);
+    const validation = validateProjectSpecYaml(yaml);
+    if (!validation.valid) {
+      throw new ProjectValidationError(validation.message);
+    }
+
+    const title = this.resolveTitle(model.title, yaml);
+    const specVersion = this.resolveSpecVersion(model.projectType, yaml);
+
+    if (model.projectId) {
+      const project = await this.replaceExisting({
+        workspaceId: model.workspaceId,
+        projectId: model.projectId,
+        title,
+        yaml,
+        specVersion,
+      });
+      return { project, created: false };
+    }
+
+    const project = await this.createImported({
+      workspaceId: model.workspaceId,
+      title,
+      projectType: model.projectType,
+      specVersion,
+      yaml,
+    });
+    return { project, created: true };
+  }
+
+  private async createImported(input: {
+    workspaceId: string;
+    title: string;
+    projectType: ProjectType;
+    specVersion: string;
+    yaml: string;
+  }): Promise<ProjectModel> {
+    const slug = slugify(input.title);
+    const existingProject = await this.projectPort.findBySlug(
+      input.workspaceId,
+      slug,
+    );
+    if (existingProject) {
+      throw new ProjectSlugAlreadyExistsError(slug);
+    }
+
+    const documentVersion = DEFAULT_PROJECT_DOCUMENT_VERSION;
+    const project = await this.projectPort.create({
+      workspaceId: input.workspaceId,
+      title: input.title,
+      slug,
+      description: '',
+      projectType: input.projectType,
+      specFamily: this.resolveSpecFamily(input.projectType),
+      specVersion: input.specVersion,
+      documentVersion,
+      currentStep: DEFAULT_PROJECT_STEP,
+    });
+
+    const storageKey = buildProjectSpecStorageKey(
+      project.workspaceId,
+      project.id,
+    );
+    await this.storagePort.writeText(storageKey, input.yaml);
+    this.projectLintScheduler.schedule(project.workspaceId, project.id);
+
+    return project;
+  }
+
+  private async replaceExisting(input: {
+    workspaceId: string;
+    projectId: string;
+    title: string;
+    yaml: string;
+    specVersion: string;
+  }): Promise<ProjectModel> {
+    const project = await this.projectPort.findById(
+      input.workspaceId,
+      input.projectId,
+    );
+    if (!project) {
+      throw new ProjectNotFoundError(input.projectId);
+    }
+
+    const storageKey = buildProjectSpecStorageKey(
+      input.workspaceId,
+      input.projectId,
+    );
+    await this.storagePort.writeText(storageKey, input.yaml);
+
+    const patch: { title?: string; slug?: string; specVersion?: string } = {};
+    if (input.title !== project.title) {
+      const slug = slugify(input.title);
+      if (slug !== project.slug) {
+        const conflict = await this.projectPort.findBySlug(
+          input.workspaceId,
+          slug,
+        );
+        if (conflict && conflict.id !== project.id) {
+          throw new ProjectSlugAlreadyExistsError(slug);
+        }
+        patch.slug = slug;
+      }
+      patch.title = input.title;
+    }
+    if (input.specVersion !== project.specVersion) {
+      patch.specVersion = input.specVersion;
+    }
+
+    const updated =
+      Object.keys(patch).length > 0
+        ? await this.projectPort.update(
+            input.workspaceId,
+            input.projectId,
+            patch,
+          )
+        : project;
+
+    if (!updated) {
+      throw new ProjectNotFoundError(input.projectId);
+    }
+
+    await this.projectLintPort.markPending(input.projectId);
+    this.projectLintScheduler.schedule(input.workspaceId, input.projectId);
+
+    return updated;
+  }
+
+  private normalizeToYaml(content: string): string {
+    const withoutBom = content.replace(/^\uFEFF/, '');
+    const trimmed = withoutBom.trim();
+    if (!trimmed) {
+      throw new ProjectValidationError('Spec content must not be empty');
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = parse(trimmed);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new ProjectValidationError(`Invalid OpenAPI document: ${message}`);
+    }
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new ProjectValidationError(
+        'Invalid OpenAPI document: root must be a mapping (object).',
+      );
+    }
+
+    if (trimmed.startsWith('{')) {
+      return stringify(parsed, { lineWidth: 0 });
+    }
+
+    return withoutBom;
+  }
+
+  private resolveTitle(
+    explicitTitle: string | undefined,
+    yaml: string,
+  ): string {
+    const trimmed = explicitTitle?.trim();
+    if (trimmed) {
+      return trimmed;
+    }
+
+    try {
+      const parsed = parse(yaml);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const info = (parsed as Record<string, unknown>)['info'];
+        if (info && typeof info === 'object' && !Array.isArray(info)) {
+          const rawTitle = (info as Record<string, unknown>)['title'];
+          const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
+          if (title) {
+            return title;
+          }
+        }
+      }
+    } catch {
+      // fall through
+    }
+
+    return 'Imported API';
+  }
+
+  private resolveSpecVersion(projectType: ProjectType, yaml: string): string {
+    try {
+      const parsed = parse(yaml);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const version = detectSpecIdentity(
+          parsed as Record<string, unknown>,
+        ).version;
+        if (version) {
+          this.validateSpecVersion(projectType, version);
+          return version;
+        }
+      }
+    } catch {
+      // fall through
+    }
+
+    this.validateSpecVersion(projectType, DEFAULT_PROJECT_SPEC_VERSION);
+    return DEFAULT_PROJECT_SPEC_VERSION;
+  }
+
+  private validateProjectType(projectType: ProjectType): void {
+    if (!(PROJECT_TYPES as readonly string[]).includes(projectType)) {
+      throw new ProjectValidationError(
+        `Unsupported project type: ${projectType}`,
+      );
+    }
+
+    if (
+      !(SUPPORTED_CREATE_PROJECT_TYPES as readonly string[]).includes(
+        projectType,
+      )
+    ) {
+      throw new ProjectValidationError(
+        `Project type is not available yet: ${projectType}`,
+      );
+    }
+  }
+
+  private validateSpecVersion(
+    projectType: ProjectType,
+    specVersion: string,
+  ): void {
+    if (
+      projectType === 'rest' &&
+      !(SUPPORTED_OPENAPI_VERSIONS as readonly string[]).includes(specVersion)
+    ) {
+      throw new ProjectValidationError(
+        `Unsupported OpenAPI version: ${specVersion}`,
+      );
+    }
+  }
+
+  private resolveSpecFamily(projectType: ProjectType): SpecFamily {
+    const specFamily = projectType === 'rest' ? 'openapi' : projectType;
+    if (!(SPEC_FAMILIES as readonly string[]).includes(specFamily)) {
+      throw new ProjectValidationError(
+        `Unsupported spec family: ${specFamily}`,
+      );
+    }
+
+    return specFamily;
+  }
+}
