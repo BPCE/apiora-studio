@@ -210,7 +210,10 @@ export class ImportProjectUseCase {
     return withoutBom;
   }
 
-  private resolveTitle(explicitTitle: string | undefined, yaml: string): string {
+  private resolveTitle(
+    explicitTitle: string | undefined,
+    yaml: string,
+  ): string {
     const trimmed = explicitTitle?.trim();
     if (trimmed) {
       return trimmed;
@@ -221,9 +224,8 @@ export class ImportProjectUseCase {
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         const info = (parsed as Record<string, unknown>)['info'];
         if (info && typeof info === 'object' && !Array.isArray(info)) {
-          const title = String(
-            (info as Record<string, unknown>)['title'] ?? '',
-          ).trim();
+          const rawTitle = (info as Record<string, unknown>)['title'];
+          const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
           if (title) {
             return title;
           }

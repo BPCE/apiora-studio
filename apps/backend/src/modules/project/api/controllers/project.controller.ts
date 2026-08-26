@@ -136,9 +136,7 @@ export class ProjectController {
   ): Promise<ProjectResponseDto> {
     const model = ImportProjectRequestMapper.toModel(workspaceId, dto);
     const result = await this.importProjectUseCase.execute(model);
-    response.status(
-      result.created ? HttpStatus.CREATED : HttpStatus.OK,
-    );
+    response.status(result.created ? HttpStatus.CREATED : HttpStatus.OK);
     return ProjectResponseMapper.toResponse(result.project);
   }
 

@@ -130,7 +130,10 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
   });
 
   it('replaces an existing project spec when projectId is set', async () => {
-    const existing = buildProjectModel({ title: 'Old Title', slug: 'old-title' });
+    const existing = buildProjectModel({
+      title: 'Old Title',
+      slug: 'old-title',
+    });
     const model = buildImportModel({
       projectId: existing.id,
       content: VALID_YAML,
