@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/BPCE/apiora-studio/compare/v0.8.0...v0.9.0) (2026-08-26)
+
+
+### Features
+
+* **guidelines:** persist the catalog in PostgreSQL via REST ([#34](https://github.com/BPCE/apiora-studio/issues/34)) ([ef08897](https://github.com/BPCE/apiora-studio/commit/ef08897f54866e2ddc27edd3cb0dadc17c98f489))
+
 ## [0.8.0](https://github.com/BPCE/apiora-studio/compare/v0.7.0...v0.8.0) (2026-08-25)
 
 
