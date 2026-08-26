@@ -84,7 +84,7 @@ describe('WorkspacePage', () => {
         },
         {
           provide: ProjectsService,
-          useValue: { list, create, import: importProject, get },
+          useValue: { list, create, importProject, get },
         },
         { provide: ToastService, useValue: { show: toastShow } },
       ],

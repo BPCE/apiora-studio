@@ -91,7 +91,7 @@ describe('ProjectsService', () => {
       title: 'Payments API',
     };
 
-    service.import(body).subscribe((res) => expect(res).toEqual(project));
+    service.importProject(body).subscribe((res) => expect(res).toEqual(project));
 
     const req = httpMock.expectOne(`${API_BASE_URL}/projects/import`);
     expect(req.request.method).toBe('POST');

@@ -193,7 +193,7 @@ export class WorkspacePage implements OnInit {
     this.importing.set(true);
 
     this.projectsService
-      .import({ content: result.yaml, title })
+      .importProject({ content: result.yaml, title })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (project) => {

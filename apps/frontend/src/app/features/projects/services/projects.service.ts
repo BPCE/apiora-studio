@@ -37,7 +37,7 @@ export class ProjectsService {
       .pipe(map((res) => ProjectSchema.parse(res)));
   }
 
-  import(body: ImportProjectRequest): Observable<Project> {
+  importProject(body: ImportProjectRequest): Observable<Project> {
     return this.http
       .post<unknown>(`${API_BASE_URL}/projects/import`, body)
       .pipe(map((res) => ProjectSchema.parse(res)));
