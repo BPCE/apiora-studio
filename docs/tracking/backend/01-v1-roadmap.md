@@ -129,3 +129,4 @@
 | 2026-05-20 | Spectral lint: `project_lint_state`, scheduler, `GET /lint` |
 | 2026-06-18 | Frontend studio wired to REST API (journey steps, `PUT /spec`, lint UI) |
 | 2026-08-25 | `exists()` via `stat`; `GET /spec` raw YAML via `Accept`; Bruno `*DraftVersion` gone |
+| 2026-08-26 | Guidelines CRUD API + PostgreSQL; studio catalog leaves localStorage |

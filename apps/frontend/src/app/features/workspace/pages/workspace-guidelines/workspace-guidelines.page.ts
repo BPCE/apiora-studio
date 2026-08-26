@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 
 import { EmptyStateComponent } from '@apiora/angular-ui';
@@ -12,24 +19,28 @@ import {
   sortGuidelines,
   type GuidelineSort,
 } from '../../../../core/guidelines/guidelines-catalog.util';
+import { GuidelineMermaidDirective } from '../../../../core/guidelines/guideline-mermaid.directive';
 import { renderGuidelineMarkdown } from '../../../../core/guidelines/render-guideline-markdown';
 import { WorkspaceShellComponent } from '../../layout/workspace-shell.component';
 
 @Component({
   selector: 'app-workspace-guidelines-page',
   standalone: true,
-  imports: [WorkspaceShellComponent, EmptyStateComponent],
+  imports: [WorkspaceShellComponent, EmptyStateComponent, GuidelineMermaidDirective],
   templateUrl: './workspace-guidelines.page.html',
   styleUrl: './workspace-guidelines.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class WorkspaceGuidelinesPage {
+export class WorkspaceGuidelinesPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly catalog = inject(GuidelinesCatalogService);
   private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly sortBy = signal<GuidelineSort>('recent');
   protected readonly selectedId = signal<string | null>(null);
+  protected readonly isLoading = this.catalog.isLoading;
+  protected readonly loadError = this.catalog.error;
+  protected readonly hasLoaded = this.catalog.hasLoaded;
 
   protected readonly workspaceLabel = computed(() => {
     const token = this.auth.token();
@@ -56,6 +67,14 @@ export class WorkspaceGuidelinesPage {
     }
     return this.sanitizer.bypassSecurityTrustHtml(renderGuidelineMarkdown(guideline.content));
   });
+
+  ngOnInit(): void {
+    this.catalog.ensureLoaded();
+  }
+
+  protected retryLoad(): void {
+    this.catalog.reload().subscribe();
+  }
 
   protected isSelected(id: string): boolean {
     return this.selectedGuideline()?.id === id;

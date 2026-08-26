@@ -1,0 +1,213 @@
+/// Shared typography for rendered guideline markdown (admin / workspace / project panel).
+@mixin guideline-markdown {
+  line-height: 1.55;
+  word-break: break-word;
+
+  ::ng-deep {
+    > *:first-child {
+      margin-top: 0;
+    }
+
+    > *:last-child {
+      margin-bottom: 0;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+      margin: 1.1em 0 0.45em;
+      font-weight: 650;
+      line-height: 1.25;
+      color: inherit;
+    }
+
+    h1 {
+      font-size: 1.35em;
+    }
+
+    h2 {
+      font-size: 1.2em;
+    }
+
+    h3 {
+      font-size: 1.08em;
+    }
+
+    h4,
+    h5,
+    h6 {
+      font-size: 1em;
+    }
+
+    p {
+      margin: 0.65em 0;
+    }
+
+    ul,
+    ol {
+      margin: 0.5em 0;
+      padding-left: 1.25rem;
+    }
+
+    ul {
+      list-style: disc;
+    }
+
+    ol {
+      list-style: decimal;
+    }
+
+    li + li {
+      margin-top: 0.3rem;
+    }
+
+    a {
+      color: rgb(37 99 235);
+      text-decoration: underline;
+      text-underline-offset: 0.12em;
+    }
+
+    strong {
+      font-weight: 650;
+    }
+
+    hr {
+      margin: 1rem 0;
+      border: 0;
+      border-top: 1px solid rgb(226 232 240);
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 0.75rem 0;
+      border-radius: 0.375rem;
+    }
+
+    blockquote {
+      margin: 0.75rem 0;
+      padding: 0.15rem 0 0.15rem 0.85rem;
+      border-left: 3px solid rgb(203 213 225);
+      color: rgb(100 116 139);
+    }
+
+    table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 0.75rem 0;
+      overflow-x: auto;
+      border-collapse: collapse;
+      font-size: 0.95em;
+    }
+
+    th,
+    td {
+      padding: 0.4rem 0.55rem;
+      border: 1px solid rgb(226 232 240);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      font-weight: 650;
+      background: rgb(248 250 252);
+    }
+
+    pre {
+      margin: 0.75rem 0;
+      padding: 0.65rem 0.75rem;
+      overflow-x: auto;
+      border-radius: 0.375rem;
+      background: rgb(241 245 249);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85em;
+      line-height: 1.45;
+    }
+
+    pre code {
+      padding: 0;
+      background: transparent;
+      font-size: inherit;
+    }
+
+    .project-guidelines-panel__code {
+      padding: 0.125rem 0.3rem;
+      border-radius: 0.25rem;
+      background: rgb(241 245 249);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.92em;
+    }
+
+    .guideline-mermaid {
+      margin: 0.85rem 0;
+      padding: 0.75rem;
+      overflow-x: auto;
+      border: 1px solid rgb(226 232 240);
+      border-radius: 0.5rem;
+      background: rgb(255 255 255);
+      text-align: center;
+    }
+
+    .guideline-mermaid svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .guideline-mermaid--error {
+      text-align: left;
+      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85em;
+      color: rgb(153 27 27);
+      background: rgb(254 242 242);
+      border-color: rgb(254 202 202);
+    }
+  }
+}
+
+@mixin guideline-markdown-dark {
+  ::ng-deep {
+    a {
+      color: rgb(147 197 253);
+    }
+
+    hr {
+      border-top-color: rgb(51 65 85);
+    }
+
+    blockquote {
+      border-left-color: rgb(71 85 105);
+      color: rgb(148 163 184);
+    }
+
+    th,
+    td {
+      border-color: rgb(51 65 85);
+    }
+
+    th {
+      background: rgb(30 41 59);
+    }
+
+    pre,
+    .project-guidelines-panel__code {
+      background: rgb(30 41 59);
+    }
+
+    .guideline-mermaid {
+      border-color: rgb(51 65 85);
+      background: rgb(15 23 42);
+    }
+
+    .guideline-mermaid--error {
+      color: rgb(252 165 165);
+      background: rgb(69 10 10);
+      border-color: rgb(127 29 29);
+    }
+  }
+}

@@ -1,0 +1,40 @@
+meta {
+  name: create guideline
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/admin/guidelines
+  body: json
+  auth: inherit
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{adminToken}}
+}
+
+body:json {
+  {
+    "title": "Pagination",
+    "content": "Use cursor-based pagination and document `Link` headers."
+  }
+}
+
+script:post-response {
+  const data = res.getBody();
+  if (data?.id) {
+    bru.setEnvVar("guidelineId", data.id);
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("guideline id is saved", function() {
+    expect(bru.getEnvVar("guidelineId")).to.be.a("string");
+  });
+}

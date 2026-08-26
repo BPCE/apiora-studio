@@ -8,6 +8,7 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
+import { GuidelinesCatalogService } from '../../../core/guidelines/guidelines-catalog.service';
 import { ProjectsService } from '../../projects/services/projects.service';
 import { WorkspaceShellComponent } from './workspace-shell.component';
 
@@ -27,11 +28,13 @@ describe('WorkspaceShellComponent', () => {
   const login = vi.fn();
   const list = vi.fn();
   const toastShow = vi.fn();
+  const ensureLoaded = vi.fn();
 
   beforeEach(async () => {
     login.mockReset();
     list.mockReset();
     toastShow.mockClear();
+    ensureLoaded.mockReset();
     login.mockReturnValue(of({ token: 'new-jwt' }));
     list.mockReturnValue(
       of({
@@ -58,6 +61,10 @@ describe('WorkspaceShellComponent', () => {
         },
         { provide: ProjectsService, useValue: { list } },
         { provide: ToastService, useValue: { show: toastShow } },
+        {
+          provide: GuidelinesCatalogService,
+          useValue: { ensureLoaded },
+        },
       ],
     }).compileComponents();
 
@@ -67,6 +74,10 @@ describe('WorkspaceShellComponent', () => {
     fixture = TestBed.createComponent(WorkspaceShellComponent);
     component = fixture.componentInstance as unknown as ShellTestApi;
     fixture.detectChanges();
+  });
+
+  it('prefetches guidelines on init', () => {
+    expect(ensureLoaded).toHaveBeenCalled();
   });
 
   it('does not call login when the switch form is empty', () => {

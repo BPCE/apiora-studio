@@ -2,7 +2,25 @@
   Workspace API design rules. Expand topics page by page.
 </p>
 
-@if (visibleGuidelines().length === 0) {
+@if (isLoading() && !hasLoaded()) {
+  <div class="project-guidelines-panel__empty" aria-busy="true">
+    <i class="ph ph-spinner project-guidelines-panel__empty-icon" aria-hidden="true"></i>
+    <p class="project-guidelines-panel__empty-title">Loading guidelines…</p>
+  </div>
+} @else if (loadError(); as error) {
+  <div class="project-guidelines-panel__empty" role="alert">
+    <i class="ph ph-warning-circle project-guidelines-panel__empty-icon" aria-hidden="true"></i>
+    <p class="project-guidelines-panel__empty-title">Could not load guidelines</p>
+    <p>{{ error }}</p>
+    <button
+      type="button"
+      class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+      (click)="retryLoad()"
+    >
+      Retry
+    </button>
+  </div>
+} @else if (visibleGuidelines().length === 0) {
   <div class="project-guidelines-panel__empty">
     <i class="ph ph-book-open project-guidelines-panel__empty-icon" aria-hidden="true"></i>
     <p class="project-guidelines-panel__empty-title">No guidelines yet</p>
@@ -12,25 +30,53 @@
   <div class="project-guidelines-panel__list" role="list">
     @for (guideline of visibleGuidelines(); track guideline.id) {
       <div class="project-guidelines-panel__item" role="listitem">
-        <button
-          type="button"
-          class="project-guidelines-panel__trigger"
-          [attr.aria-expanded]="isGuidelineOpen(guideline.id)"
-          [attr.aria-controls]="'guideline-content-' + guideline.id"
-          (click)="toggleGuideline(guideline.id)"
-        >
-          <span class="project-guidelines-panel__title">{{ guideline.title }}</span>
-          <i
-            class="ph ph-caret-down project-guidelines-panel__caret"
-            [class.project-guidelines-panel__caret--open]="isGuidelineOpen(guideline.id)"
-            aria-hidden="true"
-          ></i>
-        </button>
+        <div class="project-guidelines-panel__item-header">
+          <button
+            type="button"
+            class="project-guidelines-panel__trigger"
+            [attr.aria-expanded]="isGuidelineOpen(guideline.id)"
+            [attr.aria-controls]="'guideline-content-' + guideline.id"
+            (click)="toggleGuideline(guideline.id)"
+          >
+            <span class="project-guidelines-panel__title">{{ guideline.title }}</span>
+          </button>
+          <div class="project-guidelines-panel__item-actions">
+            @if (isGuidelineOpen(guideline.id)) {
+              <button
+                type="button"
+                class="apiora-btn apiora-btn-icon project-guidelines-panel__fullscreen-btn"
+                (click)="enterFullscreen(guideline, $event)"
+                aria-label="Enter full screen"
+                title="Full screen"
+              >
+                <i class="ph ph-arrows-out" aria-hidden="true"></i>
+              </button>
+            }
+            <button
+              type="button"
+              class="project-guidelines-panel__caret-btn"
+              [attr.aria-expanded]="isGuidelineOpen(guideline.id)"
+              [attr.aria-controls]="'guideline-content-' + guideline.id"
+              [attr.aria-label]="
+                isGuidelineOpen(guideline.id) ? 'Collapse guideline' : 'Expand guideline'
+              "
+              (click)="toggleGuideline(guideline.id)"
+            >
+              <i
+                class="ph ph-caret-down project-guidelines-panel__caret"
+                [class.project-guidelines-panel__caret--open]="isGuidelineOpen(guideline.id)"
+                aria-hidden="true"
+              ></i>
+            </button>
+          </div>
+        </div>
         @if (isGuidelineOpen(guideline.id)) {
+          @let html = guidelineHtml(guideline.content);
           <div
             class="project-guidelines-panel__content"
             [id]="'guideline-content-' + guideline.id"
-            [innerHTML]="guidelineHtml(guideline.content)"
+            [innerHTML]="html"
+            [appGuidelineMermaid]="html"
           ></div>
         }
       </div>
@@ -59,5 +105,76 @@
       <span>Next</span>
       <i class="ph ph-caret-right" aria-hidden="true"></i>
     </button>
+  </div>
+}
+
+@if (fullscreenGuideline(); as guideline) {
+  <div
+    #fullscreenOverlay
+    class="project-guidelines-panel__fs-overlay"
+    role="button"
+    tabindex="0"
+    aria-label="Close full screen guideline"
+    (click)="closeFullscreenOverlay($event)"
+    (keydown.enter)="exitFullscreen()"
+    (keydown.space)="onFullscreenOverlaySpace($event)"
+  >
+    <div
+      class="project-guidelines-panel__fs"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-labelledby]="'guideline-fs-title-' + guideline.id"
+    >
+      <header class="project-guidelines-panel__fs-header">
+        <div class="project-guidelines-panel__fs-heading">
+          <p class="project-guidelines-panel__fs-eyebrow">Guideline</p>
+          <h3
+            class="project-guidelines-panel__fs-title"
+            [id]="'guideline-fs-title-' + guideline.id"
+          >
+            {{ guideline.title }}
+          </h3>
+        </div>
+        <div class="project-guidelines-panel__fs-actions">
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-icon"
+            (click)="exitFullscreen()"
+            aria-label="Close full screen"
+            title="Close"
+          >
+            <i class="ph ph-x" aria-hidden="true"></i>
+          </button>
+        </div>
+      </header>
+      <div
+        class="project-guidelines-panel__fs-body project-guidelines-panel__content"
+        [innerHTML]="fullscreenHtml()"
+        [appGuidelineMermaid]="fullscreenHtml()"
+      ></div>
+      <footer class="project-guidelines-panel__fs-footer">
+        <button
+          type="button"
+          class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+          [disabled]="!fullscreenCanPrevious()"
+          (click)="showPreviousFullscreen()"
+        >
+          <i class="ph ph-caret-left" aria-hidden="true"></i>
+          <span>Previous</span>
+        </button>
+        <span class="project-guidelines-panel__page-indicator">
+          {{ fullscreenPositionLabel() }}
+        </span>
+        <button
+          type="button"
+          class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+          [disabled]="!fullscreenCanNext()"
+          (click)="showNextFullscreen()"
+        >
+          <span>Next</span>
+          <i class="ph ph-caret-right" aria-hidden="true"></i>
+        </button>
+      </footer>
+    </div>
   </div>
 }

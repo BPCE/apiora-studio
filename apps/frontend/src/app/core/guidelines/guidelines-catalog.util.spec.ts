@@ -1,77 +1,33 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  createGuidelineRecord,
-  parseGuidelinesJson,
-  sortGuidelines,
-  updateGuidelineRecord,
-} from './guidelines-catalog.util';
+import { sortGuidelines, truncateGuidelinePreview, validateGuidelineFields } from './guidelines-catalog.util';
 import { renderGuidelineMarkdown } from './render-guideline-markdown';
 
-describe('guidelines catalog', () => {
+describe('guidelines catalog util', () => {
   it('rejects empty title or content', () => {
-    expect(createGuidelineRecord({ title: '  ', content: 'body' }).ok).toBe(false);
-    expect(createGuidelineRecord({ title: 'Title', content: '' }).ok).toBe(false);
-  });
-
-  it('creates a guideline with trimmed fields', () => {
-    const result = createGuidelineRecord({ title: '  Pagination  ', content: '  Use `limit`.  ' });
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.item.title).toBe('Pagination');
-      expect(result.item.content).toBe('Use `limit`.');
-      expect(result.item.id.startsWith('gl-')).toBe(true);
-    }
-  });
-
-  it('updates an existing guideline', () => {
-    const created = createGuidelineRecord({ title: 'Old', content: 'Before' });
-    expect(created.ok).toBe(true);
-    if (!created.ok) {
-      return;
-    }
-
-    const updated = updateGuidelineRecord([created.item], created.item.id, {
-      title: 'New',
-      content: 'After',
-    });
-    expect(updated.ok).toBe(true);
-    if (updated.ok) {
-      expect(updated.item.title).toBe('New');
-      expect(updated.item.content).toBe('After');
-      expect(updated.item.updatedAt).toBeTruthy();
-    }
-  });
-
-  it('parses stored JSON and ignores invalid payloads', () => {
-    expect(parseGuidelinesJson(null)).toBeNull();
-    expect(parseGuidelinesJson('{')).toBeNull();
-    expect(
-      parseGuidelinesJson(
-        JSON.stringify([{ id: 'gl-1', title: 'Paging', content: 'Use cursors.' }]),
-      )?.[0]?.title,
-    ).toBe('Paging');
+    expect(validateGuidelineFields('  ', 'body')).toBe('Title and content are required.');
+    expect(validateGuidelineFields('Title', '')).toBe('Title and content are required.');
   });
 
   it('sorts by last activity then by title', () => {
     const older = {
-      id: 'gl-1',
+      id: '11111111-1111-4111-8111-111111111111',
       title: 'Versioning',
       content: 'Use /v1.',
       createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: null,
+      updatedAt: '2026-01-01T00:00:00.000Z',
     };
     const newer = {
-      id: 'gl-2',
+      id: '22222222-2222-4222-8222-222222222222',
       title: 'Pagination',
       content: 'Use cursors.',
       createdAt: '2026-08-24T00:00:00.000Z',
-      updatedAt: null,
+      updatedAt: '2026-08-24T00:00:00.000Z',
     };
 
     expect(sortGuidelines([older, newer], 'recent').map((item) => item.id)).toEqual([
-      'gl-2',
-      'gl-1',
+      newer.id,
+      older.id,
     ]);
     expect(sortGuidelines([newer, older], 'title-asc').map((item) => item.title)).toEqual([
       'Pagination',
@@ -81,6 +37,30 @@ describe('guidelines catalog', () => {
       'Versioning',
       'Pagination',
     ]);
+  });
+
+  it('builds a plain-text list preview without raw markdown syntax', () => {
+    const preview = truncateGuidelinePreview(
+      [
+        '<!-- markdownlint-disable MD060 -->',
+        '',
+        '# Backend stack',
+        '',
+        '![logo](./img/x.png)',
+        '',
+        '**Apiora** uses [NestJS](https://nestjs.com).',
+        '',
+        '```mermaid',
+        'flowchart TD',
+        '  A-->B',
+        '```',
+      ].join('\n'),
+      80,
+    );
+    expect(preview).toBe('Backend stack Apiora uses NestJS.');
+    expect(preview).not.toContain('markdownlint');
+    expect(preview).not.toContain('![logo]');
+    expect(preview).not.toContain('flowchart');
   });
 });
 
@@ -94,5 +74,56 @@ describe('renderGuidelineMarkdown', () => {
     expect(html).toContain('<ul>');
     expect(html).toContain('<code class="project-guidelines-panel__code">limit</code>');
     expect(html).toContain('<strong>stable</strong>');
+  });
+
+  it('renders headings, links, images, tables, fences, and mermaid placeholders', () => {
+    const html = renderGuidelineMarkdown(
+      [
+        '# Title',
+        '',
+        'See [docs](https://example.com).',
+        '',
+        '![logo](./apps/frontend/public/img/logo-reveal.png)',
+        '',
+        '| A | B |',
+        '|---|---|',
+        '| 1 | 2 |',
+        '',
+        '```bash',
+        'pnpm install',
+        '```',
+        '',
+        '```mermaid',
+        'flowchart TD',
+        '  A-->B',
+        '```',
+      ].join('\n'),
+    );
+    expect(html).toContain('<h1>');
+    expect(html).toContain('href="https://example.com"');
+    expect(html).toContain('src="/img/logo-reveal.png"');
+    expect(html).toContain('<table>');
+    expect(html).toContain('<pre>');
+    expect(html).toContain('pnpm install');
+    expect(html).toContain('class="guideline-mermaid"');
+    expect(html).toContain('flowchart TD');
+    expect(html).not.toContain('```mermaid');
+  });
+
+  it('strips HTML comments outside fences but keeps them inside code blocks', () => {
+    const html = renderGuidelineMarkdown(
+      [
+        '<!-- markdownlint-disable MD060 -->',
+        '',
+        '# Title',
+        '',
+        '```html',
+        '<!-- keep me -->',
+        '```',
+      ].join('\n'),
+    );
+    expect(html).not.toContain('markdownlint-disable');
+    expect(html).toContain('&lt;!-- keep me --&gt;');
+    expect(html).toContain('<h1>');
   });
 });

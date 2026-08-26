@@ -2,10 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   HostListener,
   inject,
+  OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import {
@@ -27,6 +30,7 @@ import {
   truncateGuidelinePreview,
   type GuidelineSort,
 } from '../../../../core/guidelines/guidelines-catalog.util';
+import { GuidelineMermaidDirective } from '../../../../core/guidelines/guideline-mermaid.directive';
 import { renderGuidelineMarkdown } from '../../../../core/guidelines/render-guideline-markdown';
 
 @Component({
@@ -38,14 +42,16 @@ import { renderGuidelineMarkdown } from '../../../../core/guidelines/render-guid
     InputComponent,
     TextareaComponent,
     EmptyStateComponent,
+    GuidelineMermaidDirective,
   ],
   templateUrl: './admin-guidelines.page.html',
   styleUrl: './admin-guidelines.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AdminGuidelinesPage {
+export class AdminGuidelinesPage implements OnInit {
   private readonly catalog = inject(GuidelinesCatalogService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly titleMax = GUIDELINE_TITLE_MAX;
   protected readonly contentMax = GUIDELINE_CONTENT_MAX;
@@ -53,9 +59,11 @@ export class AdminGuidelinesPage {
   protected readonly feedback = signal<{ text: string; ok: boolean } | null>(null);
   protected readonly editingId = signal<string | null>(null);
   protected readonly selectedId = signal<string | null>(null);
+  protected readonly drawerFullscreen = signal(false);
   protected readonly deleteModalOpen = signal(false);
   protected readonly guidelineToDelete = signal<Guideline | null>(null);
   private readonly deleteConfirmRevision = signal(0);
+  protected readonly saving = signal(false);
 
   protected readonly sortBy = signal<GuidelineSort>('recent');
   protected readonly guidelines = computed(() =>
@@ -104,6 +112,10 @@ export class AdminGuidelinesPage {
     nonNullable: true,
   });
 
+  ngOnInit(): void {
+    this.catalog.ensureLoaded();
+  }
+
   protected preview(content: string): string {
     return truncateGuidelinePreview(content);
   }
@@ -131,6 +143,7 @@ export class AdminGuidelinesPage {
   }
 
   protected openDrawer(guideline: Guideline): void {
+    this.drawerFullscreen.set(false);
     this.selectedId.set(guideline.id);
   }
 
@@ -142,13 +155,33 @@ export class AdminGuidelinesPage {
   }
 
   protected closeDrawer(): void {
+    this.drawerFullscreen.set(false);
     this.selectedId.set(null);
+  }
+
+  protected toggleDrawerFullscreen(): void {
+    this.drawerFullscreen.update((value) => !value);
   }
 
   protected closeDrawerOverlay(event: MouseEvent): void {
     if (event.target === event.currentTarget) {
       this.closeDrawer();
     }
+  }
+
+  protected closeDeleteOverlay(event: MouseEvent): void {
+    if (event.target === event.currentTarget) {
+      this.closeDeleteModal();
+    }
+  }
+
+  protected onOverlaySpace(event: Event, which: 'drawer' | 'delete'): void {
+    event.preventDefault();
+    if (which === 'drawer') {
+      this.closeDrawer();
+      return;
+    }
+    this.closeDeleteModal();
   }
 
   protected showPrevious(): void {
@@ -194,27 +227,32 @@ export class AdminGuidelinesPage {
   protected submit(): void {
     this.showValidation.set(true);
     this.form.markAllAsTouched();
-    if (this.form.invalid) {
+    if (this.form.invalid || this.saving()) {
       return;
     }
 
     const payload = this.form.getRawValue();
     const editingId = this.editingId();
-    const result = editingId
+    this.saving.set(true);
+
+    const request$ = editingId
       ? this.catalog.update(editingId, payload)
       : this.catalog.create(payload);
 
-    if (!result.ok) {
-      this.feedback.set({ text: result.message, ok: false });
-      return;
-    }
+    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((result) => {
+      this.saving.set(false);
+      if (!result.ok) {
+        this.feedback.set({ text: result.message, ok: false });
+        return;
+      }
 
-    this.editingId.set(null);
-    this.form.reset();
-    this.showValidation.set(false);
-    this.feedback.set({
-      text: editingId ? 'Guideline updated.' : 'Guideline created.',
-      ok: true,
+      this.editingId.set(null);
+      this.form.reset();
+      this.showValidation.set(false);
+      this.feedback.set({
+        text: editingId ? 'Guideline updated.' : 'Guideline created.',
+        ok: true,
+      });
     });
   }
 
@@ -261,15 +299,9 @@ export class AdminGuidelinesPage {
     this.deleteConfirmRevision.update((revision) => revision + 1);
   }
 
-  protected closeDeleteOverlay(event: MouseEvent): void {
-    if (event.target === event.currentTarget) {
-      this.closeDeleteModal();
-    }
-  }
-
   protected confirmDelete(): void {
     const guideline = this.guidelineToDelete();
-    if (!guideline || !this.canConfirmDelete()) {
+    if (!guideline || !this.canConfirmDelete() || this.saving()) {
       return;
     }
 
@@ -282,23 +314,36 @@ export class AdminGuidelinesPage {
     const items = this.guidelines();
     const index = items.findIndex((item) => item.id === guideline.id);
     const wasSelected = this.selectedId() === guideline.id;
-    this.catalog.delete(guideline.id);
-    this.closeDeleteModal();
-    this.feedback.set({ text: 'Guideline deleted.', ok: true });
+    this.saving.set(true);
 
-    if (!wasSelected) {
-      return;
-    }
+    this.catalog
+      .delete(guideline.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.closeDeleteModal();
+          this.feedback.set({ text: 'Guideline deleted.', ok: true });
 
-    const remaining = this.guidelines();
-    if (remaining.length === 0) {
-      this.closeDrawer();
-      return;
-    }
-    const next = remaining[Math.min(Math.max(index, 0), remaining.length - 1)];
-    if (next) {
-      this.selectedId.set(next.id);
-    }
+          if (!wasSelected) {
+            return;
+          }
+
+          const remaining = this.guidelines();
+          if (remaining.length === 0) {
+            this.closeDrawer();
+            return;
+          }
+          const next = remaining[Math.min(Math.max(index, 0), remaining.length - 1)];
+          if (next) {
+            this.selectedId.set(next.id);
+          }
+        },
+        error: () => {
+          this.saving.set(false);
+          this.feedback.set({ text: 'Could not delete guideline. Try again.', ok: false });
+        },
+      });
   }
 
   protected titleError(): string {
@@ -343,6 +388,10 @@ export class AdminGuidelinesPage {
     }
 
     if (event.key === 'Escape') {
+      if (this.drawerFullscreen()) {
+        this.drawerFullscreen.set(false);
+        return;
+      }
       this.closeDrawer();
       return;
     }
