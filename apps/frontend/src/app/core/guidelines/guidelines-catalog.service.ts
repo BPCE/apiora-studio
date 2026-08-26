@@ -1,77 +1,118 @@
-import { Injectable, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+import { catchError, map, Observable, of, tap, throwError } from 'rxjs';
 
-import {
-  GUIDELINES_CATALOG_REVISION,
-  GUIDELINES_REVISION_KEY,
-  GUIDELINES_STORAGE_KEY,
-  type Guideline,
-} from './guideline.types';
-import {
-  createGuidelineRecord,
-  parseGuidelinesJson,
-  updateGuidelineRecord,
-  type GuidelineMutationResult,
-} from './guidelines-catalog.util';
-
-const persistGuidelines = (items: readonly Guideline[]): void => {
-  if (typeof localStorage === 'undefined') {
-    return;
-  }
-  localStorage.setItem(GUIDELINES_STORAGE_KEY, JSON.stringify(items));
-};
-
-const readStoredGuidelines = (): Guideline[] => {
-  if (typeof localStorage === 'undefined') {
-    return [];
-  }
-
-  const revision = localStorage.getItem(GUIDELINES_REVISION_KEY);
-  if (revision !== GUIDELINES_CATALOG_REVISION) {
-    persistGuidelines([]);
-    localStorage.setItem(GUIDELINES_REVISION_KEY, GUIDELINES_CATALOG_REVISION);
-    return [];
-  }
-
-  return parseGuidelinesJson(localStorage.getItem(GUIDELINES_STORAGE_KEY)) ?? [];
-};
+import type { Guideline } from './guideline.types';
+import { GuidelinesApiService } from './guidelines-api.service';
+import { validateGuidelineFields, type GuidelineMutationResult } from './guidelines-catalog.util';
 
 @Injectable({ providedIn: 'root' })
 export class GuidelinesCatalogService {
-  private readonly items = signal<Guideline[]>(readStoredGuidelines());
+  private readonly api = inject(GuidelinesApiService);
+  private readonly items = signal<Guideline[]>([]);
+  private readonly loaded = signal(false);
+  private readonly loading = signal(false);
+  private readonly loadError = signal<string | null>(null);
 
   readonly guidelines = this.items.asReadonly();
+  readonly isLoading = this.loading.asReadonly();
+  readonly error = this.loadError.asReadonly();
 
-  create(input: { title: string; content: string }): GuidelineMutationResult {
-    const result = createGuidelineRecord(input);
-    if (!result.ok) {
-      return result;
+  ensureLoaded(): void {
+    if (this.loaded() || this.loading()) {
+      return;
     }
-    this.items.update((current) => {
-      const next = [result.item, ...current];
-      persistGuidelines(next);
-      return next;
-    });
-    return result;
+    this.reload().subscribe();
   }
 
-  update(id: string, input: { title: string; content: string }): GuidelineMutationResult {
-    const result = updateGuidelineRecord(this.items(), id, input);
-    if (!result.ok) {
-      return result;
-    }
-    this.items.update((current) => {
-      const next = [result.item, ...current.filter((item) => item.id !== id)];
-      persistGuidelines(next);
-      return next;
-    });
-    return result;
+  reload(): Observable<Guideline[]> {
+    this.loading.set(true);
+    this.loadError.set(null);
+
+    return this.api.list().pipe(
+      map((response) => response.items),
+      tap((items) => {
+        this.items.set(items);
+        this.loaded.set(true);
+        this.loading.set(false);
+      }),
+      catchError((error: unknown) => {
+        this.loading.set(false);
+        this.loadError.set(resolveGuidelinesLoadError(error));
+        return of([] as Guideline[]);
+      }),
+    );
   }
 
-  delete(id: string): void {
-    this.items.update((current) => {
-      const next = current.filter((item) => item.id !== id);
-      persistGuidelines(next);
-      return next;
-    });
+  create(input: { title: string; content: string }): Observable<GuidelineMutationResult> {
+    const title = input.title.trim();
+    const content = input.content.trim();
+    const validationError = validateGuidelineFields(title, content);
+    if (validationError) {
+      return of({ ok: false, message: validationError });
+    }
+
+    return this.api.create({ title, content }).pipe(
+      map((item) => {
+        this.items.update((current) => [item, ...current.filter((entry) => entry.id !== item.id)]);
+        return { ok: true as const, item };
+      }),
+      catchError((error: unknown) =>
+        of({ ok: false as const, message: resolveMutationError(error) }),
+      ),
+    );
+  }
+
+  update(
+    id: string,
+    input: { title: string; content: string },
+  ): Observable<GuidelineMutationResult> {
+    const title = input.title.trim();
+    const content = input.content.trim();
+    const validationError = validateGuidelineFields(title, content);
+    if (validationError) {
+      return of({ ok: false, message: validationError });
+    }
+
+    return this.api.update(id, { title, content }).pipe(
+      map((item) => {
+        this.items.update((current) => [item, ...current.filter((entry) => entry.id !== id)]);
+        return { ok: true as const, item };
+      }),
+      catchError((error: unknown) =>
+        of({ ok: false as const, message: resolveMutationError(error) }),
+      ),
+    );
+  }
+
+  delete(id: string): Observable<void> {
+    return this.api.delete(id).pipe(
+      tap(() => {
+        this.items.update((current) => current.filter((item) => item.id !== id));
+      }),
+      catchError((error: unknown) => throwError(() => error)),
+    );
   }
 }
+
+const resolveGuidelinesLoadError = (error: unknown): string => {
+  if (error instanceof HttpErrorResponse && error.status === 401) {
+    return 'Sign in again to load guidelines.';
+  }
+  return 'Could not load guidelines. Try again.';
+};
+
+const resolveMutationError = (error: unknown): string => {
+  if (!(error instanceof HttpErrorResponse)) {
+    return 'Could not save guideline. Try again.';
+  }
+  const body = error.error as { message?: string } | null;
+  const message = typeof body?.message === 'string' ? body.message.trim() : '';
+  if (message.length > 0) {
+    return message;
+  }
+  if (error.status === 404) {
+    return 'Guideline not found.';
+  }
+  return 'Could not save guideline. Try again.';
+};

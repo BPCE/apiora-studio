@@ -1,46 +1,84 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
 
-import {
-  GUIDELINES_REVISION_KEY,
-  GUIDELINES_STORAGE_KEY,
-} from '../../../../core/guidelines/guideline.types';
+import type { Guideline } from '../../../../core/guidelines/guideline.types';
+import { GuidelinesCatalogService } from '../../../../core/guidelines/guidelines-catalog.service';
 import { AdminGuidelinesPage } from './admin-guidelines.page';
 
 type AdminGuidelinesTestApi = {
   form: FormGroup;
   submit(): void;
-  startEdit(guideline: { id: string; title: string; content: string }): void;
-  guidelines(): Array<{ id: string; title: string; content: string }>;
+  startEdit(guideline: Guideline): void;
+  guidelines(): Guideline[];
   isEditing(): boolean;
   feedback(): { text: string; ok: boolean } | null;
-};
-
-const clearGuidelinesStorage = (): void => {
-  globalThis.localStorage?.removeItem(GUIDELINES_STORAGE_KEY);
-  globalThis.localStorage?.removeItem(GUIDELINES_REVISION_KEY);
 };
 
 describe('AdminGuidelinesPage', () => {
   let fixture: ComponentFixture<AdminGuidelinesPage>;
   let page: AdminGuidelinesTestApi;
+  const items = signal<Guideline[]>([]);
+  const ensureLoaded = vi.fn();
+  const create = vi.fn();
+  const update = vi.fn();
+  const remove = vi.fn();
 
   beforeEach(async () => {
-    clearGuidelinesStorage();
+    items.set([]);
+    ensureLoaded.mockReset();
+    create.mockReset();
+    update.mockReset();
+    remove.mockReset();
+    create.mockImplementation((input: { title: string; content: string }) => {
+      const item: Guideline = {
+        id: `id-${items().length + 1}`,
+        title: input.title.trim(),
+        content: input.content.trim(),
+        createdAt: '2026-08-26T10:00:00.000Z',
+        updatedAt: '2026-08-26T10:00:00.000Z',
+      };
+      items.update((current) => [item, ...current]);
+      return of({ ok: true as const, item });
+    });
+    update.mockImplementation((id: string, input: { title: string; content: string }) => {
+      const item: Guideline = {
+        id,
+        title: input.title.trim(),
+        content: input.content.trim(),
+        createdAt: '2026-08-26T10:00:00.000Z',
+        updatedAt: '2026-08-26T11:00:00.000Z',
+      };
+      items.update((current) => [item, ...current.filter((entry) => entry.id !== id)]);
+      return of({ ok: true as const, item });
+    });
+    remove.mockImplementation((id: string) => {
+      items.update((current) => current.filter((item) => item.id !== id));
+      return of(undefined);
+    });
 
     await TestBed.configureTestingModule({
       imports: [AdminGuidelinesPage],
-      providers: [provideZonelessChangeDetection()],
+      providers: [
+        provideZonelessChangeDetection(),
+        {
+          provide: GuidelinesCatalogService,
+          useValue: {
+            guidelines: items.asReadonly(),
+            ensureLoaded,
+            create,
+            update,
+            delete: remove,
+          },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AdminGuidelinesPage);
     page = fixture.componentInstance as unknown as AdminGuidelinesTestApi;
     fixture.detectChanges();
-  });
-
-  afterEach(() => {
-    clearGuidelinesStorage();
   });
 
   const createGuideline = (title: string, content: string): void => {
@@ -50,6 +88,7 @@ describe('AdminGuidelinesPage', () => {
   };
 
   it('starts empty and can create a guideline', () => {
+    expect(ensureLoaded).toHaveBeenCalled();
     expect(page.guidelines()).toEqual([]);
     expect(fixture.nativeElement.textContent).toContain('No guideline yet');
 
@@ -83,7 +122,7 @@ describe('AdminGuidelinesPage', () => {
     createGuideline('Pagination', 'Use cursors.');
 
     const api = fixture.componentInstance as unknown as AdminGuidelinesTestApi & {
-      openDrawer(guideline: { id: string; title: string; content: string }): void;
+      openDrawer(guideline: Guideline): void;
       showNext(): void;
       editSelected(): void;
       closeDrawer(): void;
@@ -126,7 +165,7 @@ describe('AdminGuidelinesPage', () => {
 
     const remaining = page.guidelines().length - 1;
     const api = fixture.componentInstance as unknown as AdminGuidelinesTestApi & {
-      openDeleteModal(guideline: { id: string; title: string; content: string }): void;
+      openDeleteModal(guideline: Guideline): void;
       confirmDelete(): void;
       deleteConfirmControl: { setValue(value: string): void };
       onDeleteConfirmInput(): void;

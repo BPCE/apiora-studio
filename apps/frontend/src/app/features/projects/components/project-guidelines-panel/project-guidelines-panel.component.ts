@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   inject,
+  OnInit,
   signal,
 } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
@@ -18,7 +19,7 @@ import { renderGuidelineMarkdown } from '../../../../core/guidelines/render-guid
   styleUrl: './project-guidelines-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ProjectGuidelinesPanelComponent {
+export class ProjectGuidelinesPanelComponent implements OnInit {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly catalog = inject(GuidelinesCatalogService);
 
@@ -37,6 +38,10 @@ export class ProjectGuidelinesPanelComponent {
     const start = (this.currentPage() - 1) * GUIDELINES_PER_PAGE;
     return this.catalog.guidelines().slice(start, start + GUIDELINES_PER_PAGE);
   });
+
+  ngOnInit(): void {
+    this.catalog.ensureLoaded();
+  }
 
   protected guidelineHtml(content: string): SafeHtml {
     return this.sanitizer.bypassSecurityTrustHtml(renderGuidelineMarkdown(content));

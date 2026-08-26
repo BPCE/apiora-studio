@@ -9,6 +9,7 @@ import { SecurityModule } from './infrastructure/security/security.module';
 import { StorageModule } from './infrastructure/storage/storage.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { GuidelineModule } from './modules/guideline/guideline.module';
 import { ProjectModule } from './modules/project/project.module';
 import { WorkspaceModule } from './modules/workspace/workspace.module';
 
@@ -22,6 +23,7 @@ import { WorkspaceModule } from './modules/workspace/workspace.module';
     AdminModule,
     AuthModule,
     WorkspaceModule,
+    GuidelineModule,
     ProjectModule,
   ],
   providers: [

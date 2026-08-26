@@ -32,6 +32,22 @@ All **project** routes below require: `Authorization: Bearer <token>` (workspace
 
 ---
 
+## Guidelines (global catalog)
+
+Admin publishes markdown guidelines once for the whole platform. Workspaces only read them.
+
+| Method | Route | Role | Effect |
+|--------|-------|------|--------|
+| `GET` | `/v1/admin/guidelines` | Admin | List all guidelines |
+| `POST` | `/v1/admin/guidelines` | Admin | Create `{ title, content }` |
+| `PATCH` | `/v1/admin/guidelines/:guidelineId` | Admin | Replace title/content |
+| `DELETE` | `/v1/admin/guidelines/:guidelineId` | Admin | Delete |
+| `GET` | `/v1/guidelines` | Workspace | Same list for hub + project aside |
+
+Stored in PostgreSQL (`guidelines`). Title max 200, content max 20 000 characters.
+
+---
+
 ## Projects
 
 | Method | Route | Body / query | Effect |
@@ -125,6 +141,7 @@ E2E project: `apps/backend/test/e2e/project/*.e2e.spec.ts` (create, list/get, ge
 |--------|-------|
 | `admin/` | `login`, `login-invalid-password` |
 | `workspace/` | `create-workspace`, `list-workspaces` |
+| `guidelines/` | `create-guideline`, `list-guidelines-admin`, `update-guideline`, `list-guidelines-workspace`, `delete-guideline` |
 | `auth/` | `login`, `login-invalid-password` |
 | `project/` | `create-project`, `list-projects`, `get-project`, `get-project-spec`, `get-project-spec-raw`, `put-project-spec`, `get-project-lint`, `update-project`, `delete-project` |
 

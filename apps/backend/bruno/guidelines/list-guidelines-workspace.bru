@@ -1,0 +1,25 @@
+meta {
+  name: list guidelines (workspace)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/guidelines
+  body: none
+  auth: inherit
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("workspace can read published guidelines", function() {
+    expect(res.getBody().items).to.be.an("array");
+  });
+}

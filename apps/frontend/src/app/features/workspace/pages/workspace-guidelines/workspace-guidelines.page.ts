@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 
 import { EmptyStateComponent } from '@apiora/angular-ui';
@@ -23,7 +30,7 @@ import { WorkspaceShellComponent } from '../../layout/workspace-shell.component'
   styleUrl: './workspace-guidelines.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class WorkspaceGuidelinesPage {
+export class WorkspaceGuidelinesPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly catalog = inject(GuidelinesCatalogService);
   private readonly sanitizer = inject(DomSanitizer);
@@ -56,6 +63,10 @@ export class WorkspaceGuidelinesPage {
     }
     return this.sanitizer.bypassSecurityTrustHtml(renderGuidelineMarkdown(guideline.content));
   });
+
+  ngOnInit(): void {
+    this.catalog.ensureLoaded();
+  }
 
   protected isSelected(id: string): boolean {
     return this.selectedGuideline()?.id === id;
