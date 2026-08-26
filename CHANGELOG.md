@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/BPCE/apiora-studio/compare/v0.9.0...v0.10.0) (2026-08-26)
+
+
+### Features
+
+* **projects:** add POST /v1/projects/import for YAML/JSON OpenAPI ([#36](https://github.com/BPCE/apiora-studio/issues/36)) ([4f97767](https://github.com/BPCE/apiora-studio/commit/4f97767f8029e8c5ce70d90e59b3ef42cf15c468))
+
 ## [0.9.0](https://github.com/BPCE/apiora-studio/compare/v0.8.0...v0.9.0) (2026-08-26)
 
 
