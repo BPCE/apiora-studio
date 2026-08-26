@@ -16,7 +16,7 @@
 - Local `.storage/`, unit + e2e tests, Bruno collection up to date
 - **Frontend:** landing, admin, workspace, project journey, debounced `PUT /spec`, lint panel
 
-**Next major block**: OpenAPI import (section 4) or Yjs collaboration (section 5).
+**Next major block**: Yjs collaboration (section 5).
 
 ---
 
@@ -77,9 +77,9 @@
 
 ## 4. Import
 
-- [ ] `POST /v1/projects/import`: upload YAML/JSON (create or replace spec)
-- [ ] Format validation + size limits
-- [ ] E2e tests + Bruno
+- [x] `POST /v1/projects/import`: upload YAML/JSON (create or replace spec)
+- [x] Format validation + size limits
+- [x] E2e tests + Bruno
 
 ---
 

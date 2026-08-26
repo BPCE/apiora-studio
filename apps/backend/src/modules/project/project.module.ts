@@ -14,6 +14,7 @@ import { DeleteProjectUseCase } from './domain/use-cases/delete-project.use-case
 import { GetProjectUseCase } from './domain/use-cases/get-project.use-case';
 import { GetProjectLintUseCase } from './domain/use-cases/get-project-lint.use-case';
 import { GetProjectSpecUseCase } from './domain/use-cases/get-project-spec.use-case';
+import { ImportProjectUseCase } from './domain/use-cases/import-project.use-case';
 import { ListProjectsUseCase } from './domain/use-cases/list-projects.use-case';
 import { RunProjectLintUseCase } from './domain/use-cases/run-project-lint.use-case';
 import { SaveProjectSpecUseCase } from './domain/use-cases/save-project-spec.use-case';
@@ -26,6 +27,7 @@ import { ProjectLintAdapter } from './spi/adapters/project-lint.adapter';
   controllers: [ProjectController],
   providers: [
     CreateProjectUseCase,
+    ImportProjectUseCase,
     ListProjectsUseCase,
     GetProjectUseCase,
     GetProjectSpecUseCase,

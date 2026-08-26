@@ -20,7 +20,6 @@ import {
   ToastService,
 } from '@apiora/angular-ui';
 import { resolveImportedOpenApiProjectTitle } from '@apiora/studio-spec';
-import { catchError, map, of, switchMap, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../core/auth/utils/jwt-workspace';
@@ -194,22 +193,8 @@ export class WorkspacePage implements OnInit {
     this.importing.set(true);
 
     this.projectsService
-      .create({ title })
-      .pipe(
-        switchMap((project) =>
-          this.projectsService.saveSpec(project.id, result.yaml).pipe(
-            // Only roll back when saveSpec fails — not when a later step fails.
-            catchError((saveError: unknown) =>
-              this.projectsService.delete(project.id).pipe(
-                catchError(() => of(null)),
-                switchMap(() => throwError(() => saveError)),
-              ),
-            ),
-            map(() => project),
-          ),
-        ),
-        takeUntilDestroyed(this.destroyRef),
-      )
+      .import({ content: result.yaml, title })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (project) => {
           this.importing.set(false);

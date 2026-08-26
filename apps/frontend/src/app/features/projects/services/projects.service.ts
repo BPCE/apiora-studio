@@ -10,6 +10,7 @@ import { map, Observable } from 'rxjs';
 
 import type {
   CreateProjectRequest,
+  ImportProjectRequest,
   ListProjectsResponse,
   Project,
   ProjectLintResponse,
@@ -33,6 +34,12 @@ export class ProjectsService {
   create(body: CreateProjectRequest): Observable<Project> {
     return this.http
       .post<unknown>(`${API_BASE_URL}/projects`, body)
+      .pipe(map((res) => ProjectSchema.parse(res)));
+  }
+
+  import(body: ImportProjectRequest): Observable<Project> {
+    return this.http
+      .post<unknown>(`${API_BASE_URL}/projects/import`, body)
       .pipe(map((res) => ProjectSchema.parse(res)));
   }
 

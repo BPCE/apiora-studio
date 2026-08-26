@@ -53,6 +53,7 @@ Stored in PostgreSQL (`guidelines`). Title max 200, content max 20 000 charact
 | Method | Route | Body / query | Effect |
 |--------|-------|--------------|--------|
 | `POST` | `/v1/projects` | `{ title, projectType?, specVersion? }` | Insert PostgreSQL + write `spec.yaml` (minimal OpenAPI template) |
+| `POST` | `/v1/projects/import` | `{ content, title?, projectId? }` | Create (201) or replace (200) from YAML/JSON OpenAPI text; size capped (~12M chars); JSON normalized to YAML |
 | `GET` | `/v1/projects` | `page`, `limit` | Paginated list (metadata) |
 | `GET` | `/v1/projects/:projectId` | - | Project metadata (no `steps`, no drafts) |
 | `PATCH` | `/v1/projects/:projectId` | `{ title?, currentStep? }` | Update PG; if `title` changes → new `slug` + sync `info.title` in `spec.yaml` |
@@ -80,7 +81,7 @@ Common error codes:
 
 ## Lint (Spectral)
 
-- Triggered after `POST /projects` (initial spec) and `PUT /spec` via `ProjectLintScheduler` (400 ms debounce).
+- Triggered after `POST /projects`, `POST /projects/import`, and `PUT /spec` via `ProjectLintScheduler` (400 ms debounce).
 - Ruleset: **default OAS** (`@stoplight/spectral-rulesets`, no admin catalogue yet).
 - Table: `project_lint_state` (`diagnostics` JSONB, `has_errors`, `linted_at`).
 - `has_errors`: `true` only if at least one **error** diagnostic (severity 0). Common rules like `operation-operationId` are often **warn**.
@@ -92,7 +93,6 @@ Common error codes:
 
 | Target doc route | Status |
 |------------------|--------|
-| `POST /v1/projects/import` | Not implemented |
 | Yjs WebSocket `project:{projectId}` | Not implemented |
 | Global rulesets / components CRUD | Not implemented (admin catalogue) |
 

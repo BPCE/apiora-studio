@@ -1,0 +1,35 @@
+meta {
+  name: import project replace
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/v1/projects/import
+  body: json
+  auth: inherit
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{token}}
+}
+
+body:json {
+  {
+    "projectId": "{{projectId}}",
+    "content": "openapi: 3.0.3\ninfo:\n  title: Replaced Payments API\n  version: 2.0.0\npaths:\n  /payments:\n    get:\n      summary: List payments\n      responses:\n        '200':\n          description: OK\n"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("replace keeps the same project id", function() {
+    const body = res.getBody();
+    expect(body.id).to.equal(bru.getEnvVar("projectId"));
+    expect(body.title).to.equal("Replaced Payments API");
+  });
+}

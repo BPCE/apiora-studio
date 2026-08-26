@@ -1,0 +1,49 @@
+meta {
+  name: import project
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/v1/projects/import
+  body: json
+  auth: inherit
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{token}}
+}
+
+body:json {
+  {
+    "content": "openapi: 3.0.3\ninfo:\n  title: Payments API\n  version: 1.0.0\npaths: {}\n"
+  }
+}
+
+script:post-response {
+  const data = res.getBody();
+
+  if (data?.id) {
+    bru.setEnvVar("projectId", data.id);
+    console.log("ProjectId saved in env:", bru.getEnvVar("projectId"));
+  }
+
+  if (data?.slug) {
+    bru.setEnvVar("projectSlug", data.slug);
+    console.log("ProjectSlug saved in env:", bru.getEnvVar("projectSlug"));
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("imported project title comes from OpenAPI info.title", function() {
+    const body = res.getBody();
+    expect(body.title).to.equal("Payments API");
+    expect(body.projectType).to.equal("rest");
+    expect(body.specFamily).to.equal("openapi");
+  });
+}

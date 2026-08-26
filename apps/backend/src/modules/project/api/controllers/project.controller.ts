@@ -44,6 +44,7 @@ import { ErrorResponseDto } from '@common/dtos/error-response.dto';
 import { ParsePositiveIntWithDefaultPipe } from '@common/pipes/parse-positive-int-with-default.pipe';
 import { Workspace, WorkspaceId } from '@infrastructure/security/decorators';
 import { CreateProjectRequestDto } from '@modules/project/api/dtos/requests/create-project-request.dto';
+import { ImportProjectRequestDto } from '@modules/project/api/dtos/requests/import-project-request.dto';
 import { PutProjectSpecRequestDto } from '@modules/project/api/dtos/requests/put-project-spec-request.dto';
 import { UpdateProjectRequestDto } from '@modules/project/api/dtos/requests/update-project-request.dto';
 import { ListProjectsResponseDto } from '@modules/project/api/dtos/responses/list-projects-response.dto';
@@ -52,6 +53,7 @@ import { ProjectResponseDto } from '@modules/project/api/dtos/responses/project-
 import { ProjectSpecResponseDto } from '@modules/project/api/dtos/responses/project-spec-response.dto';
 import { ProjectExceptionFilter } from '@modules/project/api/filters/project-exception.filter';
 import { CreateProjectRequestMapper } from '@modules/project/api/mappers/requests/create-project-request.mapper';
+import { ImportProjectRequestMapper } from '@modules/project/api/mappers/requests/import-project-request.mapper';
 import { PutProjectSpecRequestMapper } from '@modules/project/api/mappers/requests/put-project-spec-request.mapper';
 import { UpdateProjectRequestMapper } from '@modules/project/api/mappers/requests/update-project-request.mapper';
 import { ListProjectsResponseMapper } from '@modules/project/api/mappers/responses/list-projects-response.mapper';
@@ -64,6 +66,7 @@ import { DeleteProjectUseCase } from '@modules/project/domain/use-cases/delete-p
 import { GetProjectUseCase } from '@modules/project/domain/use-cases/get-project.use-case';
 import { GetProjectLintUseCase } from '@modules/project/domain/use-cases/get-project-lint.use-case';
 import { GetProjectSpecUseCase } from '@modules/project/domain/use-cases/get-project-spec.use-case';
+import { ImportProjectUseCase } from '@modules/project/domain/use-cases/import-project.use-case';
 import { ListProjectsUseCase } from '@modules/project/domain/use-cases/list-projects.use-case';
 import { SaveProjectSpecUseCase } from '@modules/project/domain/use-cases/save-project-spec.use-case';
 import { UpdateProjectUseCase } from '@modules/project/domain/use-cases/update-project.use-case';
@@ -82,6 +85,7 @@ import type { ProjectSpecModel } from '@modules/project/domain/models/project-sp
 export class ProjectController {
   constructor(
     private readonly createProjectUseCase: CreateProjectUseCase,
+    private readonly importProjectUseCase: ImportProjectUseCase,
     private readonly listProjectsUseCase: ListProjectsUseCase,
     private readonly getProjectUseCase: GetProjectUseCase,
     private readonly getProjectSpecUseCase: GetProjectSpecUseCase,
@@ -110,6 +114,32 @@ export class ProjectController {
       await this.createProjectUseCase.execute(model);
 
     return ProjectResponseMapper.toResponse(project);
+  }
+
+  @Post('import')
+  @ApiOperation({
+    summary: 'Import an OpenAPI document (create project or replace spec)',
+    description:
+      'Accepts YAML or JSON OpenAPI text. Omit `projectId` to create a project; set it to replace an existing project spec in the same workspace.',
+  })
+  @ApiCreatedResponse({ type: ProjectResponseDto })
+  @ApiOkResponse({ type: ProjectResponseDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ErrorResponseDto })
+  @ApiForbiddenResponse({ type: ErrorResponseDto })
+  async importProject(
+    @WorkspaceId() workspaceId: string,
+    @Body() dto: ImportProjectRequestDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ProjectResponseDto> {
+    const model = ImportProjectRequestMapper.toModel(workspaceId, dto);
+    const result = await this.importProjectUseCase.execute(model);
+    response.status(
+      result.created ? HttpStatus.CREATED : HttpStatus.OK,
+    );
+    return ProjectResponseMapper.toResponse(result.project);
   }
 
   @Get()
