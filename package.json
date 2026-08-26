@@ -49,10 +49,13 @@
     "docs:dev": "pnpm --filter @apiora/docs start",
     "docs:build": "pnpm --filter @apiora/docs build",
     "docs:serve": "pnpm --filter @apiora/docs serve",
-    "docs:preview": "pnpm --filter @apiora/docs preview"
+    "docs:preview": "pnpm --filter @apiora/docs preview",
+    "prepare": "husky"
   },
   "devDependencies": {
     "concurrently": "^10.0.3",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.3.0",
     "turbo": "2.10.7"
   },
   "pnpm": {

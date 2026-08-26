@@ -47,6 +47,8 @@ cp apps/backend/.env.example apps/backend/.env
 cp apps/backend/.env.secrets.example apps/backend/.env.secrets
 ```
 
+`pnpm install` also installs **Husky** git hooks (`prepare`). On commit, **lint-staged** runs ESLint (`--fix`) on staged backend/frontend files so formatting/lint issues are caught before push/CI.
+
 Generate your admin password hash (no default credentials are shipped):
 
 ```bash
