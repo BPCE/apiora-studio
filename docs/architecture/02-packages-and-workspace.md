@@ -71,12 +71,13 @@ Root `package.json` scripts are shortcuts:
 
 ## Angular + pnpm hoisting
 
-`.npmrc` at the monorepo root hoists Angular packages so the app and `angular-ui` share one `@angular/core` tree:
+`pnpm-workspace.yaml` at the monorepo root hoists Angular packages so the app and `angular-ui` share one `@angular/core` tree:
 
-```ini
-public-hoist-pattern[]=*@angular*
-public-hoist-pattern[]=rxjs
-public-hoist-pattern[]=tslib
+```yaml
+publicHoistPattern:
+  - '*@angular*'
+  - 'rxjs'
+  - 'tslib'
 ```
 
 If you see "multiple instances of Angular" errors, avoid `npm link`; use `workspace:*` only.
@@ -119,7 +120,7 @@ Commit `pnpm-lock.yaml` at the monorepo root for reproducible CI and contributor
 ## CI example
 
 ```yaml
-- run: npm install -g pnpm@9
+- run: npm install -g pnpm@11
 - run: pnpm install --frozen-lockfile
 - run: pnpm build:ui && pnpm test:ui && pnpm build:back && pnpm test:back
 ```

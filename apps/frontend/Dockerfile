@@ -7,7 +7,7 @@ ENV PATH=$PNPM_HOME:$PATH
 
 WORKDIR /workspace
 
-RUN npm install --global pnpm@9.15.9 \
+RUN npm install --global pnpm@11.24.0 \
   && pnpm config set store-dir /pnpm/store
 
 FROM base AS deps

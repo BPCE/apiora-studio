@@ -5,7 +5,7 @@ Entry point: [Apiora Studio INSTALL](../../INSTALL.md).
 ## Prerequisites
 
 - Node.js 24+
-- pnpm 9 (`npm install -g pnpm@9.15.9`; do not use corepack)
+- pnpm 11 (`npm install -g pnpm@11.24.0`; do not use corepack)
 - Docker (PostgreSQL for dev, Testcontainers for backend e2e)
 
 ## Develop

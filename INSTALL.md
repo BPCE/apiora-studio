@@ -2,7 +2,7 @@
 
 pnpm workspace: Nest API, Angular app, Docusaurus docs, Storybook, design system, and OpenAPI tooling.
 
-**Prerequisites:** Node.js 24+, pnpm 9, Docker (`package.json` `engines`).
+**Prerequisites:** Node.js 24+, pnpm 11 (`npm install -g pnpm@11.24.0`; do not use corepack), Docker (`package.json` `engines`).
 
 All commands below run from the **repository root**.
 
