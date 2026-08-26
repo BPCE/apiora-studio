@@ -1,3 +1,5 @@
+@use '../../../../core/guidelines/guideline-markdown' as *;
+
 .workspace-guidelines {
   width: 100%;
   max-width: 72rem;
@@ -278,46 +280,15 @@
 }
 
 .workspace-guidelines__markdown {
+  @include guideline-markdown;
   padding: 1rem 1.25rem 1.25rem;
   font-size: 0.8125rem;
-  line-height: 1.55;
   color: rgb(51 65 85);
 }
 
 :host-context(.dark) .workspace-guidelines__markdown {
+  @include guideline-markdown-dark;
   color: rgb(203 213 225);
-}
-
-.workspace-guidelines__markdown ::ng-deep p {
-  margin: 0;
-}
-
-.workspace-guidelines__markdown ::ng-deep p + p,
-.workspace-guidelines__markdown ::ng-deep p + ul,
-.workspace-guidelines__markdown ::ng-deep ul + p {
-  margin-top: 0.75rem;
-}
-
-.workspace-guidelines__markdown ::ng-deep ul {
-  margin: 0.5rem 0 0;
-  padding-left: 1.1rem;
-  list-style: disc;
-}
-
-.workspace-guidelines__markdown ::ng-deep li + li {
-  margin-top: 0.3rem;
-}
-
-.workspace-guidelines__markdown ::ng-deep .project-guidelines-panel__code {
-  padding: 0.125rem 0.3rem;
-  border-radius: 0.25rem;
-  background: rgb(241 245 249);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.75rem;
-}
-
-:host-context(.dark) .workspace-guidelines__markdown ::ng-deep .project-guidelines-panel__code {
-  background: rgb(30 41 59);
 }
 
 .sr-only {

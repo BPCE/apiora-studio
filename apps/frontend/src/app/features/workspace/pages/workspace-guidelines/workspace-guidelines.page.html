@@ -15,7 +15,24 @@
       each project.
     </p>
 
-    @if (guidelines().length === 0) {
+    @if (isLoading() && !hasLoaded()) {
+      <div class="workspace-guidelines__empty" aria-busy="true">
+        <i class="ph ph-spinner workspace-guidelines__empty-icon" aria-hidden="true"></i>
+        <apiora-empty-state title="Loading guidelines…" description="Fetching the workspace playbook." />
+      </div>
+    } @else if (loadError(); as error) {
+      <div class="workspace-guidelines__empty" role="alert">
+        <i class="ph ph-warning-circle workspace-guidelines__empty-icon" aria-hidden="true"></i>
+        <apiora-empty-state title="Could not load guidelines" [description]="error" />
+        <button
+          type="button"
+          class="apiora-btn apiora-btn-secondary apiora-btn-sm"
+          (click)="retryLoad()"
+        >
+          Retry
+        </button>
+      </div>
+    } @else if (guidelines().length === 0) {
       <div class="workspace-guidelines__empty">
         <i class="ph ph-book-open workspace-guidelines__empty-icon" aria-hidden="true"></i>
         <apiora-empty-state
@@ -68,7 +85,11 @@
                 Last updated {{ lastLabel(guideline) }}
               </p>
             </header>
-            <div class="workspace-guidelines__markdown" [innerHTML]="selectedHtml()"></div>
+            <div
+              class="workspace-guidelines__markdown"
+              [innerHTML]="selectedHtml()"
+              [appGuidelineMermaid]="selectedHtml()"
+            ></div>
           }
         </article>
       </div>

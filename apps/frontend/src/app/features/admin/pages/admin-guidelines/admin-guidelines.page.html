@@ -38,7 +38,7 @@
           label="Content"
           controlId="guideline-content"
           [required]="true"
-          hint="Markdown: lists, `code`, and **bold**."
+          hint="Markdown supported (headings, lists, tables, code, Mermaid, …)."
           [error]="contentError()"
         >
           <apiora-textarea
@@ -148,14 +148,19 @@
   class="admin-guidelines__drawer-overlay"
   [class.admin-guidelines__drawer-overlay--open]="drawerOpen()"
   [attr.aria-hidden]="!drawerOpen()"
+  [attr.tabindex]="drawerOpen() ? 0 : -1"
+  role="button"
+  aria-label="Close guideline drawer"
   (click)="closeDrawerOverlay($event)"
+  (keydown.enter)="closeDrawer()"
+  (keydown.space)="onOverlaySpace($event, 'drawer')"
 >
   <aside
     class="admin-guidelines__drawer"
+    [class.admin-guidelines__drawer--fullscreen]="drawerFullscreen()"
     [attr.role]="drawerOpen() ? 'dialog' : null"
     [attr.aria-modal]="drawerOpen() ? 'true' : null"
     [attr.aria-labelledby]="drawerOpen() ? 'guideline-drawer-title' : null"
-    (click)="$event.stopPropagation()"
   >
     @if (selectedGuideline(); as guideline) {
       <header class="admin-guidelines__drawer-header">
@@ -166,19 +171,42 @@
           </h3>
           <p class="admin-guidelines__drawer-meta">Last updated {{ lastLabel(guideline) }}</p>
         </div>
-        <button
-          type="button"
-          class="apiora-btn apiora-btn-icon"
-          (click)="closeDrawer()"
-          aria-label="Close drawer"
-          title="Close"
-        >
-          <i class="ph ph-x" aria-hidden="true"></i>
-        </button>
+        <div class="admin-guidelines__drawer-header-actions">
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-icon"
+            (click)="toggleDrawerFullscreen()"
+            [attr.aria-label]="
+              drawerFullscreen() ? 'Exit full screen' : 'Enter full screen'
+            "
+            [attr.aria-pressed]="drawerFullscreen()"
+            [attr.title]="drawerFullscreen() ? 'Exit full screen' : 'Full screen'"
+          >
+            <i
+              class="ph"
+              [class.ph-arrows-in]="drawerFullscreen()"
+              [class.ph-arrows-out]="!drawerFullscreen()"
+              aria-hidden="true"
+            ></i>
+          </button>
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-icon"
+            (click)="closeDrawer()"
+            aria-label="Close drawer"
+            title="Close"
+          >
+            <i class="ph ph-x" aria-hidden="true"></i>
+          </button>
+        </div>
       </header>
 
       <div class="admin-guidelines__drawer-body">
-        <div class="admin-guidelines__markdown" [innerHTML]="selectedHtml()"></div>
+        <div
+          class="admin-guidelines__markdown"
+          [innerHTML]="selectedHtml()"
+          [appGuidelineMermaid]="selectedHtml()"
+        ></div>
       </div>
 
       <footer class="admin-guidelines__drawer-footer">
@@ -237,14 +265,18 @@
   class="admin-guidelines__delete-overlay"
   [class.admin-guidelines__delete-overlay--open]="deleteModalOpen()"
   [attr.aria-hidden]="!deleteModalOpen()"
+  [attr.tabindex]="deleteModalOpen() ? 0 : -1"
+  role="button"
+  aria-label="Close delete confirmation"
   (click)="closeDeleteOverlay($event)"
+  (keydown.enter)="closeDeleteModal()"
+  (keydown.space)="onOverlaySpace($event, 'delete')"
 >
   <div
     class="admin-guidelines__delete-dialog"
     role="dialog"
     aria-modal="true"
     aria-labelledby="delete-guideline-title"
-    (click)="$event.stopPropagation()"
   >
     <div class="admin-guidelines__delete-dialog-header">
       <h3 id="delete-guideline-title" class="admin-guidelines__delete-dialog-title">

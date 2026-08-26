@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sortGuidelines, validateGuidelineFields } from './guidelines-catalog.util';
+import { sortGuidelines, truncateGuidelinePreview, validateGuidelineFields } from './guidelines-catalog.util';
 import { renderGuidelineMarkdown } from './render-guideline-markdown';
 
 describe('guidelines catalog util', () => {
@@ -38,6 +38,30 @@ describe('guidelines catalog util', () => {
       'Pagination',
     ]);
   });
+
+  it('builds a plain-text list preview without raw markdown syntax', () => {
+    const preview = truncateGuidelinePreview(
+      [
+        '<!-- markdownlint-disable MD060 -->',
+        '',
+        '# Backend stack',
+        '',
+        '![logo](./img/x.png)',
+        '',
+        '**Apiora** uses [NestJS](https://nestjs.com).',
+        '',
+        '```mermaid',
+        'flowchart TD',
+        '  A-->B',
+        '```',
+      ].join('\n'),
+      80,
+    );
+    expect(preview).toBe('Backend stack Apiora uses NestJS.');
+    expect(preview).not.toContain('markdownlint');
+    expect(preview).not.toContain('![logo]');
+    expect(preview).not.toContain('flowchart');
+  });
 });
 
 describe('renderGuidelineMarkdown', () => {
@@ -50,5 +74,56 @@ describe('renderGuidelineMarkdown', () => {
     expect(html).toContain('<ul>');
     expect(html).toContain('<code class="project-guidelines-panel__code">limit</code>');
     expect(html).toContain('<strong>stable</strong>');
+  });
+
+  it('renders headings, links, images, tables, fences, and mermaid placeholders', () => {
+    const html = renderGuidelineMarkdown(
+      [
+        '# Title',
+        '',
+        'See [docs](https://example.com).',
+        '',
+        '![logo](./apps/frontend/public/img/logo-reveal.png)',
+        '',
+        '| A | B |',
+        '|---|---|',
+        '| 1 | 2 |',
+        '',
+        '```bash',
+        'pnpm install',
+        '```',
+        '',
+        '```mermaid',
+        'flowchart TD',
+        '  A-->B',
+        '```',
+      ].join('\n'),
+    );
+    expect(html).toContain('<h1>');
+    expect(html).toContain('href="https://example.com"');
+    expect(html).toContain('src="/img/logo-reveal.png"');
+    expect(html).toContain('<table>');
+    expect(html).toContain('<pre>');
+    expect(html).toContain('pnpm install');
+    expect(html).toContain('class="guideline-mermaid"');
+    expect(html).toContain('flowchart TD');
+    expect(html).not.toContain('```mermaid');
+  });
+
+  it('strips HTML comments outside fences but keeps them inside code blocks', () => {
+    const html = renderGuidelineMarkdown(
+      [
+        '<!-- markdownlint-disable MD060 -->',
+        '',
+        '# Title',
+        '',
+        '```html',
+        '<!-- keep me -->',
+        '```',
+      ].join('\n'),
+    );
+    expect(html).not.toContain('markdownlint-disable');
+    expect(html).toContain('&lt;!-- keep me --&gt;');
+    expect(html).toContain('<h1>');
   });
 });

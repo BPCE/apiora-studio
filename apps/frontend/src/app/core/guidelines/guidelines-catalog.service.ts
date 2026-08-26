@@ -17,6 +17,7 @@ export class GuidelinesCatalogService {
   readonly guidelines = this.items.asReadonly();
   readonly isLoading = this.loading.asReadonly();
   readonly error = this.loadError.asReadonly();
+  readonly hasLoaded = this.loaded.asReadonly();
 
   ensureLoaded(): void {
     if (this.loaded() || this.loading()) {

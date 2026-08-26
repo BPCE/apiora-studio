@@ -20,10 +20,16 @@ describe('WorkspaceGuidelinesPage', () => {
   let fixture: ComponentFixture<WorkspaceGuidelinesPage>;
   let page: GuidelinesPageApi;
   const items = signal<Guideline[]>([]);
+  const isLoading = signal(false);
+  const loadError = signal<string | null>(null);
+  const hasLoaded = signal(true);
   const ensureLoaded = vi.fn();
 
   beforeEach(async () => {
     items.set([]);
+    isLoading.set(false);
+    loadError.set(null);
+    hasLoaded.set(true);
     ensureLoaded.mockReset();
 
     await TestBed.configureTestingModule({
@@ -43,7 +49,11 @@ describe('WorkspaceGuidelinesPage', () => {
           provide: GuidelinesCatalogService,
           useValue: {
             guidelines: items.asReadonly(),
+            isLoading: isLoading.asReadonly(),
+            error: loadError.asReadonly(),
+            hasLoaded: hasLoaded.asReadonly(),
             ensureLoaded,
+            reload: () => of([]),
           },
         },
       ],

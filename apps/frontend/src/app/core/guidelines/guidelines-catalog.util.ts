@@ -41,8 +41,29 @@ export const validateGuidelineFields = (title: string, content: string): string 
   return null;
 };
 
+/** Plain-text excerpt of guideline markdown for list/table previews (no raw MD syntax). */
+export const guidelinePlainTextPreview = (markdown: string): string => {
+  const withoutFences = markdown
+    .replace(/\r\n/g, '\n')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/~~~[\s\S]*?~~~/g, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ');
+
+  return withoutFences
+    .replace(/!\[[^\]]*]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s{0,3}([-*+]|\d+\.)\s+/gm, '')
+    .replace(/^\s{0,3}>\s?/gm, '')
+    .replace(/^\|.*\|$/gm, ' ')
+    .replace(/^[-*_]{3,}\s*$/gm, ' ')
+    .replace(/[*_~`]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+};
+
 export const truncateGuidelinePreview = (value: string, maxLength = 160): string => {
-  const text = value.trim();
+  const text = guidelinePlainTextPreview(value);
   if (text.length <= maxLength) {
     return text;
   }

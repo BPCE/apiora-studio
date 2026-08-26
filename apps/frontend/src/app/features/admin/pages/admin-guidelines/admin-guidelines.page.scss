@@ -1,3 +1,5 @@
+@use '../../../../core/guidelines/guideline-markdown' as *;
+
 .admin-guidelines__create,
 .admin-guidelines__list {
   position: relative;
@@ -382,7 +384,23 @@
   border-left: 1px solid rgb(226 232 240);
   box-shadow: -12px 0 32px rgb(15 23 42 / 12%);
   transform: translateX(100%);
-  transition: transform 0.22s ease;
+  transition:
+    transform 0.22s ease,
+    width 0.22s ease;
+}
+
+.admin-guidelines__drawer--fullscreen {
+  width: 100%;
+  border-left: 0;
+}
+
+.admin-guidelines__drawer--fullscreen .admin-guidelines__drawer-body {
+  padding-inline: clamp(1.25rem, 6vw, 3rem);
+}
+
+.admin-guidelines__drawer--fullscreen .admin-guidelines__markdown {
+  max-width: 56rem;
+  margin-inline: auto;
 }
 
 .admin-guidelines__drawer-overlay--open .admin-guidelines__drawer {
@@ -402,6 +420,13 @@
   gap: 0.75rem;
   padding: 1rem 1.25rem;
   border-bottom: 1px solid rgb(226 232 240);
+}
+
+.admin-guidelines__drawer-header-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 :host-context(.admin-layout-host--dark) .admin-guidelines__drawer-header {
@@ -455,48 +480,14 @@
 }
 
 .admin-guidelines__markdown {
+  @include guideline-markdown;
   font-size: 0.8125rem;
-  line-height: 1.55;
   color: rgb(51 65 85);
 }
 
 :host-context(.admin-layout-host--dark) .admin-guidelines__markdown {
+  @include guideline-markdown-dark;
   color: rgb(203 213 225);
-}
-
-.admin-guidelines__markdown ::ng-deep p {
-  margin: 0;
-}
-
-.admin-guidelines__markdown ::ng-deep p + p,
-.admin-guidelines__markdown ::ng-deep p + ul,
-.admin-guidelines__markdown ::ng-deep ul + p {
-  margin-top: 0.75rem;
-}
-
-.admin-guidelines__markdown ::ng-deep ul {
-  margin: 0.5rem 0 0;
-  padding-left: 1.1rem;
-  list-style: disc;
-}
-
-.admin-guidelines__markdown ::ng-deep li + li {
-  margin-top: 0.3rem;
-}
-
-.admin-guidelines__markdown ::ng-deep .project-guidelines-panel__code {
-  padding: 0.125rem 0.3rem;
-  border-radius: 0.25rem;
-  background: rgb(241 245 249);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.75rem;
-}
-
-:host-context(.admin-layout-host--dark)
-  .admin-guidelines__markdown
-  ::ng-deep
-  .project-guidelines-panel__code {
-  background: rgb(30 41 59);
 }
 
 .admin-guidelines__drawer-footer {

@@ -1,3 +1,5 @@
+@use '../../../../core/guidelines/guideline-markdown' as *;
+
 :host {
   display: flex;
   flex: 1;
@@ -28,6 +30,10 @@
   text-align: center;
   font-size: 0.75rem;
   color: var(--apiora-color-text-muted);
+}
+
+.project-guidelines-panel__empty .apiora-btn {
+  margin-top: 0.5rem;
 }
 
 .project-guidelines-panel__empty-icon {
@@ -61,13 +67,19 @@
   border-top: 1px solid var(--apiora-color-panel-border);
 }
 
+.project-guidelines-panel__item-header {
+  display: flex;
+  align-items: stretch;
+  gap: 0.125rem;
+  padding-right: 0.25rem;
+}
+
 .project-guidelines-panel__trigger {
   display: flex;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
+  padding: 0.75rem 0.5rem 0.75rem 1rem;
   border: none;
   background: transparent;
   text-align: left;
@@ -83,6 +95,40 @@
   background: rgb(112 26 117 / 0.2);
 }
 
+.project-guidelines-panel__item-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.05rem;
+  padding-right: 0.25rem;
+}
+
+.project-guidelines-panel__fullscreen-btn {
+  flex-shrink: 0;
+}
+
+.project-guidelines-panel__caret-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 0.375rem;
+  background: transparent;
+  cursor: pointer;
+  color: var(--apiora-color-text-muted);
+}
+
+.project-guidelines-panel__caret-btn:hover {
+  background: rgb(241 245 249);
+}
+
+:host-context(.dark) .project-guidelines-panel__caret-btn:hover {
+  background: rgb(30 41 59);
+}
+
 .project-guidelines-panel__title {
   font-size: 0.8125rem;
   font-weight: 500;
@@ -90,9 +136,7 @@
 }
 
 .project-guidelines-panel__caret {
-  flex-shrink: 0;
   font-size: 0.875rem;
-  color: var(--apiora-color-text-muted);
   transition: transform 0.15s ease;
 }
 
@@ -101,36 +145,98 @@
 }
 
 .project-guidelines-panel__content {
+  @include guideline-markdown;
   padding: 0 1rem 0.75rem;
   font-size: 0.6875rem;
-  line-height: 1.45;
   color: var(--apiora-color-text-secondary);
 }
 
-.project-guidelines-panel__content ::ng-deep p {
+:host-context(.dark) .project-guidelines-panel__content {
+  @include guideline-markdown-dark;
+}
+
+.project-guidelines-panel__fs-overlay {
+  position: fixed;
+  inset: 0;
+  /* Above workspace chrome / step nav; below toasts (1100). */
+  z-index: 1050;
+  display: flex;
+  background: rgb(2 6 23 / 45%);
+}
+
+.project-guidelines-panel__fs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--apiora-color-panel-bg, #fff);
+  box-shadow: 0 0 40px rgb(15 23 42 / 18%);
+}
+
+.project-guidelines-panel__fs-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--apiora-color-panel-border, rgb(226 232 240));
+}
+
+.project-guidelines-panel__fs-heading {
+  min-width: 0;
+}
+
+.project-guidelines-panel__fs-eyebrow {
   margin: 0;
-}
-
-.project-guidelines-panel__content ::ng-deep ul {
-  margin: 0.5rem 0 0;
-  padding-left: 1rem;
-  list-style: disc;
-}
-
-.project-guidelines-panel__content ::ng-deep li + li {
-  margin-top: 0.25rem;
-}
-
-.project-guidelines-panel__content ::ng-deep .project-guidelines-panel__code {
-  padding: 0.125rem 0.25rem;
-  border-radius: 0.25rem;
-  background: rgb(241 245 249);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(109 40 217 / 90%);
 }
 
-:host-context(.dark) .project-guidelines-panel__content ::ng-deep .project-guidelines-panel__code {
-  background: rgb(30 41 59);
+:host-context(.dark) .project-guidelines-panel__fs-eyebrow {
+  color: rgb(196 181 253 / 90%);
+}
+
+.project-guidelines-panel__fs-title {
+  margin: 0.25rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--apiora-color-text-primary);
+}
+
+.project-guidelines-panel__fs-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.project-guidelines-panel__fs-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 1.25rem clamp(1.25rem, 6vw, 3rem) 2rem;
+  font-size: 0.8125rem;
+}
+
+.project-guidelines-panel__fs-body.project-guidelines-panel__content {
+  max-width: 56rem;
+  margin-inline: auto;
+  width: 100%;
+}
+
+.project-guidelines-panel__fs-footer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--apiora-color-panel-border, rgb(226 232 240));
 }
 
 .project-guidelines-panel__pagination {

@@ -19,13 +19,14 @@ import {
   sortGuidelines,
   type GuidelineSort,
 } from '../../../../core/guidelines/guidelines-catalog.util';
+import { GuidelineMermaidDirective } from '../../../../core/guidelines/guideline-mermaid.directive';
 import { renderGuidelineMarkdown } from '../../../../core/guidelines/render-guideline-markdown';
 import { WorkspaceShellComponent } from '../../layout/workspace-shell.component';
 
 @Component({
   selector: 'app-workspace-guidelines-page',
   standalone: true,
-  imports: [WorkspaceShellComponent, EmptyStateComponent],
+  imports: [WorkspaceShellComponent, EmptyStateComponent, GuidelineMermaidDirective],
   templateUrl: './workspace-guidelines.page.html',
   styleUrl: './workspace-guidelines.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +38,9 @@ export class WorkspaceGuidelinesPage implements OnInit {
 
   protected readonly sortBy = signal<GuidelineSort>('recent');
   protected readonly selectedId = signal<string | null>(null);
+  protected readonly isLoading = this.catalog.isLoading;
+  protected readonly loadError = this.catalog.error;
+  protected readonly hasLoaded = this.catalog.hasLoaded;
 
   protected readonly workspaceLabel = computed(() => {
     const token = this.auth.token();
@@ -66,6 +70,10 @@ export class WorkspaceGuidelinesPage implements OnInit {
 
   ngOnInit(): void {
     this.catalog.ensureLoaded();
+  }
+
+  protected retryLoad(): void {
+    this.catalog.reload().subscribe();
   }
 
   protected isSelected(id: string): boolean {

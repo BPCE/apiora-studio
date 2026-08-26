@@ -30,6 +30,7 @@ import {
   truncateGuidelinePreview,
   type GuidelineSort,
 } from '../../../../core/guidelines/guidelines-catalog.util';
+import { GuidelineMermaidDirective } from '../../../../core/guidelines/guideline-mermaid.directive';
 import { renderGuidelineMarkdown } from '../../../../core/guidelines/render-guideline-markdown';
 
 @Component({
@@ -41,6 +42,7 @@ import { renderGuidelineMarkdown } from '../../../../core/guidelines/render-guid
     InputComponent,
     TextareaComponent,
     EmptyStateComponent,
+    GuidelineMermaidDirective,
   ],
   templateUrl: './admin-guidelines.page.html',
   styleUrl: './admin-guidelines.page.scss',
@@ -57,6 +59,7 @@ export class AdminGuidelinesPage implements OnInit {
   protected readonly feedback = signal<{ text: string; ok: boolean } | null>(null);
   protected readonly editingId = signal<string | null>(null);
   protected readonly selectedId = signal<string | null>(null);
+  protected readonly drawerFullscreen = signal(false);
   protected readonly deleteModalOpen = signal(false);
   protected readonly guidelineToDelete = signal<Guideline | null>(null);
   private readonly deleteConfirmRevision = signal(0);
@@ -140,6 +143,7 @@ export class AdminGuidelinesPage implements OnInit {
   }
 
   protected openDrawer(guideline: Guideline): void {
+    this.drawerFullscreen.set(false);
     this.selectedId.set(guideline.id);
   }
 
@@ -151,13 +155,33 @@ export class AdminGuidelinesPage implements OnInit {
   }
 
   protected closeDrawer(): void {
+    this.drawerFullscreen.set(false);
     this.selectedId.set(null);
+  }
+
+  protected toggleDrawerFullscreen(): void {
+    this.drawerFullscreen.update((value) => !value);
   }
 
   protected closeDrawerOverlay(event: MouseEvent): void {
     if (event.target === event.currentTarget) {
       this.closeDrawer();
     }
+  }
+
+  protected closeDeleteOverlay(event: MouseEvent): void {
+    if (event.target === event.currentTarget) {
+      this.closeDeleteModal();
+    }
+  }
+
+  protected onOverlaySpace(event: Event, which: 'drawer' | 'delete'): void {
+    event.preventDefault();
+    if (which === 'drawer') {
+      this.closeDrawer();
+      return;
+    }
+    this.closeDeleteModal();
   }
 
   protected showPrevious(): void {
@@ -275,12 +299,6 @@ export class AdminGuidelinesPage implements OnInit {
     this.deleteConfirmRevision.update((revision) => revision + 1);
   }
 
-  protected closeDeleteOverlay(event: MouseEvent): void {
-    if (event.target === event.currentTarget) {
-      this.closeDeleteModal();
-    }
-  }
-
   protected confirmDelete(): void {
     const guideline = this.guidelineToDelete();
     if (!guideline || !this.canConfirmDelete() || this.saving()) {
@@ -370,6 +388,10 @@ export class AdminGuidelinesPage implements OnInit {
     }
 
     if (event.key === 'Escape') {
+      if (this.drawerFullscreen()) {
+        this.drawerFullscreen.set(false);
+        return;
+      }
       this.closeDrawer();
       return;
     }

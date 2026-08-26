@@ -25,6 +25,7 @@ import {
 import { filter, map, startWith } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
+import { GuidelinesCatalogService } from '../../../core/guidelines/guidelines-catalog.service';
 import { VersionFooterComponent } from '../../../core/version/version-footer.component';
 import { ProjectsService } from '../../projects/services/projects.service';
 import { projectStepRouteSegment } from '../../projects/utils/project-format';
@@ -62,6 +63,7 @@ export class WorkspaceShellComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly projectsService = inject(ProjectsService);
+  private readonly guidelinesCatalog = inject(GuidelinesCatalogService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly theme = inject(ThemeService);
@@ -128,6 +130,8 @@ export class WorkspaceShellComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    // Prefetch independently of project/spec/lint so guidelines are ready when the aside opens.
+    this.guidelinesCatalog.ensureLoaded();
     this.loadResumeProject();
   }
 
