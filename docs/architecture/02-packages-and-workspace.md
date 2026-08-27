@@ -80,6 +80,8 @@ publicHoistPattern:
   - 'tslib'
 ```
 
+Workspace packages are **injected** (`injectWorkspacePackages: true`) so Docker can use the standard `pnpm deploy` path for the backend image (no `--legacy`).
+
 If you see "multiple instances of Angular" errors, avoid `npm link`; use `workspace:*` only.
 
 ## Building `@apiora/angular-ui`

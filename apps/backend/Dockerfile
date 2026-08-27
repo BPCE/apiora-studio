@@ -39,7 +39,7 @@ RUN pnpm --filter @apiora/oas-diagnostics build \
   && pnpm --filter @apiora/backend build
 
 RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
-  pnpm deploy --legacy --filter @apiora/backend --prod /prod/backend
+  pnpm deploy --filter @apiora/backend --prod /prod/backend
 
 FROM alpine:3.24@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b AS runtime
 

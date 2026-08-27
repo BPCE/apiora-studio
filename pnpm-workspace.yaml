@@ -2,6 +2,12 @@ packages:
   - 'packages/*'
   - 'apps/*'
 
+# Official pnpm deploy path (Docker backend image). Hard-links workspace packages
+# into node_modules instead of symlinks so `pnpm deploy` can prune a portable tree.
+injectWorkspacePackages: true
+syncInjectedDepsAfterScripts:
+  - build
+
 # Angular + pnpm: hoist peer deps so the app and libs share one @angular/core tree.
 publicHoistPattern:
   - '*@angular*'
