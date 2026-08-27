@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/BPCE/apiora-studio/compare/v0.10.0...v0.10.1) (2026-08-27)
+
+
+### Bug Fixes
+
+* **frontend:** polyfill localStorage for Vitest under Node 24 ([#41](https://github.com/BPCE/apiora-studio/issues/41)) ([17e057d](https://github.com/BPCE/apiora-studio/commit/17e057d7cf17acc02bca72cdf26260ebf3aaf6de))
+
 ## [0.10.0](https://github.com/BPCE/apiora-studio/compare/v0.9.0...v0.10.0) (2026-08-26)
 
 
