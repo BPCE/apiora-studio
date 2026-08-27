@@ -72,7 +72,7 @@
 - [x] Unit + e2e tests + Bruno `get-project-lint.bru`
 - [ ] App events: `spec.lint.completed` (WS later)
 - [x] Admin global rulesets catalogue (CRUD + disk YAML + platform default seed) — lint still env-driven
-- [ ] `projects.active_ruleset_id` + lint worker selection
+- [x] `projects.active_ruleset_id` + lint worker selection (null → platform default)
 
 ---
 
@@ -103,7 +103,7 @@
 
 - [x] SQL migration `0003`: drop `project_step_drafts`, legacy `projects` columns, `project_status` enum
 - [x] Storage `exists()`: `stat` instead of double `readFile` on `GET /spec`
-- [ ] `PATCH`: `activeRulesetId` when rulesets column / feature is ready
+- [x] `PATCH`: `activeRulesetId` (null = platform default; triggers re-lint)
 - [x] Optional: `GET /spec` with `Accept: text/yaml` (raw body, tooling comfort)
 - [x] Clean obsolete Bruno variables (`*DraftVersion` in `local.bru`)
 

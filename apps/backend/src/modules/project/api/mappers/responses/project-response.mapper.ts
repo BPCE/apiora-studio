@@ -14,6 +14,7 @@ export class ProjectResponseMapper {
       specVersion: project.specVersion,
       documentVersion: project.documentVersion,
       currentStep: project.currentStep,
+      activeRulesetId: project.activeRulesetId,
       createdAt: project.createdAt.toISOString(),
       updatedAt: project.updatedAt.toISOString(),
     };

@@ -3,6 +3,7 @@ import { mock, mockReset } from 'jest-mock-extended';
 import type { MockProxy } from 'jest-mock-extended';
 
 import {
+  RulesetConflictError,
   RulesetNotFoundError,
   RulesetValidationError,
 } from '@modules/ruleset/domain/errors/ruleset.error';
@@ -47,8 +48,19 @@ describe('[UNIT] DeleteRulesetUseCase', () => {
     expect(rulesetPort.deleteById.mock.calls).toHaveLength(0);
   });
 
+  it('rejects deleting a ruleset still selected by projects', async () => {
+    rulesetPort.findById.mockResolvedValue(uploaded);
+    rulesetPort.countProjectsUsing.mockResolvedValue(2);
+
+    await expect(useCase.execute(uploaded.id)).rejects.toBeInstanceOf(
+      RulesetConflictError,
+    );
+    expect(rulesetPort.deleteById.mock.calls).toHaveLength(0);
+  });
+
   it('deletes catalogue row and storage file', async () => {
     rulesetPort.findById.mockResolvedValue(uploaded);
+    rulesetPort.countProjectsUsing.mockResolvedValue(0);
     rulesetPort.deleteById.mockResolvedValue(true);
     storagePort.delete.mockResolvedValue(undefined);
 

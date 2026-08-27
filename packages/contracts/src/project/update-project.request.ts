@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { projectStep } from '../common/enums';
+import { uuidField } from '../common/openapi';
 
 export const UpdateProjectRequestSchema = z
   .object({
@@ -13,7 +14,24 @@ export const UpdateProjectRequestSchema = z
       example: 'paths',
       description: 'UX resume pointer in the project journey',
     }),
+    activeRulesetId: uuidField()
+      .nullable()
+      .optional()
+      .meta({
+        description:
+          'Set to a catalogue ruleset id, or null to use the platform default. Triggers async re-lint when changed.',
+      }),
   })
-  .strict();
+  .strict()
+  .refine(
+    (value) =>
+      value.title !== undefined ||
+      value.currentStep !== undefined ||
+      value.activeRulesetId !== undefined,
+    {
+      message:
+        'At least one of title, currentStep, or activeRulesetId is required',
+    },
+  );
 
 export type UpdateProjectRequest = z.infer<typeof UpdateProjectRequestSchema>;

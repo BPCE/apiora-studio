@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { desc, eq } from 'drizzle-orm';
+import { count, desc, eq } from 'drizzle-orm';
 
 import { getDb } from '@infrastructure/database/drizzle.client';
-import { rulesetsTable } from '@infrastructure/database/schema';
+import { projectsTable, rulesetsTable } from '@infrastructure/database/schema';
 import { RulesetDomainMapper } from '@modules/ruleset/spi/mappers/ruleset-domain.mapper';
 
 import type { RulesetModel } from '@modules/ruleset/domain/models/ruleset.model';
@@ -107,5 +107,15 @@ export class RulesetAdapter implements RulesetPort {
       .returning({ id: rulesetsTable.id });
 
     return deleted.length > 0;
+  }
+
+  async countProjectsUsing(rulesetId: string): Promise<number> {
+    const db = getDb();
+    const [row] = await db
+      .select({ value: count() })
+      .from(projectsTable)
+      .where(eq(projectsTable.activeRulesetId, rulesetId));
+
+    return Number(row?.value ?? 0);
   }
 }

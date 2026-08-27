@@ -71,7 +71,7 @@ Admin manages Spectral ruleset YAML files. Metadata in PostgreSQL (`rulesets`); 
 | `POST` | `/v1/projects/import` | `{ content, title?, projectId? }` | Create (201) or replace (200) from YAML/JSON OpenAPI text; size capped (~12M chars); JSON normalized to YAML |
 | `GET` | `/v1/projects` | `page`, `limit` | Paginated list (metadata) |
 | `GET` | `/v1/projects/:projectId` | - | Project metadata (no `steps`, no drafts) |
-| `PATCH` | `/v1/projects/:projectId` | `{ title?, currentStep? }` | Update PG; if `title` changes → new `slug` + sync `info.title` in `spec.yaml` |
+| `PATCH` | `/v1/projects/:projectId` | `{ title?, currentStep?, activeRulesetId? }` | Update PG; if `title` changes → new `slug` + sync `info.title` in `spec.yaml`; if `activeRulesetId` changes → async re-lint (`null` = platform default) |
 | `DELETE` | `/v1/projects/:projectId` | - | Delete PG row + spec file |
 
 **Removed from code**: `PATCH /v1/projects/:id/steps/:step` (legacy `project_step_drafts`).
@@ -97,8 +97,8 @@ Common error codes:
 ## Lint (Spectral)
 
 - Triggered after `POST /projects`, `POST /projects/import`, and `PUT /spec` via `ProjectLintScheduler` (400 ms debounce).
-- Ruleset: **env default** (`DEFAULT_RULESET_URL` / `APIORA_RULESET_PATH`). Admin catalogue exists (`/v1/admin/rulesets`) but is **not** selected by the lint worker yet.
-- Table: `project_lint_state` (`diagnostics` JSONB, `has_errors`, `linted_at`).
+- Ruleset: catalogue when `projects.active_ruleset_id` is set, otherwise the seeded platform-default ruleset file (env cache fallback if seed missing).
+- Table: `project_lint_state` (`diagnostics` JSONB, `has_errors`, `linted_at`, `ruleset_id` of the run).
 - `has_errors`: `true` only if at least one **error** diagnostic (severity 0). Common rules like `operation-operationId` are often **warn**.
 - Never linted: `GET /lint` → `lintedAt: null`, `diagnostics: []`.
 
@@ -109,7 +109,7 @@ Common error codes:
 | Target doc route | Status |
 |------------------|--------|
 | Yjs WebSocket `project:{projectId}` | Not implemented |
-| `projects.active_ruleset_id` + lint binding | Next MR (catalogue already shipped) |
+| Workspace UI ruleset picker | Next MR |
 | Global shared components CRUD | Not implemented |
 
 ---

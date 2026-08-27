@@ -6,6 +6,7 @@ import {
   PROJECT_LINT_PORT,
   PROJECT_PORT,
 } from '@infrastructure/tokens/port.tokens';
+import { RulesetModule } from '@modules/ruleset/ruleset.module';
 
 import { ProjectController } from './api/controllers/project.controller';
 import { ProjectLintScheduler } from './domain/services/project-lint.scheduler';
@@ -23,7 +24,7 @@ import { ProjectAdapter } from './spi/adapters/project.adapter';
 import { ProjectLintAdapter } from './spi/adapters/project-lint.adapter';
 
 @Module({
-  imports: [StorageModule, LintModule],
+  imports: [StorageModule, LintModule, RulesetModule],
   controllers: [ProjectController],
   providers: [
     CreateProjectUseCase,

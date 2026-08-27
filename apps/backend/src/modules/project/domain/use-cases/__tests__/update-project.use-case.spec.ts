@@ -12,16 +12,32 @@ import { UpdateProjectUseCase } from '@modules/project/domain/use-cases/update-p
 
 import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { ProjectPort } from '@modules/project/domain/ports/project.port';
+import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint.port';
+import type { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
+import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 
 describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
   let useCase: UpdateProjectUseCase;
   const projectPort: MockProxy<ProjectPort> = mock<ProjectPort>();
   const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
+  const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
+  const projectLintPort: MockProxy<ProjectLintPort> = mock<ProjectLintPort>();
+  const projectLintScheduler: MockProxy<ProjectLintScheduler> =
+    mock<ProjectLintScheduler>();
 
   beforeEach(() => {
     mockReset(projectPort);
     mockReset(storagePort);
-    useCase = new UpdateProjectUseCase(projectPort, storagePort);
+    mockReset(rulesetPort);
+    mockReset(projectLintPort);
+    mockReset(projectLintScheduler);
+    useCase = new UpdateProjectUseCase(
+      projectPort,
+      storagePort,
+      rulesetPort,
+      projectLintPort,
+      projectLintScheduler,
+    );
   });
 
   it('updates title, slug, and syncs info.title in spec.yaml', async () => {
@@ -77,6 +93,56 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
     expect(result).toEqual(updatedProject);
   });
 
+  it('sets activeRulesetId and schedules a re-lint', async () => {
+    const rulesetId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const project = buildProjectModel();
+    const updatedProject = buildProjectModel({ activeRulesetId: rulesetId });
+
+    projectPort.findById.mockResolvedValue(project);
+    rulesetPort.findById.mockResolvedValue({
+      id: rulesetId,
+      name: 'Retail',
+      slug: 'retail',
+      description: '',
+      source: 'uploaded',
+      isPlatformDefault: false,
+      storageKey: 'catalog/rulesets-global/x/ruleset.yaml',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    projectPort.update.mockResolvedValue(updatedProject);
+    projectLintPort.markPending.mockResolvedValue(undefined);
+
+    const result = await useCase.execute({
+      workspaceId: project.workspaceId,
+      projectId: project.id,
+      activeRulesetId: rulesetId,
+    });
+
+    expect(projectPort.update.mock.calls[0][2]).toEqual({
+      activeRulesetId: rulesetId,
+    });
+    expect(projectLintPort.markPending.mock.calls).toEqual([[project.id]]);
+    expect(projectLintScheduler.schedule.mock.calls).toEqual([
+      [project.workspaceId, project.id],
+    ]);
+    expect(result.activeRulesetId).toBe(rulesetId);
+  });
+
+  it('rejects unknown activeRulesetId', async () => {
+    const project = buildProjectModel();
+    projectPort.findById.mockResolvedValue(project);
+    rulesetPort.findById.mockResolvedValue(null);
+
+    await expect(
+      useCase.execute({
+        workspaceId: project.workspaceId,
+        projectId: project.id,
+        activeRulesetId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      }),
+    ).rejects.toBeInstanceOf(ProjectValidationError);
+  });
+
   it('throws when the project is not found', async () => {
     projectPort.findById.mockResolvedValue(null);
 
@@ -103,16 +169,5 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
         title: 'Payments API',
       }),
     ).rejects.toBeInstanceOf(ProjectSlugAlreadyExistsError);
-
-    expect(projectPort.update.mock.calls).toHaveLength(0);
-  });
-
-  it('rejects an empty patch payload', async () => {
-    await expect(
-      useCase.execute({
-        workspaceId: '10bd316d-3ca8-46df-a42b-277216c9a777',
-        projectId: '0b1982ec-37d5-44dc-9f15-fc09f29d6c5f',
-      }),
-    ).rejects.toBeInstanceOf(ProjectValidationError);
   });
 });

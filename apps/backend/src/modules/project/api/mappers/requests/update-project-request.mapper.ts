@@ -12,6 +12,7 @@ export class UpdateProjectRequestMapper {
       projectId,
       title: dto.title,
       currentStep: dto.currentStep,
+      activeRulesetId: dto.activeRulesetId,
     };
   }
 }

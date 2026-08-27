@@ -84,6 +84,46 @@ describe('[E2E] PATCH /v1/projects/:id - update project metadata', () => {
 
       expect(updateResponse.body.currentStep).toBe('paths');
     });
+
+    it('should set and clear activeRulesetId', async () => {
+      const adminToken = await loginAsAdmin(app);
+      const rulesets = await request(app.getHttpServer())
+        .get('/v1/admin/rulesets')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      const platformDefaultId = rulesets.body.items.find(
+        (item: { isPlatformDefault: boolean }) => item.isPlatformDefault,
+      )?.id as string;
+      expect(platformDefaultId).toBeDefined();
+
+      const createResponse = await request(app.getHttpServer())
+        .post('/v1/projects')
+        .set('Authorization', `Bearer ${workspaceToken}`)
+        .send({
+          title: 'Ruleset Bound API',
+          projectType: 'rest',
+          specVersion: '3.0.3',
+        })
+        .expect(201);
+
+      expect(createResponse.body.activeRulesetId).toBeNull();
+
+      const bound = await request(app.getHttpServer())
+        .patch(`/v1/projects/${createResponse.body.id}`)
+        .set('Authorization', `Bearer ${workspaceToken}`)
+        .send({ activeRulesetId: platformDefaultId })
+        .expect(200);
+
+      expect(bound.body.activeRulesetId).toBe(platformDefaultId);
+
+      const cleared = await request(app.getHttpServer())
+        .patch(`/v1/projects/${createResponse.body.id}`)
+        .set('Authorization', `Bearer ${workspaceToken}`)
+        .send({ activeRulesetId: null })
+        .expect(200);
+
+      expect(cleared.body.activeRulesetId).toBeNull();
+    });
   });
 
   describe('Errors', () => {
@@ -104,7 +144,13 @@ describe('[E2E] PATCH /v1/projects/:id - update project metadata', () => {
         .send({})
         .expect(400);
 
-      expect(response.body.message).toContain('At least one field is required');
+      expect(response.body.message).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(
+            'At least one of title, currentStep, or activeRulesetId',
+          ),
+        ]),
+      );
     });
   });
 

@@ -35,6 +35,7 @@ function projectPayload(overrides: Partial<Record<string, unknown>> = {}) {
     specVersion: '3.0.3',
     documentVersion: '1.0.0',
     currentStep: 'info',
+    activeRulesetId: null,
     createdAt: now,
     updatedAt: now,
     ...overrides,

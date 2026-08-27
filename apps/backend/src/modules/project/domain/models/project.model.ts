@@ -15,6 +15,8 @@ export interface ProjectModel {
   specVersion: string;
   documentVersion: string;
   currentStep: ProjectStep;
+  /** Null = use platform default ruleset at lint time. */
+  activeRulesetId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

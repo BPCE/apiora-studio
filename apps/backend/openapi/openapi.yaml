@@ -1890,6 +1890,11 @@ components:
             - endpoints
           example: info
           description: UX resume pointer in the project journey
+        activeRulesetId:
+          type: string
+          format: uuid
+          description: Selected Spectral ruleset from the admin catalogue. Null uses the platform default at lint time.
+          nullable: true
         createdAt:
           type: string
           format: date-time
@@ -1907,6 +1912,7 @@ components:
         - specVersion
         - documentVersion
         - currentStep
+        - activeRulesetId
         - createdAt
         - updatedAt
     ImportProjectRequestDto:
@@ -1989,6 +1995,11 @@ components:
                   - endpoints
                 example: info
                 description: UX resume pointer in the project journey
+              activeRulesetId:
+                type: string
+                format: uuid
+                description: Selected Spectral ruleset from the admin catalogue. Null uses the platform default at lint time.
+                nullable: true
               createdAt:
                 type: string
                 format: date-time
@@ -2006,6 +2017,7 @@ components:
               - specVersion
               - documentVersion
               - currentStep
+              - activeRulesetId
               - createdAt
               - updatedAt
         page:
@@ -2152,5 +2164,10 @@ components:
             - modeling
             - security
             - endpoints
+        activeRulesetId:
+          type: string
+          format: uuid
+          description: Set to a catalogue ruleset id, or null to use the platform default. Triggers async re-lint when changed.
+          nullable: true
       additionalProperties: false
 
