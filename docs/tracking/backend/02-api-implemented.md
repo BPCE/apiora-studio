@@ -109,7 +109,7 @@ Common error codes:
 | Target doc route | Status |
 |------------------|--------|
 | Yjs WebSocket `project:{projectId}` | Not implemented |
-| Workspace UI ruleset picker | Next MR |
+| Workspace UI ruleset picker | Hub Linter page per-project select (`PATCH activeRulesetId`) |
 | Global shared components CRUD | Not implemented |
 
 ---

@@ -12,9 +12,10 @@ import { Router } from '@angular/router';
 import { EmptyStateComponent, SpinnerComponent } from '@apiora/angular-ui';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
-import type { Project, ProjectLintResponse } from '@apiora/contracts';
+import type { Project, ProjectLintResponse, Ruleset } from '@apiora/contracts';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
+import { RulesetsApiService } from '../../../../core/rulesets/rulesets-api.service';
 import { ProjectLintNavigationService } from '../../../projects/services/project-lint-navigation.service';
 import { ProjectsService } from '../../../projects/services/projects.service';
 import { WorkspaceShellComponent } from '../../layout/workspace-shell.component';
@@ -36,6 +37,7 @@ export type WorkspaceLinterProjectRow = {
 export class WorkspaceLinterPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly projectsService = inject(ProjectsService);
+  private readonly rulesetsApi = inject(RulesetsApiService);
   private readonly lintNavigation = inject(ProjectLintNavigationService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -43,10 +45,18 @@ export class WorkspaceLinterPage implements OnInit {
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal(false);
   protected readonly rows = signal<WorkspaceLinterProjectRow[]>([]);
+  protected readonly rulesets = signal<Ruleset[]>([]);
+  protected readonly savingProjectId = signal<string | null>(null);
+  protected readonly rulesetError = signal<string | null>(null);
 
   protected readonly workspaceLabel = computed(() => {
     const token = this.auth.token();
     return token ? readWorkspaceLabel(token) : 'Workspace';
+  });
+
+  protected readonly platformDefaultLabel = computed(() => {
+    const name = this.rulesets().find((item) => item.isPlatformDefault)?.name;
+    return name ? `Platform default (${name})` : 'Platform default';
   });
 
   ngOnInit(): void {
@@ -102,20 +112,73 @@ export class WorkspaceLinterPage implements OnInit {
     }
   }
 
+  protected rulesetSelectValue(row: WorkspaceLinterProjectRow): string {
+    return row.project.activeRulesetId ?? '';
+  }
+
+  protected onRulesetChange(row: WorkspaceLinterProjectRow, event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const nextId = select.value === '' ? null : select.value;
+    const currentId = row.project.activeRulesetId ?? null;
+    if (nextId === currentId) {
+      return;
+    }
+
+    this.savingProjectId.set(row.project.id);
+    this.rulesetError.set(null);
+
+    this.projectsService
+      .update(row.project.id, { activeRulesetId: nextId })
+      .pipe(
+        switchMap((project) =>
+          this.projectsService.getLint(project.id).pipe(
+            map((lint) => ({ project, lint })),
+            catchError(() => of({ project, lint: row.lint })),
+          ),
+        ),
+        catchError(() => {
+          this.rulesetError.set('Unable to update ruleset. Try again.');
+          select.value = this.rulesetSelectValue(row);
+          return of(null);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((updated) => {
+        this.savingProjectId.set(null);
+        if (!updated) {
+          return;
+        }
+        this.rows.update((current) =>
+          current.map((entry) =>
+            entry.project.id === updated.project.id
+              ? { project: updated.project, lint: updated.lint }
+              : entry,
+          ),
+        );
+      });
+  }
+
   private loadRows(): void {
     this.loading.set(true);
     this.loadFailed.set(false);
+    this.rulesetError.set(null);
 
-    this.projectsService
-      .list()
+    forkJoin({
+      projects: this.projectsService.list(),
+      rulesets: this.rulesetsApi.listWorkspace().pipe(
+        map((response) => response.items),
+        catchError(() => of([] as Ruleset[])),
+      ),
+    })
       .pipe(
-        switchMap((list) => {
-          if (list.items.length === 0) {
+        switchMap(({ projects, rulesets }) => {
+          this.rulesets.set(rulesets);
+          if (projects.items.length === 0) {
             return of([] as WorkspaceLinterProjectRow[]);
           }
 
           return forkJoin(
-            list.items.map((project) =>
+            projects.items.map((project) =>
               this.projectsService.getLint(project.id).pipe(
                 map((lint) => ({ project, lint })),
                 catchError(() => of({ project, lint: null })),
