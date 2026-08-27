@@ -2,8 +2,41 @@ packages:
   - 'packages/*'
   - 'apps/*'
 
-pnpm:
-  onlyBuiltDependencies:
-    - bcrypt
-    - '@parcel/watcher'
-    - esbuild
+# Official pnpm deploy path (Docker backend image). Hard-links workspace packages
+# into node_modules instead of symlinks so `pnpm deploy` can prune a portable tree.
+injectWorkspacePackages: true
+syncInjectedDepsAfterScripts:
+  - build
+
+# Angular + pnpm: hoist peer deps so the app and libs share one @angular/core tree.
+publicHoistPattern:
+  - '*@angular*'
+  - 'rxjs'
+  - 'tslib'
+shamefullyHoist: false
+
+# Allowlist for install scripts (former onlyBuiltDependencies). Others stay blocked.
+allowBuilds:
+  bcrypt: true
+  '@parcel/watcher': true
+  esbuild: true
+  '@nestjs/core': false
+  '@scarf/scarf': false
+  core-js: false
+  cpu-features: false
+  lmdb: false
+  msgpackr-extract: false
+  protobufjs: false
+  ssh2: false
+  unrs-resolver: false
+
+# Do not fail install when other packages' scripts are skipped (pnpm 9 onlyBuiltDependencies parity).
+strictDepBuilds: false
+
+overrides:
+  'body-parser@2': 2.3.0
+  'brace-expansion@1': 1.1.18
+  'fast-uri@3': 3.1.5
+  'js-yaml@4': 4.3.1
+  'multer@2': 2.2.0
+  'protobufjs@7': 7.6.5

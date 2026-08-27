@@ -70,7 +70,7 @@ See [Shared Contracts](../guides/04-shared-contracts.md). Do not add a separate 
 ## CI (outline)
 
 ```yaml
-- run: npm install -g pnpm@9
+- run: npm install -g pnpm@11
 - run: pnpm install --frozen-lockfile
 - run: pnpm build:ui && pnpm test:ui
 - run: pnpm build:back && pnpm test:back

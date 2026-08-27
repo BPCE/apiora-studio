@@ -1,10 +1,10 @@
 {
   "name": "apiora-studio",
   "private": true,
-  "packageManager": "pnpm@9.15.9",
+  "packageManager": "pnpm@11.24.0",
   "engines": {
     "node": ">=24",
-    "pnpm": ">=9 <10"
+    "pnpm": ">=11 <12"
   },
   "scripts": {
     "build": "turbo run build --filter='./packages/*'",
@@ -18,7 +18,7 @@
     "dev": "concurrently -k -n contracts,oas-diag,oas-parser,oas-check,oas-diff,oas-spectral,studio-spec,ui,back,front -c blue,blueBright,cyan,greenBright,yellowBright,cyanBright,yellow,magenta,green,white \"pnpm --filter @apiora/contracts build:watch\" \"pnpm --filter @apiora/oas-diagnostics build:watch\" \"pnpm --filter @apiora/oas-parser build:watch\" \"pnpm --filter @apiora/oas-check build:watch\" \"pnpm --filter @apiora/oas-diff build:watch\" \"pnpm --filter @apiora/oas-spectral build:watch\" \"pnpm --filter @apiora/studio-spec build:watch\" \"pnpm build:ui:watch\" \"pnpm --filter @apiora/backend start:dev\" \"pnpm --filter @apiora/frontend start\"",
     "build:ui": "pnpm --filter @apiora/angular-ui build",
     "test:ui": "pnpm --filter @apiora/angular-ui test",
-    "test:front": "pnpm --filter @apiora/frontend test -- --watch=false",
+    "test:front": "pnpm --filter @apiora/frontend test --watch=false",
     "test:front:e2e": "pnpm --filter @apiora/frontend test:e2e",
     "lint:front": "pnpm --filter @apiora/frontend lint",
     "build:ui:watch": "pnpm --filter @apiora/angular-ui build:watch",
@@ -57,16 +57,6 @@
     "husky": "^9.1.7",
     "lint-staged": "^17.3.0",
     "turbo": "2.10.7"
-  },
-  "pnpm": {
-    "overrides": {
-      "body-parser@2": "2.3.0",
-      "brace-expansion@1": "1.1.18",
-      "fast-uri@3": "3.1.5",
-      "js-yaml@4": "4.3.1",
-      "multer@2": "2.2.0",
-      "protobufjs@7": "7.6.5"
-    }
   },
   "license": "Apache-2.0"
 }

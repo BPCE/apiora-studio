@@ -5,7 +5,7 @@ Interactive catalog for **@apiora/angular-ui** and **@apiora/design-tokens**.
 ## Requirements
 
 - Node 24+
-- pnpm 9
+- pnpm 11
 
 ## Dev
 

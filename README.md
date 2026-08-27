@@ -3,7 +3,7 @@
 # Apiora Studio
 
 [![Node.js](https://img.shields.io/badge/node-%3E%3D24-brightgreen)](https://nodejs.org/)
-[![pnpm](https://img.shields.io/badge/pnpm-9-orange)](https://pnpm.io/)
+[![pnpm](https://img.shields.io/badge/pnpm-11-orange)](https://pnpm.io/)
 [![Release](https://img.shields.io/github/v/release/BPCE/apiora-studio?display_name=tag&sort=semver)](https://github.com/BPCE/apiora-studio/releases)
 [![License](https://img.shields.io/github/license/BPCE/apiora-studio)](./LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/BPCE/apiora-studio/ci.yml?branch=main&label=CI)](https://github.com/BPCE/apiora-studio/actions/workflows/ci.yml)
@@ -43,7 +43,7 @@ pnpm workspace: **NestJS** API, **Angular** frontend, design system, and OpenAPI
 
 ## Quick start
 
-**Prerequisites:** Node.js 24+, pnpm 9, Docker (`package.json` `engines`).
+**Prerequisites:** Node.js 24+, pnpm 11 (`npm install -g pnpm@11.24.0`; do not use corepack), Docker (`package.json` `engines`).
 
 ```bash
 git clone https://github.com/BPCE/apiora-studio.git
