@@ -698,6 +698,245 @@ paths:
       summary: List published API design guidelines
       tags:
         - Guidelines
+  /admin/rulesets:
+    get:
+      operationId: AdminRulesetController_list
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListRulesetsResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: List Spectral rulesets in the admin catalogue
+      tags:
+        - Rulesets
+    post:
+      operationId: AdminRulesetController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRulesetRequestDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RulesetDetailResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Create a Spectral ruleset (YAML stored on disk)
+      tags:
+        - Rulesets
+  /admin/rulesets/{rulesetId}:
+    get:
+      operationId: AdminRulesetController_get
+      parameters:
+        - name: rulesetId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RulesetDetailResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Get a ruleset including YAML content
+      tags:
+        - Rulesets
+    patch:
+      operationId: AdminRulesetController_update
+      parameters:
+        - name: rulesetId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRulesetRequestDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RulesetDetailResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Update a ruleset metadata and/or YAML content
+      tags:
+        - Rulesets
+    delete:
+      operationId: AdminRulesetController_delete
+      parameters:
+        - name: rulesetId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: ""
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Delete a ruleset (platform default cannot be deleted)
+      tags:
+        - Rulesets
+  /rulesets:
+    get:
+      operationId: RulesetController_list
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListRulesetsResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: List Spectral rulesets available for project selection
+      tags:
+        - Rulesets
   /projects:
     post:
       operationId: ProjectController_create
@@ -1433,6 +1672,145 @@ components:
       required:
         - title
         - content
+      additionalProperties: false
+    ListRulesetsResponseDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+                example: Apiora platform default
+              slug:
+                type: string
+                example: apiora-platform-default
+              description:
+                type: string
+                example: Platform Spectral ruleset
+              source:
+                type: string
+                enum:
+                  - builtin
+                  - uploaded
+                example: builtin
+              isPlatformDefault:
+                type: boolean
+                example: true
+              createdAt:
+                type: string
+                format: date-time
+              updatedAt:
+                type: string
+                format: date-time
+            required:
+              - id
+              - name
+              - slug
+              - description
+              - source
+              - isPlatformDefault
+              - createdAt
+              - updatedAt
+      required:
+        - items
+    RulesetDetailResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Apiora platform default
+        slug:
+          type: string
+          example: apiora-platform-default
+        description:
+          type: string
+          example: Platform Spectral ruleset
+        source:
+          type: string
+          enum:
+            - builtin
+            - uploaded
+          example: builtin
+        isPlatformDefault:
+          type: boolean
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        content:
+          type: string
+          example: |
+            extends:
+              - spectral:oas
+            rules: {}
+      required:
+        - id
+        - name
+        - slug
+        - description
+        - source
+        - isPlatformDefault
+        - createdAt
+        - updatedAt
+        - content
+    CreateRulesetRequestDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Retail API rules
+        description:
+          type: string
+          example: Spectral rules for retail OpenAPI contracts.
+          maxLength: 2000
+        content:
+          type: string
+          minLength: 1
+          maxLength: 2000000
+          example: |
+            extends:
+              - spectral:oas
+            rules: {}
+          description: Spectral ruleset document as YAML text.
+      required:
+        - name
+        - content
+      additionalProperties: false
+    UpdateRulesetRequestDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Retail API rules
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          example: Updated Spectral rules for retail contracts.
+          maxLength: 2000
+        content:
+          type: string
+          example: |
+            extends:
+              - spectral:oas
+            rules: {}
+          description: When set, replaces the ruleset YAML on disk.
+          minLength: 1
+          maxLength: 2000000
       additionalProperties: false
     CreateProjectRequestDto:
       type: object

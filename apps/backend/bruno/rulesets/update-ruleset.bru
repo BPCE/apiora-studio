@@ -1,0 +1,33 @@
+meta {
+  name: update ruleset
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/v1/admin/rulesets/{{rulesetId}}
+  body: json
+  auth: inherit
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{adminToken}}
+}
+
+body:json {
+  {
+    "name": "Retail API rules v2",
+    "content": "extends:\n  - spectral:oas\nrules: {}\n# updated\n"
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("name is updated", function() {
+    expect(res.getBody().name).to.equal("Retail API rules v2");
+  });
+}

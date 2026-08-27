@@ -1,0 +1,21 @@
+meta {
+  name: delete ruleset
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/v1/admin/rulesets/{{rulesetId}}
+  body: none
+  auth: inherit
+}
+
+headers {
+  Authorization: Bearer {{adminToken}}
+}
+
+tests {
+  test("status is 204", function() {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

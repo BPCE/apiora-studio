@@ -1,0 +1,124 @@
+.admin-rulesets__create,
+.admin-rulesets__list {
+  margin-bottom: 2rem;
+}
+
+.admin-rulesets__section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.admin-rulesets__section-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.admin-rulesets__form {
+  display: grid;
+  gap: 1rem;
+  max-width: 48rem;
+}
+
+.admin-rulesets__form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.admin-rulesets__feedback {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.admin-rulesets__feedback--ok {
+  color: var(--apiora-success, #0f7b4a);
+}
+
+.admin-rulesets__feedback--error {
+  color: var(--apiora-danger, #b42318);
+}
+
+.admin-rulesets__muted {
+  color: var(--apiora-muted-fg, #667085);
+}
+
+.admin-rulesets__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.admin-rulesets__item {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--apiora-border, #e4e7ec);
+  border-radius: 0.5rem;
+}
+
+.admin-rulesets__item-title {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.admin-rulesets__item-meta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+  color: var(--apiora-muted-fg, #667085);
+}
+
+.admin-rulesets__item-desc {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+}
+
+.admin-rulesets__badge {
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, #0f766e 18%, transparent);
+  color: #0f766e;
+  font-weight: 600;
+}
+
+.admin-rulesets__item-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.admin-rulesets__modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: rgb(15 23 42 / 45%);
+  padding: 1rem;
+}
+
+.admin-rulesets__modal-card {
+  width: min(28rem, 100%);
+  padding: 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--apiora-surface, #fff);
+  box-shadow: 0 12px 40px rgb(15 23 42 / 20%);
+}
+
+.admin-rulesets__modal-card h3 {
+  margin: 0 0 0.5rem;
+}
+
+.admin-rulesets__modal-card p {
+  margin: 0 0 1rem;
+}

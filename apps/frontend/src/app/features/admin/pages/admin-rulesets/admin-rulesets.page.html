@@ -1,0 +1,164 @@
+<section class="admin-rulesets__create">
+  <div class="admin-rulesets__section-heading">
+    <h2 class="admin-rulesets__section-title">
+      {{ isEditing() ? 'Edit ruleset' : 'Create ruleset' }}
+    </h2>
+    @if (isEditing()) {
+      <button type="button" class="apiora-btn apiora-btn-ghost" (click)="startCreate()">
+        New ruleset
+      </button>
+    }
+  </div>
+
+  <form class="admin-rulesets__form" [formGroup]="form" (ngSubmit)="submit()">
+    <apiora-field
+      label="Name"
+      controlId="ruleset-name"
+      [required]="true"
+      [error]="nameError()"
+    >
+      <apiora-input
+        id="ruleset-name"
+        type="text"
+        formControlName="name"
+        placeholder="Retail API rules"
+        autocomplete="off"
+        [invalid]="showValidation() && form.controls.name.invalid"
+      />
+    </apiora-field>
+
+    <apiora-field
+      label="Description"
+      controlId="ruleset-description"
+      [required]="false"
+    >
+      <apiora-input
+        id="ruleset-description"
+        type="text"
+        formControlName="description"
+        placeholder="Optional short description"
+        autocomplete="off"
+      />
+    </apiora-field>
+
+    <apiora-field
+      label="YAML content"
+      controlId="ruleset-content"
+      [required]="true"
+      hint="Spectral ruleset document (extends / rules)."
+      [error]="contentError()"
+    >
+      <apiora-textarea
+        inputId="ruleset-content"
+        formControlName="content"
+        placeholder="extends:&#10;  - spectral:oas&#10;rules: {}"
+        [rows]="12"
+        [invalid]="showValidation() && form.controls.content.invalid"
+      />
+    </apiora-field>
+
+    <div class="admin-rulesets__form-actions">
+      <button
+        type="submit"
+        class="apiora-btn apiora-btn-primary"
+        [disabled]="saving()"
+      >
+        {{ isEditing() ? 'Save ruleset' : 'Create ruleset' }}
+      </button>
+      @if (isEditing()) {
+        <button type="button" class="apiora-btn apiora-btn-ghost" (click)="cancelEdit()">
+          Cancel
+        </button>
+      }
+    </div>
+  </form>
+
+  @if (feedback(); as message) {
+    <p
+      class="admin-rulesets__feedback"
+      [class.admin-rulesets__feedback--ok]="message.ok"
+      [class.admin-rulesets__feedback--error]="!message.ok"
+      role="status"
+    >
+      {{ message.text }}
+    </p>
+  }
+</section>
+
+<section class="admin-rulesets__list">
+  <div class="admin-rulesets__section-heading">
+    <h2 class="admin-rulesets__section-title">Catalogue</h2>
+  </div>
+
+  @if (loadError(); as error) {
+    <p class="admin-rulesets__feedback admin-rulesets__feedback--error" role="alert">
+      {{ error }}
+    </p>
+  } @else if (isLoading() && rulesets().length === 0) {
+    <p class="admin-rulesets__muted">Loading rulesets…</p>
+  } @else if (rulesets().length === 0) {
+    <apiora-empty-state
+      title="No rulesets yet"
+      description="Create a Spectral ruleset or wait for the platform default seed."
+    />
+  } @else {
+    <ul class="admin-rulesets__items">
+      @for (ruleset of rulesets(); track ruleset.id) {
+        <li class="admin-rulesets__item">
+          <div class="admin-rulesets__item-main">
+            <h3 class="admin-rulesets__item-title">{{ ruleset.name }}</h3>
+            <p class="admin-rulesets__item-meta">
+              <span>{{ ruleset.slug }}</span>
+              <span>·</span>
+              <span>{{ ruleset.source }}</span>
+              @if (ruleset.isPlatformDefault) {
+                <span class="admin-rulesets__badge">platform default</span>
+              }
+            </p>
+            @if (ruleset.description) {
+              <p class="admin-rulesets__item-desc">{{ ruleset.description }}</p>
+            }
+          </div>
+          <div class="admin-rulesets__item-actions">
+            <button
+              type="button"
+              class="apiora-btn apiora-btn-ghost"
+              (click)="edit(ruleset)"
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              class="apiora-btn apiora-btn-ghost"
+              [disabled]="ruleset.isPlatformDefault"
+              (click)="askDelete(ruleset)"
+            >
+              Delete
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+@if (deleteModalOpen()) {
+  <div class="admin-rulesets__modal" role="dialog" aria-modal="true">
+    <div class="admin-rulesets__modal-card">
+      <h3>Delete ruleset?</h3>
+      <p>
+        This removes
+        <strong>{{ rulesetToDelete()?.name }}</strong>
+        from the catalogue and deletes its YAML file.
+      </p>
+      <div class="admin-rulesets__form-actions">
+        <button type="button" class="apiora-btn apiora-btn-primary" (click)="confirmDelete()">
+          Delete
+        </button>
+        <button type="button" class="apiora-btn apiora-btn-ghost" (click)="closeDeleteModal()">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+}

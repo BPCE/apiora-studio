@@ -11,6 +11,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { GuidelineModule } from './modules/guideline/guideline.module';
 import { ProjectModule } from './modules/project/project.module';
+import { RulesetModule } from './modules/ruleset/ruleset.module';
 import { WorkspaceModule } from './modules/workspace/workspace.module';
 
 @Module({
@@ -24,6 +25,7 @@ import { WorkspaceModule } from './modules/workspace/workspace.module';
     AuthModule,
     WorkspaceModule,
     GuidelineModule,
+    RulesetModule,
     ProjectModule,
   ],
   providers: [

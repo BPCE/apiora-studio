@@ -1,0 +1,25 @@
+meta {
+  name: list rulesets admin
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/admin/rulesets
+  body: none
+  auth: inherit
+}
+
+headers {
+  Authorization: Bearer {{adminToken}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("items is an array", function() {
+    expect(res.getBody().items).to.be.an("array");
+  });
+}

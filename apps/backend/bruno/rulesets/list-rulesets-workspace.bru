@@ -1,0 +1,25 @@
+meta {
+  name: list rulesets workspace
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/v1/rulesets
+  body: none
+  auth: inherit
+}
+
+headers {
+  Authorization: Bearer {{workspaceToken}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("items is an array", function() {
+    expect(res.getBody().items).to.be.an("array");
+  });
+}

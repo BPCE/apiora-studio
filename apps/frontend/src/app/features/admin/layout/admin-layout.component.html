@@ -62,6 +62,24 @@
     </div>
     <ng-container [ngTemplateOutlet]="headerActions" />
   </header>
+} @else if (headerKind() === 'rulesets') {
+  <header class="admin-layout__header admin-layout__header--chrome">
+    <div class="admin-layout__header-brand">
+      <div class="admin-layout__header-icon admin-layout__header-icon--rulesets" aria-hidden="true">
+        <i class="ph-fill ph-list-checks"></i>
+      </div>
+      <div class="admin-layout__header-text">
+        <p class="admin-layout__header-eyebrow admin-layout__header-eyebrow--rulesets">
+          Admin · Rulesets
+        </p>
+        <h1 class="admin-layout__header-title">
+          <span class="admin-layout__header-title-accent admin-layout__header-title-accent--teal">Rulesets</span>
+          <span class="admin-layout__header-title-base"> catalogue</span>
+        </h1>
+      </div>
+    </div>
+    <ng-container [ngTemplateOutlet]="headerActions" />
+  </header>
 } @else {
   <header class="admin-layout__header admin-layout__header--chrome">
     <div class="admin-layout__header-brand">

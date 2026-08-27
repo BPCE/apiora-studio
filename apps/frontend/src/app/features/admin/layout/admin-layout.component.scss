@@ -83,6 +83,16 @@
     0 0 0 1px rgb(139 92 246 / 30%);
 }
 
+.admin-layout__header-icon--rulesets {
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 1.125rem;
+  background: linear-gradient(135deg, #0d9488, #0f766e);
+  box-shadow:
+    0 4px 6px -1px rgb(13 148 136 / 25%),
+    0 0 0 1px rgb(45 212 191 / 30%);
+}
+
 .admin-layout__header-icon--dashboard {
   width: 2.5rem;
   height: 2.5rem;
@@ -154,12 +164,28 @@
   color: #a78bfa;
 }
 
+.admin-layout__header-title-accent--teal {
+  color: #0f766e;
+}
+
+:host.admin-layout-host--dark .admin-layout__header-title-accent--teal {
+  color: #5eead4;
+}
+
 .admin-layout__header-eyebrow--guidelines {
   color: rgb(109 40 217 / 90%);
 }
 
 :host.admin-layout-host--dark .admin-layout__header-eyebrow--guidelines {
   color: rgb(196 181 253 / 90%);
+}
+
+.admin-layout__header-eyebrow--rulesets {
+  color: rgb(15 118 110 / 90%);
+}
+
+:host.admin-layout-host--dark .admin-layout__header-eyebrow--rulesets {
+  color: rgb(153 246 228 / 90%);
 }
 
 .admin-layout__header-title-base {

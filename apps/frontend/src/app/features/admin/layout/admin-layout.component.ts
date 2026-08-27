@@ -47,6 +47,9 @@ export class AdminLayoutComponent {
     if (url.startsWith('/admin/guidelines')) {
       return 'guidelines' as const;
     }
+    if (url.startsWith('/admin/rulesets')) {
+      return 'rulesets' as const;
+    }
     return 'dashboard' as const;
   });
 
