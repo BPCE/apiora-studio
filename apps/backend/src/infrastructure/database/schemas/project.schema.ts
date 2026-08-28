@@ -8,6 +8,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { rulesetsTable } from './ruleset.schema';
 import { workspacesTable } from './workspace.schema';
 
 export const projectTypeEnum = pgEnum('project_type', [
@@ -46,6 +47,10 @@ export const projectsTable = pgTable(
     specVersion: text('spec_version').notNull().default('3.0.3'),
     documentVersion: text('document_version').notNull().default('1.0.0'),
     currentStep: projectStepEnum('current_step').notNull().default('info'),
+    activeRulesetId: uuid('active_ruleset_id').references(
+      () => rulesetsTable.id,
+      { onDelete: 'restrict' },
+    ),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -62,5 +67,6 @@ export const projectsTable = pgTable(
       table.workspaceId,
       table.updatedAt,
     ),
+    index('projects_active_ruleset_idx').on(table.activeRulesetId),
   ],
 );

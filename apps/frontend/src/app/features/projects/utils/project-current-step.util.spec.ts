@@ -12,6 +12,7 @@ import {
 const project = {
   id: 'project-1',
   currentStep: 'info',
+    activeRulesetId: null,
 } as Project;
 
 describe('syncProjectCurrentStep', () => {

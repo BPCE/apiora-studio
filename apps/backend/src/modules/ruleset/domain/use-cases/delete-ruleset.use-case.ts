@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { RULESET_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
 import {
+  RulesetConflictError,
   RulesetNotFoundError,
   RulesetValidationError,
 } from '@modules/ruleset/domain/errors/ruleset.error';
@@ -25,6 +26,13 @@ export class DeleteRulesetUseCase {
     if (existing.isPlatformDefault) {
       throw new RulesetValidationError(
         'The platform default ruleset cannot be deleted',
+      );
+    }
+
+    const usageCount = await this.rulesetPort.countProjectsUsing(id);
+    if (usageCount > 0) {
+      throw new RulesetConflictError(
+        `Ruleset is still selected by ${usageCount} project(s)`,
       );
     }
 

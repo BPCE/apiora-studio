@@ -18,6 +18,12 @@ export const ProjectSchema = z
       example: 'info',
       description: 'UX resume pointer in the project journey',
     }),
+    activeRulesetId: uuidField()
+      .nullable()
+      .meta({
+        description:
+          'Selected Spectral ruleset from the admin catalogue. Null uses the platform default at lint time.',
+      }),
     createdAt: dateTimeField(),
     updatedAt: dateTimeField(),
   });

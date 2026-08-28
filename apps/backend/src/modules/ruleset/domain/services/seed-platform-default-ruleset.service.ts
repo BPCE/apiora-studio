@@ -18,7 +18,7 @@ import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 const PLATFORM_DEFAULT_NAME = 'Apiora platform default';
 const PLATFORM_DEFAULT_SLUG = 'apiora-platform-default';
 const PLATFORM_DEFAULT_DESCRIPTION =
-  'Spectral ruleset synced from the platform default cache (or APIORA_RULESET_PATH). Lint still uses the env-driven runner until project activeRulesetId is wired.';
+  'Spectral ruleset synced from the platform default cache (or APIORA_RULESET_PATH). Used when a project has no activeRulesetId.';
 
 @Injectable()
 export class SeedPlatformDefaultRulesetService implements OnModuleInit {

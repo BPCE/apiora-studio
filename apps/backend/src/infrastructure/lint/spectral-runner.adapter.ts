@@ -9,7 +9,10 @@ import { RulesetCacheService } from '@infrastructure/lint/ruleset-cache.service'
 import { applyStudioLintPolicy } from '@infrastructure/lint/studio-lint-diagnostics.util';
 
 import type { ProjectLintDiagnosticModel } from '@modules/project/domain/models/project-lint-diagnostic.model';
-import type { SpectralRunnerPort } from './spectral-runner.port';
+import type {
+  SpectralLintFileOptions,
+  SpectralRunnerPort,
+} from './spectral-runner.port';
 
 @Injectable()
 export class SpectralRunnerAdapter implements SpectralRunnerPort {
@@ -18,12 +21,19 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
     private readonly rulesetCacheService: RulesetCacheService,
   ) {}
 
-  async lintFile(specFilePath: string): Promise<ProjectLintDiagnosticModel[]> {
-    await this.rulesetCacheService.ensureReady();
+  async lintFile(
+    specFilePath: string,
+    options?: SpectralLintFileOptions,
+  ): Promise<ProjectLintDiagnosticModel[]> {
+    const cataloguePath = options?.rulesetFilePath?.trim();
 
-    const rulesetRef = resolveDefaultRulesetRef(
-      this.configurationService.rulesetPath,
-    );
+    if (!cataloguePath) {
+      await this.rulesetCacheService.ensureReady();
+    }
+
+    const rulesetRef = cataloguePath
+      ? ({ kind: 'file', path: cataloguePath } as const)
+      : resolveDefaultRulesetRef(this.configurationService.rulesetPath);
 
     const diagnostics = await lintOpenApiFile(specFilePath, {
       attachPositions: false,

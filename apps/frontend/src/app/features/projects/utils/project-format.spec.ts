@@ -51,6 +51,7 @@ describe('project-format', () => {
         specVersion: '3.0.3',
         documentVersion: '1.0.0',
         currentStep: 'info',
+    activeRulesetId: null,
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
       }),

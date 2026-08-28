@@ -5,4 +5,5 @@ export interface UpdateProjectPatchModel {
   slug?: string;
   currentStep?: ProjectStep;
   specVersion?: string;
+  activeRulesetId?: string | null;
 }

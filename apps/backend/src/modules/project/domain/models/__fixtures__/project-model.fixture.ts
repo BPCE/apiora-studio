@@ -14,6 +14,7 @@ export function buildProjectModel(
     specVersion: '3.0.3',
     documentVersion: '1.0.0',
     currentStep: 'info',
+    activeRulesetId: null,
     createdAt: new Date('2026-05-20T10:00:00.000Z'),
     updatedAt: new Date('2026-05-20T10:00:00.000Z'),
     ...overrides,

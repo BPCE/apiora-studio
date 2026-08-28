@@ -14,6 +14,7 @@ export class ProjectDomainMapper {
       specVersion: entity.specVersion,
       documentVersion: entity.documentVersion,
       currentStep: entity.currentStep,
+      activeRulesetId: entity.activeRulesetId ?? null,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };

@@ -4,7 +4,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { PROJECT_STEPS } from '@common/consts/project.const';
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 import { slugify } from '@common/utils/slugify.util';
-import { PROJECT_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
+import {
+  PROJECT_LINT_PORT,
+  PROJECT_PORT,
+  RULESET_PORT,
+  STORAGE_PORT,
+} from '@infrastructure/tokens/port.tokens';
+import { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
 
 import {
   ProjectNotFoundError,
@@ -13,16 +19,22 @@ import {
 } from '../errors/project.error';
 
 import type { StoragePort } from '@infrastructure/storage/storage.port';
+import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 import type { ProjectModel } from '../models/project.model';
 import type { UpdateProjectModel } from '../models/update-project.model';
 import type { UpdateProjectPatchModel } from '../models/update-project-patch.model';
 import type { ProjectPort } from '../ports/project.port';
+import type { ProjectLintPort } from '../ports/project-lint.port';
 
 @Injectable()
 export class UpdateProjectUseCase {
   constructor(
     @Inject(PROJECT_PORT) private readonly projectPort: ProjectPort,
     @Inject(STORAGE_PORT) private readonly storagePort: StoragePort,
+    @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
+    @Inject(PROJECT_LINT_PORT)
+    private readonly projectLintPort: ProjectLintPort,
+    private readonly projectLintScheduler: ProjectLintScheduler,
   ) {}
 
   async execute(model: UpdateProjectModel): Promise<ProjectModel> {
@@ -58,13 +70,25 @@ export class UpdateProjectUseCase {
       );
     }
 
+    if (
+      patch.activeRulesetId !== undefined &&
+      patch.activeRulesetId !== project.activeRulesetId
+    ) {
+      await this.projectLintPort.markPending(model.projectId);
+      this.projectLintScheduler.schedule(model.workspaceId, model.projectId);
+    }
+
     return updatedProject;
   }
 
   private validatePayload(model: UpdateProjectModel): void {
-    if (model.title === undefined && model.currentStep === undefined) {
+    if (
+      model.title === undefined &&
+      model.currentStep === undefined &&
+      model.activeRulesetId === undefined
+    ) {
       throw new ProjectValidationError(
-        'At least one field is required: title or currentStep',
+        'At least one field is required: title, currentStep, or activeRulesetId',
       );
     }
 
@@ -106,6 +130,22 @@ export class UpdateProjectUseCase {
         );
         patch.title = normalizedTitle;
         patch.slug = slug;
+      }
+    }
+
+    if (model.activeRulesetId !== undefined) {
+      if (model.activeRulesetId === null) {
+        if (project.activeRulesetId !== null) {
+          patch.activeRulesetId = null;
+        }
+      } else if (model.activeRulesetId !== project.activeRulesetId) {
+        const ruleset = await this.rulesetPort.findById(model.activeRulesetId);
+        if (!ruleset) {
+          throw new ProjectValidationError(
+            `Unknown ruleset: ${model.activeRulesetId}`,
+          );
+        }
+        patch.activeRulesetId = model.activeRulesetId;
       }
     }
 
