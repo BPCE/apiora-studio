@@ -48,6 +48,21 @@ Stored in PostgreSQL (`guidelines`). Title max 200, content max 20 000 charact
 
 ---
 
+## Rulesets (admin catalogue)
+
+Admin manages Spectral ruleset YAML files. Metadata in PostgreSQL (`rulesets`); content on disk under `catalog/rulesets-global/{id}/ruleset.yaml`. Startup seeds one **platform default** (`source=builtin`) from `APIORA_RULESET_PATH` or the default ruleset cache. **Lint still uses the env-driven Spectral runner** until MR2 wires `projects.active_ruleset_id`.
+
+| Method | Route | Role | Effect |
+|--------|-------|------|--------|
+| `GET` | `/v1/admin/rulesets` | Admin | List metadata |
+| `GET` | `/v1/admin/rulesets/:rulesetId` | Admin | Detail + YAML `content` |
+| `POST` | `/v1/admin/rulesets` | Admin | Import `{ name, description?, sourceUrl, ref? }` (public raw URL or private Git clone URL) |
+| `PATCH` | `/v1/admin/rulesets/:rulesetId` | Admin | Update name / description / re-import via `sourceUrl` |
+| `DELETE` | `/v1/admin/rulesets/:rulesetId` | Admin | Delete (platform default → 400) |
+| `GET` | `/v1/rulesets` | Workspace | Metadata list (for future project picker) |
+
+---
+
 ## Projects
 
 | Method | Route | Body / query | Effect |
@@ -82,7 +97,7 @@ Common error codes:
 ## Lint (Spectral)
 
 - Triggered after `POST /projects`, `POST /projects/import`, and `PUT /spec` via `ProjectLintScheduler` (400 ms debounce).
-- Ruleset: **default OAS** (`@stoplight/spectral-rulesets`, no admin catalogue yet).
+- Ruleset: **env default** (`DEFAULT_RULESET_URL` / `APIORA_RULESET_PATH`). Admin catalogue exists (`/v1/admin/rulesets`) but is **not** selected by the lint worker yet.
 - Table: `project_lint_state` (`diagnostics` JSONB, `has_errors`, `linted_at`).
 - `has_errors`: `true` only if at least one **error** diagnostic (severity 0). Common rules like `operation-operationId` are often **warn**.
 - Never linted: `GET /lint` → `lintedAt: null`, `diagnostics: []`.
@@ -94,7 +109,8 @@ Common error codes:
 | Target doc route | Status |
 |------------------|--------|
 | Yjs WebSocket `project:{projectId}` | Not implemented |
-| Global rulesets / components CRUD | Not implemented (admin catalogue) |
+| `projects.active_ruleset_id` + lint binding | Next MR (catalogue already shipped) |
+| Global shared components CRUD | Not implemented |
 
 ---
 
@@ -142,6 +158,7 @@ E2E project: `apps/backend/test/e2e/project/*.e2e.spec.ts` (create, list/get, ge
 | `admin/` | `login`, `login-invalid-password` |
 | `workspace/` | `create-workspace`, `list-workspaces` |
 | `guidelines/` | `create-guideline`, `list-guidelines-admin`, `update-guideline`, `list-guidelines-workspace`, `delete-guideline` |
+| `rulesets/` | `list-rulesets-admin`, `create-ruleset`, `get-ruleset-admin`, `update-ruleset`, `list-rulesets-workspace`, `delete-ruleset` |
 | `auth/` | `login`, `login-invalid-password` |
 | `project/` | `create-project`, `list-projects`, `get-project`, `get-project-spec`, `get-project-spec-raw`, `put-project-spec`, `get-project-lint`, `update-project`, `delete-project` |
 

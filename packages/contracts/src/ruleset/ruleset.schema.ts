@@ -1,0 +1,33 @@
+import { z } from 'zod';
+
+import { dateTimeField, uuidField } from '../common/openapi';
+
+export const RULESET_NAME_MAX = 200;
+export const RULESET_DESCRIPTION_MAX = 2_000;
+/** Soft ceiling aligned with Express body limits / large Spectral rulesets. */
+export const RULESET_CONTENT_MAX_CHARS = 2_000_000;
+
+export const RULESET_SOURCES = ['builtin', 'uploaded'] as const;
+export type RulesetSource = (typeof RULESET_SOURCES)[number];
+
+export const RulesetSchema = z.object({
+  id: uuidField(),
+  name: z.string().meta({ example: 'Apiora platform default' }),
+  slug: z.string().meta({ example: 'apiora-platform-default' }),
+  description: z.string().meta({ example: 'Platform Spectral ruleset' }),
+  source: z.enum(RULESET_SOURCES).meta({ example: 'builtin' }),
+  isPlatformDefault: z.boolean().meta({ example: true }),
+  createdAt: dateTimeField(),
+  updatedAt: dateTimeField(),
+});
+
+export type Ruleset = z.infer<typeof RulesetSchema>;
+
+/** Admin detail includes YAML content loaded from storage. */
+export const RulesetDetailSchema = RulesetSchema.extend({
+  content: z.string().meta({
+    example: 'extends:\n  - spectral:oas\nrules: {}\n',
+  }),
+});
+
+export type RulesetDetail = z.infer<typeof RulesetDetailSchema>;

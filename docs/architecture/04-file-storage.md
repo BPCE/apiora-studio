@@ -42,7 +42,13 @@ paths: {}
 
 ## Global catalogs (rulesets, shared components)
 
-These artifacts stay **versioned with immutable revisions** (write-once):
+**Current (admin ruleset catalogue):** one mutable YAML file per ruleset (overwrite on update):
+
+```text
+catalog/rulesets-global/{rulesetId}/ruleset.yaml
+```
+
+**Target (immutable revisions, later):**
 
 ```text
 catalog/rulesets-global/{rulesetId}/revisions/{revisionId}.yaml

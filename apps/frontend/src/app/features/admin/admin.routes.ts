@@ -40,6 +40,13 @@ export const adminRoutes: Routes = [
             (m) => m.AdminGuidelinesPage,
           ),
       },
+      {
+        path: 'rulesets',
+        loadComponent: () =>
+          import('./pages/admin-rulesets/admin-rulesets.page').then(
+            (m) => m.AdminRulesetsPage,
+          ),
+      },
     ],
   },
 ];

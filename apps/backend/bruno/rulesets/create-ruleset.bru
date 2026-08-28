@@ -1,0 +1,41 @@
+meta {
+  name: create ruleset
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/admin/rulesets
+  body: json
+  auth: inherit
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{adminToken}}
+}
+
+body:json {
+  {
+    "name": "Retail API rules",
+    "description": "Spectral rules for retail OpenAPI contracts.",
+    "sourceUrl": "https://raw.githubusercontent.com/BPCE/bpce-api-guidelines-rulesets/main/rulesets/main-ruleset.yaml"
+  }
+}
+
+script:post-response {
+  const data = res.getBody();
+  if (data?.id) {
+    bru.setEnvVar("rulesetId", data.id);
+  }
+}
+
+tests {
+  test("status is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("ruleset id is saved", function() {
+    expect(bru.getEnvVar("rulesetId")).to.be.a("string");
+  });
+}
