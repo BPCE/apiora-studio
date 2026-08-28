@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/BPCE/apiora-studio/compare/v0.11.0...v0.12.0) (2026-08-28)
+
+
+### Features
+
+* **projects:** bind activeRulesetId to Spectral lint ([#44](https://github.com/BPCE/apiora-studio/issues/44)) ([ee05a38](https://github.com/BPCE/apiora-studio/commit/ee05a38be9a0a51436f7418a8bd6af3dcd484017))
+
 ## [0.11.0](https://github.com/BPCE/apiora-studio/compare/v0.10.1...v0.11.0) (2026-08-28)
 
 
