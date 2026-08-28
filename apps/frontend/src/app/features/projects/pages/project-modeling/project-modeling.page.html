@@ -192,12 +192,14 @@
                               aria-hidden="true"
                             ></i>
                           </button>
-                          <span
+                          <button
+                            type="button"
                             class="project-modeling__model-type-label modeling-type-menu__trigger"
                             [class]="modelTypeClass()"
                             (click)="openModelTypeMenu($event)"
-                            >{{ selectedModel()?.type ?? 'object' }}</span
                           >
+                            {{ selectedModel()?.type ?? 'object' }}
+                          </button>
                           <span class="project-modeling__field-count">{{ fieldCountLabel() }}</span>
                         </div>
 
@@ -285,12 +287,14 @@
                               aria-hidden="true"
                             ></i>
                           </button>
-                          <span
+                          <button
+                            type="button"
                             class="project-modeling__model-type-label modeling-type-menu__trigger"
                             [class]="endpointSchemaTypeClass()"
                             (click)="openEndpointSchemaTypeMenu($event)"
-                            >{{ endpointSchemaTypeLabel() }}</span
                           >
+                            {{ endpointSchemaTypeLabel() }}
+                          </button>
                           <span class="project-modeling__field-count">{{ endpointFieldCountLabel() }}</span>
                           @if (
                             selectedEndpointSchema()?.sourceMode === 'ref' &&
@@ -460,14 +464,21 @@
               }
             </button>
           </div>
-          <button
-            type="button"
-            class="apiora-btn apiora-btn-secondary apiora-btn-xs project-modeling__export-btn"
-            (click)="exportSpec()"
-          >
-            <i class="ph ph-export" aria-hidden="true"></i>
-            <span>Export</span>
-          </button>
+          <div class="project-modeling__aside-actions">
+            <app-project-ruleset-picker
+              [projectId]="projectId"
+              [activeRulesetId]="project()?.activeRulesetId ?? null"
+              (activeRulesetIdChange)="onActiveRulesetChange($event)"
+            />
+            <button
+              type="button"
+              class="apiora-btn apiora-btn-secondary apiora-btn-xs project-modeling__export-btn"
+              (click)="exportSpec()"
+            >
+              <i class="ph ph-export" aria-hidden="true"></i>
+              <span>Export</span>
+            </button>
+          </div>
         </div>
 
         @if (swaggerAsideTab() === 'swagger') {

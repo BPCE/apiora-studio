@@ -1,0 +1,20 @@
+<label class="project-ruleset-picker" [class.project-ruleset-picker--disabled]="saving()">
+  <span class="project-ruleset-picker__icon" aria-hidden="true">
+    <i class="ph ph-seal-check"></i>
+  </span>
+  <span class="project-ruleset-picker__label">Ruleset</span>
+  <select
+    class="project-ruleset-picker__select"
+    [value]="selectValue()"
+    [disabled]="saving() || loadFailed() || rulesets().length === 0"
+    [attr.aria-busy]="saving()"
+    (change)="onSelectChange($event)"
+  >
+    <option value="">{{ platformDefaultLabel() }}</option>
+    @for (ruleset of rulesets(); track ruleset.id) {
+      @if (!ruleset.isPlatformDefault) {
+        <option [value]="ruleset.id">{{ ruleset.name }}</option>
+      }
+    }
+  </select>
+</label>
