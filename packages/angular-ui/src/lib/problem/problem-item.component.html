@@ -6,9 +6,11 @@
 >
   <span class="apiora-problem-main">
     <span [class]="dotClass()"></span>
-    <span class="apiora-problem-msg">{{ message() }}</span>
+    <span class="apiora-problem-body">
+      <span class="apiora-problem-msg">{{ message() }}</span>
+      @if (meta()) {
+        <span class="apiora-problem-meta" [attr.title]="metaTitle() || meta()">{{ meta() }}</span>
+      }
+    </span>
   </span>
-  @if (meta()) {
-    <span class="apiora-problem-meta">{{ meta() }}</span>
-  }
 </button>

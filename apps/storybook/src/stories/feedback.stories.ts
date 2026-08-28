@@ -61,6 +61,12 @@ export const ProblemList: Story = {
         <apiora-problem-item message="Missing required field info.title" meta="L12" severity="error" />
         <apiora-problem-item message="paths./users missing operationId" meta="L48" severity="warning" />
         <apiora-problem-item message="Consider adding license" severity="info" />
+        <apiora-problem-item
+          message="Attribute does not have the correct type. Should be integer based on attribute name."
+          meta="datatypes-missing-integer-format"
+          metaTitle="#/paths/~1v1~1organisationRelationships~1search-1byPerson/get/responses/200/content/application~1json/schema/properties/items/items/properties/example"
+          severity="error"
+        />
       </apiora-problem-list>
     `,
   }),

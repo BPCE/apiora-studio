@@ -24,6 +24,7 @@ export type ProblemSeverity = 'error' | 'warning' | 'info';
 export class ProblemItemComponent {
   readonly message = input.required<string>();
   readonly meta = input('');
+  readonly metaTitle = input('');
   readonly severity = input<ProblemSeverity>('error');
   readonly highlighted = input(false);
 
