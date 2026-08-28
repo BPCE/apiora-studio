@@ -62,12 +62,14 @@ describe('[UNIT] DeleteRulesetUseCase', () => {
     rulesetPort.findById.mockResolvedValue(uploaded);
     rulesetPort.countProjectsUsing.mockResolvedValue(0);
     rulesetPort.deleteById.mockResolvedValue(true);
-    storagePort.delete.mockResolvedValue(undefined);
+    storagePort.deletePrefix.mockResolvedValue(undefined);
 
     await useCase.execute(uploaded.id);
 
     expect(rulesetPort.deleteById.mock.calls).toEqual([[uploaded.id]]);
-    expect(storagePort.delete.mock.calls).toEqual([[uploaded.storageKey]]);
+    expect(storagePort.deletePrefix.mock.calls).toEqual([
+      [`catalog/rulesets-global/${uploaded.id}`],
+    ]);
   });
 
   it('throws when the ruleset is missing', async () => {

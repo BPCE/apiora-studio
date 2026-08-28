@@ -1,0 +1,5 @@
+extends:
+  - ./child-ruleset.yaml
+
+rules:
+  sample-rule: warn
