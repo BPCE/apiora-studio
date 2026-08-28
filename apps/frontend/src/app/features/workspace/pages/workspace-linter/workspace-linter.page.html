@@ -11,8 +11,8 @@
     </header>
 
     <p class="workspace-linter__lead">
-      Spectral checks run after each save in a project. Open a contract below to see issues in the
-      Linter tab, or check a file that is not in this workspace yet.
+      Spectral checks run after each save in a project. Pick a ruleset per contract, open the Linter
+      tab for details, or check a file that is not in this workspace yet.
     </p>
 
     <div class="workspace-linter__actions">
@@ -31,6 +31,10 @@
     </div>
 
     <h2 class="workspace-linter__section-title">Project checks</h2>
+
+    @if (rulesetError(); as error) {
+      <p class="workspace-linter__feedback" role="status">{{ error }}</p>
+    }
 
     @if (loading()) {
       <div class="workspace-linter__loading">
@@ -55,10 +59,10 @@
     } @else {
       <ul class="workspace-linter__list">
         @for (row of rows(); track row.project.id) {
-          <li>
+          <li class="workspace-linter__card workspace-linter__card--{{ itemTone(row) }}">
             <button
               type="button"
-              class="workspace-linter__item workspace-linter__item--{{ itemTone(row) }}"
+              class="workspace-linter__item"
               (click)="openProjectLinter(row)"
             >
               <span class="workspace-linter__item-icon" aria-hidden="true">
@@ -85,6 +89,24 @@
               </span>
               <i class="ph ph-caret-right workspace-linter__item-chevron" aria-hidden="true"></i>
             </button>
+
+            <label class="workspace-linter__ruleset">
+              <span class="workspace-linter__ruleset-label">Ruleset</span>
+              <select
+                class="workspace-linter__ruleset-select"
+                [value]="rulesetSelectValue(row)"
+                [disabled]="savingProjectId() === row.project.id || rulesets().length === 0"
+                (click)="$event.stopPropagation()"
+                (change)="onRulesetChange(row, $event)"
+              >
+                <option value="">{{ platformDefaultLabel() }}</option>
+                @for (ruleset of rulesets(); track ruleset.id) {
+                  @if (!ruleset.isPlatformDefault) {
+                    <option [value]="ruleset.id">{{ ruleset.name }}</option>
+                  }
+                }
+              </select>
+            </label>
           </li>
         }
       </ul>

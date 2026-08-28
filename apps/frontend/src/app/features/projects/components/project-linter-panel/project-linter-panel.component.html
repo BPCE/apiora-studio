@@ -29,6 +29,7 @@
           <apiora-problem-item
             [severity]="problemSeverity(diagnostic)"
             [meta]="problemMeta(diagnostic)"
+            [metaTitle]="problemMetaTitle(diagnostic)"
             [message]="diagnostic.message"
             [highlighted]="lintDiagnosticsMatch(highlightedLintDiagnostic(), diagnostic)"
             (activated)="onDiagnosticActivate(diagnostic)"

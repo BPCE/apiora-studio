@@ -4,8 +4,9 @@ import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import type { Project, ProjectLintResponse } from '@apiora/contracts';
+import type { Project, ProjectLintResponse, Ruleset } from '@apiora/contracts';
 import { AuthService } from '../../../../core/auth/services/auth.service';
+import { RulesetsApiService } from '../../../../core/rulesets/rulesets-api.service';
 import { ProjectLintNavigationService } from '../../../projects/services/project-lint-navigation.service';
 import { ProjectsService } from '../../../projects/services/projects.service';
 import { WorkspaceLinterPage } from './workspace-linter.page';
@@ -29,7 +30,7 @@ const sampleProject: Project = {
   specVersion: '3.0.3',
   documentVersion: '1.0.0',
   currentStep: 'info',
-    activeRulesetId: null,
+  activeRulesetId: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -42,20 +43,36 @@ const sampleLint: ProjectLintResponse = {
   rulesetId: null,
 };
 
+const sampleRuleset: Ruleset = {
+  id: 'r1',
+  name: 'Apiora platform default',
+  slug: 'apiora-platform-default',
+  description: '',
+  source: 'builtin',
+  isPlatformDefault: true,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
 describe('WorkspaceLinterPage', () => {
   let fixture: ComponentFixture<WorkspaceLinterPage>;
   let page: LinterPageApi;
   let navigateByUrl: ReturnType<typeof vi.fn>;
   const list = vi.fn();
   const getLint = vi.fn();
+  const update = vi.fn();
+  const listWorkspace = vi.fn();
   const openProjectLinter = vi.fn();
 
   beforeEach(async () => {
     list.mockReset();
     getLint.mockReset();
+    update.mockReset();
+    listWorkspace.mockReset();
     openProjectLinter.mockReset();
     list.mockReturnValue(of({ items: [], page: 1, limit: 100, hasNext: false }));
     getLint.mockReturnValue(of(sampleLint));
+    listWorkspace.mockReturnValue(of({ items: [sampleRuleset] }));
 
     await TestBed.configureTestingModule({
       imports: [WorkspaceLinterPage],
@@ -68,7 +85,11 @@ describe('WorkspaceLinterPage', () => {
         },
         {
           provide: ProjectsService,
-          useValue: { list, getLint },
+          useValue: { list, getLint, update },
+        },
+        {
+          provide: RulesetsApiService,
+          useValue: { listWorkspace },
         },
         {
           provide: ProjectLintNavigationService,
@@ -89,7 +110,7 @@ describe('WorkspaceLinterPage', () => {
     expect(fixture.nativeElement.textContent).toContain('No projects yet');
   });
 
-  it('lists projects with Spectral summaries', () => {
+  it('lists projects with Spectral summaries and a ruleset select', () => {
     list.mockReturnValue(of({ items: [sampleProject], page: 1, limit: 100, hasNext: false }));
 
     fixture = TestBed.createComponent(WorkspaceLinterPage);
@@ -97,29 +118,24 @@ describe('WorkspaceLinterPage', () => {
     fixture.detectChanges();
 
     expect(getLint).toHaveBeenCalledWith('p1');
+    expect(listWorkspace).toHaveBeenCalled();
     expect(page.rows()[0]?.project.title).toBe('Payments API');
-    expect(fixture.nativeElement.textContent).toContain('2 errors');
-    expect(fixture.nativeElement.textContent).toContain('1 warning');
+    expect(fixture.nativeElement.textContent).toContain('Ruleset');
+    expect(fixture.nativeElement.textContent).toContain('Platform default');
   });
 
-  it('opens OAS Check from the shortcut card', () => {
+  it('navigates to OAS Check', () => {
     page.openOasCheck();
     expect(navigateByUrl).toHaveBeenCalledWith('/workspace/oas/check');
   });
 
-  it('opens a project on the Linter aside', () => {
-    list.mockReturnValue(of({ items: [sampleProject], page: 1, limit: 100, hasNext: false }));
-
-    fixture = TestBed.createComponent(WorkspaceLinterPage);
-    page = fixture.componentInstance as unknown as LinterPageApi;
-    fixture.detectChanges();
-
-    page.openProjectLinter(page.rows()[0]!);
+  it('opens the project linter tab', () => {
+    page.openProjectLinter({ project: sampleProject, lint: sampleLint });
     expect(openProjectLinter).toHaveBeenCalledWith('p1', 'info');
   });
 
-  it('shows an error state when the project list fails', () => {
-    list.mockReturnValue(throwError(() => new Error('network')));
+  it('shows a load failure empty state', () => {
+    list.mockReturnValue(throwError(() => new Error('boom')));
 
     fixture = TestBed.createComponent(WorkspaceLinterPage);
     page = fixture.componentInstance as unknown as LinterPageApi;

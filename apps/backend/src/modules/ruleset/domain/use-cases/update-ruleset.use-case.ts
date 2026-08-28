@@ -1,12 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { slugify } from '@common/utils/slugify.util';
+import { ConfigurationService } from '@infrastructure/config/configuration.service';
 import { RULESET_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
 import {
   RulesetConflictError,
   RulesetNotFoundError,
 } from '@modules/ruleset/domain/errors/ruleset.error';
-import { fetchRulesetYamlFromSource } from '@modules/ruleset/domain/services/fetch-ruleset-yaml-from-source';
+import { importRulesetFromSource } from '@modules/ruleset/domain/services/import-ruleset-from-source';
 
 import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetDetailModel } from '../models/ruleset.model';
@@ -18,6 +19,7 @@ export class UpdateRulesetUseCase {
   constructor(
     @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
     @Inject(STORAGE_PORT) private readonly storagePort: StoragePort,
+    private readonly configurationService: ConfigurationService,
   ) {}
 
   async execute(
@@ -38,18 +40,23 @@ export class UpdateRulesetUseCase {
     }
 
     let nextContent: string | undefined;
+    let nextStorageKey: string | undefined;
     if (model.sourceUrl !== undefined) {
-      nextContent = await fetchRulesetYamlFromSource({
+      const imported = await importRulesetFromSource({
+        rulesetId: id,
+        storageRoot: this.configurationService.storageRoot,
         sourceUrl: model.sourceUrl,
         ref: model.ref,
       });
-      await this.storagePort.writeText(existing.storageKey, nextContent);
+      nextContent = imported.content;
+      nextStorageKey = imported.storageKey;
     }
 
     const updated = await this.rulesetPort.update(id, {
       name: model.name,
       slug: nextSlug,
       description: model.description,
+      storageKey: nextStorageKey,
     });
 
     if (!updated) {

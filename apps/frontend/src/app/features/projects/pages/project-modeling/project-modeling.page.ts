@@ -59,6 +59,7 @@ import { ModelingTypeMenuService } from '../../components/modeling-type-menu/mod
 import { OpenApiYamlEditorComponent } from '../../components/openapi-yaml-editor/openapi-yaml-editor.component';
 import { ProjectGuidelinesPanelComponent } from '../../components/project-guidelines-panel/project-guidelines-panel.component';
 import { ProjectLinterPanelComponent } from '../../components/project-linter-panel/project-linter-panel.component';
+import { ProjectRulesetPickerComponent } from '../../components/project-ruleset-picker/project-ruleset-picker.component';
 import { ProjectStepCodeToolbarComponent } from '../../components/project-step-code-toolbar/project-step-code-toolbar.component';
 import { ProjectStepNavComponent } from '../../components/project-step-nav/project-step-nav.component';
 import { BusyProgressOverlayComponent } from '../../components/busy-progress-overlay/busy-progress-overlay.component';
@@ -238,6 +239,7 @@ const DEFAULT_FOLDER_OPEN: Record<ModelingExplorerFolderKey, boolean> = {
     SwaggerPreviewComponent,
     OpenApiYamlEditorComponent,
     ProjectLinterPanelComponent,
+    ProjectRulesetPickerComponent,
     ProjectGuidelinesPanelComponent,
     ProjectStepCodeToolbarComponent,
     SplitPanelComponent,
@@ -1734,6 +1736,11 @@ export class ProjectModelingPage implements OnInit {
 
   protected openSharedAssets(): void {
     this.toast.show('Shared assets library is coming soon.', { variant: 'info' });
+  }
+
+  protected onActiveRulesetChange(activeRulesetId: string | null): void {
+    this.project.update((current) => (current ? { ...current, activeRulesetId } : current));
+    this.lintRefreshToken.update((token) => token + 1);
   }
 
   protected exportSpec(): void {

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { buildRulesetCatalogPrefix } from '@common/utils/ruleset-storage-key.util';
 import { RULESET_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
 import {
   RulesetConflictError,
@@ -41,6 +42,8 @@ export class DeleteRulesetUseCase {
       throw new RulesetNotFoundError(id);
     }
 
-    await this.storagePort.delete(existing.storageKey).catch(() => undefined);
+    await this.storagePort
+      .deletePrefix(buildRulesetCatalogPrefix(id))
+      .catch(() => undefined);
   }
 }

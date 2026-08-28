@@ -91,6 +91,9 @@ export class RulesetAdapter implements RulesetPort {
         ...(input.description !== undefined
           ? { description: input.description }
           : {}),
+        ...(input.storageKey !== undefined
+          ? { storageKey: input.storageKey }
+          : {}),
         updatedAt: new Date(),
       })
       .where(eq(rulesetsTable.id, id))

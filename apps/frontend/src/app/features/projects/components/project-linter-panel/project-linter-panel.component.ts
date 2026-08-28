@@ -162,6 +162,13 @@ export class ProjectLinterPanelComponent {
   }
 
   protected problemMeta(diagnostic: ProjectLintDiagnosticResponse): string {
+    if (!diagnostic.path) {
+      return diagnostic.code;
+    }
+    return `${diagnostic.code} · ${diagnostic.path}`;
+  }
+
+  protected problemMetaTitle(diagnostic: ProjectLintDiagnosticResponse): string {
     return diagnostic.path || diagnostic.code;
   }
 

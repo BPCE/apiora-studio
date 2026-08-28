@@ -16,6 +16,7 @@ export interface UpdateRulesetRecordInput {
   name?: string;
   slug?: string;
   description?: string;
+  storageKey?: string;
 }
 
 export interface RulesetPort {
