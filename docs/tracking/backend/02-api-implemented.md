@@ -56,8 +56,8 @@ Admin manages Spectral ruleset YAML files. Metadata in PostgreSQL (`rulesets`); 
 |--------|-------|------|--------|
 | `GET` | `/v1/admin/rulesets` | Admin | List metadata |
 | `GET` | `/v1/admin/rulesets/:rulesetId` | Admin | Detail + YAML `content` |
-| `POST` | `/v1/admin/rulesets` | Admin | Create `{ name, description?, content }` |
-| `PATCH` | `/v1/admin/rulesets/:rulesetId` | Admin | Update name / description / content |
+| `POST` | `/v1/admin/rulesets` | Admin | Import `{ name, description?, sourceUrl, ref? }` (public raw URL or private Git clone URL) |
+| `PATCH` | `/v1/admin/rulesets/:rulesetId` | Admin | Update name / description / re-import via `sourceUrl` |
 | `DELETE` | `/v1/admin/rulesets/:rulesetId` | Admin | Delete (platform default → 400) |
 | `GET` | `/v1/rulesets` | Workspace | Metadata list (for future project picker) |
 

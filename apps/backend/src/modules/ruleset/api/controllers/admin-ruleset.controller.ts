@@ -111,7 +111,9 @@ export class AdminRulesetController {
 
   @Patch(':rulesetId')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Update a ruleset metadata and/or YAML content' })
+  @ApiOperation({
+    summary: 'Update a ruleset metadata and/or re-import YAML from a URL',
+  })
   @ApiParam({ name: 'rulesetId', format: 'uuid' })
   @ApiOkResponse({ type: RulesetDetailResponseDto })
   @ApiBadRequestResponse({ type: ErrorResponseDto })

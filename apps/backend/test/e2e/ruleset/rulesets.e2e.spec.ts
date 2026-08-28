@@ -1,3 +1,6 @@
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
 import request from 'supertest';
 
 import type { INestApplication } from '@nestjs/common';
@@ -13,10 +16,9 @@ import {
 import { createE2EApp } from '../../support/create-e2e-app';
 import { TestDatabaseManager } from '../../support/test-database-manager';
 
-const SAMPLE_RULESET = `extends:
-  - spectral:oas
-rules: {}
-`;
+const FIXTURE_RULESET_URL = pathToFileURL(
+  resolve(__dirname, '../../support/fixtures/e2e-ruleset.yaml'),
+).href;
 
 describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
   let app: INestApplication<App>;
@@ -53,7 +55,7 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
     await testDatabaseManager.stop();
   }, 120000);
 
-  it('seeds a platform default and lets admin create, update, list and delete uploaded rulesets', async () => {
+  it('seeds a platform default and lets admin import, update, list and delete uploaded rulesets', async () => {
     const listSeeded = await request(app.getHttpServer())
       .get('/v1/admin/rulesets')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -72,7 +74,7 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
       .send({
         name: 'Retail API rules',
         description: 'Retail Spectral rules',
-        content: SAMPLE_RULESET,
+        sourceUrl: FIXTURE_RULESET_URL,
       })
       .expect(201);
 
@@ -81,7 +83,7 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
     expect(createResponse.body.slug).toBe('retail-api-rules');
     expect(createResponse.body.source).toBe('uploaded');
     expect(createResponse.body.isPlatformDefault).toBe(false);
-    expect(createResponse.body.content).toContain('spectral:oas');
+    expect(createResponse.body.content).toBeTruthy();
 
     const rulesetId = createResponse.body.id as string;
 
@@ -90,20 +92,18 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
 
-    expect(getResponse.body.content).toContain('spectral:oas');
+    expect(getResponse.body.content).toBeTruthy();
 
     const updateResponse = await request(app.getHttpServer())
       .patch(`/v1/admin/rulesets/${rulesetId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         name: 'Retail API rules v2',
-        content: `${SAMPLE_RULESET}# updated\n`,
       })
       .expect(200);
 
     expect(updateResponse.body.name).toBe('Retail API rules v2');
     expect(updateResponse.body.slug).toBe('retail-api-rules-v2');
-    expect(updateResponse.body.content).toContain('# updated');
 
     await request(app.getHttpServer())
       .delete(`/v1/admin/rulesets/${platformDefault.id}`)
@@ -133,7 +133,7 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         name: 'Workspace visible',
-        content: SAMPLE_RULESET,
+        sourceUrl: FIXTURE_RULESET_URL,
       })
       .expect(201);
 

@@ -6,6 +6,7 @@ import { buildRulesetStorageKey } from '@common/utils/ruleset-storage-key.util';
 import { slugify } from '@common/utils/slugify.util';
 import { RULESET_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
 import { RulesetConflictError } from '@modules/ruleset/domain/errors/ruleset.error';
+import { fetchRulesetYamlFromSource } from '@modules/ruleset/domain/services/fetch-ruleset-yaml-from-source';
 
 import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { CreateRulesetModel } from '../models/create-ruleset.model';
@@ -20,11 +21,16 @@ export class CreateRulesetUseCase {
   ) {}
 
   async execute(model: CreateRulesetModel): Promise<RulesetDetailModel> {
+    const content = await fetchRulesetYamlFromSource({
+      sourceUrl: model.sourceUrl,
+      ref: model.ref,
+    });
+
     const id = randomUUID();
     const slug = await this.resolveUniqueSlug(slugify(model.name) || 'ruleset');
     const storageKey = buildRulesetStorageKey(id);
 
-    await this.storagePort.writeText(storageKey, model.content);
+    await this.storagePort.writeText(storageKey, content);
 
     try {
       const created = await this.rulesetPort.insert({
@@ -37,7 +43,7 @@ export class CreateRulesetUseCase {
         storageKey,
       });
 
-      return { ...created, content: model.content };
+      return { ...created, content };
     } catch (error) {
       await this.storagePort.delete(storageKey).catch(() => undefined);
       throw error;

@@ -7,6 +7,17 @@ import { CreateRulesetUseCase } from '@modules/ruleset/domain/use-cases/create-r
 import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 
+jest.mock(
+  '@modules/ruleset/domain/services/fetch-ruleset-yaml-from-source',
+  () => ({
+    fetchRulesetYamlFromSource: jest.fn(() =>
+      Promise.resolve('extends:\n  - spectral:oas\n'),
+    ),
+  }),
+);
+
+import { fetchRulesetYamlFromSource } from '@modules/ruleset/domain/services/fetch-ruleset-yaml-from-source';
+
 describe('[UNIT] CreateRulesetUseCase', () => {
   let useCase: CreateRulesetUseCase;
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
@@ -15,10 +26,14 @@ describe('[UNIT] CreateRulesetUseCase', () => {
   beforeEach(() => {
     mockReset(rulesetPort);
     mockReset(storagePort);
+    jest.mocked(fetchRulesetYamlFromSource).mockClear();
+    jest
+      .mocked(fetchRulesetYamlFromSource)
+      .mockResolvedValue('extends:\n  - spectral:oas\n');
     useCase = new CreateRulesetUseCase(rulesetPort, storagePort);
   });
 
-  it('writes YAML then inserts an uploaded catalogue row', async () => {
+  it('imports YAML from URL then inserts an uploaded catalogue row', async () => {
     rulesetPort.findBySlug.mockResolvedValue(null);
     storagePort.writeText.mockResolvedValue(undefined);
     const created = {
@@ -37,9 +52,15 @@ describe('[UNIT] CreateRulesetUseCase', () => {
     const result = await useCase.execute({
       name: 'Retail API rules',
       description: 'Retail',
-      content: 'extends:\n  - spectral:oas\n',
+      sourceUrl:
+        'https://raw.githubusercontent.com/org/repo/main/rulesets/main-ruleset.yaml',
     });
 
+    expect(fetchRulesetYamlFromSource).toHaveBeenCalledWith({
+      sourceUrl:
+        'https://raw.githubusercontent.com/org/repo/main/rulesets/main-ruleset.yaml',
+      ref: undefined,
+    });
     expect(storagePort.writeText.mock.calls).toHaveLength(1);
     expect(storagePort.writeText.mock.calls[0][1]).toContain('spectral:oas');
     expect(rulesetPort.insert.mock.calls[0][0]).toMatchObject({

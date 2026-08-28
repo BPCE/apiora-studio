@@ -6,6 +6,7 @@ import {
   RulesetConflictError,
   RulesetNotFoundError,
 } from '@modules/ruleset/domain/errors/ruleset.error';
+import { fetchRulesetYamlFromSource } from '@modules/ruleset/domain/services/fetch-ruleset-yaml-from-source';
 
 import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetDetailModel } from '../models/ruleset.model';
@@ -36,8 +37,13 @@ export class UpdateRulesetUseCase {
       );
     }
 
-    if (model.content !== undefined) {
-      await this.storagePort.writeText(existing.storageKey, model.content);
+    let nextContent: string | undefined;
+    if (model.sourceUrl !== undefined) {
+      nextContent = await fetchRulesetYamlFromSource({
+        sourceUrl: model.sourceUrl,
+        ref: model.ref,
+      });
+      await this.storagePort.writeText(existing.storageKey, nextContent);
     }
 
     const updated = await this.rulesetPort.update(id, {
@@ -51,7 +57,7 @@ export class UpdateRulesetUseCase {
     }
 
     const content =
-      model.content ?? (await this.storagePort.readText(updated.storageKey));
+      nextContent ?? (await this.storagePort.readText(updated.storageKey));
 
     return { ...updated, content };
   }

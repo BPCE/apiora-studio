@@ -865,7 +865,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponseDto"
       security:
         - bearer: []
-      summary: Update a ruleset metadata and/or YAML content
+      summary: Update a ruleset metadata and/or re-import YAML from a URL
       tags:
         - Rulesets
     delete:
@@ -1777,18 +1777,21 @@ components:
           type: string
           example: Spectral rules for retail OpenAPI contracts.
           maxLength: 2000
-        content:
+        sourceUrl:
           type: string
+          maxLength: 2000
+          format: uri
+          example: https://raw.githubusercontent.com/BPCE/bpce-api-guidelines-rulesets/main/rulesets/main-ruleset.yaml
+          description: Public raw YAML URL, or private Bitbucket / internal Git clone URL (.git).
+        ref:
+          type: string
+          example: main
+          description: "Branch or tag when sourceUrl is a Git clone URL (default: main)."
           minLength: 1
-          maxLength: 2000000
-          example: |
-            extends:
-              - spectral:oas
-            rules: {}
-          description: Spectral ruleset document as YAML text.
+          maxLength: 200
       required:
         - name
-        - content
+        - sourceUrl
       additionalProperties: false
     UpdateRulesetRequestDto:
       type: object
@@ -1802,15 +1805,17 @@ components:
           type: string
           example: Updated Spectral rules for retail contracts.
           maxLength: 2000
-        content:
+        sourceUrl:
           type: string
-          example: |
-            extends:
-              - spectral:oas
-            rules: {}
-          description: When set, replaces the ruleset YAML on disk.
+          example: https://raw.githubusercontent.com/BPCE/bpce-api-guidelines-rulesets/main/rulesets/main-ruleset.yaml
+          description: When set, re-imports YAML from this public raw URL or private Git clone URL.
+          maxLength: 2000
+          format: uri
+        ref:
+          type: string
+          example: main
           minLength: 1
-          maxLength: 2000000
+          maxLength: 200
       additionalProperties: false
     CreateProjectRequestDto:
       type: object

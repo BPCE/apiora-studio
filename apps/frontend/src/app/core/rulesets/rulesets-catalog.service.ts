@@ -1,18 +1,26 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { catchError, map, Observable, of, switchMap, tap, throwError } from 'rxjs';
+import { catchError, map, Observable, of, tap, throwError } from 'rxjs';
 
-import type { Ruleset, RulesetDetail } from './ruleset.types';
 import {
-  RULESET_CONTENT_MAX_CHARS,
-  RULESET_DESCRIPTION_MAX,
-  RULESET_NAME_MAX,
-} from './ruleset.types';
+  appendDevMockRulesets,
+  buildDevMockRulesetDetail,
+  isDevMockRulesetId,
+} from './rulesets-catalog.dev-mocks';
+import type { Ruleset, RulesetDetail } from './ruleset.types';
+import { RULESET_DESCRIPTION_MAX, RULESET_NAME_MAX } from './ruleset.types';
 import { RulesetsApiService } from './rulesets-api.service';
 
 export type RulesetMutationResult =
   | { ok: true; item: RulesetDetail }
   | { ok: false; message: string };
+
+export type RulesetFormInput = {
+  name: string;
+  description: string;
+  sourceUrl: string;
+  ref: string;
+};
 
 @Injectable({ providedIn: 'root' })
 export class RulesetsCatalogService {
@@ -41,7 +49,7 @@ export class RulesetsCatalogService {
     return this.api.listAdmin().pipe(
       map((response) => response.items),
       tap((items) => {
-        this.items.set(items);
+        this.items.set(appendDevMockRulesets(items));
         this.loaded.set(true);
         this.loading.set(false);
       }),
@@ -54,22 +62,16 @@ export class RulesetsCatalogService {
   }
 
   loadDetail(id: string): Observable<RulesetDetail | null> {
-    return this.api.getAdmin(id).pipe(
-      catchError(() => of(null)),
-    );
+    return this.api.getAdmin(id).pipe(catchError(() => of(null)));
   }
 
-  create(input: {
-    name: string;
-    description: string;
-    content: string;
-  }): Observable<RulesetMutationResult> {
-    const validationError = validateRulesetFields(input);
+  create(input: RulesetFormInput): Observable<RulesetMutationResult> {
+    const validationError = validateCreateFields(input);
     if (validationError) {
       return of({ ok: false, message: validationError });
     }
 
-    return this.api.create(input).pipe(
+    return this.api.create(toCreateBody(input)).pipe(
       map((item) => {
         this.items.update((current) => [
           RulesetsApiService.asRuleset(item),
@@ -83,16 +85,30 @@ export class RulesetsCatalogService {
     );
   }
 
-  update(
-    id: string,
-    input: { name: string; description: string; content: string },
-  ): Observable<RulesetMutationResult> {
-    const validationError = validateRulesetFields(input);
+  update(id: string, input: RulesetFormInput): Observable<RulesetMutationResult> {
+    const validationError = validateUpdateFields(input);
     if (validationError) {
       return of({ ok: false, message: validationError });
     }
 
-    return this.api.update(id, input).pipe(
+    if (isDevMockRulesetId(id)) {
+      const existing = this.items().find((item) => item.id === id);
+      if (!existing) {
+        return of({ ok: false, message: 'Ruleset not found.' });
+      }
+      const updated = buildDevMockRulesetDetail({
+        ...existing,
+        name: input.name.trim(),
+        description: input.description.trim(),
+        updatedAt: new Date().toISOString(),
+      });
+      this.items.update((current) =>
+        current.map((item) => (item.id === id ? updated : item)),
+      );
+      return of({ ok: true as const, item: updated });
+    }
+
+    return this.api.update(id, toUpdateBody(input)).pipe(
       map((item) => {
         this.items.update((current) => [
           RulesetsApiService.asRuleset(item),
@@ -107,6 +123,11 @@ export class RulesetsCatalogService {
   }
 
   delete(id: string): Observable<void> {
+    if (isDevMockRulesetId(id)) {
+      this.items.update((current) => current.filter((item) => item.id !== id));
+      return of(undefined);
+    }
+
     return this.api.delete(id).pipe(
       tap(() => {
         this.items.update((current) => current.filter((item) => item.id !== id));
@@ -114,21 +135,25 @@ export class RulesetsCatalogService {
       catchError((error: unknown) => throwError(() => error)),
     );
   }
-
-  /** Refresh list after detail mutations that may change slug/name. */
-  refreshAfterMutation(): Observable<Ruleset[]> {
-    return this.reload().pipe(switchMap((items) => of(items)));
-  }
 }
 
-export const validateRulesetFields = (input: {
-  name: string;
-  description: string;
-  content: string;
-}): string | null => {
+export const validateCreateFields = (input: RulesetFormInput): string | null => {
+  const nameError = validateNameDescription(input);
+  if (nameError) {
+    return nameError;
+  }
+  if (!input.sourceUrl.trim()) {
+    return 'Git URL is required.';
+  }
+  return null;
+};
+
+export const validateUpdateFields = (input: RulesetFormInput): string | null =>
+  validateNameDescription(input);
+
+const validateNameDescription = (input: RulesetFormInput): string | null => {
   const name = input.name.trim();
   const description = input.description.trim();
-  const content = input.content;
 
   if (!name) {
     return 'Name is required.';
@@ -139,14 +164,26 @@ export const validateRulesetFields = (input: {
   if (description.length > RULESET_DESCRIPTION_MAX) {
     return `Description must be at most ${RULESET_DESCRIPTION_MAX} characters.`;
   }
-  if (!content.trim()) {
-    return 'YAML content is required.';
-  }
-  if (content.length > RULESET_CONTENT_MAX_CHARS) {
-    return `Content must be at most ${RULESET_CONTENT_MAX_CHARS} characters.`;
-  }
   return null;
 };
+
+const toCreateBody = (input: RulesetFormInput) => ({
+  name: input.name.trim(),
+  description: input.description.trim() || undefined,
+  sourceUrl: input.sourceUrl.trim(),
+  ref: input.ref.trim() || undefined,
+});
+
+const toUpdateBody = (input: RulesetFormInput) => ({
+  name: input.name.trim(),
+  description: input.description.trim(),
+  ...(input.sourceUrl.trim()
+    ? {
+        sourceUrl: input.sourceUrl.trim(),
+        ref: input.ref.trim() || undefined,
+      }
+    : {}),
+});
 
 const resolveLoadError = (error: unknown): string => {
   if (error instanceof HttpErrorResponse && error.status === 401) {

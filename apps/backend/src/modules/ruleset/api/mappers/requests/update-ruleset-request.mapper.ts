@@ -6,7 +6,8 @@ export class UpdateRulesetRequestMapper {
     return {
       name: dto.name,
       description: dto.description,
-      content: dto.content,
+      sourceUrl: dto.sourceUrl,
+      ref: dto.ref,
     };
   }
 }

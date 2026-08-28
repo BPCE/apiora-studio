@@ -1,10 +1,6 @@
 import { z } from 'zod';
 
-import {
-  RULESET_CONTENT_MAX_CHARS,
-  RULESET_DESCRIPTION_MAX,
-  RULESET_NAME_MAX,
-} from './ruleset.schema';
+import { RULESET_DESCRIPTION_MAX, RULESET_NAME_MAX } from './ruleset.schema';
 
 export const UpdateRulesetRequestSchema = z
   .object({
@@ -21,23 +17,38 @@ export const UpdateRulesetRequestSchema = z
       .max(RULESET_DESCRIPTION_MAX)
       .optional()
       .meta({ example: 'Updated Spectral rules for retail contracts.' }),
-    content: z
+    sourceUrl: z
       .string()
-      .min(1)
-      .max(RULESET_CONTENT_MAX_CHARS)
+      .trim()
+      .url()
+      .max(2_000)
       .optional()
       .meta({
-        example: 'extends:\n  - spectral:oas\nrules: {}\n',
-        description: 'When set, replaces the ruleset YAML on disk.',
+        example:
+          'https://raw.githubusercontent.com/BPCE/bpce-api-guidelines-rulesets/main/rulesets/main-ruleset.yaml',
+        description:
+          'When set, re-imports YAML from this public raw URL or private Git clone URL.',
       }),
+    ref: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .meta({ example: 'main' }),
   })
   .strict()
   .refine(
     (value) =>
       value.name !== undefined ||
       value.description !== undefined ||
-      value.content !== undefined,
-    { message: 'At least one of name, description, or content is required' },
-  );
+      value.sourceUrl !== undefined,
+    {
+      message: 'At least one of name, description, or sourceUrl is required',
+    },
+  )
+  .refine((value) => value.sourceUrl !== undefined || value.ref === undefined, {
+    message: 'ref requires sourceUrl',
+  });
 
 export type UpdateRulesetRequest = z.input<typeof UpdateRulesetRequestSchema>;
