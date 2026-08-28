@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/BPCE/apiora-studio/compare/v0.10.1...v0.11.0) (2026-08-28)
+
+
+### Features
+
+* **rulesets:** add admin Spectral ruleset catalogue ([#43](https://github.com/BPCE/apiora-studio/issues/43)) ([577b8ad](https://github.com/BPCE/apiora-studio/commit/577b8ad887b31aac181e3bec43a45992d84bf524))
+
 ## [0.10.1](https://github.com/BPCE/apiora-studio/compare/v0.10.0...v0.10.1) (2026-08-27)
 
 
