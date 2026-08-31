@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { dateTimeField, uuidField } from '../common/openapi';
+import { RulesetGitSyncSchema } from './ruleset-git-source.schema';
 
 export const RULESET_NAME_MAX = 200;
 export const RULESET_DESCRIPTION_MAX = 2_000;
@@ -17,6 +18,10 @@ export const RulesetSchema = z.object({
   description: z.string().meta({ example: 'Platform Spectral ruleset' }),
   source: z.enum(RULESET_SOURCES).meta({ example: 'builtin' }),
   isPlatformDefault: z.boolean().meta({ example: true }),
+  git: RulesetGitSyncSchema.nullable().meta({
+    description:
+      'Git source and last sync metadata. Null for builtin or legacy file imports.',
+  }),
   createdAt: dateTimeField(),
   updatedAt: dateTimeField(),
 });

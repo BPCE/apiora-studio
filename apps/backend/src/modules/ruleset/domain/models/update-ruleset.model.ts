@@ -1,6 +1,8 @@
 export interface UpdateRulesetModel {
   name?: string;
   description?: string;
-  sourceUrl?: string;
+  repoUrl?: string;
   ref?: string;
+  entryPath?: string;
+  sourceUrl?: string;
 }

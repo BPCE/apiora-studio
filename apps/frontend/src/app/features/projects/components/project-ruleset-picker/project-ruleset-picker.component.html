@@ -1,20 +1,89 @@
-<label class="project-ruleset-picker" [class.project-ruleset-picker--disabled]="saving()">
-  <span class="project-ruleset-picker__icon" aria-hidden="true">
-    <i class="ph ph-seal-check"></i>
-  </span>
-  <span class="project-ruleset-picker__label">Ruleset</span>
-  <select
-    class="project-ruleset-picker__select"
-    [value]="selectValue()"
-    [disabled]="saving() || loadFailed() || rulesets().length === 0"
+<div
+  class="project-ruleset-picker"
+  [class.project-ruleset-picker--open]="menuOpen()"
+  [class.project-ruleset-picker--busy]="saving()"
+>
+  <button
+    type="button"
+    class="project-ruleset-picker__trigger"
+    [disabled]="triggerDisabled()"
+    [attr.aria-expanded]="menuOpen()"
     [attr.aria-busy]="saving()"
-    (change)="onSelectChange($event)"
+    aria-haspopup="listbox"
+    [attr.aria-label]="'Ruleset: ' + selectedLabel()"
+    (click)="toggleMenu()"
   >
-    <option value="">{{ platformDefaultLabel() }}</option>
-    @for (ruleset of rulesets(); track ruleset.id) {
-      @if (!ruleset.isPlatformDefault) {
-        <option [value]="ruleset.id">{{ ruleset.name }}</option>
-      }
+    <span class="project-ruleset-picker__icon" aria-hidden="true">
+      <i class="ph ph-seal-check"></i>
+    </span>
+    <span class="project-ruleset-picker__copy">
+      <span class="project-ruleset-picker__eyebrow">Ruleset</span>
+      <span class="project-ruleset-picker__value">{{ selectedLabel() }}</span>
+    </span>
+    @if (saving()) {
+      <apiora-spinner size="sm" label="Updating ruleset" />
+    } @else {
+      <i
+        class="ph ph-caret-down project-ruleset-picker__caret"
+        [class.project-ruleset-picker__caret--open]="menuOpen()"
+        aria-hidden="true"
+      ></i>
     }
-  </select>
-</label>
+  </button>
+
+  @if (menuOpen()) {
+    <div
+      class="project-ruleset-picker__menu"
+      role="listbox"
+      aria-label="Choose a ruleset"
+    >
+      <p class="project-ruleset-picker__menu-head">Choose ruleset</p>
+
+      <button
+        type="button"
+        class="project-ruleset-picker__option"
+        role="option"
+        [attr.aria-selected]="isSelected(null)"
+        [class.project-ruleset-picker__option--active]="isSelected(null)"
+        (click)="selectRuleset(null, platformDefault()?.name ?? 'Platform default')"
+      >
+        <span class="project-ruleset-picker__option-body">
+          <span class="project-ruleset-picker__option-name">
+            {{ platformDefault()?.name ?? 'Platform default' }}
+          </span>
+          <span class="project-ruleset-picker__option-meta">Platform default</span>
+        </span>
+        @if (isSelected(null)) {
+          <i class="ph ph-check project-ruleset-picker__check" aria-hidden="true"></i>
+        }
+      </button>
+
+      @if (catalogueRulesets().length > 0) {
+        <div class="project-ruleset-picker__divider" aria-hidden="true"></div>
+      }
+
+      @for (ruleset of catalogueRulesets(); track ruleset.id) {
+        <button
+          type="button"
+          class="project-ruleset-picker__option"
+          role="option"
+          [attr.aria-selected]="isSelected(ruleset.id)"
+          [class.project-ruleset-picker__option--active]="isSelected(ruleset.id)"
+          (click)="selectRuleset(ruleset.id, ruleset.name)"
+        >
+          <span class="project-ruleset-picker__option-body">
+            <span class="project-ruleset-picker__option-name">{{ ruleset.name }}</span>
+            @if (ruleset.git?.entryPath; as entry) {
+              <span class="project-ruleset-picker__option-meta">{{ entry }}</span>
+            } @else if (ruleset.description) {
+              <span class="project-ruleset-picker__option-meta">{{ ruleset.description }}</span>
+            }
+          </span>
+          @if (isSelected(ruleset.id)) {
+            <i class="ph ph-check project-ruleset-picker__check" aria-hidden="true"></i>
+          }
+        </button>
+      }
+    </div>
+  }
+</div>

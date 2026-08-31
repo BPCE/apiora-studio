@@ -107,6 +107,7 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
       source: 'uploaded',
       isPlatformDefault: false,
       storageKey: 'catalog/rulesets-global/x/ruleset.yaml',
+      git: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     });

@@ -572,6 +572,7 @@ export class ProjectSecurityPage implements OnInit {
   protected onActiveRulesetChange(activeRulesetId: string | null): void {
     this.project.update((current) => (current ? { ...current, activeRulesetId } : current));
     this.lintRefreshToken.update((token) => token + 1);
+    this.lintBadge.refresh(this.projectId, this.destroyRef, true);
   }
 
   protected exportSpec(): void {

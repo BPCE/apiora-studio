@@ -42,6 +42,7 @@ import { CreateRulesetUseCase } from '@modules/ruleset/domain/use-cases/create-r
 import { DeleteRulesetUseCase } from '@modules/ruleset/domain/use-cases/delete-ruleset.use-case';
 import { GetRulesetUseCase } from '@modules/ruleset/domain/use-cases/get-ruleset.use-case';
 import { ListRulesetsUseCase } from '@modules/ruleset/domain/use-cases/list-rulesets.use-case';
+import { SyncRulesetUseCase } from '@modules/ruleset/domain/use-cases/sync-ruleset.use-case';
 import { UpdateRulesetUseCase } from '@modules/ruleset/domain/use-cases/update-ruleset.use-case';
 
 import type { CreateRulesetModel } from '@modules/ruleset/domain/models/create-ruleset.model';
@@ -62,6 +63,7 @@ export class AdminRulesetController {
     private readonly deleteRulesetUseCase: DeleteRulesetUseCase,
     private readonly getRulesetUseCase: GetRulesetUseCase,
     private readonly listRulesetsUseCase: ListRulesetsUseCase,
+    private readonly syncRulesetUseCase: SyncRulesetUseCase,
     private readonly updateRulesetUseCase: UpdateRulesetUseCase,
   ) {}
 
@@ -112,7 +114,7 @@ export class AdminRulesetController {
   @Patch(':rulesetId')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Update a ruleset metadata and/or re-import YAML from a URL',
+    summary: 'Update a ruleset metadata and/or re-import from Git source',
   })
   @ApiParam({ name: 'rulesetId', format: 'uuid' })
   @ApiOkResponse({ type: RulesetDetailResponseDto })
@@ -130,6 +132,25 @@ export class AdminRulesetController {
       rulesetId,
       model,
     );
+    return RulesetDetailResponseMapper.toResponse(ruleset);
+  }
+
+  @Post(':rulesetId/sync')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Re-sync a Git-backed ruleset from its stored repository source',
+  })
+  @ApiParam({ name: 'rulesetId', format: 'uuid' })
+  @ApiOkResponse({ type: RulesetDetailResponseDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ErrorResponseDto })
+  @ApiForbiddenResponse({ type: ErrorResponseDto })
+  async sync(
+    @Param('rulesetId', ParseUUIDPipe) rulesetId: string,
+  ): Promise<RulesetDetailResponseDto> {
+    const ruleset: RulesetDetailModel =
+      await this.syncRulesetUseCase.execute(rulesetId);
     return RulesetDetailResponseMapper.toResponse(ruleset);
   }
 

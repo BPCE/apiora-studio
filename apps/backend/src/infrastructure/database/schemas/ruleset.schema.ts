@@ -24,6 +24,11 @@ export const rulesetsTable = pgTable(
     source: rulesetSourceEnum('source').notNull().default('uploaded'),
     isPlatformDefault: boolean('is_platform_default').notNull().default(false),
     storageKey: text('storage_key').notNull(),
+    repoUrl: text('repo_url'),
+    ref: text('ref'),
+    entryPath: text('entry_path'),
+    commitSha: text('commit_sha'),
+    syncedAt: timestamp('synced_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

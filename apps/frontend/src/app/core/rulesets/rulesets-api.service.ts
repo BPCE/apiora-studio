@@ -43,6 +43,12 @@ export class RulesetsApiService {
       .pipe(map((res) => RulesetDetailSchema.parse(res)));
   }
 
+  sync(id: string): Observable<RulesetDetail> {
+    return this.http
+      .post<unknown>(`${API_BASE_URL}/admin/rulesets/${id}/sync`, {})
+      .pipe(map((res) => RulesetDetailSchema.parse(res)));
+  }
+
   delete(id: string): Observable<void> {
     return this.http.delete<void>(`${API_BASE_URL}/admin/rulesets/${id}`);
   }

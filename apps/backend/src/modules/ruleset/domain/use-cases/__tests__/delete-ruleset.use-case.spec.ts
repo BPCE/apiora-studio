@@ -25,6 +25,7 @@ describe('[UNIT] DeleteRulesetUseCase', () => {
     source: 'uploaded' as const,
     isPlatformDefault: false,
     storageKey: 'catalog/rulesets-global/111/ruleset.yaml',
+    git: null,
     createdAt: new Date('2026-08-26T10:00:00.000Z'),
     updatedAt: new Date('2026-08-26T10:00:00.000Z'),
   };

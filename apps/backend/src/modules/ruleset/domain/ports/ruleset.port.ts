@@ -1,6 +1,6 @@
 import type { RulesetSource } from '@apiora/contracts';
 
-import type { RulesetModel } from '../models/ruleset.model';
+import type { RulesetGitFields, RulesetModel } from '../models/ruleset.model';
 
 export interface InsertRulesetInput {
   id: string;
@@ -10,6 +10,7 @@ export interface InsertRulesetInput {
   source: RulesetSource;
   isPlatformDefault: boolean;
   storageKey: string;
+  git?: RulesetGitFields | null;
 }
 
 export interface UpdateRulesetRecordInput {
@@ -17,6 +18,7 @@ export interface UpdateRulesetRecordInput {
   slug?: string;
   description?: string;
   storageKey?: string;
+  git?: RulesetGitFields | null;
 }
 
 export interface RulesetPort {

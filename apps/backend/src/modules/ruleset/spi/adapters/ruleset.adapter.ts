@@ -12,6 +12,26 @@ import type {
   UpdateRulesetRecordInput,
 } from '@modules/ruleset/domain/ports/ruleset.port';
 
+const gitValues = (git: InsertRulesetInput['git']) => {
+  if (!git) {
+    return {
+      repoUrl: null,
+      ref: null,
+      entryPath: null,
+      commitSha: null,
+      syncedAt: null,
+    };
+  }
+
+  return {
+    repoUrl: git.repoUrl,
+    ref: git.ref,
+    entryPath: git.entryPath,
+    commitSha: git.commitSha,
+    syncedAt: git.syncedAt,
+  };
+};
+
 @Injectable()
 export class RulesetAdapter implements RulesetPort {
   async list(): Promise<RulesetModel[]> {
@@ -72,6 +92,7 @@ export class RulesetAdapter implements RulesetPort {
         source: input.source,
         isPlatformDefault: input.isPlatformDefault,
         storageKey: input.storageKey,
+        ...gitValues(input.git),
       })
       .returning();
 
@@ -94,6 +115,7 @@ export class RulesetAdapter implements RulesetPort {
         ...(input.storageKey !== undefined
           ? { storageKey: input.storageKey }
           : {}),
+        ...(input.git !== undefined ? gitValues(input.git) : {}),
         updatedAt: new Date(),
       })
       .where(eq(rulesetsTable.id, id))

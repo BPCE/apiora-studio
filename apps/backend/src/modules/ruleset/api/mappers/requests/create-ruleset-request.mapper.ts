@@ -6,8 +6,10 @@ export class CreateRulesetRequestMapper {
     return {
       name: dto.name,
       description: dto.description ?? '',
-      sourceUrl: dto.sourceUrl,
+      repoUrl: dto.repoUrl,
       ref: dto.ref,
+      entryPath: dto.entryPath,
+      sourceUrl: dto.sourceUrl,
     };
   }
 }
