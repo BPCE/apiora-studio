@@ -2,11 +2,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { catchError, map, Observable, of, tap, throwError } from 'rxjs';
 
-import {
-  appendDevMockRulesets,
-  buildDevMockRulesetDetail,
-  isDevMockRulesetId,
-} from './rulesets-catalog.dev-mocks';
 import type { Ruleset, RulesetDetail } from './ruleset.types';
 import { RULESET_DESCRIPTION_MAX, RULESET_NAME_MAX } from './ruleset.types';
 import { RulesetsApiService } from './rulesets-api.service';
@@ -49,7 +44,7 @@ export class RulesetsCatalogService {
     return this.api.listAdmin().pipe(
       map((response) => response.items),
       tap((items) => {
-        this.items.set(appendDevMockRulesets(items));
+        this.items.set(items);
         this.loaded.set(true);
         this.loading.set(false);
       }),
@@ -91,23 +86,6 @@ export class RulesetsCatalogService {
       return of({ ok: false, message: validationError });
     }
 
-    if (isDevMockRulesetId(id)) {
-      const existing = this.items().find((item) => item.id === id);
-      if (!existing) {
-        return of({ ok: false, message: 'Ruleset not found.' });
-      }
-      const updated = buildDevMockRulesetDetail({
-        ...existing,
-        name: input.name.trim(),
-        description: input.description.trim(),
-        updatedAt: new Date().toISOString(),
-      });
-      this.items.update((current) =>
-        current.map((item) => (item.id === id ? updated : item)),
-      );
-      return of({ ok: true as const, item: updated });
-    }
-
     return this.api.update(id, toUpdateBody(input)).pipe(
       map((item) => {
         this.items.update((current) => [
@@ -123,11 +101,6 @@ export class RulesetsCatalogService {
   }
 
   delete(id: string): Observable<void> {
-    if (isDevMockRulesetId(id)) {
-      this.items.update((current) => current.filter((item) => item.id !== id));
-      return of(undefined);
-    }
-
     return this.api.delete(id).pipe(
       tap(() => {
         this.items.update((current) => current.filter((item) => item.id !== id));
