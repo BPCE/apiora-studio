@@ -189,11 +189,6 @@
             </button>
           </div>
           <div class="project-paths__aside-actions">
-            <app-project-ruleset-picker
-              [projectId]="projectId"
-              [activeRulesetId]="project()?.activeRulesetId ?? null"
-              (activeRulesetIdChange)="onActiveRulesetChange($event)"
-            />
             <button
               type="button"
               class="apiora-btn apiora-btn-secondary apiora-btn-xs project-paths__export-btn"
@@ -226,7 +221,9 @@
           <div class="project-paths__aside-panel project-paths__linter-panel">
             <app-project-linter-panel
               [projectId]="projectId"
+              [activeRulesetId]="project()?.activeRulesetId ?? null"
               [refreshToken]="lintRefreshToken()"
+              (activeRulesetIdChange)="onActiveRulesetChange($event)"
               (issueCountChange)="lintBadge.setCount($event)"
               (diagnosticActivate)="lintFocus.onDiagnosticActivate($event)"
             />
