@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   EmptyStateComponent,
@@ -366,11 +367,26 @@ export class AdminRulesetsPage implements OnInit {
           this.closeDeleteModal();
           this.pageFeedback.set({ text: 'Ruleset deleted.', ok: true });
         },
-        error: () => {
+        error: (error: unknown) => {
           this.deleting.set(false);
-          this.pageFeedback.set({ text: 'Unable to delete ruleset.', ok: false });
+          this.pageFeedback.set({
+            text: resolveDeleteError(error),
+            ok: false,
+          });
           this.closeDeleteModal();
         },
       });
   }
 }
+
+const resolveDeleteError = (error: unknown): string => {
+  if (error instanceof HttpErrorResponse) {
+    if (typeof error.error?.message === 'string') {
+      return error.error.message;
+    }
+    if (error.status === 401) {
+      return 'Session expired. Sign in again.';
+    }
+  }
+  return 'Unable to delete ruleset.';
+};

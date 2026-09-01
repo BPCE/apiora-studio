@@ -50,7 +50,7 @@ Stored in PostgreSQL (`guidelines`). Title max 200, content max 20 000 charact
 
 ## Rulesets (admin catalogue)
 
-Admin manages Spectral ruleset YAML files. Metadata in PostgreSQL (`rulesets`); content on disk under `catalog/rulesets-global/{id}/ruleset.yaml`. Startup seeds one **platform default** (`source=builtin`) from `APIORA_RULESET_PATH` or the default ruleset cache. **Lint still uses the env-driven Spectral runner** until MR2 wires `projects.active_ruleset_id`.
+Admin manages Spectral ruleset YAML imported from Git. Metadata in PostgreSQL (`rulesets`, git columns `repo_url`, `ref`, `entry_path`, `commit_sha`, `synced_at`); on disk the **full cloned tree** lives under `catalog/rulesets-global/{id}/` (Spectral entry at `entry_path`, e.g. `.spectral.yml` or `rulesets/main-ruleset.yaml`). Startup seeds one **platform default** (`source=builtin`) from `APIORA_RULESET_PATH` or the default ruleset cache. **Lint uses `projects.active_ruleset_id`** when set; otherwise the platform default.
 
 | Method | Route | Role | Effect |
 |--------|-------|------|--------|
@@ -59,8 +59,8 @@ Admin manages Spectral ruleset YAML files. Metadata in PostgreSQL (`rulesets`); 
 | `POST` | `/v1/admin/rulesets` | Admin | Import `{ name, description?, repoUrl, ref?, entryPath? }` from Git (entry auto-detected when omitted) |
 | `PATCH` | `/v1/admin/rulesets/:rulesetId` | Admin | Update name / description / re-import via Git fields |
 | `POST` | `/v1/admin/rulesets/:rulesetId/sync` | Admin | Re-clone and refresh catalogue content from stored Git source |
-| `DELETE` | `/v1/admin/rulesets/:rulesetId` | Admin | Delete (platform default → 400) |
-| `GET` | `/v1/rulesets` | Workspace | Metadata list (for future project picker) |
+| `DELETE` | `/v1/admin/rulesets/:rulesetId` | Admin | Delete (platform default → 400; in-use by project → 409) |
+| `GET` | `/v1/rulesets` | Workspace | Metadata list (project Linter tab picker) |
 
 ---
 
@@ -85,7 +85,7 @@ Admin manages Spectral ruleset YAML files. Metadata in PostgreSQL (`rulesets`); 
 |--------|-------|--------------|--------|
 | `GET` | `/v1/projects/:projectId/spec` | `format=yaml` (default) or `json` | Read `spec.yaml`; JSON `{ format, content }` by default. `Accept: text/yaml` (or `application/yaml` / `application/x-yaml`) returns a raw YAML body. `format=json` always stays a JSON envelope. Studio `Accept: application/json, text/plain, */*` is unchanged. |
 | `PUT` | `/v1/projects/:projectId/spec` | `{ content }` (YAML string) | Replace entire file; parseable YAML validation; **async lint** (~400 ms) |
-| `GET` | `/v1/projects/:projectId/lint` | - | Cache of last Spectral run (default OAS ruleset) |
+| `GET` | `/v1/projects/:projectId/lint` | - | Cache of last Spectral run (project ruleset or platform default) |
 
 Common error codes:
 
@@ -110,8 +110,8 @@ Common error codes:
 | Target doc route | Status |
 |------------------|--------|
 | Yjs WebSocket `project:{projectId}` | Not implemented |
-| Workspace UI ruleset picker | Hub Linter page per-project select (`PATCH activeRulesetId`) |
 | Global shared components CRUD | Not implemented |
+| Scheduled Git ruleset sync (cron) | Not implemented (manual `POST .../sync` only) |
 
 ---
 
@@ -148,7 +148,7 @@ paths: {}
 | `pnpm lint:back` | ESLint |
 | `pnpm openapi:generate` (in `apps/backend`) | `openapi/openapi.yaml` + `.json` |
 
-E2E project: `apps/backend/test/e2e/project/*.e2e.spec.ts` (create, list/get, get-spec, put-spec, update, delete).
+E2E project: `apps/backend/test/e2e/project/*.e2e.spec.ts`, rulesets: `apps/backend/test/e2e/ruleset/rulesets.e2e.spec.ts` (Git import via local fixture, sync, auto-detect entry, delete guard when in use).
 
 ---
 
@@ -159,7 +159,7 @@ E2E project: `apps/backend/test/e2e/project/*.e2e.spec.ts` (create, list/get, ge
 | `admin/` | `login`, `login-invalid-password` |
 | `workspace/` | `create-workspace`, `list-workspaces` |
 | `guidelines/` | `create-guideline`, `list-guidelines-admin`, `update-guideline`, `list-guidelines-workspace`, `delete-guideline` |
-| `rulesets/` | `list-rulesets-admin`, `create-ruleset`, `get-ruleset-admin`, `update-ruleset`, `list-rulesets-workspace`, `delete-ruleset` |
+| `rulesets/` | `list-rulesets-admin`, `create-ruleset`, `get-ruleset-admin`, `update-ruleset`, `sync-ruleset`, `list-rulesets-workspace`, `delete-ruleset` |
 | `auth/` | `login`, `login-invalid-password` |
 | `project/` | `create-project`, `list-projects`, `get-project`, `get-project-spec`, `get-project-spec-raw`, `put-project-spec`, `get-project-lint`, `update-project`, `delete-project` |
 

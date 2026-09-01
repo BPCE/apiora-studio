@@ -11,6 +11,8 @@ export type LocalGitRulesetFixture = {
   repoUrl: string;
   ref: string;
   entryPath: string;
+  /** Rewrite the Spectral entry and commit (for sync e2e). */
+  commitEntryChange: (content: string) => Promise<void>;
   cleanup: () => Promise<void>;
 };
 
@@ -39,10 +41,19 @@ export const createLocalGitRulesetFixture =
     await execFileAsync('git', ['add', '.'], { cwd: dir });
     await execFileAsync('git', ['commit', '-m', 'e2e ruleset'], { cwd: dir });
 
+    const commitEntryChange = async (content: string): Promise<void> => {
+      await writeFile(join(dir, entryPath), content, 'utf8');
+      await execFileAsync('git', ['add', entryPath], { cwd: dir });
+      await execFileAsync('git', ['commit', '-m', 'e2e ruleset update'], {
+        cwd: dir,
+      });
+    };
+
     return {
       repoUrl: pathToFileURL(dir).href,
       ref: 'main',
       entryPath,
+      commitEntryChange,
       cleanup: async () => {
         await rm(dir, { recursive: true, force: true });
       },

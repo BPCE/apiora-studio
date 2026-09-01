@@ -148,4 +148,82 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
     expect(workspaceList.body.items.length).toBeGreaterThanOrEqual(2);
     expect(workspaceList.body.items[0].content).toBeUndefined();
   });
+
+  it('auto-detects the Spectral entry path when entryPath is omitted', async () => {
+    const createResponse = await request(app.getHttpServer())
+      .post('/v1/admin/rulesets')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Auto-detected entry',
+        repoUrl: gitFixture.repoUrl,
+        ref: gitFixture.ref,
+      })
+      .expect(201);
+
+    expect(createResponse.body.git.entryPath).toBe('.spectral.yml');
+    expect(createResponse.body.content).toContain('spectral:oas');
+  });
+
+  it('re-syncs a Git-backed ruleset after the repository changes', async () => {
+    const createResponse = await request(app.getHttpServer())
+      .post('/v1/admin/rulesets')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Sync target',
+        repoUrl: gitFixture.repoUrl,
+        ref: gitFixture.ref,
+        entryPath: gitFixture.entryPath,
+      })
+      .expect(201);
+
+    const rulesetId = createResponse.body.id as string;
+    const initialSha = createResponse.body.git.commitSha as string;
+
+    await gitFixture.commitEntryChange(
+      'extends:\n  - spectral:oas\nrules:\n  operation-operationId: error\n',
+    );
+
+    const syncResponse = await request(app.getHttpServer())
+      .post(`/v1/admin/rulesets/${rulesetId}/sync`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    expect(syncResponse.body.git.commitSha).toBeTruthy();
+    expect(syncResponse.body.git.commitSha).not.toBe(initialSha);
+    expect(syncResponse.body.content).toContain('operation-operationId: error');
+  });
+
+  it('rejects deleting a ruleset still selected by a project', async () => {
+    const createResponse = await request(app.getHttpServer())
+      .post('/v1/admin/rulesets')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Bound ruleset',
+        repoUrl: gitFixture.repoUrl,
+        ref: gitFixture.ref,
+        entryPath: gitFixture.entryPath,
+      })
+      .expect(201);
+
+    const rulesetId = createResponse.body.id as string;
+
+    const projectResponse = await request(app.getHttpServer())
+      .post('/v1/projects')
+      .set('Authorization', `Bearer ${workspaceToken}`)
+      .send({ title: 'Lint ruleset binding', projectType: 'rest' })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .patch(`/v1/projects/${projectResponse.body.id}`)
+      .set('Authorization', `Bearer ${workspaceToken}`)
+      .send({ activeRulesetId: rulesetId })
+      .expect(200);
+
+    const deleteResponse = await request(app.getHttpServer())
+      .delete(`/v1/admin/rulesets/${rulesetId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(409);
+
+    expect(deleteResponse.body.message).toMatch(/still selected by/i);
+  });
 });

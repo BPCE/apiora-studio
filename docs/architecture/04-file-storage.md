@@ -42,11 +42,15 @@ paths: {}
 
 ## Global catalogs (rulesets, shared components)
 
-**Current (admin ruleset catalogue):** one mutable YAML file per ruleset (overwrite on update):
+**Current (admin ruleset catalogue):** Git-backed import stores the **full cloned repository tree** per ruleset (overwrite on import/sync). The Spectral entry file path is recorded in PostgreSQL (`entry_path`); content and extends paths resolve relative to the catalog prefix:
 
 ```text
-catalog/rulesets-global/{rulesetId}/ruleset.yaml
+catalog/rulesets-global/{rulesetId}/          # clone root (layout varies by repo)
+catalog/rulesets-global/{rulesetId}/.spectral.yml   # example entry
+catalog/rulesets-global/{rulesetId}/rulesets/main-ruleset.yaml   # bundled layout example
 ```
+
+Platform default (builtin seed) may use a single overlay file under the same prefix.
 
 **Target (immutable revisions, later):**
 
@@ -104,4 +108,4 @@ sequenceDiagram
 ## Out of V1 scope
 
 - Immutable history of every `spec.yaml` revision (V2 if audit needed).
-- Git as source of truth.
+- Git as source of truth for **project** specs (ruleset catalogue already uses Git import + manual sync).

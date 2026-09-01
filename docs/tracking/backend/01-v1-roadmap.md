@@ -71,8 +71,10 @@
 - [x] Default OAS Spectral ruleset (`@stoplight/spectral-core` + `spectral-rulesets`)
 - [x] Unit + e2e tests + Bruno `get-project-lint.bru`
 - [ ] App events: `spec.lint.completed` (WS later)
-- [x] Admin global rulesets catalogue (CRUD + disk YAML + platform default seed) — lint still env-driven
+- [x] Admin global rulesets catalogue (Git import + sync + disk tree + platform default seed)
 - [x] `projects.active_ruleset_id` + lint worker selection (null → platform default)
+- [x] Workspace Linter tab ruleset picker (`PATCH activeRulesetId`)
+- [x] Delete ruleset blocked when still selected by projects (409)
 
 ---
 
