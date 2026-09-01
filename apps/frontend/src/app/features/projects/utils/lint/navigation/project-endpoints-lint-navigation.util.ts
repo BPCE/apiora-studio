@@ -34,8 +34,7 @@ const inferEndpointField = (
   if (
     normalizedProperty === 'operationid' ||
     includesToken(haystack, 'operationid') ||
-    includesToken(haystack, 'validateopidnaming') ||
-    includesToken(diagnostic.code.toLowerCase(), 'operationid')
+    includesToken(haystack, 'validateopidnaming')
   ) {
     return 'operationId';
   }
@@ -53,8 +52,7 @@ export const isOperationIdLintDiagnostic = (
   const haystack = `${diagnostic.path} ${diagnostic.code} ${diagnostic.message}`.toLowerCase();
   return (
     includesToken(haystack, 'operationid') ||
-    includesToken(haystack, 'validateopidnaming') ||
-    includesToken(diagnostic.code.toLowerCase(), 'operationid')
+    includesToken(haystack, 'validateopidnaming')
   );
 };
 
