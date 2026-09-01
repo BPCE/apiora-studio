@@ -13,8 +13,9 @@ export type RulesetMutationResult =
 export type RulesetFormInput = {
   name: string;
   description: string;
-  sourceUrl: string;
+  repoUrl: string;
   ref: string;
+  entryPath: string;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -100,6 +101,21 @@ export class RulesetsCatalogService {
     );
   }
 
+  sync(id: string): Observable<RulesetMutationResult> {
+    return this.api.sync(id).pipe(
+      map((item) => {
+        this.items.update((current) => [
+          RulesetsApiService.asRuleset(item),
+          ...current.filter((entry) => entry.id !== id),
+        ]);
+        return { ok: true as const, item };
+      }),
+      catchError((error: unknown) =>
+        of({ ok: false as const, message: resolveMutationError(error) }),
+      ),
+    );
+  }
+
   delete(id: string): Observable<void> {
     return this.api.delete(id).pipe(
       tap(() => {
@@ -115,8 +131,9 @@ export const validateCreateFields = (input: RulesetFormInput): string | null => 
   if (nameError) {
     return nameError;
   }
-  if (!input.sourceUrl.trim()) {
-    return 'Git URL is required.';
+
+  if (!input.repoUrl.trim()) {
+    return 'Repository URL is required.';
   }
   return null;
 };
@@ -140,23 +157,35 @@ const validateNameDescription = (input: RulesetFormInput): string | null => {
   return null;
 };
 
-const toCreateBody = (input: RulesetFormInput) => ({
-  name: input.name.trim(),
-  description: input.description.trim() || undefined,
-  sourceUrl: input.sourceUrl.trim(),
-  ref: input.ref.trim() || undefined,
-});
+const toCreateBody = (input: RulesetFormInput) => {
+  const entryPath = input.entryPath.trim();
 
-const toUpdateBody = (input: RulesetFormInput) => ({
-  name: input.name.trim(),
-  description: input.description.trim(),
-  ...(input.sourceUrl.trim()
-    ? {
-        sourceUrl: input.sourceUrl.trim(),
-        ref: input.ref.trim() || undefined,
-      }
-    : {}),
-});
+  return {
+    name: input.name.trim(),
+    description: input.description.trim() || undefined,
+    repoUrl: input.repoUrl.trim(),
+    ref: input.ref.trim() || undefined,
+    ...(entryPath ? { entryPath } : {}),
+  };
+};
+
+const toUpdateBody = (input: RulesetFormInput) => {
+  const repoUrl = input.repoUrl.trim();
+  const entryPath = input.entryPath.trim();
+  const ref = input.ref.trim();
+
+  return {
+    name: input.name.trim(),
+    description: input.description.trim(),
+    ...(repoUrl
+      ? {
+          repoUrl,
+          ...(entryPath ? { entryPath } : {}),
+          ...(ref ? { ref } : {}),
+        }
+      : {}),
+  };
+};
 
 const resolveLoadError = (error: unknown): string => {
   if (error instanceof HttpErrorResponse && error.status === 401) {

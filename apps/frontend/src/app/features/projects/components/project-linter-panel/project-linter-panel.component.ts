@@ -19,6 +19,7 @@ import { concatMap, from, takeWhile, timer } from 'rxjs';
 import { ProjectLintBadgeService } from '../../services/project-lint-badge.service';
 import { ProjectLintNavigationService } from '../../services/project-lint-navigation.service';
 import { ProjectsService } from '../../services/projects.service';
+import { ProjectRulesetPickerComponent } from '../project-ruleset-picker/project-ruleset-picker.component';
 import {
   countLintIssues,
   countLintIssuesBySeverity,
@@ -37,7 +38,7 @@ const LINT_ISSUES_BATCH_SIZE = 20;
 @Component({
   selector: 'app-project-linter-panel',
   standalone: true,
-  imports: [ProblemListComponent, ProblemItemComponent],
+  imports: [ProblemListComponent, ProblemItemComponent, ProjectRulesetPickerComponent],
   templateUrl: './project-linter-panel.component.html',
   styleUrl: './project-linter-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,11 +53,13 @@ export class ProjectLinterPanelComponent {
   protected readonly lintDiagnosticsMatch = lintDiagnosticsMatch;
 
   readonly projectId = input.required<string>();
+  readonly activeRulesetId = input<string | null>(null);
   /** Increment after each successful `saveSpec` to poll fresh Spectral results. */
   readonly refreshToken = input(0);
 
   readonly issueCountChange = output<number>();
   readonly diagnosticActivate = output<ProjectLintDiagnosticResponse>();
+  readonly activeRulesetIdChange = output<string | null>();
 
   protected readonly lint = signal<ProjectLintResponse | null>(null);
   protected readonly activeSeverityFilter = signal<LinterSeverityFilter | null>(null);

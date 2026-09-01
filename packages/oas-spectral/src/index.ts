@@ -13,8 +13,12 @@ export {
 } from './default-ruleset-overlay';
 export {
   deriveGitHubRepoFromRawUrl,
+  deriveRulesetGitSourceFromUrl,
   mainRulesetFileNameFromUrl,
+  type DerivedRulesetRepo,
+  type RulesetGitSource,
 } from './derive-ruleset-repo';
+export { gitCloneShallow } from './git-clone-shallow';
 export {
   ensureDefaultRulesetCache,
   type DefaultRulesetCacheResult,

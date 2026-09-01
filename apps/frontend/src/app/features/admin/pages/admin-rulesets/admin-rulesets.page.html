@@ -1,119 +1,3 @@
-<section class="admin-rulesets__create" id="ruleset-form">
-  <div class="admin-rulesets__create-glow" aria-hidden="true"></div>
-  <div class="admin-rulesets__create-inner">
-    <div class="admin-rulesets__section-heading admin-rulesets__section-heading--create">
-      <span class="admin-rulesets__section-heading-line" aria-hidden="true"></span>
-      <h2 class="admin-rulesets__section-title">Add ruleset</h2>
-      <span
-        class="admin-rulesets__section-heading-line admin-rulesets__section-heading-line--grow"
-        aria-hidden="true"
-      ></span>
-    </div>
-
-    <form class="admin-rulesets__form" [formGroup]="importForm" (ngSubmit)="submitImport()">
-      <fieldset class="admin-rulesets__form-grid">
-        <legend class="sr-only">Add a Spectral ruleset from Git</legend>
-
-        <div class="admin-rulesets__form-row admin-rulesets__form-row--meta">
-          <apiora-field
-            class="admin-rulesets__field"
-            label="Name"
-            controlId="ruleset-name"
-            [required]="true"
-            [error]="importNameError()"
-          >
-            <apiora-input
-              id="ruleset-name"
-              type="text"
-              formControlName="name"
-              placeholder="Retail API rules"
-              autocomplete="off"
-              [invalid]="showImportValidation() && importForm.controls.name.invalid"
-            />
-          </apiora-field>
-
-          <apiora-field
-            class="admin-rulesets__field"
-            label="Description"
-            controlId="ruleset-description"
-            [required]="false"
-          >
-            <apiora-input
-              id="ruleset-description"
-              type="text"
-              formControlName="description"
-              placeholder="Optional short description"
-              autocomplete="off"
-            />
-          </apiora-field>
-        </div>
-
-        <apiora-field
-          class="admin-rulesets__field admin-rulesets__field--url"
-          label="Git URL"
-          controlId="ruleset-source-url"
-          [required]="true"
-          hint="Public raw YAML URL, or private Bitbucket / internal Git clone URL (.git)."
-          [error]="importSourceUrlError()"
-        >
-          <apiora-input
-            id="ruleset-source-url"
-            type="url"
-            formControlName="sourceUrl"
-            placeholder="https://raw.githubusercontent.com/org/repo/main/rulesets/main-ruleset.yaml"
-            autocomplete="off"
-            [invalid]="showImportValidation() && importForm.controls.sourceUrl.invalid"
-          />
-        </apiora-field>
-
-        <apiora-field
-          class="admin-rulesets__field admin-rulesets__field--ref"
-          label="Branch or tag"
-          controlId="ruleset-ref"
-          [required]="false"
-          hint="For private Git clone URLs only (default: main)."
-        >
-          <apiora-input
-            id="ruleset-ref"
-            type="text"
-            formControlName="ref"
-            placeholder="main"
-            autocomplete="off"
-          />
-        </apiora-field>
-
-        <div class="admin-rulesets__form-submit">
-          <button
-            type="submit"
-            class="apiora-btn apiora-btn-primary admin-rulesets__submit-btn"
-            [disabled]="importing()"
-          >
-            @if (importing()) {
-              <span>Adding…</span>
-            } @else {
-              <i class="ph ph-plus admin-rulesets__submit-btn-icon" aria-hidden="true"></i>
-              <span>Add ruleset</span>
-            }
-          </button>
-        </div>
-      </fieldset>
-    </form>
-
-    @if (importFeedback(); as message) {
-      <p
-        class="admin-rulesets__feedback"
-        [class.admin-rulesets__feedback--ok]="message.ok"
-        [class.admin-rulesets__feedback--error]="!message.ok"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-      >
-        {{ message.text }}
-      </p>
-    }
-  </div>
-</section>
-
 <section class="admin-rulesets__list">
   <div class="admin-rulesets__list-glow" aria-hidden="true"></div>
   <div class="admin-rulesets__list-inner">
@@ -127,7 +11,28 @@
       @if (rulesets().length > 0) {
         <span class="admin-rulesets__count">{{ rulesets().length }} ruleset(s)</span>
       }
+      <button
+        type="button"
+        class="apiora-btn apiora-btn-primary apiora-btn-xs admin-rulesets__add-btn"
+        (click)="openCreateDrawer()"
+      >
+        <i class="ph ph-plus admin-rulesets__add-btn-icon" aria-hidden="true"></i>
+        <span>Add ruleset</span>
+      </button>
     </div>
+
+    @if (pageFeedback(); as message) {
+      <p
+        class="admin-rulesets__feedback"
+        [class.admin-rulesets__feedback--ok]="message.ok"
+        [class.admin-rulesets__feedback--error]="!message.ok"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {{ message.text }}
+      </p>
+    }
 
     @if (loadError(); as error) {
       <p class="admin-rulesets__feedback admin-rulesets__feedback--error" role="alert">
@@ -143,8 +48,16 @@
         <i class="ph ph-git-branch admin-rulesets__empty-icon" aria-hidden="true"></i>
         <apiora-empty-state
           title="No rulesets yet"
-          description="Add a Spectral ruleset from a public raw URL or a private Bitbucket repo."
+          description="Paste a Git clone URL — we clone the repo and find the Spectral entry."
         />
+        <button
+          type="button"
+          class="apiora-btn apiora-btn-primary admin-rulesets__empty-cta"
+          (click)="openCreateDrawer()"
+        >
+          <i class="ph ph-plus" aria-hidden="true"></i>
+          <span>Add first ruleset</span>
+        </button>
       </div>
     } @else {
       <div class="admin-rulesets__table-wrap">
@@ -152,9 +65,7 @@
           <thead>
             <tr>
               <th scope="col">Name</th>
-              <th scope="col">Slug</th>
-              <th scope="col">Source</th>
-              <th scope="col">Updated</th>
+              <th scope="col">Synced</th>
               <th scope="col" class="admin-rulesets__actions-col">Actions</th>
             </tr>
           </thead>
@@ -170,24 +81,22 @@
               >
                 <td class="admin-rulesets__name-cell">
                   <span class="admin-rulesets__name">{{ ruleset.name }}</span>
-                  @if (ruleset.description) {
-                    <span class="admin-rulesets__desc-preview">{{ ruleset.description }}</span>
-                  }
-                </td>
-                <td class="admin-rulesets__slug-cell">
-                  <code>{{ ruleset.slug }}</code>
-                </td>
-                <td class="admin-rulesets__source-cell">
-                  <span
-                    class="admin-rulesets__source-badge"
-                    [class.admin-rulesets__source-badge--builtin]="ruleset.source === 'builtin'"
-                    [class.admin-rulesets__source-badge--uploaded]="ruleset.source === 'uploaded'"
-                  >
-                    {{ sourceLabel(ruleset.source) }}
+                  <span class="admin-rulesets__name-meta">
+                    @if (ruleset.isPlatformDefault) {
+                      <span class="admin-rulesets__default-badge">platform default</span>
+                    } @else {
+                      <span
+                        class="admin-rulesets__source-badge"
+                        [class.admin-rulesets__source-badge--uploaded]="ruleset.source === 'uploaded'"
+                        [class.admin-rulesets__source-badge--builtin]="ruleset.source === 'builtin'"
+                      >
+                        {{ sourceLabel(ruleset.source) }}
+                      </span>
+                    }
+                    @if (ruleset.description) {
+                      <span class="admin-rulesets__desc-preview">{{ ruleset.description }}</span>
+                    }
                   </span>
-                  @if (ruleset.isPlatformDefault) {
-                    <span class="admin-rulesets__default-badge">platform default</span>
-                  }
                 </td>
                 <td class="admin-rulesets__updated-cell">{{ lastLabel(ruleset) }}</td>
                 <td class="admin-rulesets__actions-col">
@@ -239,16 +148,30 @@
     [attr.aria-modal]="drawerOpen() ? 'true' : null"
     [attr.aria-labelledby]="drawerOpen() ? 'ruleset-drawer-title' : null"
   >
-    @if (drawerRuleset(); as ruleset) {
+    @if (drawerOpen()) {
       <header class="admin-rulesets__drawer-header">
         <div class="admin-rulesets__drawer-heading">
-          <p class="admin-rulesets__drawer-eyebrow">Ruleset</p>
-          <h3 id="ruleset-drawer-title" class="admin-rulesets__drawer-title">{{ ruleset.name }}</h3>
-          <p class="admin-rulesets__drawer-meta">
-            <code>{{ ruleset.slug }}</code>
-            · {{ sourceLabel(ruleset.source) }}
-            · Updated {{ lastLabel(ruleset) }}
+          <p class="admin-rulesets__drawer-eyebrow">
+            {{ isCreateMode() ? 'New ruleset' : 'Ruleset' }}
           </p>
+          <h3 id="ruleset-drawer-title" class="admin-rulesets__drawer-title">
+            @if (isCreateMode()) {
+              Import from Git
+            } @else if (drawerRuleset(); as ruleset) {
+              {{ ruleset.name }}
+            }
+          </h3>
+          @if (!isCreateMode()) {
+            @if (drawerRuleset(); as ruleset) {
+              <p class="admin-rulesets__drawer-meta">
+                <code>{{ ruleset.slug }}</code>
+                @if (ruleset.git?.commitSha; as sha) {
+                  · commit <code [title]="sha">{{ sha.slice(0, 7) }}</code>
+                }
+                · Synced {{ lastLabel(ruleset) }}
+              </p>
+            }
+          }
         </div>
         <button
           type="button"
@@ -262,12 +185,60 @@
       </header>
 
       <div class="admin-rulesets__drawer-body">
-        <p class="admin-rulesets__drawer-lead">
-          Update metadata or sync YAML from a new Git URL. Leave the URL empty to keep the current
-          file.
-        </p>
-
         <form class="admin-rulesets__drawer-form" [formGroup]="drawerForm" (ngSubmit)="submitDrawer()">
+          <p class="admin-rulesets__drawer-section-label">Git source</p>
+
+          <apiora-field
+            class="admin-rulesets__field"
+            label="Repository URL"
+            controlId="drawer-ruleset-repo-url"
+            [required]="true"
+            [error]="drawerRepoError()"
+            hint="HTTPS clone URL (.git or Bitbucket /scm/)."
+          >
+            <apiora-input
+              id="drawer-ruleset-repo-url"
+              type="url"
+              formControlName="repoUrl"
+              placeholder="https://github.com/org/repo.git"
+              autocomplete="off"
+              [invalid]="showDrawerValidation() && drawerForm.controls.repoUrl.invalid"
+            />
+          </apiora-field>
+
+          <apiora-field
+            class="admin-rulesets__field"
+            label="Branch or tag"
+            controlId="drawer-ruleset-ref"
+            [required]="false"
+          >
+            <apiora-input
+              id="drawer-ruleset-ref"
+              type="text"
+              formControlName="ref"
+              placeholder="main"
+              autocomplete="off"
+            />
+          </apiora-field>
+
+          <apiora-field
+            class="admin-rulesets__field"
+            label="Entry path"
+            controlId="drawer-ruleset-entry-path"
+            [required]="false"
+            hint="Optional. Auto-detected (.spectral.yaml, spectral/ruleset.yml, rulesets/…)."
+          >
+            <apiora-input
+              id="drawer-ruleset-entry-path"
+              type="text"
+              formControlName="entryPath"
+              placeholder="Leave empty to auto-detect"
+              autocomplete="off"
+            />
+          </apiora-field>
+
+          <p class="admin-rulesets__drawer-section-label">Catalogue</p>
+
           <apiora-field
             class="admin-rulesets__field"
             label="Name"
@@ -279,6 +250,7 @@
               id="drawer-ruleset-name"
               type="text"
               formControlName="name"
+              placeholder="Main universal ruleset"
               autocomplete="off"
               [invalid]="showDrawerValidation() && drawerForm.controls.name.invalid"
             />
@@ -294,38 +266,7 @@
               id="drawer-ruleset-description"
               type="text"
               formControlName="description"
-              autocomplete="off"
-            />
-          </apiora-field>
-
-          <apiora-field
-            class="admin-rulesets__field"
-            label="Git URL"
-            controlId="drawer-ruleset-source-url"
-            [required]="false"
-            hint="Optional. Public raw URL or private Git clone URL to replace the YAML on disk."
-          >
-            <apiora-input
-              id="drawer-ruleset-source-url"
-              type="url"
-              formControlName="sourceUrl"
-              placeholder="Leave empty to keep current YAML"
-              autocomplete="off"
-            />
-          </apiora-field>
-
-          <apiora-field
-            class="admin-rulesets__field"
-            label="Branch or tag"
-            controlId="drawer-ruleset-ref"
-            [required]="false"
-            hint="Used when syncing from a Git clone URL."
-          >
-            <apiora-input
-              id="drawer-ruleset-ref"
-              type="text"
-              formControlName="ref"
-              placeholder="main"
+              placeholder="Optional"
               autocomplete="off"
             />
           </apiora-field>
@@ -345,31 +286,53 @@
 
       <footer class="admin-rulesets__drawer-footer">
         <div class="admin-rulesets__drawer-actions-left">
-          <button
-            type="button"
-            class="apiora-btn apiora-btn-secondary apiora-btn-xs"
-            [disabled]="ruleset.isPlatformDefault"
-            (click)="askDeleteFromDrawer()"
-          >
-            Delete
-          </button>
+          @if (!isCreateMode()) {
+            @if (drawerRuleset(); as ruleset) {
+              <button
+                type="button"
+                class="apiora-btn apiora-btn-secondary"
+                [disabled]="ruleset.isPlatformDefault"
+                (click)="askDeleteFromDrawer()"
+              >
+                Delete
+              </button>
+              @if (canSync(ruleset)) {
+                <button
+                  type="button"
+                  class="apiora-btn apiora-btn-secondary"
+                  [disabled]="syncingDrawer()"
+                  (click)="syncDrawer()"
+                >
+                  @if (syncingDrawer()) {
+                    <span>Syncing…</span>
+                  } @else {
+                    <i class="ph ph-arrows-clockwise" aria-hidden="true"></i>
+                    <span>Sync from Git</span>
+                  }
+                </button>
+              }
+            }
+          }
         </div>
         <div class="admin-rulesets__drawer-actions-right">
           <button
             type="button"
-            class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+            class="apiora-btn apiora-btn-secondary"
             (click)="closeDrawer()"
           >
-            Close
+            Cancel
           </button>
           <button
             type="button"
-            class="apiora-btn apiora-btn-primary apiora-btn-xs"
+            class="apiora-btn apiora-btn-primary"
             [disabled]="savingDrawer()"
             (click)="submitDrawer()"
           >
             @if (savingDrawer()) {
-              <span>Saving…</span>
+              <span>{{ isCreateMode() ? 'Importing…' : 'Saving…' }}</span>
+            } @else if (isCreateMode()) {
+              <i class="ph ph-download-simple" aria-hidden="true"></i>
+              <span>Import ruleset</span>
             } @else {
               <span>Save changes</span>
             }
@@ -413,7 +376,7 @@
     </div>
     @if (rulesetToDelete(); as ruleset) {
       <p class="admin-rulesets__delete-lead">
-        This removes the ruleset from the catalogue and deletes its YAML file on disk. Type the exact
+        This removes the ruleset from the catalogue and deletes its files on disk. Type the exact
         name to confirm.
       </p>
       <div class="admin-rulesets__delete-target">

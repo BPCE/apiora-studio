@@ -50,6 +50,13 @@
       "when": 1787840289228,
       "tag": "0006_milky_firelord",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1788176546025,
+      "tag": "0007_nebulous_vanisher",
+      "breakpoints": true
     }
   ]
 }

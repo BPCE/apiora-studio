@@ -6,8 +6,10 @@ import { RULESET_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
 import {
   RulesetConflictError,
   RulesetNotFoundError,
+  RulesetValidationError,
 } from '@modules/ruleset/domain/errors/ruleset.error';
-import { importRulesetFromSource } from '@modules/ruleset/domain/services/import-ruleset-from-source';
+import { importRulesetFromGit } from '@modules/ruleset/domain/services/import-ruleset-from-source';
+import { resolveRulesetGitSource } from '@modules/ruleset/domain/services/resolve-ruleset-git-source';
 
 import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetDetailModel } from '../models/ruleset.model';
@@ -41,15 +43,47 @@ export class UpdateRulesetUseCase {
 
     let nextContent: string | undefined;
     let nextStorageKey: string | undefined;
-    if (model.sourceUrl !== undefined) {
-      const imported = await importRulesetFromSource({
+    let nextGit = undefined as
+      | {
+          repoUrl: string | null;
+          ref: string | null;
+          entryPath: string | null;
+          commitSha: string | null;
+          syncedAt: Date | null;
+        }
+      | undefined;
+
+    const hasGitInput =
+      model.repoUrl !== undefined ||
+      model.entryPath !== undefined ||
+      model.ref !== undefined;
+
+    if (hasGitInput) {
+      const repoUrl = model.repoUrl ?? existing.git?.repoUrl;
+      if (!repoUrl) {
+        throw new RulesetValidationError(
+          'Unable to resolve Git source. Provide a repository URL.',
+        );
+      }
+
+      const imported = await importRulesetFromGit({
         rulesetId: id,
         storageRoot: this.configurationService.storageRoot,
-        sourceUrl: model.sourceUrl,
-        ref: model.ref,
+        git: resolveRulesetGitSource({
+          repoUrl,
+          ref: model.ref ?? existing.git?.ref,
+          entryPath: model.entryPath ?? existing.git?.entryPath,
+        }),
       });
       nextContent = imported.content;
       nextStorageKey = imported.storageKey;
+      nextGit = {
+        repoUrl: imported.git.repoUrl,
+        ref: imported.git.ref,
+        entryPath: imported.git.entryPath,
+        commitSha: imported.git.commitSha,
+        syncedAt: imported.git.syncedAt,
+      };
     }
 
     const updated = await this.rulesetPort.update(id, {
@@ -57,6 +91,7 @@ export class UpdateRulesetUseCase {
       slug: nextSlug,
       description: model.description,
       storageKey: nextStorageKey,
+      git: nextGit,
     });
 
     if (!updated) {

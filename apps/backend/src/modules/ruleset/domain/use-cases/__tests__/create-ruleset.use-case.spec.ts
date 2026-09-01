@@ -11,17 +11,36 @@ import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 jest.mock(
   '@modules/ruleset/domain/services/import-ruleset-from-source',
   () => ({
-    importRulesetFromSource: jest.fn(() =>
+    importRulesetFromGit: jest.fn(() =>
       Promise.resolve({
         storageKey: 'catalog/rulesets-global/x/rulesets/main-ruleset.yaml',
         content: 'extends:\n  - spectral:oas\n',
         catalogPrefix: 'catalog/rulesets-global/x',
+        git: {
+          repoUrl: 'https://github.com/org/repo.git',
+          ref: 'main',
+          entryPath: 'rulesets/main-ruleset.yaml',
+          commitSha: 'abc123',
+          syncedAt: new Date('2026-08-31T10:00:00.000Z'),
+        },
       }),
     ),
   }),
 );
 
-import { importRulesetFromSource } from '@modules/ruleset/domain/services/import-ruleset-from-source';
+jest.mock(
+  '@modules/ruleset/domain/services/resolve-ruleset-git-source',
+  () => ({
+    resolveRulesetGitSource: jest.fn(() => ({
+      repoUrl: 'https://github.com/org/repo.git',
+      ref: 'main',
+      entryPath: 'rulesets/main-ruleset.yaml',
+    })),
+  }),
+);
+
+import { importRulesetFromGit } from '@modules/ruleset/domain/services/import-ruleset-from-source';
+import { resolveRulesetGitSource } from '@modules/ruleset/domain/services/resolve-ruleset-git-source';
 
 describe('[UNIT] CreateRulesetUseCase', () => {
   let useCase: CreateRulesetUseCase;
@@ -34,13 +53,15 @@ describe('[UNIT] CreateRulesetUseCase', () => {
     mockReset(rulesetPort);
     mockReset(storagePort);
     mockReset(configurationService);
-    jest.mocked(importRulesetFromSource).mockClear();
-    jest.mocked(importRulesetFromSource).mockResolvedValue({
-      storageKey: 'catalog/rulesets-global/x/rulesets/main-ruleset.yaml',
-      content: 'extends:\n  - spectral:oas\n',
-      catalogPrefix: 'catalog/rulesets-global/x',
+    jest.mocked(importRulesetFromGit).mockClear();
+    jest.mocked(resolveRulesetGitSource).mockReturnValue({
+      repoUrl: 'https://github.com/org/repo.git',
+      ref: 'main',
+      entryPath: 'rulesets/main-ruleset.yaml',
     });
-    configurationService.storageRoot = '/var/storage';
+    Object.defineProperty(configurationService, 'storageRoot', {
+      value: '/var/storage',
+    });
     useCase = new CreateRulesetUseCase(
       rulesetPort,
       storagePort,
@@ -48,7 +69,7 @@ describe('[UNIT] CreateRulesetUseCase', () => {
     );
   });
 
-  it('imports YAML from URL then inserts an uploaded catalogue row', async () => {
+  it('imports from Git source then inserts an uploaded catalogue row', async () => {
     rulesetPort.findBySlug.mockResolvedValue(null);
     const created = {
       id: '11111111-1111-4111-8111-111111111111',
@@ -58,6 +79,13 @@ describe('[UNIT] CreateRulesetUseCase', () => {
       source: 'uploaded' as const,
       isPlatformDefault: false,
       storageKey: 'catalog/rulesets-global/x/rulesets/main-ruleset.yaml',
+      git: {
+        repoUrl: 'https://github.com/org/repo.git',
+        ref: 'main',
+        entryPath: 'rulesets/main-ruleset.yaml',
+        commitSha: 'abc123',
+        syncedAt: '2026-08-31T10:00:00.000Z',
+      },
       createdAt: new Date('2026-08-26T10:00:00.000Z'),
       updatedAt: new Date('2026-08-26T10:00:00.000Z'),
     };
@@ -66,23 +94,31 @@ describe('[UNIT] CreateRulesetUseCase', () => {
     const result = await useCase.execute({
       name: 'Retail API rules',
       description: 'Retail',
-      sourceUrl:
-        'https://raw.githubusercontent.com/org/repo/main/rulesets/main-ruleset.yaml',
+      repoUrl: 'https://github.com/org/repo.git',
+      ref: 'main',
+      entryPath: 'rulesets/main-ruleset.yaml',
     });
 
-    expect(importRulesetFromSource).toHaveBeenCalledWith({
+    expect(resolveRulesetGitSource).toHaveBeenCalled();
+    expect(importRulesetFromGit).toHaveBeenCalledWith({
       rulesetId: expect.any(String),
       storageRoot: '/var/storage',
-      sourceUrl:
-        'https://raw.githubusercontent.com/org/repo/main/rulesets/main-ruleset.yaml',
-      ref: undefined,
+      git: {
+        repoUrl: 'https://github.com/org/repo.git',
+        ref: 'main',
+        entryPath: 'rulesets/main-ruleset.yaml',
+      },
     });
     expect(rulesetPort.insert.mock.calls[0][0]).toMatchObject({
       name: 'Retail API rules',
       slug: 'retail-api-rules',
       source: 'uploaded',
-      isPlatformDefault: false,
-      storageKey: 'catalog/rulesets-global/x/rulesets/main-ruleset.yaml',
+      git: {
+        repoUrl: 'https://github.com/org/repo.git',
+        ref: 'main',
+        entryPath: 'rulesets/main-ruleset.yaml',
+        commitSha: 'abc123',
+      },
     });
     expect(result.content).toContain('spectral:oas');
   });

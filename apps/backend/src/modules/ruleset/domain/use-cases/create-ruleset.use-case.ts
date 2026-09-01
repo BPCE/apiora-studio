@@ -6,7 +6,8 @@ import { slugify } from '@common/utils/slugify.util';
 import { ConfigurationService } from '@infrastructure/config/configuration.service';
 import { RULESET_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
 import { RulesetConflictError } from '@modules/ruleset/domain/errors/ruleset.error';
-import { importRulesetFromSource } from '@modules/ruleset/domain/services/import-ruleset-from-source';
+import { importRulesetFromGit } from '@modules/ruleset/domain/services/import-ruleset-from-source';
+import { resolveRulesetGitSource } from '@modules/ruleset/domain/services/resolve-ruleset-git-source';
 
 import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { CreateRulesetModel } from '../models/create-ruleset.model';
@@ -23,11 +24,13 @@ export class CreateRulesetUseCase {
 
   async execute(model: CreateRulesetModel): Promise<RulesetDetailModel> {
     const id = randomUUID();
-    const imported = await importRulesetFromSource({
+    const storageRoot = this.configurationService.storageRoot;
+    const gitSource = resolveRulesetGitSource(model);
+
+    const imported = await importRulesetFromGit({
       rulesetId: id,
-      storageRoot: this.configurationService.storageRoot,
-      sourceUrl: model.sourceUrl,
-      ref: model.ref,
+      storageRoot,
+      git: gitSource,
     });
 
     const slug = await this.resolveUniqueSlug(slugify(model.name) || 'ruleset');
@@ -41,6 +44,13 @@ export class CreateRulesetUseCase {
         source: 'uploaded',
         isPlatformDefault: false,
         storageKey: imported.storageKey,
+        git: {
+          repoUrl: imported.git.repoUrl,
+          ref: imported.git.ref,
+          entryPath: imported.git.entryPath,
+          commitSha: imported.git.commitSha,
+          syncedAt: imported.git.syncedAt,
+        },
       });
 
       return { ...created, content: imported.content };

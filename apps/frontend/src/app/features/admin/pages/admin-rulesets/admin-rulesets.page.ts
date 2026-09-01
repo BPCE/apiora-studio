@@ -23,6 +23,8 @@ import {
   type Ruleset,
 } from '../../../../core/rulesets/ruleset.types';
 
+type DrawerMode = 'create' | 'edit';
+
 @Component({
   selector: 'app-admin-rulesets-page',
   standalone: true,
@@ -43,13 +45,13 @@ export class AdminRulesetsPage implements OnInit {
 
   protected readonly nameMax = RULESET_NAME_MAX;
   protected readonly descriptionMax = RULESET_DESCRIPTION_MAX;
-  protected readonly importFeedback = signal<{ text: string; ok: boolean } | null>(null);
+  protected readonly pageFeedback = signal<{ text: string; ok: boolean } | null>(null);
   protected readonly drawerFeedback = signal<{ text: string; ok: boolean } | null>(null);
-  protected readonly showImportValidation = signal(false);
   protected readonly showDrawerValidation = signal(false);
+  protected readonly drawerMode = signal<DrawerMode | null>(null);
   protected readonly drawerRulesetId = signal<string | null>(null);
-  protected readonly importing = signal(false);
   protected readonly savingDrawer = signal(false);
+  protected readonly syncingDrawer = signal(false);
   protected readonly deleteModalOpen = signal(false);
   protected readonly deleting = signal(false);
   protected readonly rulesetToDelete = signal<Ruleset | null>(null);
@@ -72,23 +74,9 @@ export class AdminRulesetsPage implements OnInit {
     return this.rulesets().find((item) => item.id === id) ?? null;
   });
 
-  protected readonly drawerOpen = computed(() => this.drawerRuleset() !== null);
+  protected readonly drawerOpen = computed(() => this.drawerMode() !== null);
 
-  protected readonly importForm = new FormGroup({
-    name: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(RULESET_NAME_MAX)],
-    }),
-    description: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.maxLength(RULESET_DESCRIPTION_MAX)],
-    }),
-    sourceUrl: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required],
-    }),
-    ref: new FormControl('main', { nonNullable: true }),
-  });
+  protected readonly isCreateMode = computed(() => this.drawerMode() === 'create');
 
   protected readonly drawerForm = new FormGroup({
     name: new FormControl('', {
@@ -99,8 +87,12 @@ export class AdminRulesetsPage implements OnInit {
       nonNullable: true,
       validators: [Validators.maxLength(RULESET_DESCRIPTION_MAX)],
     }),
-    sourceUrl: new FormControl('', { nonNullable: true }),
+    repoUrl: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
     ref: new FormControl('main', { nonNullable: true }),
+    entryPath: new FormControl('', { nonNullable: true }),
   });
 
   ngOnInit(): void {
@@ -112,7 +104,8 @@ export class AdminRulesetsPage implements OnInit {
   }
 
   protected lastLabel(ruleset: Ruleset): string {
-    const date = new Date(ruleset.updatedAt);
+    const syncedAt = ruleset.git?.syncedAt;
+    const date = new Date(syncedAt ?? ruleset.updatedAt);
     if (Number.isNaN(date.getTime())) {
       return '—';
     }
@@ -122,28 +115,8 @@ export class AdminRulesetsPage implements OnInit {
     }).format(date);
   }
 
-  protected importNameError(): string {
-    if (!this.showImportValidation()) {
-      return '';
-    }
-    const control = this.importForm.controls.name;
-    if (control.hasError('required')) {
-      return 'Name is required.';
-    }
-    if (control.hasError('maxlength')) {
-      return `Max ${this.nameMax} characters.`;
-    }
-    return '';
-  }
-
-  protected importSourceUrlError(): string {
-    if (!this.showImportValidation()) {
-      return '';
-    }
-    if (this.importForm.controls.sourceUrl.hasError('required')) {
-      return 'Git URL is required.';
-    }
-    return '';
+  protected canSync(ruleset: Ruleset): boolean {
+    return Boolean(ruleset.git?.repoUrl && ruleset.git.ref);
   }
 
   protected drawerNameError(): string {
@@ -160,40 +133,43 @@ export class AdminRulesetsPage implements OnInit {
     return '';
   }
 
-  protected submitImport(): void {
-    this.showImportValidation.set(true);
-    this.importForm.markAllAsTouched();
-    if (this.importForm.invalid || this.importing()) {
-      return;
+  protected drawerRepoError(): string {
+    if (!this.showDrawerValidation()) {
+      return '';
     }
+    if (this.drawerForm.controls.repoUrl.hasError('required')) {
+      return 'Repository URL is required.';
+    }
+    return '';
+  }
 
-    this.importing.set(true);
-    this.importFeedback.set(null);
-
-    this.catalog
-      .create(this.importForm.getRawValue())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((result) => {
-        this.importing.set(false);
-        if (!result.ok) {
-          this.importFeedback.set({ text: result.message, ok: false });
-          return;
-        }
-        this.importFeedback.set({ text: 'Ruleset added.', ok: true });
-        this.importForm.reset({ name: '', description: '', sourceUrl: '', ref: 'main' });
-        this.showImportValidation.set(false);
-      });
+  protected openCreateDrawer(): void {
+    this.pageFeedback.set(null);
+    this.drawerFeedback.set(null);
+    this.showDrawerValidation.set(false);
+    this.drawerRulesetId.set(null);
+    this.drawerMode.set('create');
+    this.drawerForm.reset({
+      name: '',
+      description: '',
+      repoUrl: '',
+      ref: 'main',
+      entryPath: '',
+    });
   }
 
   protected openDrawer(ruleset: Ruleset): void {
+    this.pageFeedback.set(null);
     this.drawerFeedback.set(null);
     this.showDrawerValidation.set(false);
     this.drawerRulesetId.set(ruleset.id);
+    this.drawerMode.set('edit');
     this.drawerForm.setValue({
       name: ruleset.name,
       description: ruleset.description,
-      sourceUrl: '',
-      ref: 'main',
+      repoUrl: ruleset.git?.repoUrl ?? '',
+      ref: ruleset.git?.ref ?? 'main',
+      entryPath: ruleset.git?.entryPath ?? '',
     });
   }
 
@@ -205,6 +181,7 @@ export class AdminRulesetsPage implements OnInit {
   }
 
   protected closeDrawer(): void {
+    this.drawerMode.set(null);
     this.drawerRulesetId.set(null);
     this.drawerFeedback.set(null);
     this.showDrawerValidation.set(false);
@@ -217,8 +194,7 @@ export class AdminRulesetsPage implements OnInit {
   }
 
   protected submitDrawer(): void {
-    const ruleset = this.drawerRuleset();
-    if (!ruleset || this.savingDrawer()) {
+    if (this.savingDrawer()) {
       return;
     }
 
@@ -228,11 +204,42 @@ export class AdminRulesetsPage implements OnInit {
       return;
     }
 
+    const values = this.drawerForm.getRawValue();
     this.savingDrawer.set(true);
     this.drawerFeedback.set(null);
 
+    const payload = {
+      name: values.name,
+      description: values.description,
+      repoUrl: values.repoUrl,
+      ref: values.ref,
+      entryPath: values.entryPath,
+    };
+
+    if (this.isCreateMode()) {
+      this.catalog
+        .create(payload)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((result) => {
+          this.savingDrawer.set(false);
+          if (!result.ok) {
+            this.drawerFeedback.set({ text: result.message, ok: false });
+            return;
+          }
+          this.closeDrawer();
+          this.pageFeedback.set({ text: 'Ruleset added.', ok: true });
+        });
+      return;
+    }
+
+    const ruleset = this.drawerRuleset();
+    if (!ruleset) {
+      this.savingDrawer.set(false);
+      return;
+    }
+
     this.catalog
-      .update(ruleset.id, this.drawerForm.getRawValue())
+      .update(ruleset.id, payload)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((result) => {
         this.savingDrawer.set(false);
@@ -242,6 +249,38 @@ export class AdminRulesetsPage implements OnInit {
         }
         this.drawerFeedback.set({ text: 'Ruleset updated.', ok: true });
         this.showDrawerValidation.set(false);
+        this.drawerForm.patchValue({
+          repoUrl: result.item.git?.repoUrl ?? '',
+          ref: result.item.git?.ref ?? 'main',
+          entryPath: result.item.git?.entryPath ?? '',
+        });
+      });
+  }
+
+  protected syncDrawer(): void {
+    const ruleset = this.drawerRuleset();
+    if (!ruleset || !this.canSync(ruleset) || this.syncingDrawer()) {
+      return;
+    }
+
+    this.syncingDrawer.set(true);
+    this.drawerFeedback.set(null);
+
+    this.catalog
+      .sync(ruleset.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((result) => {
+        this.syncingDrawer.set(false);
+        if (!result.ok) {
+          this.drawerFeedback.set({ text: result.message, ok: false });
+          return;
+        }
+        this.drawerFeedback.set({ text: 'Ruleset synced from Git.', ok: true });
+        this.drawerForm.patchValue({
+          repoUrl: result.item.git?.repoUrl ?? '',
+          ref: result.item.git?.ref ?? 'main',
+          entryPath: result.item.git?.entryPath ?? '',
+        });
       });
   }
 
@@ -255,7 +294,7 @@ export class AdminRulesetsPage implements OnInit {
 
   protected askDelete(ruleset: Ruleset): void {
     if (ruleset.isPlatformDefault) {
-      this.importFeedback.set({
+      this.pageFeedback.set({
         text: 'The platform default ruleset cannot be deleted.',
         ok: false,
       });
@@ -325,11 +364,11 @@ export class AdminRulesetsPage implements OnInit {
             this.closeDrawer();
           }
           this.closeDeleteModal();
-          this.importFeedback.set({ text: 'Ruleset deleted.', ok: true });
+          this.pageFeedback.set({ text: 'Ruleset deleted.', ok: true });
         },
         error: () => {
           this.deleting.set(false);
-          this.importFeedback.set({ text: 'Unable to delete ruleset.', ok: false });
+          this.pageFeedback.set({ text: 'Unable to delete ruleset.', ok: false });
           this.closeDeleteModal();
         },
       });

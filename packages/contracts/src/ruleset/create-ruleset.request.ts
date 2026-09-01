@@ -1,6 +1,15 @@
 import { z } from 'zod';
 
-import { RULESET_DESCRIPTION_MAX, RULESET_NAME_MAX } from './ruleset.schema';
+import {
+  RULESET_DESCRIPTION_MAX,
+  RULESET_NAME_MAX,
+} from './ruleset.schema';
+import {
+  RULESET_ENTRY_PATH_MAX,
+  RULESET_REF_MAX,
+  RULESET_REPO_URL_MAX,
+  RulesetGitSourceSchema,
+} from './ruleset-git-source.schema';
 
 export const CreateRulesetRequestSchema = z
   .object({
@@ -16,28 +25,39 @@ export const CreateRulesetRequestSchema = z
       .max(RULESET_DESCRIPTION_MAX)
       .optional()
       .meta({ example: 'Spectral rules for retail OpenAPI contracts.' }),
-    sourceUrl: z
+    repoUrl: z
       .string()
       .trim()
       .url()
-      .max(2_000)
+      .max(RULESET_REPO_URL_MAX)
       .meta({
-        example:
-          'https://raw.githubusercontent.com/BPCE/bpce-api-guidelines-rulesets/main/rulesets/main-ruleset.yaml',
-        description:
-          'Public raw YAML URL, or private Bitbucket / internal Git clone URL (.git).',
+        example: 'https://github.com/BPCE/bpce-api-guidelines-rulesets.git',
       }),
     ref: z
       .string()
       .trim()
       .min(1)
-      .max(200)
+      .max(RULESET_REF_MAX)
+      .optional()
+      .meta({ example: 'main' }),
+    entryPath: z
+      .string()
+      .trim()
+      .min(1)
+      .max(RULESET_ENTRY_PATH_MAX)
       .optional()
       .meta({
-        example: 'main',
-        description: 'Branch or tag when sourceUrl is a Git clone URL (default: main).',
+        example: 'rulesets/main-universal-ruleset.yaml',
+        description:
+          'Optional path to the Spectral entry file. Auto-detected when omitted.',
       }),
   })
   .strict();
 
 export type CreateRulesetRequest = z.input<typeof CreateRulesetRequestSchema>;
+
+export const ResolvedRulesetGitSourceSchema = RulesetGitSourceSchema;
+
+export type ResolvedRulesetGitSource = z.infer<
+  typeof ResolvedRulesetGitSourceSchema
+>;

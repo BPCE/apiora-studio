@@ -1,5 +1,5 @@
 <div class="project-linter-panel">
-  @if (diagnostics().length > 0) {
+  <div class="project-linter-panel__toolbar">
     <div
       class="project-linter-panel__filters"
       role="toolbar"
@@ -23,6 +23,15 @@
         </button>
       }
     </div>
+    <app-project-ruleset-picker
+      class="project-linter-panel__ruleset"
+      [projectId]="projectId()"
+      [activeRulesetId]="activeRulesetId()"
+      (activeRulesetIdChange)="activeRulesetIdChange.emit($event)"
+    />
+  </div>
+
+  @if (diagnostics().length > 0) {
     <div #listRef class="project-linter-panel__list">
       <apiora-problem-list>
         @for (diagnostic of visibleDiagnostics(); track diagnosticTrackKey(diagnostic)) {

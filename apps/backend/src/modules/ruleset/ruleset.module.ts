@@ -8,6 +8,7 @@ import { CreateRulesetUseCase } from '@modules/ruleset/domain/use-cases/create-r
 import { DeleteRulesetUseCase } from '@modules/ruleset/domain/use-cases/delete-ruleset.use-case';
 import { GetRulesetUseCase } from '@modules/ruleset/domain/use-cases/get-ruleset.use-case';
 import { ListRulesetsUseCase } from '@modules/ruleset/domain/use-cases/list-rulesets.use-case';
+import { SyncRulesetUseCase } from '@modules/ruleset/domain/use-cases/sync-ruleset.use-case';
 import { UpdateRulesetUseCase } from '@modules/ruleset/domain/use-cases/update-ruleset.use-case';
 import { RulesetAdapter } from '@modules/ruleset/spi/adapters/ruleset.adapter';
 
@@ -18,6 +19,7 @@ import { RulesetAdapter } from '@modules/ruleset/spi/adapters/ruleset.adapter';
     DeleteRulesetUseCase,
     GetRulesetUseCase,
     ListRulesetsUseCase,
+    SyncRulesetUseCase,
     UpdateRulesetUseCase,
     SeedPlatformDefaultRulesetService,
     RulesetAdapter,

@@ -10,6 +10,7 @@ export class RulesetResponseMapper {
       description: model.description,
       source: model.source,
       isPlatformDefault: model.isPlatformDefault,
+      git: model.git,
       createdAt: model.createdAt.toISOString(),
       updatedAt: model.updatedAt.toISOString(),
     };
