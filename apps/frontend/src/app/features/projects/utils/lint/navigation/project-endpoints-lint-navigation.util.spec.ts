@@ -26,11 +26,11 @@ describe('resolveEndpointsLintFocusTarget', () => {
   });
 
   it('focuses the first endpoint missing operationId for generic runtime errors', () => {
-    const secondEndpoint = createEmptyEndpoint('Update pet');
+    const secondEndpoint = createEmptyEndpoint('Create a pet');
     secondEndpoint.id = 'ep-2';
-    secondEndpoint.path = '/rerere';
-    secondEndpoint.method = 'GET';
-    secondEndpoint.operationId = 'rerere_get';
+    secondEndpoint.path = '/pets';
+    secondEndpoint.method = 'POST';
+    secondEndpoint.operationId = 'pets_create';
 
     expect(
       resolveEndpointsLintFocusTarget(

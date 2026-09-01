@@ -80,9 +80,9 @@ paths:
       responses:
         '200':
           description: Success
-  /rerere:
+  /pets:
     post:
-      summary: Update an existing pet
+      summary: Create a pet
       responses:
         '200':
           description: Success
@@ -98,7 +98,7 @@ servers:
     expect(diagnostics).toHaveLength(2);
     expect(diagnostics.map((diagnostic) => diagnostic.path)).toEqual([
       '#/paths/~1orders/get/operationId',
-      '#/paths/~1rerere/post/operationId',
+      '#/paths/~1pets/post/operationId',
     ]);
   });
 });

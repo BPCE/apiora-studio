@@ -10,7 +10,7 @@ import { SPECTRAL_RUNTIME_ERROR_CODE } from './map-spectral-runtime-errors';
 describe('suggestOperationId', () => {
   it('suggests DigitalOcean-style operationId examples from path and method', () => {
     expect(suggestOperationId('GET', '/orders')).toBe('orders_list');
-    expect(suggestOperationId('POST', '/rerere')).toBe('rerere_create');
+    expect(suggestOperationId('POST', '/pets')).toBe('pets_create');
     expect(suggestOperationId('DELETE', '/droplets/{id}')).toBe('droplets_delete');
   });
 });
@@ -28,9 +28,9 @@ paths:
       responses:
         '200':
           description: Success
-  /rerere:
+  /pets:
     post:
-      summary: Update an existing pet
+      summary: Create a pet
       responses:
         '200':
           description: Success
@@ -49,9 +49,9 @@ servers:
       {
         severity: 'error',
         code: SPECTRAL_RUNTIME_ERROR_CODE,
-        path: '#/paths/~1rerere/post/operationId',
+        path: '#/paths/~1pets/post/operationId',
         message:
-          'POST /rerere is missing operationId. DigitalOcean ruleset expects snake_case like "rerere_create".',
+          'POST /pets is missing operationId. DigitalOcean ruleset expects snake_case like "pets_create".',
       },
     ]);
   });

@@ -101,7 +101,7 @@ paths: {}
     projectPort.findById.mockResolvedValue(project);
     projectPort.update.mockResolvedValue({
       ...project,
-      description: "to va à l'ecole",
+      description: 'Manages customer payment orders.',
       documentVersion: '2.1.0',
     });
     storagePort.writeText.mockResolvedValue(undefined);
@@ -113,7 +113,7 @@ paths: {}
 info:
   title: Payments API
   version: 2.1.0
-  description: to va à l'ecole
+  description: Manages customer payment orders.
 paths: {}
 `,
     });
@@ -123,7 +123,7 @@ paths: {}
         project.workspaceId,
         project.id,
         {
-          description: "to va à l'ecole",
+          description: 'Manages customer payment orders.',
           documentVersion: '2.1.0',
         },
       ],

@@ -17,12 +17,12 @@ describe('[UNIT] buildProjectMetadataPatchFromSpec', () => {
 info:
   title: Demo
   version: 2.1.0
-  description: to va à l'ecole
+  description: Manages customer payment orders.
 paths: {}
 `,
       ),
     ).toEqual({
-      description: "to va à l'ecole",
+      description: 'Manages customer payment orders.',
       documentVersion: '2.1.0',
     });
   });
