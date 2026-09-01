@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.1](https://github.com/BPCE/apiora-studio/compare/v0.14.0...v0.14.1) (2026-09-01)
+
+
+### Bug Fixes
+
+* **projects:** validation, lint resilience, and metadata sync ([#54](https://github.com/BPCE/apiora-studio/issues/54)) ([96f3170](https://github.com/BPCE/apiora-studio/commit/96f3170ae1c69223fb5a3aa7a84c4c859d1785d6))
+
 ## [0.14.0](https://github.com/BPCE/apiora-studio/compare/v0.13.0...v0.14.0) (2026-09-01)
 
 
