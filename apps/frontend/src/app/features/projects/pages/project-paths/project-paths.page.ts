@@ -94,8 +94,10 @@ import {
   applyCodeEditorYaml,
   applyFormExport,
   bootstrapSessionAfterPageHydrate,
+  isBlankOpenApiYaml,
   mergeInfoWithLatestProjectState,
   mergeOpenApiSpecExtras,
+  mergePathsRich,
   persistProjectStepSpec,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
@@ -181,19 +183,33 @@ export class ProjectPathsPage implements OnInit {
     this.formRevision();
     const onCodeTab = this.activeTab() === 'code';
     const codeYaml = onCodeTab ? (this.codeEditor?.codeEditorYaml() ?? '') : '';
-    return resolveSwaggerDoc(this.specSession, this.projectId, {
+    const formDoc = buildOpenApiDocument(
+      this.infoSnapshot(),
+      this.specVersion(),
+      this.buildSpecExtras(),
+      this.needsSnapshot(),
+      null,
+      { preview: true },
+    );
+    const resolved = resolveSwaggerDoc(this.specSession, this.projectId, {
       preferCodeYaml: codeYaml,
       codeEditorOpen: onCodeTab,
-      buildFromForm: () =>
-        buildOpenApiDocument(
-          this.infoSnapshot(),
-          this.specVersion(),
-          this.buildSpecExtras(),
-          this.needsSnapshot(),
-          null,
-          { preview: true },
-        ),
+      buildFromForm: () => formDoc,
     });
+
+    if (onCodeTab) {
+      return resolved;
+    }
+
+    const cached = this.specSession.get(this.projectId);
+    if (cached?.exportLocked && isBlankOpenApiYaml(cached.exportYaml)) {
+      return formDoc;
+    }
+
+    return {
+      ...resolved,
+      paths: mergePathsRich(resolved.paths, formDoc.paths),
+    };
   });
 
   protected readonly workspaceLabel = computed(() => {
@@ -288,6 +304,7 @@ export class ProjectPathsPage implements OnInit {
         action: [source.action],
         method: [source.method],
         path: [source.path],
+        tag: [source.tag ?? ''],
       }),
     );
   }
@@ -495,13 +512,14 @@ export class ProjectPathsPage implements OnInit {
 
   private readPathRows(): OpenApiPathRowForm[] {
     const raw = this.pathsForm.getRawValue() as {
-      endpoints: { action: string; method: string; path: string }[];
+      endpoints: { action: string; method: string; path: string; tag: string }[];
     };
 
     return raw.endpoints.map((row) => ({
       action: row.action,
       method: (row.method || 'GET') as OpenApiHttpMethod,
       path: row.path,
+      tag: row.tag ?? '',
     }));
   }
 

@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 
 import {
   getDefaultRulesetOverlayPath,
+  resetSpectralRunnerForTests,
   RulesetCacheNotReadyError,
 } from '@apiora/oas-spectral';
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
@@ -64,7 +65,7 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
     await this.seedFromRulesetCache();
   }
 
-  /** Older seeds stored only the overlay YAML; Spectral needs the full rulesets/ tree. */
+  /** Repair missing bundle or refresh shipped Apiora Needs rules when the cache updates. */
   private async repairPlatformDefaultIfNeeded(
     existing: RulesetModel,
   ): Promise<void> {
@@ -73,23 +74,26 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
       this.configurationService.storageRoot,
       catalogPrefix,
     );
-    const bundledMainRuleset = join(
-      catalogAbs,
-      'rulesets',
-      'main-ruleset.yaml',
-    );
-
-    try {
-      await access(bundledMainRuleset);
-      return;
-    } catch {
-      // Missing bundle — repair below.
-    }
 
     if (this.configurationService.rulesetPath?.trim()) {
-      this.logger.warn(
-        `Platform default ruleset ${existing.id} is missing bundled files; set APIORA_RULESET_PATH to a self-contained ruleset or re-seed the database`,
+      const bundledMainRuleset = join(
+        catalogAbs,
+        'rulesets',
+        'main-ruleset.yaml',
       );
+      try {
+        await access(bundledMainRuleset);
+      } catch {
+        this.logger.warn(
+          `Platform default ruleset ${existing.id} is missing bundled files; set APIORA_RULESET_PATH to a self-contained ruleset or re-seed the database`,
+        );
+      }
+      return;
+    }
+
+    const needsRepair =
+      await this.platformDefaultCatalogNeedsRepair(catalogAbs);
+    if (!needsRepair) {
       return;
     }
 
@@ -104,6 +108,36 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
     this.logger.log(
       `Repaired platform default ruleset storage for ${existing.id}`,
     );
+  }
+
+  private async platformDefaultCatalogNeedsRepair(
+    catalogAbs: string,
+  ): Promise<boolean> {
+    const bundledMainRuleset = join(
+      catalogAbs,
+      'rulesets',
+      'main-ruleset.yaml',
+    );
+
+    try {
+      await access(bundledMainRuleset);
+    } catch {
+      return true;
+    }
+
+    const cacheDir = this.configurationService.rulesetCacheDir;
+    const cacheNeedsPath = join(cacheDir, 'apiora-needs-ruleset.yaml');
+    const catalogNeedsPath = join(catalogAbs, 'apiora-needs-ruleset.yaml');
+
+    try {
+      const [cacheNeeds, catalogNeeds] = await Promise.all([
+        readFile(cacheNeedsPath, 'utf8'),
+        readFile(catalogNeedsPath, 'utf8'),
+      ]);
+      return cacheNeeds !== catalogNeeds;
+    } catch {
+      return true;
+    }
   }
 
   private async seedSingleFileOverride(overridePath: string): Promise<void> {
@@ -140,6 +174,7 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
       join(catalogAbs, 'apiora-needs-ruleset.yaml'),
     );
     await cp(overlayPath, join(catalogAbs, PLATFORM_DEFAULT_OVERLAY_FILE));
+    resetSpectralRunnerForTests();
   }
 
   private resolveOverlayPath(cacheDir: string): string {

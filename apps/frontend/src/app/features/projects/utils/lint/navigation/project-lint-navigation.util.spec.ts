@@ -41,6 +41,17 @@ describe('resolveLintNavigationTarget', () => {
     ).toEqual({ step: 'endpoints', fieldId: null });
   });
 
+  it('routes generic operationId runtime errors to the endpoints step', () => {
+    expect(
+      resolveLintNavigationTarget({
+        path: '#/paths',
+        code: 'spectral-ruleset-runtime',
+        message:
+          'Ruleset rule "validateOpIDNaming" requires operationId on every operation.',
+      }),
+    ).toEqual({ step: 'endpoints', fieldId: null });
+  });
+
   it('routes schema issues to the modeling step', () => {
     expect(
       resolveLintNavigationTarget({
@@ -87,7 +98,7 @@ describe('resolveLintNavigationTarget', () => {
       resolveLintNavigationTarget({
         path: '#/x-apiora-needs/whats',
         code: 'apiora-needs-what-required',
-        message: 'At least one What must describe the need (What field filled in).',
+        message: 'At least one Use case must describe the need (Use case field filled in).',
       }),
     ).toEqual({ step: 'needs', fieldId: 'what-0' });
   });

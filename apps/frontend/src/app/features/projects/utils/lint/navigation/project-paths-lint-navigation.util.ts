@@ -85,4 +85,5 @@ export const createEmptyPathRowForLint = (
   action: '',
   method,
   path: openApiPath,
+  tag: '',
 });

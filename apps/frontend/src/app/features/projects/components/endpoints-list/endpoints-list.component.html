@@ -51,6 +51,15 @@
               (click)="$event.stopPropagation(); selectEndpoint.emit(endpoint.id)"
               (ngModelChange)="pathChange.emit({ id: endpoint.id, path: $event })"
             />
+            @if (missingOperationId(endpoint)) {
+              <span
+                class="endpoints-list__operation-id-badge"
+                title="Missing operationId"
+                aria-label="Missing operationId"
+              >
+                ID
+              </span>
+            }
           </button>
           <button
             type="button"

@@ -12,7 +12,6 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
 import { SplitPanelComponent, ToastService } from '@apiora/angular-ui';
 import {
   catchError,
@@ -25,8 +24,7 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
-
-import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
@@ -88,6 +86,14 @@ import { resolveInfoFormFieldId } from '../../utils/lint/navigation/project-info
 import { ProjectStepLintFocusBridge } from '../../utils/lint/bridge/project-step-lint-focus.bridge';
 import { ProjectStepCodeEditorBridge } from '../../utils/editor/project-step-code-editor.bridge';
 import { PROJECT_STEP_CODE_CONSOLE_HEIGHT_KEY } from '../../utils/editor/project-step-code-editor.constants';
+import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
+import {
+  optionalAbsoluteHttpUrlValidator,
+  optionalExtensionKeyValidator,
+  optionalExtensionValueValidator,
+  optionalOpenApiServerUrlValidator,
+  projectInfoFieldError,
+} from '../../utils/project-info-form.validators';
 import { scheduleSyncProjectCurrentStep } from '../../utils/project-current-step.util';
 
 const AUTO_SAVE_DEBOUNCE_MS = 600;
@@ -215,11 +221,11 @@ export class ProjectInfoPage implements OnInit {
     description: [''],
     contact: this.fb.nonNullable.group({
       name: [''],
-      email: [''],
+      email: ['', Validators.email],
     }),
     license: this.fb.nonNullable.group({
       name: [''],
-      url: [''],
+      url: ['', optionalAbsoluteHttpUrlValidator],
     }),
     servers: this.fb.nonNullable.array<FormGroup>([]),
     extensions: this.fb.nonNullable.array<FormGroup>([]),
@@ -282,7 +288,7 @@ export class ProjectInfoPage implements OnInit {
         }),
         map(() => this.buildCurrentYaml()),
         distinctUntilChanged(),
-        filter((yaml) => yaml !== this.lastPersistedYaml),
+        filter((yaml) => yaml !== this.lastPersistedYaml && this.infoForm.valid),
         switchMap((yaml) => this.persistSpec(yaml)),
       )
       .subscribe();
@@ -307,12 +313,7 @@ export class ProjectInfoPage implements OnInit {
   }
 
   protected addServer(url = '', description = ''): void {
-    this.servers.push(
-      this.fb.nonNullable.group({
-        url: [url],
-        description: [description],
-      }),
-    );
+    this.servers.push(this.createServerGroup(url, description));
   }
 
   protected removeServer(index: number): void {
@@ -320,12 +321,7 @@ export class ProjectInfoPage implements OnInit {
   }
 
   protected addExtensionRow(key = '', value = ''): void {
-    this.extensions.push(
-      this.fb.nonNullable.group({
-        key: [key],
-        value: [value],
-      }),
-    );
+    this.extensions.push(this.createExtensionGroup(key, value));
   }
 
   protected removeExtensionRow(index: number): void {
@@ -366,6 +362,119 @@ export class ProjectInfoPage implements OnInit {
     }
 
     return `project-info__control--lint-${highlight.severity}`;
+  }
+
+  protected contactEmailError(): string {
+    this.formRevision();
+    return projectInfoFieldError(this.infoForm.controls.contact.controls.email, {
+      email: 'Enter a valid email address.',
+    });
+  }
+
+  protected contactEmailInvalid(): boolean {
+    return Boolean(this.contactEmailError());
+  }
+
+  protected onContactEmailBlur(): void {
+    this.markControlTouched(this.infoForm.controls.contact.controls.email);
+  }
+
+  protected serverUrlError(index: number): string {
+    this.formRevision();
+    return projectInfoFieldError(this.servers.at(index)?.get('url'), {
+      url: 'Enter a valid URL (https://… or /relative-path).',
+    });
+  }
+
+  protected serverUrlInvalid(index: number): boolean {
+    return Boolean(this.serverUrlError(index));
+  }
+
+  protected onServerUrlBlur(index: number): void {
+    this.markControlTouched(this.servers.at(index)?.get('url'));
+  }
+
+  protected licenseUrlError(): string {
+    this.formRevision();
+    return projectInfoFieldError(this.infoForm.controls.license.controls.url, {
+      url: 'Enter a valid license URL (https://…).',
+    });
+  }
+
+  protected licenseUrlInvalid(): boolean {
+    return Boolean(this.licenseUrlError());
+  }
+
+  protected onLicenseUrlBlur(): void {
+    this.markControlTouched(this.infoForm.controls.license.controls.url);
+  }
+
+  protected extensionKeyError(index: number): string {
+    this.formRevision();
+    return projectInfoFieldError(this.extensions.at(index)?.get('key'), {
+      extensionKey: 'Key must start with x- (e.g. x-vendor-tag).',
+      extensionKeyRequired: 'Enter an extension key.',
+    });
+  }
+
+  protected extensionKeyInvalid(index: number): boolean {
+    return Boolean(this.extensionKeyError(index));
+  }
+
+  protected extensionValueError(index: number): string {
+    this.formRevision();
+    return projectInfoFieldError(this.extensions.at(index)?.get('value'), {
+      extensionValueRequired: 'Enter a value for this extension.',
+      extensionJson: 'Enter valid JSON or plain text.',
+    });
+  }
+
+  protected extensionValueInvalid(index: number): boolean {
+    return Boolean(this.extensionValueError(index));
+  }
+
+  protected onExtensionKeyBlur(index: number): void {
+    const group = this.extensions.at(index);
+    this.markControlTouched(group?.get('key'));
+    if (String(group?.get('key')?.value ?? '').trim()) {
+      this.markControlTouched(group?.get('value'));
+    }
+  }
+
+  protected onExtensionValueBlur(index: number): void {
+    const group = this.extensions.at(index);
+    this.markControlTouched(group?.get('value'));
+    if (String(group?.get('value')?.value ?? '').trim()) {
+      this.markControlTouched(group?.get('key'));
+    }
+  }
+
+  private markControlTouched(control: { markAsTouched(): void } | null | undefined): void {
+    control?.markAsTouched();
+    this.formRevision.update((revision) => revision + 1);
+  }
+
+  private createServerGroup(url = '', description = ''): FormGroup {
+    return this.fb.nonNullable.group({
+      url: [url, optionalOpenApiServerUrlValidator],
+      description: [description],
+    });
+  }
+
+  private createExtensionGroup(key = '', value = ''): FormGroup {
+    const group = this.fb.nonNullable.group({
+      key: [key, optionalExtensionKeyValidator],
+      value: [value, optionalExtensionValueValidator],
+    });
+
+    group.get('key')?.valueChanges.subscribe(() => {
+      group.get('value')?.updateValueAndValidity({ emitEvent: false });
+    });
+    group.get('value')?.valueChanges.subscribe(() => {
+      group.get('key')?.updateValueAndValidity({ emitEvent: false });
+    });
+
+    return group;
   }
 
   protected onActiveRulesetChange(activeRulesetId: string | null): void {
@@ -503,26 +612,18 @@ export class ProjectInfoPage implements OnInit {
   private setServers(servers: OpenApiServerForm[]): void {
     this.servers.clear({ emitEvent: false });
     for (const server of servers) {
-      this.servers.push(
-        this.fb.nonNullable.group({
-          url: [server.url],
-          description: [server.description],
-        }),
-        { emitEvent: false },
-      );
+      this.servers.push(this.createServerGroup(server.url, server.description), {
+        emitEvent: false,
+      });
     }
   }
 
   private setExtensions(extensions: OpenApiInfoForm['extensions']): void {
     this.extensions.clear({ emitEvent: false });
     for (const row of extensions) {
-      this.extensions.push(
-        this.fb.nonNullable.group({
-          key: [row.key],
-          value: [row.value],
-        }),
-        { emitEvent: false },
-      );
+      this.extensions.push(this.createExtensionGroup(row.key, row.value), {
+        emitEvent: false,
+      });
     }
   }
 

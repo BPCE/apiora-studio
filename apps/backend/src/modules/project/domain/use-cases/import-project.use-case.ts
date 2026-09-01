@@ -1,5 +1,6 @@
 import {
   detectSpecIdentity,
+  parseOpenApiInfoFieldsFromYaml,
   validateProjectSpecYaml,
 } from '@apiora/oas-parser';
 import { Inject, Injectable } from '@nestjs/common';
@@ -100,12 +101,13 @@ export class ImportProjectUseCase {
       throw new ProjectSlugAlreadyExistsError(slug);
     }
 
-    const documentVersion = DEFAULT_PROJECT_DOCUMENT_VERSION;
+    const info = parseOpenApiInfoFieldsFromYaml(input.yaml);
+    const documentVersion = info.version ?? DEFAULT_PROJECT_DOCUMENT_VERSION;
     const project = await this.projectPort.create({
       workspaceId: input.workspaceId,
       title: input.title,
       slug,
-      description: '',
+      description: info.description,
       projectType: input.projectType,
       specFamily: this.resolveSpecFamily(input.projectType),
       specVersion: input.specVersion,

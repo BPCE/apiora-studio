@@ -30,4 +30,8 @@ export class EndpointsListComponent {
   protected trackById(_index: number, endpoint: ApiEndpointForm): string {
     return endpoint.id;
   }
+
+  protected missingOperationId(endpoint: ApiEndpointForm): boolean {
+    return !endpoint.operationId.trim();
+  }
 }

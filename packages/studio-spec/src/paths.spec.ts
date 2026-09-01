@@ -4,6 +4,7 @@ import { buildOpenApiSpecYaml, createEmptyOpenApiInfoForm } from "./info";
 import {
   buildOpenApiPathsFromRows,
   createEmptyPathRow,
+  type OpenApiPathRowForm,
   parsePathsFromOpenApiYaml,
   resolvePathRowsFromOpenApiPaths,
   resolvePathRowsFromOpenApiYaml,
@@ -33,21 +34,53 @@ paths: {}
     );
 
     expect(rows).toEqual([
-      { path: "/users", method: "GET", action: "List users" },
+      { path: "/users", method: "GET", action: "List users", tag: "" },
     ]);
   });
 
   it("builds paths object for OpenAPI document", () => {
     const paths = buildOpenApiPathsFromRows([
-      { action: "Get item", method: "GET", path: "/items/{id}" },
+      { action: "Get item", method: "GET", path: "/items/{id}", tag: "Items" },
     ]);
 
     expect(paths["/items/{id}"]).toMatchObject({
       get: {
         summary: "Get item",
-        tags: ["API"],
+        tags: ["Items"],
       },
     });
+  });
+
+  it("omits operation tags when path row tag is empty", () => {
+    const paths = buildOpenApiPathsFromRows([
+      { action: "Health", method: "GET", path: "/health", tag: "" },
+    ]);
+
+    expect(paths["/health"]).toMatchObject({
+      get: {
+        summary: "Health",
+        tags: [],
+      },
+    });
+  });
+
+  it("reads the first operation tag into path rows", () => {
+    const rows = resolvePathRowsFromOpenApiPaths(
+      {
+        "/orders": {
+          get: {
+            summary: "List orders",
+            tags: ["Orders"],
+            responses: { "200": { description: "OK" } },
+          },
+        },
+      },
+      null,
+    );
+
+    expect(rows).toEqual([
+      { path: "/orders", method: "GET", action: "List orders", tag: "Orders" },
+    ]);
   });
 
   it("merges paths into exported yaml", () => {
@@ -56,7 +89,7 @@ paths: {}
       "3.0.3",
       {
         paths: buildOpenApiPathsFromRows([
-          { action: "Health", method: "GET", path: "/health" },
+          { action: "Health", method: "GET", path: "/health", tag: "" },
         ]),
         components: { schemas: {} },
       },
@@ -98,11 +131,13 @@ x-apiora-needs:
         action: "Get validated risk analysis",
         method: "GET",
         path: "",
+        tag: "",
       },
       {
         action: "Publish monthly summary",
         method: "GET",
         path: "",
+        tag: "",
       },
     ]);
   });
@@ -129,9 +164,9 @@ paths:
     ];
 
     expect(resolvePathRowsFromOpenApiYaml(yaml, needs)).toEqual([
-      { path: "/users", method: "GET", action: "List users" },
-      { path: "", method: "GET", action: "Create user" },
-      { path: "", method: "GET", action: "Archive user" },
+      { path: "/users", method: "GET", action: "List users", tag: "" },
+      { path: "", method: "GET", action: "Create user", tag: "" },
+      { path: "", method: "GET", action: "Archive user", tag: "" },
     ]);
   });
 
@@ -141,9 +176,9 @@ info:
   title: Demo
   version: 1.0.0
 paths:
-  /uioui:
+  /reports:
     get:
-      summary: tete
+      summary: List reports
       responses:
         '200':
           description: OK
@@ -151,13 +186,26 @@ paths:
 
     const needs = createEmptyOpenApiNeedsForm();
     needs.whats[0]!.rows = [
-      { how: "", inputs: "", outputs: "", goal: "tete" },
-      { how: "", inputs: "", outputs: "", goal: "kkk" },
+      { how: "", inputs: "", outputs: "", goal: "List reports" },
+      { how: "", inputs: "", outputs: "", goal: "Export report" },
     ];
 
     expect(resolvePathRowsFromOpenApiYaml(yaml, needs)).toEqual([
-      { path: "/uioui", method: "GET", action: "tete" },
-      { path: "", method: "GET", action: "kkk" },
+      { path: "/reports", method: "GET", action: "List reports", tag: "" },
+      { path: "", method: "GET", action: "Export report", tag: "" },
     ]);
+  });
+
+  it("tolerates path rows missing tag when building OpenAPI paths", () => {
+    const paths = buildOpenApiPathsFromRows([
+      { action: "List users", method: "GET", path: "/users" } as OpenApiPathRowForm,
+    ]);
+
+    expect(paths["/users"]).toMatchObject({
+      get: {
+        summary: "List users",
+        tags: [],
+      },
+    });
   });
 });

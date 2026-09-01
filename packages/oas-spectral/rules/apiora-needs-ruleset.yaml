@@ -21,7 +21,7 @@ rules:
               pattern: '\S'
 
   apiora-needs-what-required:
-    description: At least one What must describe the need (What field filled in).
+    description: At least one Use case must describe the need (Use case field filled in).
     message: '{{description}}'
     severity: info
     given: $
@@ -47,7 +47,7 @@ rules:
 
   apiora-needs-complete-row-required:
     description: >-
-      At least one What row must have How, Inputs (source), Outputs (usage),
+      At least one Use case row must have Step, Inputs (source), Outputs (usage),
       and Goals filled in.
     message: '{{description}}'
     severity: info
@@ -93,8 +93,8 @@ rules:
 
   apiora-needs-whats-item-valid:
     description: >-
-      Each started What must have its description filled and at least one
-      complete row (How, Inputs, Outputs, Goals). Unused What blocks may stay
+      Each started Use case must have its description filled and at least one
+      complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay
       empty.
     message: '{{description}}'
     severity: info

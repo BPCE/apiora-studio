@@ -32,7 +32,7 @@ describe('project-needs-lint-navigation.util', () => {
       resolveNeedsFormFieldId({
         path: '#/x-apiora-needs/whats',
         code: 'apiora-needs-what-required',
-        message: 'At least one What must describe the need (What field filled in).',
+        message: 'At least one Use case must describe the need (Use case field filled in).',
       }),
     ).toBe('what-0');
   });
@@ -42,7 +42,7 @@ describe('project-needs-lint-navigation.util', () => {
       resolveNeedsFormFieldId({
         path: '#/x-apiora-needs/whats/1/what',
         code: 'apiora-needs-what-required',
-        message: 'At least one What must describe the need (What field filled in).',
+        message: 'At least one Use case must describe the need (Use case field filled in).',
       }),
     ).toBe('what-1');
   });
@@ -54,7 +54,7 @@ describe('project-needs-lint-navigation.util', () => {
           path: '#/x-apiora-needs/whats',
           code: 'apiora-needs-complete-row-required',
           message:
-            'At least one What row must have How, Inputs (source), Outputs (usage), and Goals filled in.',
+            'At least one Use case row must have Step, Inputs (source), Outputs (usage), and Goals filled in.',
         },
         [
           {
@@ -80,7 +80,7 @@ describe('project-needs-lint-navigation.util', () => {
           path: '#/x-apiora-needs/whats',
           code: 'apiora-needs-complete-row-required',
           message:
-            'At least one What row must have How, Inputs (source), Outputs (usage), and Goals filled in.',
+            'At least one Use case row must have Step, Inputs (source), Outputs (usage), and Goals filled in.',
         },
         [{ what: '', rows: [{ how: '', inputs: '', outputs: '', goal: '' }] }],
       ),
@@ -108,7 +108,7 @@ describe('project-needs-lint-navigation.util', () => {
           path: '#/x-apiora-needs/whats/1',
           code: 'apiora-needs-whats-item-valid',
           message:
-            'Each started What must have its description filled and at least one complete row.',
+            'Each started Use case must have its description filled and at least one complete row.',
         },
         [
           {

@@ -312,13 +312,32 @@ function mergeOperationRich(
   locked: Record<string, unknown>,
   next: Record<string, unknown>,
 ): Record<string, unknown> {
-  // Paths form rebuilds stub ops (summary + tags: [API] + 200 Success). Keep locked richness.
+  // Paths form rebuilds stub ops (summary + tags + 200 Success). Keep locked richness.
   if (isStubbyFormOperation(next)) {
     const summary = next['summary'];
+    const nextTags = next['tags'];
+    const result = { ...locked };
+    let changed = false;
+
     if (summary !== undefined && String(summary) !== String(locked['summary'] ?? '')) {
-      return { ...locked, summary };
+      result['summary'] = summary;
+      changed = true;
     }
-    return locked;
+
+    if (Array.isArray(nextTags)) {
+      const lockedTagsJson = JSON.stringify(locked['tags'] ?? []);
+      const nextTagsJson = JSON.stringify(nextTags);
+      if (lockedTagsJson !== nextTagsJson) {
+        if (nextTags.length === 0) {
+          delete result['tags'];
+        } else {
+          result['tags'] = nextTags;
+        }
+        changed = true;
+      }
+    }
+
+    return changed ? result : locked;
   }
 
   const merged: Record<string, unknown> = { ...locked, ...next };
@@ -353,10 +372,14 @@ function mergeOperationRich(
     }
   }
 
-  // Prefer locked tags unless next provides a non-default tag list.
+  // Apply form tag edits even when other fields stay locked.
   const nextTags = next['tags'];
-  if (Array.isArray(nextTags) && nextTags.length === 1 && nextTags[0] === 'API' && locked['tags'] != null) {
-    merged['tags'] = locked['tags'];
+  if (Array.isArray(nextTags)) {
+    if (nextTags.length === 0) {
+      delete merged['tags'];
+    } else {
+      merged['tags'] = nextTags;
+    }
   }
 
   return merged;
@@ -375,18 +398,20 @@ function isStubbyFormOperation(op: Record<string, unknown>): boolean {
     return false;
   }
   const tags = op['tags'];
-  const tagsAreDefaultApi =
-    Array.isArray(tags) && tags.length === 1 && String(tags[0]) === 'API';
+  const tagsAreFormStub =
+    tags == null ||
+    (Array.isArray(tags) && tags.length === 0) ||
+    (Array.isArray(tags) && tags.length === 1 && String(tags[0]) === 'API');
   const responses = asRecord(op['responses']);
   if (!responses) {
-    return tagsAreDefaultApi && keys.every((key) => key === 'summary' || key === 'tags' || key === 'description');
+    return tagsAreFormStub && keys.every((key) => key === 'summary' || key === 'tags' || key === 'description');
   }
   const statuses = Object.keys(responses);
   if (statuses.length !== 1 || statuses[0] !== '200') {
     return false;
   }
   const body = asRecord(responses['200']);
-  return !!body && isStubbyResponseBody(body) && (tagsAreDefaultApi || tags == null);
+  return !!body && isStubbyResponseBody(body) && tagsAreFormStub;
 }
 
 /**

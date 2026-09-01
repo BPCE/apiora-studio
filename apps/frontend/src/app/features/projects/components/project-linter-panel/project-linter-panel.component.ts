@@ -28,6 +28,7 @@ import {
   LINTER_SEVERITY_FILTERS,
   lintSeverityToFilter,
   lintSeverityToProblemSeverity,
+  PENDING_PROJECT_LINT_RESPONSE,
   sortLintDiagnosticsByDefaultSeverity,
   type LinterSeverityFilter,
 } from '../../utils/lint/core/project-lint-display.util';
@@ -210,6 +211,12 @@ export class ProjectLinterPanelComponent {
     this.diagnosticActivate.emit(diagnostic);
   }
 
+  /** Ruleset switch invalidates prior Spectral results — clear UI until the new run lands. */
+  protected onActiveRulesetIdChange(nextId: string | null): void {
+    this.clearPendingLint();
+    this.activeRulesetIdChange.emit(nextId);
+  }
+
   protected diagnosticTrackKey(diagnostic: ProjectLintDiagnosticResponse): string {
     return lintDiagnosticKey(diagnostic);
   }
@@ -270,6 +277,12 @@ export class ProjectLinterPanelComponent {
       diagnostics.length,
     );
     this.visibleCount.set(nextCount);
+  }
+
+  private clearPendingLint(): void {
+    this.lint.set(PENDING_PROJECT_LINT_RESPONSE);
+    this.lintBadge.setCount(0);
+    this.issueCountChange.emit(0);
   }
 
   private fetchLint(projectId: string): void {

@@ -1,6 +1,6 @@
 import type { ProjectLintDiagnosticResponse, ProjectStep } from '@apiora/contracts';
 
-import { isEndpointsLintDiagnostic } from './project-endpoints-lint-navigation.util';
+import { isEndpointsLintDiagnostic, isOperationIdLintDiagnostic } from './project-endpoints-lint-navigation.util';
 import { resolveInfoFormFieldId } from './project-info-lint-navigation.util';
 import { isModelingLintDiagnostic } from './project-modeling-lint-navigation.util';
 import {
@@ -33,6 +33,10 @@ export const resolveLintNavigationTarget = (
   }
 
   if (isEndpointsLintDiagnostic(diagnostic)) {
+    return { step: 'endpoints', fieldId: null };
+  }
+
+  if (isOperationIdLintDiagnostic(diagnostic)) {
     return { step: 'endpoints', fieldId: null };
   }
 

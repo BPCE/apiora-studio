@@ -217,11 +217,11 @@ export function endpointsFromPathRows(
   rows: OpenApiPathRowForm[],
 ): ApiEndpointForm[] {
   return rows
-    .filter((row) => row.path.trim())
+    .filter((row) => (row.path ?? "").trim())
     .map((row) => {
-      const endpoint = createEmptyEndpoint(row.action.trim());
+      const endpoint = createEmptyEndpoint((row.action ?? "").trim());
       endpoint.method = row.method;
-      endpoint.path = row.path.trim();
+      endpoint.path = (row.path ?? "").trim();
       return endpoint;
     });
 }
