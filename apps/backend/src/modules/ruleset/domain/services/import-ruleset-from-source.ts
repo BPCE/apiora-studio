@@ -1,15 +1,6 @@
-import {
-  cp,
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  writeFile,
-} from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { gitCloneShallow } from '@apiora/oas-spectral';
 
@@ -23,12 +14,6 @@ export type ImportRulesetFromGitInput = {
   git: Omit<RulesetGitSource, 'entryPath'> & { entryPath?: string };
 };
 
-export type ImportRulesetFromFileInput = {
-  rulesetId: string;
-  storageRoot: string;
-  sourceUrl: string;
-};
-
 export type ImportedRulesetBundle = {
   storageKey: string;
   content: string;
@@ -40,13 +25,6 @@ export type ImportedRulesetBundle = {
     commitSha: string;
     syncedAt: Date;
   };
-};
-
-export type ImportedRulesetFile = {
-  storageKey: string;
-  content: string;
-  catalogPrefix: string;
-  git: null;
 };
 
 /** Common Spectral entry locations when the caller does not set entryPath. */
@@ -212,35 +190,4 @@ export const importRulesetFromGit = async (
   } finally {
     await rm(tempRoot, { recursive: true, force: true }).catch(() => undefined);
   }
-};
-
-/** Test-only single-file import (file:// URLs). No Git metadata is persisted. */
-export const importRulesetFromFileUrl = async (
-  input: ImportRulesetFromFileInput,
-): Promise<ImportedRulesetFile> => {
-  const sourceUrl = input.sourceUrl.trim();
-  if (!sourceUrl.startsWith('file:')) {
-    throw new RulesetValidationError('Expected a file:// URL');
-  }
-  if (process.env.NODE_ENV !== 'test') {
-    throw new RulesetValidationError('file:// URLs are only allowed in tests');
-  }
-
-  const content = await readFile(fileURLToPath(sourceUrl), 'utf8');
-  if (!content.trim()) {
-    throw new RulesetValidationError('Ruleset file is empty');
-  }
-
-  const catalogPrefix = `catalog/rulesets-global/${input.rulesetId}`;
-  const storageKey = `${catalogPrefix}/ruleset.yaml`;
-  const filePath = resolve(input.storageRoot, storageKey);
-
-  await rm(resolve(input.storageRoot, catalogPrefix), {
-    recursive: true,
-    force: true,
-  });
-  await mkdir(resolve(filePath, '..'), { recursive: true });
-  await writeFile(filePath, content, 'utf8');
-
-  return { storageKey, content, catalogPrefix, git: null };
 };

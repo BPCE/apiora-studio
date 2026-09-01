@@ -9,7 +9,6 @@ export class UpdateRulesetRequestMapper {
       repoUrl: dto.repoUrl,
       ref: dto.ref,
       entryPath: dto.entryPath,
-      sourceUrl: dto.sourceUrl,
     };
   }
 }

@@ -16,7 +16,6 @@ export type RulesetFormInput = {
   repoUrl: string;
   ref: string;
   entryPath: string;
-  sourceUrl: string;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -133,10 +132,8 @@ export const validateCreateFields = (input: RulesetFormInput): string | null => 
     return nameError;
   }
 
-  const hasRepo = Boolean(input.repoUrl.trim());
-  const hasUrl = Boolean(input.sourceUrl.trim());
-  if (!hasRepo && !hasUrl) {
-    return 'Repository URL, or a convenience source URL, is required.';
+  if (!input.repoUrl.trim()) {
+    return 'Repository URL is required.';
   }
   return null;
 };
@@ -161,32 +158,20 @@ const validateNameDescription = (input: RulesetFormInput): string | null => {
 };
 
 const toCreateBody = (input: RulesetFormInput) => {
-  const repoUrl = input.repoUrl.trim();
   const entryPath = input.entryPath.trim();
-  const sourceUrl = input.sourceUrl.trim();
-
-  if (repoUrl) {
-    return {
-      name: input.name.trim(),
-      description: input.description.trim() || undefined,
-      repoUrl,
-      ref: input.ref.trim() || undefined,
-      ...(entryPath ? { entryPath } : {}),
-    };
-  }
 
   return {
     name: input.name.trim(),
     description: input.description.trim() || undefined,
-    sourceUrl,
+    repoUrl: input.repoUrl.trim(),
     ref: input.ref.trim() || undefined,
+    ...(entryPath ? { entryPath } : {}),
   };
 };
 
 const toUpdateBody = (input: RulesetFormInput) => {
   const repoUrl = input.repoUrl.trim();
   const entryPath = input.entryPath.trim();
-  const sourceUrl = input.sourceUrl.trim();
   const ref = input.ref.trim();
 
   return {
@@ -199,7 +184,6 @@ const toUpdateBody = (input: RulesetFormInput) => {
           ...(ref ? { ref } : {}),
         }
       : {}),
-    ...(sourceUrl ? { sourceUrl, ...(ref ? { ref } : {}) } : {}),
   };
 };
 

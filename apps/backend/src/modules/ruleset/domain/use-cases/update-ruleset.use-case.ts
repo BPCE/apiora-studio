@@ -54,29 +54,26 @@ export class UpdateRulesetUseCase {
       | undefined;
 
     const hasGitInput =
-      model.sourceUrl !== undefined ||
       model.repoUrl !== undefined ||
       model.entryPath !== undefined ||
       model.ref !== undefined;
 
     if (hasGitInput) {
-      const gitSource = resolveRulesetGitSource({
-        repoUrl: model.repoUrl ?? existing.git?.repoUrl,
-        ref: model.ref ?? existing.git?.ref,
-        entryPath: model.entryPath ?? existing.git?.entryPath,
-        sourceUrl: model.sourceUrl,
-      });
-
-      if (!gitSource) {
+      const repoUrl = model.repoUrl ?? existing.git?.repoUrl;
+      if (!repoUrl) {
         throw new RulesetValidationError(
-          'Unable to resolve Git source. Provide a repository URL (and optional entry path), or a source URL.',
+          'Unable to resolve Git source. Provide a repository URL.',
         );
       }
 
       const imported = await importRulesetFromGit({
         rulesetId: id,
         storageRoot: this.configurationService.storageRoot,
-        git: gitSource,
+        git: resolveRulesetGitSource({
+          repoUrl,
+          ref: model.ref ?? existing.git?.ref,
+          entryPath: model.entryPath ?? existing.git?.entryPath,
+        }),
       });
       nextContent = imported.content;
       nextStorageKey = imported.storageKey;

@@ -135,31 +135,6 @@
   width: 100%;
 }
 
-.admin-rulesets__paste-block {
-  display: grid;
-  gap: 0.625rem;
-}
-
-.admin-rulesets__paste-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  justify-self: start;
-  min-height: 2.25rem;
-  padding-inline: 0.875rem;
-}
-
-.admin-rulesets__paste-hint {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: rgb(13 148 136);
-}
-
-:host-context(.admin-layout-host--dark) .admin-rulesets__paste-hint {
-  color: rgb(45 212 191);
-}
-
 .admin-rulesets__drawer-section-label {
   margin: 0.75rem 0 0;
   padding-top: 0.25rem;

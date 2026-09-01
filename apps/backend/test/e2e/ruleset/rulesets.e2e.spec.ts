@@ -1,6 +1,3 @@
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-
 import request from 'supertest';
 
 import type { INestApplication } from '@nestjs/common';
@@ -14,21 +11,20 @@ import {
   loginAsWorkspace,
 } from '../../support/auth-e2e';
 import { createE2EApp } from '../../support/create-e2e-app';
+import { createLocalGitRulesetFixture } from '../../support/local-git-ruleset-fixture';
 import { TestDatabaseManager } from '../../support/test-database-manager';
-
-const FIXTURE_RULESET_URL = pathToFileURL(
-  resolve(__dirname, '../../support/fixtures/e2e-ruleset.yaml'),
-).href;
 
 describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
   let app: INestApplication<App>;
   let adminToken: string;
   let workspaceToken: string;
   const testDatabaseManager = new TestDatabaseManager();
+  let gitFixture: Awaited<ReturnType<typeof createLocalGitRulesetFixture>>;
 
   beforeAll(async () => {
     const databaseUrl = await testDatabaseManager.start();
     process.env.DATABASE_URL = databaseUrl;
+    gitFixture = await createLocalGitRulesetFixture();
   }, 120000);
 
   beforeEach(async () => {
@@ -53,6 +49,7 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
   afterAll(async () => {
     await resetDb();
     await testDatabaseManager.stop();
+    await gitFixture?.cleanup();
   }, 120000);
 
   it('seeds a platform default and lets admin import, update, list and delete uploaded rulesets', async () => {
@@ -74,7 +71,9 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
       .send({
         name: 'Retail API rules',
         description: 'Retail Spectral rules',
-        sourceUrl: FIXTURE_RULESET_URL,
+        repoUrl: gitFixture.repoUrl,
+        ref: gitFixture.ref,
+        entryPath: gitFixture.entryPath,
       })
       .expect(201);
 
@@ -84,6 +83,8 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
     expect(createResponse.body.source).toBe('uploaded');
     expect(createResponse.body.isPlatformDefault).toBe(false);
     expect(createResponse.body.content).toBeTruthy();
+    expect(createResponse.body.git.entryPath).toBe(gitFixture.entryPath);
+    expect(createResponse.body.git.commitSha).toBeTruthy();
 
     const rulesetId = createResponse.body.id as string;
 
@@ -133,7 +134,9 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         name: 'Workspace visible',
-        sourceUrl: FIXTURE_RULESET_URL,
+        repoUrl: gitFixture.repoUrl,
+        ref: gitFixture.ref,
+        entryPath: gitFixture.entryPath,
       })
       .expect(201);
 

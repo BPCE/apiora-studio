@@ -16,24 +16,10 @@ describe('[UNIT] resolveRulesetGitSource', () => {
     });
   });
 
-  it('derives Git source from a GitHub raw URL', () => {
-    expect(
-      resolveRulesetGitSource({
-        sourceUrl:
-          'https://raw.githubusercontent.com/BPCE/bpce-api-guidelines-rulesets/refs/heads/main/rulesets/main-universal-ruleset.yaml',
-      }),
-    ).toEqual({
-      repoUrl: 'https://github.com/BPCE/bpce-api-guidelines-rulesets.git',
-      ref: 'main',
-      entryPath: 'rulesets/main-universal-ruleset.yaml',
-    });
-  });
-
-  it('accepts repoUrl alone for later auto-detection', () => {
+  it('defaults ref to main and omits entryPath when unset', () => {
     expect(
       resolveRulesetGitSource({
         repoUrl: 'https://github.com/digitalocean/openapi.git',
-        ref: 'main',
       }),
     ).toEqual({
       repoUrl: 'https://github.com/digitalocean/openapi.git',
@@ -41,19 +27,7 @@ describe('[UNIT] resolveRulesetGitSource', () => {
     });
   });
 
-  it('returns null for file URLs', () => {
-    expect(
-      resolveRulesetGitSource({
-        sourceUrl: 'file:///tmp/ruleset.yaml',
-      }),
-    ).toBeNull();
-  });
-
-  it('throws when sourceUrl cannot be normalized', () => {
-    expect(() =>
-      resolveRulesetGitSource({
-        sourceUrl: 'https://example.com/not-a-git-url',
-      }),
-    ).toThrow(RulesetValidationError);
+  it('throws when repoUrl is missing', () => {
+    expect(() => resolveRulesetGitSource({})).toThrow(RulesetValidationError);
   });
 });

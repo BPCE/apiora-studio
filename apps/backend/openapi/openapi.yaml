@@ -865,7 +865,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponseDto"
       security:
         - bearer: []
-      summary: Update a ruleset metadata and/or re-import YAML from a URL
+      summary: Update a ruleset metadata and/or re-import from Git source
       tags:
         - Rulesets
     delete:
@@ -907,6 +907,52 @@ paths:
       security:
         - bearer: []
       summary: Delete a ruleset (platform default cannot be deleted)
+      tags:
+        - Rulesets
+  /admin/rulesets/{rulesetId}/sync:
+    post:
+      operationId: AdminRulesetController_sync
+      parameters:
+        - name: rulesetId
+          required: true
+          in: path
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RulesetDetailResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponseDto"
+      security:
+        - bearer: []
+      summary: Re-sync a Git-backed ruleset from its stored repository source
       tags:
         - Rulesets
   /rulesets:
@@ -1702,6 +1748,42 @@ components:
               isPlatformDefault:
                 type: boolean
                 example: true
+              git:
+                type: object
+                properties:
+                  repoUrl:
+                    type: string
+                    maxLength: 2000
+                    format: uri
+                    example: https://github.com/BPCE/bpce-api-guidelines-rulesets.git
+                  ref:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                    example: main
+                  entryPath:
+                    type: string
+                    minLength: 1
+                    maxLength: 500
+                    example: rulesets/main-universal-ruleset.yaml
+                  commitSha:
+                    type: string
+                    example: a1b2c3d4e5f6789012345678901234567890abcd
+                    nullable: true
+                  syncedAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                    example: 2026-08-31T12:00:00.000Z
+                    nullable: true
+                required:
+                  - repoUrl
+                  - ref
+                  - entryPath
+                  - commitSha
+                  - syncedAt
+                description: Git source and last sync metadata. Null for builtin or legacy file imports.
+                nullable: true
               createdAt:
                 type: string
                 format: date-time
@@ -1715,6 +1797,7 @@ components:
               - description
               - source
               - isPlatformDefault
+              - git
               - createdAt
               - updatedAt
       required:
@@ -1743,6 +1826,42 @@ components:
         isPlatformDefault:
           type: boolean
           example: true
+        git:
+          type: object
+          properties:
+            repoUrl:
+              type: string
+              maxLength: 2000
+              format: uri
+              example: https://github.com/BPCE/bpce-api-guidelines-rulesets.git
+            ref:
+              type: string
+              minLength: 1
+              maxLength: 200
+              example: main
+            entryPath:
+              type: string
+              minLength: 1
+              maxLength: 500
+              example: rulesets/main-universal-ruleset.yaml
+            commitSha:
+              type: string
+              example: a1b2c3d4e5f6789012345678901234567890abcd
+              nullable: true
+            syncedAt:
+              type: string
+              format: date-time
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+              example: 2026-08-31T12:00:00.000Z
+              nullable: true
+          required:
+            - repoUrl
+            - ref
+            - entryPath
+            - commitSha
+            - syncedAt
+          description: Git source and last sync metadata. Null for builtin or legacy file imports.
+          nullable: true
         createdAt:
           type: string
           format: date-time
@@ -1762,6 +1881,7 @@ components:
         - description
         - source
         - isPlatformDefault
+        - git
         - createdAt
         - updatedAt
         - content
@@ -1777,21 +1897,25 @@ components:
           type: string
           example: Spectral rules for retail OpenAPI contracts.
           maxLength: 2000
-        sourceUrl:
+        repoUrl:
           type: string
           maxLength: 2000
           format: uri
-          example: https://raw.githubusercontent.com/BPCE/bpce-api-guidelines-rulesets/main/rulesets/main-ruleset.yaml
-          description: Public raw YAML URL, or private Bitbucket / internal Git clone URL (.git).
+          example: https://github.com/BPCE/bpce-api-guidelines-rulesets.git
         ref:
           type: string
           example: main
-          description: "Branch or tag when sourceUrl is a Git clone URL (default: main)."
           minLength: 1
           maxLength: 200
+        entryPath:
+          type: string
+          example: rulesets/main-universal-ruleset.yaml
+          description: Optional path to the Spectral entry file. Auto-detected when omitted.
+          minLength: 1
+          maxLength: 500
       required:
         - name
-        - sourceUrl
+        - repoUrl
       additionalProperties: false
     UpdateRulesetRequestDto:
       type: object
@@ -1805,10 +1929,9 @@ components:
           type: string
           example: Updated Spectral rules for retail contracts.
           maxLength: 2000
-        sourceUrl:
+        repoUrl:
           type: string
-          example: https://raw.githubusercontent.com/BPCE/bpce-api-guidelines-rulesets/main/rulesets/main-ruleset.yaml
-          description: When set, re-imports YAML from this public raw URL or private Git clone URL.
+          example: https://github.com/BPCE/bpce-api-guidelines-rulesets.git
           maxLength: 2000
           format: uri
         ref:
@@ -1816,6 +1939,11 @@ components:
           example: main
           minLength: 1
           maxLength: 200
+        entryPath:
+          type: string
+          example: rulesets/main-universal-ruleset.yaml
+          minLength: 1
+          maxLength: 500
       additionalProperties: false
     CreateProjectRequestDto:
       type: object

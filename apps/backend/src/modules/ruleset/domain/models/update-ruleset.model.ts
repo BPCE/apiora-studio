@@ -4,5 +4,4 @@ export interface UpdateRulesetModel {
   repoUrl?: string;
   ref?: string;
   entryPath?: string;
-  sourceUrl?: string;
 }

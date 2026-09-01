@@ -22,10 +22,6 @@ import {
   RULESET_NAME_MAX,
   type Ruleset,
 } from '../../../../core/rulesets/ruleset.types';
-import {
-  deriveGitSourceFromRawUrl,
-  suggestRulesetName,
-} from '../../../../core/rulesets/ruleset-git-source.util';
 
 type DrawerMode = 'create' | 'edit';
 
@@ -59,7 +55,6 @@ export class AdminRulesetsPage implements OnInit {
   protected readonly deleteModalOpen = signal(false);
   protected readonly deleting = signal(false);
   protected readonly rulesetToDelete = signal<Ruleset | null>(null);
-  protected readonly pasteHint = signal<string | null>(null);
 
   private readonly deleteConfirmRevision = signal(0);
 
@@ -92,8 +87,10 @@ export class AdminRulesetsPage implements OnInit {
       nonNullable: true,
       validators: [Validators.maxLength(RULESET_DESCRIPTION_MAX)],
     }),
-    pasteUrl: new FormControl('', { nonNullable: true }),
-    repoUrl: new FormControl('', { nonNullable: true }),
+    repoUrl: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
     ref: new FormControl('main', { nonNullable: true }),
     entryPath: new FormControl('', { nonNullable: true }),
   });
@@ -144,17 +141,25 @@ export class AdminRulesetsPage implements OnInit {
     return '';
   }
 
+  protected drawerRepoError(): string {
+    if (!this.showDrawerValidation()) {
+      return '';
+    }
+    if (this.drawerForm.controls.repoUrl.hasError('required')) {
+      return 'Repository URL is required.';
+    }
+    return '';
+  }
+
   protected openCreateDrawer(): void {
     this.pageFeedback.set(null);
     this.drawerFeedback.set(null);
     this.showDrawerValidation.set(false);
-    this.pasteHint.set(null);
     this.drawerRulesetId.set(null);
     this.drawerMode.set('create');
     this.drawerForm.reset({
       name: '',
       description: '',
-      pasteUrl: '',
       repoUrl: '',
       ref: 'main',
       entryPath: '',
@@ -165,13 +170,11 @@ export class AdminRulesetsPage implements OnInit {
     this.pageFeedback.set(null);
     this.drawerFeedback.set(null);
     this.showDrawerValidation.set(false);
-    this.pasteHint.set(null);
     this.drawerRulesetId.set(ruleset.id);
     this.drawerMode.set('edit');
     this.drawerForm.setValue({
       name: ruleset.name,
       description: ruleset.description,
-      pasteUrl: '',
       repoUrl: ruleset.git?.repoUrl ?? '',
       ref: ruleset.git?.ref ?? 'main',
       entryPath: ruleset.git?.entryPath ?? '',
@@ -190,46 +193,12 @@ export class AdminRulesetsPage implements OnInit {
     this.drawerRulesetId.set(null);
     this.drawerFeedback.set(null);
     this.showDrawerValidation.set(false);
-    this.pasteHint.set(null);
   }
 
   protected closeDrawerOverlay(event: MouseEvent): void {
     if (event.target === event.currentTarget) {
       this.closeDrawer();
     }
-  }
-
-  protected applyPasteUrl(): void {
-    const raw = this.drawerForm.controls.pasteUrl.value.trim();
-    if (!raw) {
-      this.pasteHint.set(null);
-      return;
-    }
-
-    const derived = deriveGitSourceFromRawUrl(raw);
-    if (!derived) {
-      this.pasteHint.set(
-        'Could not parse this URL. Use a GitHub raw file URL, or fill the Git fields below.',
-      );
-      return;
-    }
-
-    this.drawerForm.patchValue({
-      repoUrl: derived.repoUrl,
-      ref: derived.ref,
-      entryPath: derived.entryPath ?? '',
-      pasteUrl: '',
-    });
-
-    if (derived.entryPath && !this.drawerForm.controls.name.value.trim()) {
-      this.drawerForm.controls.name.setValue(suggestRulesetName(derived.entryPath));
-    }
-
-    this.pasteHint.set(
-      derived.entryPath
-        ? `Detected ${derived.ref} · ${derived.entryPath}`
-        : `Detected ${derived.ref} (entry path will be auto-detected on import)`,
-    );
   }
 
   protected submitDrawer(): void {
@@ -244,14 +213,6 @@ export class AdminRulesetsPage implements OnInit {
     }
 
     const values = this.drawerForm.getRawValue();
-    if (!values.repoUrl.trim()) {
-      this.drawerFeedback.set({
-        text: 'Repository URL is required.',
-        ok: false,
-      });
-      return;
-    }
-
     this.savingDrawer.set(true);
     this.drawerFeedback.set(null);
 
@@ -261,7 +222,6 @@ export class AdminRulesetsPage implements OnInit {
       repoUrl: values.repoUrl,
       ref: values.ref,
       entryPath: values.entryPath,
-      sourceUrl: '',
     };
 
     if (this.isCreateMode()) {
@@ -301,7 +261,6 @@ export class AdminRulesetsPage implements OnInit {
           repoUrl: result.item.git?.repoUrl ?? '',
           ref: result.item.git?.ref ?? 'main',
           entryPath: result.item.git?.entryPath ?? '',
-          pasteUrl: '',
         });
       });
   }

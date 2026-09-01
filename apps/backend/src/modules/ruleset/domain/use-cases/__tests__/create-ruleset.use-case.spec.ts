@@ -25,7 +25,6 @@ jest.mock(
         },
       }),
     ),
-    importRulesetFromFileUrl: jest.fn(),
   }),
 );
 
