@@ -1,10 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-import { lintOpenApiContent } from './lint-openapi';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { lintOpenApiContent, resetSpectralRunnerForTests } from './lint-openapi';
 import {
   mapSpectralRuntimeErrors,
   SPECTRAL_RUNTIME_ERROR_CODE,
 } from './map-spectral-runtime-errors';
+
+const fixtureRulesetPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../fixtures/crash-on-missing-operation-id/.spectral.yml',
+);
 
 describe('mapSpectralRuntimeErrors', () => {
   it('maps Nimma AggregateError sub-errors into lint diagnostics', () => {
@@ -33,13 +41,14 @@ describe('mapSpectralRuntimeErrors', () => {
 });
 
 describe('lintOpenApiContent with third-party rulesets', () => {
-  const doRulesetPath =
-    '../../apps/backend/.storage/catalog/rulesets-global/1df7e80f-9a2f-4e5b-81fb-638300288d76/.spectral.yml';
+  beforeEach(() => {
+    resetSpectralRunnerForTests();
+  });
 
   it('returns a runtime diagnostic instead of throwing when a custom rule crashes', async () => {
     const yaml = `openapi: 3.0.3
 info:
-  title: test
+  title: Payments API
   version: 1.0.0
 paths:
   /orders:
@@ -54,7 +63,7 @@ servers:
 
     const diagnostics = await lintOpenApiContent(yaml, {
       attachPositions: false,
-      rulesetRef: { kind: 'file', path: doRulesetPath },
+      rulesetRef: { kind: 'file', path: fixtureRulesetPath },
     });
 
     expect(diagnostics).toEqual([
@@ -68,10 +77,10 @@ servers:
     ]);
   });
 
-  it('lists every operation missing operationId when the DO ruleset crashes', async () => {
+  it('lists every operation missing operationId when the ruleset crashes', async () => {
     const yaml = `openapi: 3.0.3
 info:
-  title: test
+  title: Payments API
   version: 1.0.0
 paths:
   /orders:
@@ -92,7 +101,7 @@ servers:
 
     const diagnostics = await lintOpenApiContent(yaml, {
       attachPositions: false,
-      rulesetRef: { kind: 'file', path: doRulesetPath },
+      rulesetRef: { kind: 'file', path: fixtureRulesetPath },
     });
 
     expect(diagnostics).toHaveLength(2);

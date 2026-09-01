@@ -1,0 +1,12 @@
+functions:
+  - validateOpIDNaming
+
+functionsDir: ./functions
+
+rules:
+  validate-opid-naming:
+    description: Fixture that crashes when operationId is missing (mirrors DigitalOcean validateOpIDNaming)
+    severity: error
+    given: $.paths[*][*]
+    then:
+      function: validateOpIDNaming
