@@ -115,14 +115,6 @@ export class AdminRulesetsPage implements OnInit {
     }).format(date);
   }
 
-  protected shortSha(ruleset: Ruleset): string {
-    const sha = ruleset.git?.commitSha;
-    if (!sha) {
-      return '—';
-    }
-    return sha.slice(0, 7);
-  }
-
   protected canSync(ruleset: Ruleset): boolean {
     return Boolean(ruleset.git?.repoUrl && ruleset.git.ref);
   }

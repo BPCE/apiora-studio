@@ -312,24 +312,16 @@
   color: rgb(94 234 212);
 }
 
-.admin-rulesets__entry-cell code,
-.admin-rulesets__sha-cell code {
-  font-size: 0.75rem;
-  word-break: break-all;
-}
-
 .admin-rulesets__muted {
   color: rgb(148 163 184);
 }
 
-.admin-rulesets__updated-cell,
-.admin-rulesets__sha-cell {
+.admin-rulesets__updated-cell {
   white-space: nowrap;
   color: rgb(100 116 139);
 }
 
-:host-context(.admin-layout-host--dark) .admin-rulesets__updated-cell,
-:host-context(.admin-layout-host--dark) .admin-rulesets__sha-cell {
+:host-context(.admin-layout-host--dark) .admin-rulesets__updated-cell {
   color: rgb(148 163 184);
 }
 

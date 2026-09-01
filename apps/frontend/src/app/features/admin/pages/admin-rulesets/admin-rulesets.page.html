@@ -65,8 +65,6 @@
           <thead>
             <tr>
               <th scope="col">Name</th>
-              <th scope="col">Entry</th>
-              <th scope="col">Commit</th>
               <th scope="col">Synced</th>
               <th scope="col" class="admin-rulesets__actions-col">Actions</th>
             </tr>
@@ -99,16 +97,6 @@
                       <span class="admin-rulesets__desc-preview">{{ ruleset.description }}</span>
                     }
                   </span>
-                </td>
-                <td class="admin-rulesets__entry-cell">
-                  @if (ruleset.git?.entryPath; as entry) {
-                    <code>{{ entry }}</code>
-                  } @else {
-                    <span class="admin-rulesets__muted">—</span>
-                  }
-                </td>
-                <td class="admin-rulesets__sha-cell">
-                  <code>{{ shortSha(ruleset) }}</code>
                 </td>
                 <td class="admin-rulesets__updated-cell">{{ lastLabel(ruleset) }}</td>
                 <td class="admin-rulesets__actions-col">
@@ -178,7 +166,7 @@
               <p class="admin-rulesets__drawer-meta">
                 <code>{{ ruleset.slug }}</code>
                 @if (ruleset.git?.commitSha; as sha) {
-                  · <code>{{ sha.slice(0, 7) }}</code>
+                  · commit <code [title]="sha">{{ sha.slice(0, 7) }}</code>
                 }
                 · Synced {{ lastLabel(ruleset) }}
               </p>
