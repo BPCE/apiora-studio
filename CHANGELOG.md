@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/BPCE/apiora-studio/compare/v0.13.0...v0.14.0) (2026-09-01)
+
+
+### Features
+
+* **rulesets:** git source import, sync, and workspace picker UX ([#51](https://github.com/BPCE/apiora-studio/issues/51)) ([0fd4a9a](https://github.com/BPCE/apiora-studio/commit/0fd4a9ae9c50b912b03158e5357df9c44c2929c5))
+
 ## [0.13.0](https://github.com/BPCE/apiora-studio/compare/v0.12.0...v0.13.0) (2026-08-28)
 
 
