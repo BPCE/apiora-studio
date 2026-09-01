@@ -116,17 +116,17 @@ describe("openapi-spec-endpoints", () => {
       fields: [
         normalizeModelingField({
           ...createEmptyModelingField(),
-          name: "kkk",
+          name: "createdAt",
           type: "string",
-          description: "rarazr",
+          description: "Creation date",
           format: "date",
           readOnly: true,
-          fieldDefault: "azrza",
-          example: "razra",
-          enumText: "razr",
+          fieldDefault: "2024-01-01",
+          example: "2024-06-15",
+          enumText: "draft",
           minLength: "3",
           maxLength: "10",
-          pattern: "^raz",
+          pattern: "^draft",
         }),
       ],
     };
@@ -147,19 +147,19 @@ describe("openapi-spec-endpoints", () => {
       content["application/json"] as Record<string, unknown>
     )["schema"] as Record<string, unknown>;
     const properties = schema["properties"] as Record<string, unknown>;
-    const field = properties["kkk"] as Record<string, unknown>;
+    const field = properties["createdAt"] as Record<string, unknown>;
 
     expect(field).toMatchObject({
       type: "string",
-      description: "rarazr",
+      description: "Creation date",
       format: "date",
       readOnly: true,
-      default: "azrza",
-      example: "razra",
-      enum: ["razr"],
+      default: "2024-01-01",
+      example: "2024-06-15",
+      enum: ["draft"],
       minLength: 3,
       maxLength: 10,
-      pattern: "^raz",
+      pattern: "^draft",
     });
   });
 
@@ -210,7 +210,7 @@ describe("openapi-spec-endpoints", () => {
         whats: [
           {
             what: "Core",
-            rows: [{ how: "", inputs: "", outputs: "", goal: "toto" }],
+            rows: [{ how: "", inputs: "", outputs: "", goal: "Draft goal" }],
           },
         ],
       },
@@ -229,7 +229,7 @@ describe("openapi-spec-endpoints", () => {
   it("skips path rows without a concrete path", () => {
     expect(
       endpointsFromPathRows([
-        { action: "toto", method: "GET", path: "", tag: "" },
+        { action: "Draft goal", method: "GET", path: "", tag: "" },
         { action: "List users", method: "GET", path: "/users", tag: "" },
       ]),
     ).toEqual([

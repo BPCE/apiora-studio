@@ -4,6 +4,7 @@ import { buildOpenApiSpecYaml, createEmptyOpenApiInfoForm } from "./info";
 import {
   buildOpenApiPathsFromRows,
   createEmptyPathRow,
+  type OpenApiPathRowForm,
   parsePathsFromOpenApiYaml,
   resolvePathRowsFromOpenApiPaths,
   resolvePathRowsFromOpenApiYaml,
@@ -175,9 +176,9 @@ info:
   title: Demo
   version: 1.0.0
 paths:
-  /uioui:
+  /reports:
     get:
-      summary: tete
+      summary: List reports
       responses:
         '200':
           description: OK
@@ -185,13 +186,26 @@ paths:
 
     const needs = createEmptyOpenApiNeedsForm();
     needs.whats[0]!.rows = [
-      { how: "", inputs: "", outputs: "", goal: "tete" },
-      { how: "", inputs: "", outputs: "", goal: "kkk" },
+      { how: "", inputs: "", outputs: "", goal: "List reports" },
+      { how: "", inputs: "", outputs: "", goal: "Export report" },
     ];
 
     expect(resolvePathRowsFromOpenApiYaml(yaml, needs)).toEqual([
-      { path: "/uioui", method: "GET", action: "tete", tag: "" },
-      { path: "", method: "GET", action: "kkk", tag: "" },
+      { path: "/reports", method: "GET", action: "List reports", tag: "" },
+      { path: "", method: "GET", action: "Export report", tag: "" },
     ]);
+  });
+
+  it("tolerates path rows missing tag when building OpenAPI paths", () => {
+    const paths = buildOpenApiPathsFromRows([
+      { action: "List users", method: "GET", path: "/users" } as OpenApiPathRowForm,
+    ]);
+
+    expect(paths["/users"]).toMatchObject({
+      get: {
+        summary: "List users",
+        tags: [],
+      },
+    });
   });
 });

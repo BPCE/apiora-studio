@@ -175,8 +175,8 @@ export function buildOpenApiPathsFromRows(
   const paths: Record<string, unknown> = {};
 
   for (const row of rows) {
-    const path = row.path.trim();
-    const method = row.method.trim().toLowerCase();
+    const path = (row.path ?? "").trim();
+    const method = (row.method ?? "").trim().toLowerCase();
     if (!path || !method) {
       continue;
     }
@@ -186,8 +186,8 @@ export function buildOpenApiPathsFromRows(
     }
 
     const pathItem = paths[path] as Record<string, unknown>;
-    const action = row.action.trim();
-    const tag = row.tag.trim();
+    const action = (row.action ?? "").trim();
+    const tag = (row.tag ?? "").trim();
     const operation: Record<string, unknown> = {
       summary: action || `${method.toUpperCase()} ${path}`,
       tags: tag ? [tag] : [],

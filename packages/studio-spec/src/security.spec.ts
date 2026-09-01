@@ -66,7 +66,7 @@ paths:
     ]);
 
     const paths = mergePathsWithSecurity(
-      [{ method: "GET", path: "/users", action: "List" }],
+      [{ method: "GET", path: "/users", action: "List", tag: "" }],
       {
         [endpointSecurityKey("GET", "/users")]: [
           { scheme: "ApiKey", scopes: ["read"] },
