@@ -33,21 +33,53 @@ paths: {}
     );
 
     expect(rows).toEqual([
-      { path: "/users", method: "GET", action: "List users" },
+      { path: "/users", method: "GET", action: "List users", tag: "" },
     ]);
   });
 
   it("builds paths object for OpenAPI document", () => {
     const paths = buildOpenApiPathsFromRows([
-      { action: "Get item", method: "GET", path: "/items/{id}" },
+      { action: "Get item", method: "GET", path: "/items/{id}", tag: "Items" },
     ]);
 
     expect(paths["/items/{id}"]).toMatchObject({
       get: {
         summary: "Get item",
-        tags: ["API"],
+        tags: ["Items"],
       },
     });
+  });
+
+  it("omits operation tags when path row tag is empty", () => {
+    const paths = buildOpenApiPathsFromRows([
+      { action: "Health", method: "GET", path: "/health", tag: "" },
+    ]);
+
+    expect(paths["/health"]).toMatchObject({
+      get: {
+        summary: "Health",
+        tags: [],
+      },
+    });
+  });
+
+  it("reads the first operation tag into path rows", () => {
+    const rows = resolvePathRowsFromOpenApiPaths(
+      {
+        "/orders": {
+          get: {
+            summary: "List orders",
+            tags: ["Orders"],
+            responses: { "200": { description: "OK" } },
+          },
+        },
+      },
+      null,
+    );
+
+    expect(rows).toEqual([
+      { path: "/orders", method: "GET", action: "List orders", tag: "Orders" },
+    ]);
   });
 
   it("merges paths into exported yaml", () => {
@@ -56,7 +88,7 @@ paths: {}
       "3.0.3",
       {
         paths: buildOpenApiPathsFromRows([
-          { action: "Health", method: "GET", path: "/health" },
+          { action: "Health", method: "GET", path: "/health", tag: "" },
         ]),
         components: { schemas: {} },
       },
@@ -98,11 +130,13 @@ x-apiora-needs:
         action: "Get validated risk analysis",
         method: "GET",
         path: "",
+        tag: "",
       },
       {
         action: "Publish monthly summary",
         method: "GET",
         path: "",
+        tag: "",
       },
     ]);
   });
@@ -129,9 +163,9 @@ paths:
     ];
 
     expect(resolvePathRowsFromOpenApiYaml(yaml, needs)).toEqual([
-      { path: "/users", method: "GET", action: "List users" },
-      { path: "", method: "GET", action: "Create user" },
-      { path: "", method: "GET", action: "Archive user" },
+      { path: "/users", method: "GET", action: "List users", tag: "" },
+      { path: "", method: "GET", action: "Create user", tag: "" },
+      { path: "", method: "GET", action: "Archive user", tag: "" },
     ]);
   });
 
@@ -156,8 +190,8 @@ paths:
     ];
 
     expect(resolvePathRowsFromOpenApiYaml(yaml, needs)).toEqual([
-      { path: "/uioui", method: "GET", action: "tete" },
-      { path: "", method: "GET", action: "kkk" },
+      { path: "/uioui", method: "GET", action: "tete", tag: "" },
+      { path: "", method: "GET", action: "kkk", tag: "" },
     ]);
   });
 });

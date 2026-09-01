@@ -82,7 +82,7 @@
                 class="apiora-input project-info__input"
                 [ngClass]="lintControlClass('api-title')"
                 formControlName="title"
-                placeholder="e.g. Customer Management API"
+                placeholder="e.g. Customer Management"
               />
             </div>
 
@@ -141,10 +141,15 @@
                             [id]="'api-servers-' + $index + '-url'"
                             type="url"
                             class="apiora-input project-info__table-input"
+                            [class.project-info__input--invalid]="serverUrlInvalid($index)"
                             [ngClass]="lintControlClass('api-servers-' + $index + '-url')"
                             formControlName="url"
                             placeholder="https://api.example.com/v1"
+                            (blur)="onServerUrlBlur($index)"
                           />
+                          @if (serverUrlError($index); as error) {
+                            <p class="project-info__field-error project-info__field-error--table">{{ error }}</p>
+                          }
                         </td>
                         <td>
                           <input
@@ -189,22 +194,31 @@
                 Contact (optional)
               </span>
               <div class="project-info__grid-2">
-                <input
-                  id="api-contact-name"
-                  type="text"
-                  class="apiora-input project-info__input"
-                  [ngClass]="lintControlClass('api-contact-name')"
-                  formControlName="name"
-                  placeholder="Name"
-                />
-                <input
-                  id="api-contact-email"
-                  type="email"
-                  class="apiora-input project-info__input"
-                  [ngClass]="lintControlClass('api-contact-email')"
-                  formControlName="email"
-                  placeholder="Email"
-                />
+                <div class="project-info__grid-cell">
+                  <input
+                    id="api-contact-name"
+                    type="text"
+                    class="apiora-input project-info__input"
+                    [ngClass]="lintControlClass('api-contact-name')"
+                    formControlName="name"
+                    placeholder="Name"
+                  />
+                </div>
+                <div class="project-info__grid-cell">
+                  <input
+                    id="api-contact-email"
+                    type="email"
+                    class="apiora-input project-info__input"
+                    [class.project-info__input--invalid]="contactEmailInvalid()"
+                    [ngClass]="lintControlClass('api-contact-email')"
+                    formControlName="email"
+                    placeholder="Email"
+                    (blur)="onContactEmailBlur()"
+                  />
+                  @if (contactEmailError(); as error) {
+                    <p class="project-info__field-error">{{ error }}</p>
+                  }
+                </div>
               </div>
             </div>
 
@@ -214,22 +228,31 @@
                 License (optional)
               </span>
               <div class="project-info__grid-2">
-                <input
-                  id="api-license-name"
-                  type="text"
-                  class="apiora-input project-info__input"
-                  [ngClass]="lintControlClass('api-license-name')"
-                  formControlName="name"
-                  placeholder="License name"
-                />
-                <input
-                  id="api-license-url"
-                  type="url"
-                  class="apiora-input project-info__input"
-                  [ngClass]="lintControlClass('api-license-url')"
-                  formControlName="url"
-                  placeholder="License URL"
-                />
+                <div class="project-info__grid-cell">
+                  <input
+                    id="api-license-name"
+                    type="text"
+                    class="apiora-input project-info__input"
+                    [ngClass]="lintControlClass('api-license-name')"
+                    formControlName="name"
+                    placeholder="License name"
+                  />
+                </div>
+                <div class="project-info__grid-cell">
+                  <input
+                    id="api-license-url"
+                    type="url"
+                    class="apiora-input project-info__input"
+                    [class.project-info__input--invalid]="licenseUrlInvalid()"
+                    [ngClass]="lintControlClass('api-license-url')"
+                    formControlName="url"
+                    placeholder="https://opensource.org/licenses/MIT"
+                    (blur)="onLicenseUrlBlur()"
+                  />
+                  @if (licenseUrlError(); as error) {
+                    <p class="project-info__field-error">{{ error }}</p>
+                  }
+                </div>
               </div>
             </div>
 
@@ -258,17 +281,27 @@
                           <input
                             type="text"
                             class="apiora-input apiora-input-mono project-info__table-input"
+                            [class.project-info__input--invalid]="extensionKeyInvalid($index)"
                             formControlName="key"
                             placeholder="x-vendor-tag"
+                            (blur)="onExtensionKeyBlur($index)"
                           />
+                          @if (extensionKeyError($index); as error) {
+                            <p class="project-info__field-error project-info__field-error--table">{{ error }}</p>
+                          }
                         </td>
                         <td>
                           <input
                             type="text"
                             class="apiora-input apiora-input-mono project-info__table-input"
+                            [class.project-info__input--invalid]="extensionValueInvalid($index)"
                             formControlName="value"
                             placeholder="billing or {&quot;url&quot;:&quot;...&quot;}"
+                            (blur)="onExtensionValueBlur($index)"
                           />
+                          @if (extensionValueError($index); as error) {
+                            <p class="project-info__field-error project-info__field-error--table">{{ error }}</p>
+                          }
                         </td>
                         <td class="project-info__table-action-col">
                           <button

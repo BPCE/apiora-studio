@@ -16,10 +16,11 @@ export interface OpenApiPathRowForm {
   action: string;
   method: OpenApiHttpMethod;
   path: string;
+  tag: string;
 }
 
 export function createEmptyPathRow(): OpenApiPathRowForm {
-  return { action: "", method: "GET", path: "" };
+  return { action: "", method: "GET", path: "", tag: "" };
 }
 
 export function extractGoalsFromNeeds(
@@ -69,6 +70,7 @@ export function resolvePathRowsFromOpenApiPaths(
     action: goal,
     method: "GET" as const,
     path: "",
+    tag: "",
   }));
 }
 
@@ -107,6 +109,7 @@ export function mergeUnmetGoalsIntoPathRows(
       action: goal,
       method: "GET",
       path: "",
+      tag: "",
     });
   }
 
@@ -142,10 +145,16 @@ export function parsePathsFromOpenApiPathsObject(
 
       const op = operation as Record<string, unknown>;
       const summary = readString(op["summary"]);
+      const tagsRaw = op["tags"];
+      const tag =
+        Array.isArray(tagsRaw) && tagsRaw.length > 0
+          ? readString(tagsRaw[0])
+          : "";
       rows.push({
         path,
         method,
         action: summary,
+        tag,
       });
     }
   }
@@ -178,13 +187,15 @@ export function buildOpenApiPathsFromRows(
 
     const pathItem = paths[path] as Record<string, unknown>;
     const action = row.action.trim();
-    pathItem[method] = {
+    const tag = row.tag.trim();
+    const operation: Record<string, unknown> = {
       summary: action || `${method.toUpperCase()} ${path}`,
-      tags: ["API"],
+      tags: tag ? [tag] : [],
       responses: {
         "200": { description: "Success" },
       },
     };
+    pathItem[method] = operation;
   }
 
   return paths;

@@ -86,7 +86,7 @@ Cache directory: `$APIORA_STORAGE_ROOT/rulesets-cache/` (generated overlay + syn
 
 | File | Source |
 |------|--------|
-| `rules/apiora-needs-ruleset.yaml` | Apiora Needs (`x-apiora-needs`): Whos required, What description required, at least one complete What row, each started What must be complete (`severity: info`) |
+| `rules/apiora-needs-ruleset.yaml` | Apiora Needs (`x-apiora-needs`): Whos required, Use case description required, at least one complete Use case row, each started Use case must be complete (`severity: info`) |
 
 #### Built-in rulesets
 

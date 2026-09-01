@@ -6,6 +6,8 @@ import {
   type OpenApiDiagnostic,
 } from "@apiora/oas-diagnostics";
 import { getDefaultRulesetRef } from "./constants";
+import { expandMissingOperationIdDiagnostics } from "./expand-missing-operation-id-diagnostics";
+import { mapSpectralRuntimeErrors } from "./map-spectral-runtime-errors";
 import { resolveRuleset } from "./resolve-ruleset";
 import { rulesetRefKey } from "./ruleset-ref-key";
 import type { RulesetRef } from "./types";
@@ -37,7 +39,21 @@ export const lintOpenApiContent = async (
 ): Promise<OpenApiDiagnostic[]> => {
   const rulesetRef = options.rulesetRef ?? getDefaultRulesetRef();
   const spectral = await getSpectral(rulesetRef);
-  const results = await spectral.run(content);
+  let results;
+  try {
+    results = await spectral.run(content);
+  } catch (error) {
+    const diagnostics = expandMissingOperationIdDiagnostics(
+      content,
+      mapSpectralRuntimeErrors(error),
+    );
+
+    if (options.attachPositions === false) {
+      return diagnostics;
+    }
+
+    return attachYamlPositions(diagnostics, content);
+  }
   const diagnostics = mapSpectralDiagnostics(results);
 
   if (options.attachPositions === false) {

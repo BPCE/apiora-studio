@@ -758,6 +758,7 @@ export class ProjectSecurityPage implements OnInit {
                 path: row.path,
                 method: row.method as OpenApiPathRowForm['method'],
                 action: '',
+                tag: '',
               })),
               securityState.endpointOverrides,
             )

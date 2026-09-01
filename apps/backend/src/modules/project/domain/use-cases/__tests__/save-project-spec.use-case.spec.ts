@@ -93,6 +93,43 @@ paths: {}
     ]);
   });
 
+  it('syncs info.description and info.version to project metadata on save', async () => {
+    const project = buildProjectModel({
+      description: '',
+      documentVersion: '1.0.0',
+    });
+    projectPort.findById.mockResolvedValue(project);
+    projectPort.update.mockResolvedValue({
+      ...project,
+      description: "to va à l'ecole",
+      documentVersion: '2.1.0',
+    });
+    storagePort.writeText.mockResolvedValue(undefined);
+
+    await useCase.execute({
+      workspaceId: project.workspaceId,
+      projectId: project.id,
+      content: `openapi: 3.0.3
+info:
+  title: Payments API
+  version: 2.1.0
+  description: to va à l'ecole
+paths: {}
+`,
+    });
+
+    expect(projectPort.update.mock.calls).toEqual([
+      [
+        project.workspaceId,
+        project.id,
+        {
+          description: "to va à l'ecole",
+          documentVersion: '2.1.0',
+        },
+      ],
+    ]);
+  });
+
   it('does not sync project title from info.title on save', async () => {
     const project = buildProjectModel({
       title: 'Old API',

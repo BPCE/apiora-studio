@@ -27,7 +27,7 @@
       class="project-linter-panel__ruleset"
       [projectId]="projectId()"
       [activeRulesetId]="activeRulesetId()"
-      (activeRulesetIdChange)="activeRulesetIdChange.emit($event)"
+      (activeRulesetIdChange)="onActiveRulesetIdChange($event)"
     />
   </div>
 

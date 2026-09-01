@@ -211,6 +211,23 @@
   outline: none;
 }
 
+.endpoints-list__operation-id-badge {
+  flex-shrink: 0;
+  border-radius: 0.25rem;
+  background: rgb(254 226 226);
+  color: rgb(185 28 28);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  padding: 0.125rem 0.25rem;
+}
+
+:host-context(.dark) .endpoints-list__operation-id-badge {
+  background: rgb(127 29 29 / 0.45);
+  color: rgb(252 165 165);
+}
+
 .endpoints-list__remove {
   position: absolute;
   right: 0.25rem;

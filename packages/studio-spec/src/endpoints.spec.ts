@@ -221,7 +221,7 @@ describe("openapi-spec-endpoints", () => {
 
   it("maps path rows to endpoints", () => {
     const rows = endpointsFromPathRows([
-      { action: "Ping", method: "GET", path: "/ping" },
+      { action: "Ping", method: "GET", path: "/ping", tag: "" },
     ]);
     expect(rows[0]?.path).toBe("/ping");
   });
@@ -229,8 +229,8 @@ describe("openapi-spec-endpoints", () => {
   it("skips path rows without a concrete path", () => {
     expect(
       endpointsFromPathRows([
-        { action: "toto", method: "GET", path: "" },
-        { action: "List users", method: "GET", path: "/users" },
+        { action: "toto", method: "GET", path: "", tag: "" },
+        { action: "List users", method: "GET", path: "/users", tag: "" },
       ]),
     ).toEqual([
       expect.objectContaining({

@@ -3,6 +3,7 @@ import { parse } from 'yaml';
 export interface OpenApiInfoFields {
   title: string | null;
   version: string | null;
+  description: string;
 }
 
 export const parseOpenApiInfoFieldsFromYaml = (
@@ -11,7 +12,7 @@ export const parseOpenApiInfoFieldsFromYaml = (
   try {
     const doc = parse(yamlContent);
     if (!doc || typeof doc !== 'object') {
-      return { title: null, version: null };
+      return { title: null, version: null, description: '' };
     }
 
     const record = doc as Record<string, unknown>;
@@ -21,7 +22,7 @@ export const parseOpenApiInfoFieldsFromYaml = (
         : null;
 
     if (!info) {
-      return { title: null, version: null };
+      return { title: null, version: null, description: '' };
     }
 
     const title =
@@ -32,9 +33,11 @@ export const parseOpenApiInfoFieldsFromYaml = (
       typeof info.version === 'string' && info.version.trim()
         ? info.version.trim()
         : null;
+    const description =
+      typeof info.description === 'string' ? info.description.trim() : '';
 
-    return { title, version };
+    return { title, version, description };
   } catch {
-    return { title: null, version: null };
+    return { title: null, version: null, description: '' };
   }
 };

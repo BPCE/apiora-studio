@@ -7,7 +7,8 @@ import { parsePathsLintPointer } from '../core/project-lint-pointer.util';
 export type ProjectEndpointsLintFieldId =
   | `endpoint-${string}-path`
   | `endpoint-${string}-summary`
-  | `endpoint-${string}-description`;
+  | `endpoint-${string}-description`
+  | `endpoint-${string}-operationId`;
 
 const includesToken = (haystack: string, token: string): boolean => haystack.includes(token);
 
@@ -22,7 +23,7 @@ export interface EndpointsLintFocusTarget {
 const inferEndpointField = (
   diagnostic: Pick<ProjectLintDiagnosticResponse, 'path' | 'code' | 'message'>,
   property?: string,
-): 'path' | 'summary' | 'description' => {
+): 'path' | 'summary' | 'description' | 'operationId' => {
   const normalizedProperty = property?.toLowerCase() ?? '';
   const haystack = `${diagnostic.path} ${diagnostic.code} ${diagnostic.message}`.toLowerCase();
 
@@ -31,16 +32,30 @@ const inferEndpointField = (
   }
 
   if (
-    normalizedProperty === 'summary' ||
     normalizedProperty === 'operationid' ||
-    includesToken(haystack, 'summary') ||
     includesToken(haystack, 'operationid') ||
+    includesToken(haystack, 'validateopidnaming') ||
     includesToken(diagnostic.code.toLowerCase(), 'operationid')
   ) {
+    return 'operationId';
+  }
+
+  if (normalizedProperty === 'summary' || includesToken(haystack, 'summary')) {
     return 'summary';
   }
 
   return 'path';
+};
+
+export const isOperationIdLintDiagnostic = (
+  diagnostic: Pick<ProjectLintDiagnosticResponse, 'path' | 'code' | 'message'>,
+): boolean => {
+  const haystack = `${diagnostic.path} ${diagnostic.code} ${diagnostic.message}`.toLowerCase();
+  return (
+    includesToken(haystack, 'operationid') ||
+    includesToken(haystack, 'validateopidnaming') ||
+    includesToken(diagnostic.code.toLowerCase(), 'operationid')
+  );
 };
 
 export const isEndpointsLintDiagnostic = (
@@ -54,27 +69,43 @@ export const resolveEndpointsLintFocusTarget = (
   diagnostic: Pick<ProjectLintDiagnosticResponse, 'path' | 'code' | 'message'>,
   endpoints: ApiEndpointForm[],
 ): EndpointsLintFocusTarget | null => {
+  if (endpoints.length === 0) {
+    return null;
+  }
+
   const pointer = parsePathsLintPointer(diagnostic.path);
-  if (!pointer || pointer.kind !== 'operation' || endpoints.length === 0) {
-    return null;
+  if (pointer?.kind === 'operation') {
+    const endpoint = endpoints.find(
+      (item) =>
+        normalizePath(item.path) === normalizePath(pointer.openApiPath) &&
+        item.method === pointer.method,
+    );
+
+    if (!endpoint) {
+      return null;
+    }
+
+    const field = inferEndpointField(diagnostic, pointer.property);
+    const fieldId = `endpoint-${endpoint.id}-${field}` as ProjectEndpointsLintFieldId;
+
+    return {
+      endpointId: endpoint.id,
+      fieldId,
+      detailTab: 'infos',
+    };
   }
 
-  const endpoint = endpoints.find(
-    (item) =>
-      normalizePath(item.path) === normalizePath(pointer.openApiPath) &&
-      item.method === pointer.method,
-  );
+  if (isOperationIdLintDiagnostic(diagnostic)) {
+    const endpoint =
+      endpoints.find((item) => !item.operationId.trim()) ?? endpoints[0];
+    const fieldId = `endpoint-${endpoint.id}-operationId` as ProjectEndpointsLintFieldId;
 
-  if (!endpoint) {
-    return null;
+    return {
+      endpointId: endpoint.id,
+      fieldId,
+      detailTab: 'infos',
+    };
   }
 
-  const field = inferEndpointField(diagnostic, pointer.property);
-  const fieldId = `endpoint-${endpoint.id}-${field}` as ProjectEndpointsLintFieldId;
-
-  return {
-    endpointId: endpoint.id,
-    fieldId,
-    detailTab: 'infos',
-  };
+  return null;
 };
