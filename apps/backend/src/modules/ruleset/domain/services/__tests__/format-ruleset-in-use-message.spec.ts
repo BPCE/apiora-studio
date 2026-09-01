@@ -7,14 +7,24 @@ describe('[UNIT] formatRulesetInUseMessage', () => {
     ).toBe('Ruleset is still selected by project "Retail API"');
   });
 
-  it('lists two projects', () => {
+  it('truncates when more than one project uses the ruleset', () => {
     expect(
       formatRulesetInUseMessage([
         { id: 'p-1', title: 'Retail API' },
         { id: 'p-2', title: 'Partner API' },
       ]),
     ).toBe(
-      'Ruleset is still selected by projects "Retail API" and "Partner API"',
+      'Ruleset is still selected by project "Retail API" and 1 more project',
+    );
+
+    expect(
+      formatRulesetInUseMessage([
+        { id: 'p-1', title: 'Orders with lists' },
+        { id: 'p-2', title: 'lllarpaz,rpaz.pr' },
+        { id: 'p-3', title: 'tete' },
+      ]),
+    ).toBe(
+      'Ruleset is still selected by project "Orders with lists" and 2 more projects',
     );
   });
 });

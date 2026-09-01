@@ -58,7 +58,7 @@ describe('[UNIT] DeleteRulesetUseCase', () => {
     await expect(useCase.execute(uploaded.id)).rejects.toMatchObject({
       name: 'RulesetConflictError',
       message:
-        'Ruleset is still selected by projects "Retail API" and "Partner API"',
+        'Ruleset is still selected by project "Retail API" and 1 more project',
     });
     expect(rulesetPort.deleteById.mock.calls).toHaveLength(0);
   });
