@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { count, desc, eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 
 import { getDb } from '@infrastructure/database/drizzle.client';
 import { projectsTable, rulesetsTable } from '@infrastructure/database/schema';
@@ -134,13 +134,17 @@ export class RulesetAdapter implements RulesetPort {
     return deleted.length > 0;
   }
 
-  async countProjectsUsing(rulesetId: string): Promise<number> {
+  async listProjectsUsing(
+    rulesetId: string,
+  ): Promise<Array<{ id: string; title: string }>> {
     const db = getDb();
-    const [row] = await db
-      .select({ value: count() })
+    return db
+      .select({
+        id: projectsTable.id,
+        title: projectsTable.title,
+      })
       .from(projectsTable)
-      .where(eq(projectsTable.activeRulesetId, rulesetId));
-
-    return Number(row?.value ?? 0);
+      .where(eq(projectsTable.activeRulesetId, rulesetId))
+      .orderBy(projectsTable.title);
   }
 }

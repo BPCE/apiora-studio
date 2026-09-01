@@ -1,0 +1,25 @@
+meta {
+  name: sync ruleset
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/v1/admin/rulesets/{{rulesetId}}/sync
+  body: none
+  auth: inherit
+}
+
+headers {
+  Authorization: Bearer {{adminToken}}
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("git metadata is returned", function() {
+    expect(res.getBody().git?.commitSha).to.be.a("string");
+  });
+}

@@ -4,6 +4,7 @@ import { FormGroup } from '@angular/forms';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 
+import { ToastService } from '@apiora/angular-ui';
 import type { Guideline } from '../../../../core/guidelines/guideline.types';
 import { GuidelinesCatalogService } from '../../../../core/guidelines/guidelines-catalog.service';
 import { AdminGuidelinesPage } from './admin-guidelines.page';
@@ -20,6 +21,7 @@ type AdminGuidelinesTestApi = {
 describe('AdminGuidelinesPage', () => {
   let fixture: ComponentFixture<AdminGuidelinesPage>;
   let page: AdminGuidelinesTestApi;
+  let toastShow: ReturnType<typeof vi.fn>;
   const items = signal<Guideline[]>([]);
   const ensureLoaded = vi.fn();
   const create = vi.fn();
@@ -28,6 +30,7 @@ describe('AdminGuidelinesPage', () => {
 
   beforeEach(async () => {
     items.set([]);
+    toastShow = vi.fn();
     ensureLoaded.mockReset();
     create.mockReset();
     update.mockReset();
@@ -73,6 +76,7 @@ describe('AdminGuidelinesPage', () => {
             delete: remove,
           },
         },
+        { provide: ToastService, useValue: { show: toastShow } },
       ],
     }).compileComponents();
 
@@ -179,6 +183,8 @@ describe('AdminGuidelinesPage', () => {
 
     expect(page.guidelines().length).toBe(remaining);
     expect(page.guidelines().some((item) => item.id === first.id)).toBe(false);
-    expect(page.feedback()?.text).toBe('Guideline deleted.');
+    expect(toastShow).toHaveBeenCalledWith(`Guideline "${first.title}" deleted.`, {
+      variant: 'success',
+    });
   });
 });
