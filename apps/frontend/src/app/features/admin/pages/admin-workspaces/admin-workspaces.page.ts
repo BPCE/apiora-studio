@@ -28,6 +28,10 @@ import {
 
 import { WorkspacesService } from '../../services/workspaces.service';
 import {
+  adminDeleteHint,
+  resolveAdminDeleteError,
+} from '../../shared/admin-delete.util';
+import {
   formatWorkspaceCredentials,
   type WorkspaceCredentials,
 } from '../../utils/workspace-credentials';
@@ -183,9 +187,7 @@ export class AdminWorkspacesPage implements OnInit {
   }
 
   protected deleteHint(): string {
-    return this.canConfirmDelete()
-      ? 'Name matched. Deletion is unlocked.'
-      : 'The delete button is disabled until the name matches exactly.';
+    return adminDeleteHint(this.canConfirmDelete());
   }
 
   protected onDeleteConfirmInput(): void {
@@ -354,9 +356,11 @@ export class AdminWorkspacesPage implements OnInit {
             variant: 'success',
           });
         },
-        error: () => {
+        error: (error: unknown) => {
           this.deleting.set(false);
-          this.toast.show('Could not delete workspace.', { variant: 'danger' });
+          this.toast.show(resolveAdminDeleteError(error, 'Could not delete workspace.'), {
+            variant: 'danger',
+          });
         },
       });
   }

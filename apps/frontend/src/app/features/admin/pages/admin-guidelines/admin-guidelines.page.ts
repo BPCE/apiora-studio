@@ -16,7 +16,13 @@ import {
   FieldComponent,
   InputComponent,
   TextareaComponent,
+  ToastService,
 } from '@apiora/angular-ui';
+
+import {
+  adminDeleteHint,
+  resolveAdminDeleteError,
+} from '../../shared/admin-delete.util';
 
 import { GuidelinesCatalogService } from '../../../../core/guidelines/guidelines-catalog.service';
 import {
@@ -52,6 +58,7 @@ export class AdminGuidelinesPage implements OnInit {
   private readonly catalog = inject(GuidelinesCatalogService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   protected readonly titleMax = GUIDELINE_TITLE_MAX;
   protected readonly contentMax = GUIDELINE_CONTENT_MAX;
@@ -290,9 +297,7 @@ export class AdminGuidelinesPage implements OnInit {
   }
 
   protected deleteHint(): string {
-    return this.canConfirmDelete()
-      ? 'Title matched. Deletion is unlocked.'
-      : 'The delete button is disabled until the title matches exactly.';
+    return adminDeleteHint(this.canConfirmDelete(), 'title');
   }
 
   protected onDeleteConfirmInput(): void {
@@ -323,7 +328,9 @@ export class AdminGuidelinesPage implements OnInit {
         next: () => {
           this.saving.set(false);
           this.closeDeleteModal();
-          this.feedback.set({ text: 'Guideline deleted.', ok: true });
+          this.toast.show(`Guideline "${guideline.title}" deleted.`, {
+            variant: 'success',
+          });
 
           if (!wasSelected) {
             return;
@@ -339,9 +346,12 @@ export class AdminGuidelinesPage implements OnInit {
             this.selectedId.set(next.id);
           }
         },
-        error: () => {
+        error: (error: unknown) => {
           this.saving.set(false);
-          this.feedback.set({ text: 'Could not delete guideline. Try again.', ok: false });
+          this.closeDeleteModal();
+          this.toast.show(resolveAdminDeleteError(error, 'Could not delete guideline.'), {
+            variant: 'danger',
+          });
         },
       });
   }

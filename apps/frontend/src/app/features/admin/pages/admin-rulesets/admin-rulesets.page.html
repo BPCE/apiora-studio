@@ -21,19 +21,6 @@
       </button>
     </div>
 
-    @if (pageFeedback(); as message) {
-      <p
-        class="admin-rulesets__feedback"
-        [class.admin-rulesets__feedback--ok]="message.ok"
-        [class.admin-rulesets__feedback--error]="!message.ok"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-      >
-        {{ message.text }}
-      </p>
-    }
-
     @if (loadError(); as error) {
       <p class="admin-rulesets__feedback admin-rulesets__feedback--error" role="alert">
         {{ error }}

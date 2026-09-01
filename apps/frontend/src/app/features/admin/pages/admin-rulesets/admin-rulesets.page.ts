@@ -8,14 +8,19 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   EmptyStateComponent,
   FieldComponent,
   InputComponent,
   SpinnerComponent,
+  ToastService,
 } from '@apiora/angular-ui';
+
+import {
+  adminDeleteHint,
+  resolveAdminDeleteError,
+} from '../../shared/admin-delete.util';
 
 import { RulesetsCatalogService } from '../../../../core/rulesets/rulesets-catalog.service';
 import {
@@ -43,10 +48,10 @@ type DrawerMode = 'create' | 'edit';
 export class AdminRulesetsPage implements OnInit {
   private readonly catalog = inject(RulesetsCatalogService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   protected readonly nameMax = RULESET_NAME_MAX;
   protected readonly descriptionMax = RULESET_DESCRIPTION_MAX;
-  protected readonly pageFeedback = signal<{ text: string; ok: boolean } | null>(null);
   protected readonly drawerFeedback = signal<{ text: string; ok: boolean } | null>(null);
   protected readonly showDrawerValidation = signal(false);
   protected readonly drawerMode = signal<DrawerMode | null>(null);
@@ -145,7 +150,6 @@ export class AdminRulesetsPage implements OnInit {
   }
 
   protected openCreateDrawer(): void {
-    this.pageFeedback.set(null);
     this.drawerFeedback.set(null);
     this.showDrawerValidation.set(false);
     this.drawerRulesetId.set(null);
@@ -160,7 +164,6 @@ export class AdminRulesetsPage implements OnInit {
   }
 
   protected openDrawer(ruleset: Ruleset): void {
-    this.pageFeedback.set(null);
     this.drawerFeedback.set(null);
     this.showDrawerValidation.set(false);
     this.drawerRulesetId.set(ruleset.id);
@@ -228,7 +231,7 @@ export class AdminRulesetsPage implements OnInit {
             return;
           }
           this.closeDrawer();
-          this.pageFeedback.set({ text: 'Ruleset added.', ok: true });
+          this.toast.show('Ruleset added.', { variant: 'success' });
         });
       return;
     }
@@ -295,9 +298,8 @@ export class AdminRulesetsPage implements OnInit {
 
   protected askDelete(ruleset: Ruleset): void {
     if (ruleset.isPlatformDefault) {
-      this.pageFeedback.set({
-        text: 'The platform default ruleset cannot be deleted.',
-        ok: false,
+      this.toast.show('The platform default ruleset cannot be deleted.', {
+        variant: 'warning',
       });
       return;
     }
@@ -343,9 +345,7 @@ export class AdminRulesetsPage implements OnInit {
   }
 
   protected deleteHint(): string {
-    return this.canConfirmDelete()
-      ? 'Name matches. You can delete this ruleset.'
-      : 'Type the exact ruleset name to enable deletion.';
+    return adminDeleteHint(this.canConfirmDelete());
   }
 
   protected confirmDelete(): void {
@@ -365,28 +365,15 @@ export class AdminRulesetsPage implements OnInit {
             this.closeDrawer();
           }
           this.closeDeleteModal();
-          this.pageFeedback.set({ text: 'Ruleset deleted.', ok: true });
+          this.toast.show(`Ruleset "${target.name}" deleted.`, { variant: 'success' });
         },
         error: (error: unknown) => {
           this.deleting.set(false);
-          this.pageFeedback.set({
-            text: resolveDeleteError(error),
-            ok: false,
-          });
           this.closeDeleteModal();
+          this.toast.show(resolveAdminDeleteError(error, 'Unable to delete ruleset.'), {
+            variant: 'danger',
+          });
         },
       });
   }
 }
-
-const resolveDeleteError = (error: unknown): string => {
-  if (error instanceof HttpErrorResponse) {
-    if (typeof error.error?.message === 'string') {
-      return error.error.message;
-    }
-    if (error.status === 401) {
-      return 'Session expired. Sign in again.';
-    }
-  }
-  return 'Unable to delete ruleset.';
-};
