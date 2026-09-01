@@ -7,6 +7,7 @@ import {
   RulesetNotFoundError,
   RulesetValidationError,
 } from '@modules/ruleset/domain/errors/ruleset.error';
+import { formatRulesetInUseMessage } from '@modules/ruleset/domain/services/format-ruleset-in-use-message';
 
 import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetPort } from '../ports/ruleset.port';
@@ -30,11 +31,9 @@ export class DeleteRulesetUseCase {
       );
     }
 
-    const usageCount = await this.rulesetPort.countProjectsUsing(id);
-    if (usageCount > 0) {
-      throw new RulesetConflictError(
-        `Ruleset is still selected by ${usageCount} project(s)`,
-      );
+    const projectsUsing = await this.rulesetPort.listProjectsUsing(id);
+    if (projectsUsing.length > 0) {
+      throw new RulesetConflictError(formatRulesetInUseMessage(projectsUsing));
     }
 
     const deleted = await this.rulesetPort.deleteById(id);

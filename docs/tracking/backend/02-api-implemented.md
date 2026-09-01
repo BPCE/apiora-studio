@@ -62,6 +62,21 @@ Admin manages Spectral ruleset YAML imported from Git. Metadata in PostgreSQL (`
 | `DELETE` | `/v1/admin/rulesets/:rulesetId` | Admin | Delete (platform default → 400; in-use by project → 409) |
 | `GET` | `/v1/rulesets` | Workspace | Metadata list (project Linter tab picker) |
 
+### Example public Git repos (manual smoke tests)
+
+Use these in **Admin → Rulesets → Add ruleset** with the HTTPS clone URL. Leave **Entry path** empty unless noted — the importer auto-detects common Spectral entry files (`.spectral.yml`, `spectral/ruleset.yml`, `rulesets/…`).
+
+| Label | Repository URL | Branch | Notes |
+|-------|----------------|--------|--------|
+| DigitalOcean | `https://github.com/digitalocean/openapi.git` | `main` | `spectral/` tree; good bundled-layout test |
+| Adidas | `https://github.com/adidas/api-guidelines.git` | `master` | Root `.spectral.yml`; relative `$ref` in repo |
+| Baloise (Zalando-style) | `https://github.com/baloise-incubator/spectral-ruleset.git` | `main` | Community Spectral port of Zalando guidelines; may use custom functions |
+| Stoplight OWASP | `https://github.com/stoplightio/spectral-owasp-ruleset.git` | `main` | OWASP ruleset; check repo README for entry path if auto-detect fails |
+
+**Not Spectral:** [zalando/zally](https://github.com/zalando/zally) is a separate Kotlin linter (`.zally.yaml`), not importable as a Spectral catalogue ruleset.
+
+**CI / e2e** does not clone GitHub — see `apps/backend/test/README.md` (`createLocalGitRulesetFixture`).
+
 ---
 
 ## Projects

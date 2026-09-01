@@ -224,6 +224,6 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(409);
 
-    expect(deleteResponse.body.message).toMatch(/still selected by/i);
+    expect(deleteResponse.body.message).toContain('Lint ruleset binding');
   });
 });

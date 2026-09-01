@@ -32,5 +32,7 @@ export interface RulesetPort {
     input: UpdateRulesetRecordInput,
   ): Promise<RulesetModel | null>;
   deleteById(id: string): Promise<boolean>;
-  countProjectsUsing(rulesetId: string): Promise<number>;
+  listProjectsUsing(
+    rulesetId: string,
+  ): Promise<Array<{ id: string; title: string }>>;
 }
