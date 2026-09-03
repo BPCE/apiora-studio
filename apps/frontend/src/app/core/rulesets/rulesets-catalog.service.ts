@@ -16,6 +16,9 @@ export type RulesetFormInput = {
   repoUrl: string;
   ref: string;
   entryPath: string;
+  /** Present for private repos only; never persisted client-side beyond the request. */
+  gitToken?: string;
+  visibility: 'public' | 'private';
 };
 
 @Injectable({ providedIn: 'root' })
@@ -101,8 +104,8 @@ export class RulesetsCatalogService {
     );
   }
 
-  sync(id: string): Observable<RulesetMutationResult> {
-    return this.api.sync(id).pipe(
+  sync(id: string, gitToken?: string): Observable<RulesetMutationResult> {
+    return this.api.sync(id, gitToken ? { gitToken } : {}).pipe(
       map((item) => {
         this.items.update((current) => [
           RulesetsApiService.asRuleset(item),
@@ -135,11 +138,22 @@ export const validateCreateFields = (input: RulesetFormInput): string | null => 
   if (!input.repoUrl.trim()) {
     return 'Repository URL is required.';
   }
+  if (input.visibility === 'private' && !input.gitToken?.trim()) {
+    return 'Git token is required for private repositories.';
+  }
   return null;
 };
 
-export const validateUpdateFields = (input: RulesetFormInput): string | null =>
-  validateNameDescription(input);
+export const validateUpdateFields = (input: RulesetFormInput): string | null => {
+  const nameError = validateNameDescription(input);
+  if (nameError) {
+    return nameError;
+  }
+  if (input.visibility === 'private' && !input.gitToken?.trim()) {
+    return 'Git token is required for private repositories.';
+  }
+  return null;
+};
 
 const validateNameDescription = (input: RulesetFormInput): string | null => {
   const name = input.name.trim();
@@ -159,6 +173,7 @@ const validateNameDescription = (input: RulesetFormInput): string | null => {
 
 const toCreateBody = (input: RulesetFormInput) => {
   const entryPath = input.entryPath.trim();
+  const gitToken = input.gitToken?.trim();
 
   return {
     name: input.name.trim(),
@@ -166,6 +181,7 @@ const toCreateBody = (input: RulesetFormInput) => {
     repoUrl: input.repoUrl.trim(),
     ref: input.ref.trim() || undefined,
     ...(entryPath ? { entryPath } : {}),
+    ...(gitToken ? { gitToken } : {}),
   };
 };
 
@@ -173,6 +189,7 @@ const toUpdateBody = (input: RulesetFormInput) => {
   const repoUrl = input.repoUrl.trim();
   const entryPath = input.entryPath.trim();
   const ref = input.ref.trim();
+  const gitToken = input.gitToken?.trim();
 
   return {
     name: input.name.trim(),
@@ -184,6 +201,7 @@ const toUpdateBody = (input: RulesetFormInput) => {
           ...(ref ? { ref } : {}),
         }
       : {}),
+    ...(gitToken ? { gitToken } : {}),
   };
 };
 

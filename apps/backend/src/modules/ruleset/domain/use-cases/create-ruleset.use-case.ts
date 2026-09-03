@@ -31,6 +31,7 @@ export class CreateRulesetUseCase {
       rulesetId: id,
       storageRoot,
       git: gitSource,
+      gitToken: model.gitToken,
     });
 
     const slug = await this.resolveUniqueSlug(slugify(model.name) || 'ruleset');

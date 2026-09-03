@@ -20,7 +20,10 @@ export class SyncRulesetUseCase {
     private readonly configurationService: ConfigurationService,
   ) {}
 
-  async execute(id: string): Promise<RulesetDetailModel> {
+  async execute(
+    id: string,
+    options: { gitToken?: string } = {},
+  ): Promise<RulesetDetailModel> {
     const existing = await this.rulesetPort.findById(id);
     if (!existing) {
       throw new RulesetNotFoundError(id);
@@ -42,6 +45,7 @@ export class SyncRulesetUseCase {
           ? { entryPath: existing.git.entryPath }
           : {}),
       },
+      gitToken: options.gitToken,
     });
 
     const updated = await this.rulesetPort.update(id, {

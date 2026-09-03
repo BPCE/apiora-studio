@@ -56,7 +56,8 @@ export class UpdateRulesetUseCase {
     const hasGitInput =
       model.repoUrl !== undefined ||
       model.entryPath !== undefined ||
-      model.ref !== undefined;
+      model.ref !== undefined ||
+      model.gitToken !== undefined;
 
     if (hasGitInput) {
       const repoUrl = model.repoUrl ?? existing.git?.repoUrl;
@@ -74,6 +75,7 @@ export class UpdateRulesetUseCase {
           ref: model.ref ?? existing.git?.ref,
           entryPath: model.entryPath ?? existing.git?.entryPath,
         }),
+        gitToken: model.gitToken,
       });
       nextContent = imported.content;
       nextStorageKey = imported.storageKey;

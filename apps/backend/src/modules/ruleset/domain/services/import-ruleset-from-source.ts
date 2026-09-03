@@ -2,7 +2,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { gitCloneShallow } from '@apiora/oas-spectral';
+import { gitCloneShallow, resolveGitCloneUrl } from '@apiora/oas-spectral';
 
 import type { RulesetGitSource } from '@apiora/oas-spectral';
 
@@ -12,6 +12,8 @@ export type ImportRulesetFromGitInput = {
   rulesetId: string;
   storageRoot: string;
   git: Omit<RulesetGitSource, 'entryPath'> & { entryPath?: string };
+  /** Optional read token for private HTTPS clones (never persisted). */
+  gitToken?: string;
 };
 
 export type ImportedRulesetBundle = {
@@ -167,7 +169,7 @@ export const importRulesetFromGit = async (
 
   try {
     const commitSha = await gitCloneShallow(
-      input.git.repoUrl,
+      resolveGitCloneUrl(input.git.repoUrl, input.gitToken),
       input.git.ref,
       tempRoot,
     );
