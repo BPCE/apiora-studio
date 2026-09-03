@@ -214,11 +214,18 @@ const resolveLoadError = (error: unknown): string => {
 
 const resolveMutationError = (error: unknown): string => {
   if (error instanceof HttpErrorResponse) {
-    if (typeof error.error?.message === 'string') {
-      return error.error.message;
+    const message = error.error?.message;
+    if (typeof message === 'string' && message.trim()) {
+      return message;
+    }
+    if (Array.isArray(message) && message.length > 0) {
+      return message.map(String).join(' ');
     }
     if (error.status === 401) {
       return 'Session expired. Sign in again.';
+    }
+    if (error.status === 0) {
+      return 'Backend unreachable. Is the API running on :3000?';
     }
   }
   return 'Unable to save ruleset.';

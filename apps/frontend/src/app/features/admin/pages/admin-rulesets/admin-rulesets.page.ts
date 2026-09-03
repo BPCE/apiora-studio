@@ -16,7 +16,7 @@ import {
   SpinnerComponent,
   ToastService,
 } from '@apiora/angular-ui';
-
+import { finalize } from 'rxjs';
 import {
   adminDeleteHint,
   resolveAdminDeleteError,
@@ -225,6 +225,8 @@ export class AdminRulesetsPage implements OnInit {
     this.drawerRulesetId.set(null);
     this.drawerFeedback.set(null);
     this.showDrawerValidation.set(false);
+    this.savingDrawer.set(false);
+    this.syncingDrawer.set(false);
   }
 
   protected closeDrawerOverlay(event: MouseEvent): void {
@@ -263,11 +265,14 @@ export class AdminRulesetsPage implements OnInit {
     if (this.isCreateMode()) {
       this.catalog
         .create(payload)
-        .pipe(takeUntilDestroyed(this.destroyRef))
+        .pipe(
+          takeUntilDestroyed(this.destroyRef),
+          finalize(() => this.savingDrawer.set(false)),
+        )
         .subscribe((result) => {
-          this.savingDrawer.set(false);
           if (!result.ok) {
             this.drawerFeedback.set({ text: result.message, ok: false });
+            this.toast.show(result.message, { variant: 'danger' });
             return;
           }
           this.closeDrawer();
@@ -284,11 +289,14 @@ export class AdminRulesetsPage implements OnInit {
 
     this.catalog
       .update(ruleset.id, payload)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.savingDrawer.set(false)),
+      )
       .subscribe((result) => {
-        this.savingDrawer.set(false);
         if (!result.ok) {
           this.drawerFeedback.set({ text: result.message, ok: false });
+          this.toast.show(result.message, { variant: 'danger' });
           return;
         }
         this.drawerFeedback.set({ text: 'Ruleset updated.', ok: true });
@@ -325,11 +333,14 @@ export class AdminRulesetsPage implements OnInit {
 
     this.catalog
       .sync(ruleset.id, gitToken)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.syncingDrawer.set(false)),
+      )
       .subscribe((result) => {
-        this.syncingDrawer.set(false);
         if (!result.ok) {
           this.drawerFeedback.set({ text: result.message, ok: false });
+          this.toast.show(result.message, { variant: 'danger' });
           return;
         }
         this.drawerFeedback.set({ text: 'Ruleset synced from Git.', ok: true });

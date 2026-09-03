@@ -1,6 +1,6 @@
 import { cp, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 
 import { gitCloneShallow, resolveGitCloneUrl } from '@apiora/oas-spectral';
 
@@ -44,9 +44,36 @@ export const RULESET_ENTRY_CANDIDATES = [
 ] as const;
 
 const SKIP_COPY_NAMES = new Set(['.git', 'node_modules', '.DS_Store']);
+const SKIP_SCAN_DIRECTORIES = new Set(['.git', 'node_modules']);
+const RULESET_ENTRY_EXTENSION_PATTERN = /\.(?:ya?ml|[cm]?js)$/i;
+const RULESET_ENTRY_NAME_PATTERN = /(?:spectral|ruleset)/i;
+const MAX_ENTRY_SCAN_DEPTH = 4;
+const MAX_ENTRY_SCAN_FILES = 5_000;
 
 const normalizeEntryPath = (entryPath: string): string =>
   entryPath.replace(/^\/+/, '').replace(/\\/g, '/');
+
+const isSupportedRulesetEntry = (entryPath: string): boolean =>
+  RULESET_ENTRY_EXTENSION_PATTERN.test(entryPath);
+
+const resolvePathInsideClone = (
+  cloneRoot: string,
+  entryPath: string,
+): string | undefined => {
+  const absoluteCloneRoot = resolve(cloneRoot);
+  const absoluteEntryPath = resolve(absoluteCloneRoot, entryPath);
+  const relativeEntryPath = relative(absoluteCloneRoot, absoluteEntryPath);
+
+  if (
+    relativeEntryPath === '' ||
+    relativeEntryPath === '..' ||
+    relativeEntryPath.startsWith(`..${sep}`)
+  ) {
+    return undefined;
+  }
+
+  return absoluteEntryPath;
+};
 
 const fileExistsNonEmpty = async (absPath: string): Promise<boolean> => {
   try {
@@ -55,6 +82,60 @@ const fileExistsNonEmpty = async (absPath: string): Promise<boolean> => {
   } catch {
     return false;
   }
+};
+
+const findRulesetEntryCandidates = async (
+  cloneRoot: string,
+): Promise<string[]> => {
+  const candidates: string[] = [];
+  let scannedFiles = 0;
+
+  const scanDirectory = async (
+    absoluteDirectory: string,
+    relativeDirectory: string,
+    depth: number,
+  ): Promise<void> => {
+    if (depth > MAX_ENTRY_SCAN_DEPTH || scannedFiles >= MAX_ENTRY_SCAN_FILES) {
+      return;
+    }
+
+    const entries = await readdir(absoluteDirectory, { withFileTypes: true });
+    entries.sort((left, right) => left.name.localeCompare(right.name));
+
+    for (const entry of entries) {
+      if (scannedFiles >= MAX_ENTRY_SCAN_FILES) {
+        return;
+      }
+
+      const relativePath = relativeDirectory
+        ? `${relativeDirectory}/${entry.name}`
+        : entry.name;
+      const absolutePath = join(absoluteDirectory, entry.name);
+
+      if (entry.isDirectory()) {
+        if (!SKIP_SCAN_DIRECTORIES.has(entry.name)) {
+          await scanDirectory(absolutePath, relativePath, depth + 1);
+        }
+        continue;
+      }
+
+      if (!entry.isFile()) {
+        continue;
+      }
+
+      scannedFiles += 1;
+      if (
+        isSupportedRulesetEntry(relativePath) &&
+        RULESET_ENTRY_NAME_PATTERN.test(basename(relativePath)) &&
+        (await fileExistsNonEmpty(absolutePath))
+      ) {
+        candidates.push(relativePath);
+      }
+    }
+  };
+
+  await scanDirectory(resolve(cloneRoot), '', 0);
+  return candidates;
 };
 
 /**
@@ -68,6 +149,12 @@ export const resolveRulesetEntryPathInClone = async (
   const preferred = preferredEntryPath?.trim();
   if (preferred) {
     const normalized = normalizeEntryPath(preferred);
+    if (!isSupportedRulesetEntry(normalized)) {
+      throw new RulesetValidationError(
+        `Unsupported ruleset entry "${normalized}". Entry path must reference a YAML or JavaScript file (.yaml, .yml, .js, .mjs, or .cjs).`,
+      );
+    }
+
     const candidates = [
       normalized,
       normalized.startsWith('rulesets/')
@@ -76,7 +163,8 @@ export const resolveRulesetEntryPathInClone = async (
     ];
 
     for (const candidate of [...new Set(candidates)]) {
-      if (await fileExistsNonEmpty(join(cloneRoot, candidate))) {
+      const absoluteCandidate = resolvePathInsideClone(cloneRoot, candidate);
+      if (absoluteCandidate && (await fileExistsNonEmpty(absoluteCandidate))) {
         return candidate;
       }
     }
@@ -92,8 +180,19 @@ export const resolveRulesetEntryPathInClone = async (
     }
   }
 
+  const detectedCandidates = await findRulesetEntryCandidates(cloneRoot);
+  if (detectedCandidates.length === 1) {
+    return detectedCandidates[0];
+  }
+
+  if (detectedCandidates.length > 1) {
+    throw new RulesetValidationError(
+      `Multiple Spectral ruleset entry files were detected: ${detectedCandidates.join(', ')}. Set entryPath explicitly.`,
+    );
+  }
+
   throw new RulesetValidationError(
-    `Could not auto-detect a Spectral ruleset entry file. Tried: ${RULESET_ENTRY_CANDIDATES.join(', ')}. Set entryPath explicitly.`,
+    'Could not auto-detect a Spectral ruleset entry file. Add a YAML/JavaScript ruleset whose filename contains "spectral" or "ruleset", or set entryPath explicitly.',
   );
 };
 

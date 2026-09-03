@@ -50,30 +50,40 @@ Stored in PostgreSQL (`guidelines`). Title max 200, content max 20 000 charact
 
 ## Rulesets (admin catalogue)
 
-Admin manages Spectral ruleset YAML imported from Git. Metadata in PostgreSQL (`rulesets`, git columns `repo_url`, `ref`, `entry_path`, `commit_sha`, `synced_at`); on disk the **full cloned tree** lives under `catalog/rulesets-global/{id}/` (Spectral entry at `entry_path`, e.g. `.spectral.yml` or `rulesets/main-ruleset.yaml`). Startup seeds one **platform default** (`source=builtin`) from `APIORA_RULESET_PATH` or the default ruleset cache. **Lint uses `projects.active_ruleset_id`** when set; otherwise the platform default.
+Admin manages Spectral YAML or JavaScript rulesets imported from Git. Metadata in PostgreSQL (`rulesets`, git columns `repo_url`, `ref`, `entry_path`, `commit_sha`, `synced_at`); on disk the **full cloned tree** lives under `catalog/rulesets-global/{id}/` (Spectral entry at `entry_path`, e.g. `.spectral.yml` or `rulesets/main-ruleset.yaml`). Startup seeds one **platform default** (`source=builtin`) from `APIORA_RULESET_PATH` or the default ruleset cache. **Lint uses `projects.active_ruleset_id`** when set; otherwise the platform default.
 
 | Method | Route | Role | Effect |
 |--------|-------|------|--------|
 | `GET` | `/v1/admin/rulesets` | Admin | List metadata |
 | `GET` | `/v1/admin/rulesets/:rulesetId` | Admin | Detail + YAML `content` |
-| `POST` | `/v1/admin/rulesets` | Admin | Import `{ name, description?, repoUrl, ref?, entryPath? }` from Git (entry auto-detected when omitted) |
-| `PATCH` | `/v1/admin/rulesets/:rulesetId` | Admin | Update name / description / re-import via Git fields |
-| `POST` | `/v1/admin/rulesets/:rulesetId/sync` | Admin | Re-clone and refresh catalogue content from stored Git source |
+| `POST` | `/v1/admin/rulesets` | Admin | Import `{ name, description?, repoUrl, ref?, entryPath?, gitToken? }` from Git (entry auto-detected when omitted) |
+| `PATCH` | `/v1/admin/rulesets/:rulesetId` | Admin | Update name / description / re-import via Git fields; accepts an optional `gitToken` |
+| `POST` | `/v1/admin/rulesets/:rulesetId/sync` | Admin | Re-clone and refresh catalogue content; accepts `{ gitToken? }` for a private repository |
 | `DELETE` | `/v1/admin/rulesets/:rulesetId` | Admin | Delete (platform default → 400; in-use by project → 409) |
 | `GET` | `/v1/rulesets` | Workspace | Metadata list (project Linter tab picker) |
 
+`gitToken` is a write-only read token used only for the current clone. It is never persisted or returned by the API. Stored repository URLs never contain credentials.
+
 ### Example public Git repos (manual smoke tests)
 
-Use these in **Admin → Rulesets → Add ruleset** with the HTTPS clone URL. Leave **Entry path** empty unless noted — the importer auto-detects common Spectral entry files (`.spectral.yml`, `spectral/ruleset.yml`, `rulesets/…`).
+Use these in **Admin → Rulesets → Add ruleset** with the HTTPS clone URL and **Public** selected. The importer first checks common locations, then recursively searches up to four directory levels for a non-empty YAML or JavaScript file whose name contains `spectral` or `ruleset`. Leave **Entry path** empty for the examples below.
 
 | Label | Repository URL | Branch | Notes |
 |-------|----------------|--------|--------|
 | DigitalOcean | `https://github.com/digitalocean/openapi.git` | `main` | `spectral/` tree; good bundled-layout test |
-| Adidas | `https://github.com/adidas/api-guidelines.git` | `master` | Root `.spectral.yml`; relative `$ref` in repo |
+| Adidas | `https://github.com/adidas/api-guidelines.git` | `master` | Verified example; auto-detects `adidas-spectral.yaml` |
 | Baloise (Zalando-style) | `https://github.com/baloise-incubator/spectral-ruleset.git` | `main` | Community Spectral port of Zalando guidelines; may use custom functions |
-| Stoplight OWASP | `https://github.com/stoplightio/spectral-owasp-ruleset.git` | `main` | OWASP ruleset; check repo README for entry path if auto-detect fails |
 
-**Not Spectral:** [zalando/zally](https://github.com/zalando/zally) is a separate Kotlin linter (`.zally.yaml`), not importable as a Spectral catalogue ruleset.
+Example values:
+
+```text
+Repository: https://github.com/adidas/api-guidelines.git
+Branch:     master
+Entry path: <leave empty>
+Name:       Adidas API Guidelines
+```
+
+**Unsupported source repositories:** [stoplightio/spectral-owasp-ruleset](https://github.com/stoplightio/spectral-owasp-ruleset) only commits `src/ruleset.ts`; its compiled `dist/ruleset.js` is published to npm but is absent from Git. TypeScript source and npm packages are not importable by the Git importer. [zalando/zally](https://github.com/zalando/zally) is a separate Kotlin linter (`.zally.yaml`), not a Spectral ruleset.
 
 **CI / e2e** does not clone GitHub — see `apps/backend/test/README.md` (`createLocalGitRulesetFixture`).
 
