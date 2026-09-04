@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/BPCE/apiora-studio/compare/v0.14.1...v0.15.0) (2026-09-04)
+
+
+### Features
+
+* **rulesets:** support private Git clones with HTTPS token auth ([#56](https://github.com/BPCE/apiora-studio/issues/56)) ([c6e3511](https://github.com/BPCE/apiora-studio/commit/c6e3511645197ff4829a2f5390e83c6ee4a96dce))
+
 ## [0.14.1](https://github.com/BPCE/apiora-studio/compare/v0.14.0...v0.14.1) (2026-09-01)
 
 
