@@ -3,6 +3,19 @@ import { z } from 'zod';
 export const RULESET_ENTRY_PATH_MAX = 500;
 export const RULESET_REF_MAX = 200;
 export const RULESET_REPO_URL_MAX = 2_000;
+export const RULESET_GIT_TOKEN_MAX = 500;
+
+/** Optional private-repo read token. Write-only — never returned in API responses. */
+export const RulesetGitTokenSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(RULESET_GIT_TOKEN_MAX)
+  .meta({
+    example: 'read-token-xxxxxxxxxxxxxxxx',
+    description:
+      'Optional HTTPS Git read token for private repositories. Used only for clone; never stored or returned.',
+  });
 
 export const RulesetGitSourceSchema = z.object({
   repoUrl: z
@@ -11,7 +24,7 @@ export const RulesetGitSourceSchema = z.object({
     .url()
     .max(RULESET_REPO_URL_MAX)
     .meta({
-      example: 'https://github.com/BPCE/bpce-api-guidelines-rulesets.git',
+      example: 'https://github.com/org/api-rulesets.git',
     }),
   ref: z
     .string()
@@ -42,7 +55,7 @@ export const RulesetGitSyncSchema = z.object({
     .url()
     .max(RULESET_REPO_URL_MAX)
     .meta({
-      example: 'https://github.com/BPCE/bpce-api-guidelines-rulesets.git',
+      example: 'https://github.com/org/api-rulesets.git',
     }),
   ref: z
     .string()

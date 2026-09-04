@@ -43,9 +43,12 @@ export class RulesetsApiService {
       .pipe(map((res) => RulesetDetailSchema.parse(res)));
   }
 
-  sync(id: string): Observable<RulesetDetail> {
+  sync(
+    id: string,
+    body: { gitToken?: string } = {},
+  ): Observable<RulesetDetail> {
     return this.http
-      .post<unknown>(`${API_BASE_URL}/admin/rulesets/${id}/sync`, {})
+      .post<unknown>(`${API_BASE_URL}/admin/rulesets/${id}/sync`, body)
       .pipe(map((res) => RulesetDetailSchema.parse(res)));
   }
 

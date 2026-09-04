@@ -16,7 +16,7 @@ import {
   SpinnerComponent,
   ToastService,
 } from '@apiora/angular-ui';
-
+import { finalize } from 'rxjs';
 import {
   adminDeleteHint,
   resolveAdminDeleteError,
@@ -93,16 +93,36 @@ export class AdminRulesetsPage implements OnInit {
       nonNullable: true,
       validators: [Validators.maxLength(RULESET_DESCRIPTION_MAX)],
     }),
+    visibility: new FormControl<'public' | 'private'>('public', {
+      nonNullable: true,
+    }),
     repoUrl: new FormControl('', {
       nonNullable: true,
       validators: [Validators.required],
     }),
+    gitToken: new FormControl('', { nonNullable: true }),
     ref: new FormControl('main', { nonNullable: true }),
     entryPath: new FormControl('', { nonNullable: true }),
   });
 
   ngOnInit(): void {
     this.catalog.ensureLoaded();
+    this.drawerForm.controls.visibility.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((visibility) => {
+        this.applyGitTokenValidators(visibility);
+        if (visibility === 'public') {
+          this.drawerForm.controls.gitToken.setValue('');
+        }
+      });
+  }
+
+  protected isPrivateRepo(): boolean {
+    return this.drawerForm.controls.visibility.value === 'private';
+  }
+
+  protected setVisibility(visibility: 'public' | 'private'): void {
+    this.drawerForm.controls.visibility.setValue(visibility);
   }
 
   protected sourceLabel(source: Ruleset['source']): string {
@@ -149,6 +169,16 @@ export class AdminRulesetsPage implements OnInit {
     return '';
   }
 
+  protected drawerTokenError(): string {
+    if (!this.showDrawerValidation() || !this.isPrivateRepo()) {
+      return '';
+    }
+    if (this.drawerForm.controls.gitToken.hasError('required')) {
+      return 'Read token is required for private repositories.';
+    }
+    return '';
+  }
+
   protected openCreateDrawer(): void {
     this.drawerFeedback.set(null);
     this.showDrawerValidation.set(false);
@@ -157,10 +187,13 @@ export class AdminRulesetsPage implements OnInit {
     this.drawerForm.reset({
       name: '',
       description: '',
+      visibility: 'public',
       repoUrl: '',
+      gitToken: '',
       ref: 'main',
       entryPath: '',
     });
+    this.applyGitTokenValidators('public');
   }
 
   protected openDrawer(ruleset: Ruleset): void {
@@ -171,10 +204,13 @@ export class AdminRulesetsPage implements OnInit {
     this.drawerForm.setValue({
       name: ruleset.name,
       description: ruleset.description,
+      visibility: 'public',
       repoUrl: ruleset.git?.repoUrl ?? '',
+      gitToken: '',
       ref: ruleset.git?.ref ?? 'main',
       entryPath: ruleset.git?.entryPath ?? '',
     });
+    this.applyGitTokenValidators('public');
   }
 
   protected onRowKeydown(event: KeyboardEvent, ruleset: Ruleset): void {
@@ -189,6 +225,8 @@ export class AdminRulesetsPage implements OnInit {
     this.drawerRulesetId.set(null);
     this.drawerFeedback.set(null);
     this.showDrawerValidation.set(false);
+    this.savingDrawer.set(false);
+    this.syncingDrawer.set(false);
   }
 
   protected closeDrawerOverlay(event: MouseEvent): void {
@@ -215,19 +253,26 @@ export class AdminRulesetsPage implements OnInit {
     const payload = {
       name: values.name,
       description: values.description,
+      visibility: values.visibility,
       repoUrl: values.repoUrl,
       ref: values.ref,
       entryPath: values.entryPath,
+      ...(values.visibility === 'private' && values.gitToken.trim()
+        ? { gitToken: values.gitToken.trim() }
+        : {}),
     };
 
     if (this.isCreateMode()) {
       this.catalog
         .create(payload)
-        .pipe(takeUntilDestroyed(this.destroyRef))
+        .pipe(
+          takeUntilDestroyed(this.destroyRef),
+          finalize(() => this.savingDrawer.set(false)),
+        )
         .subscribe((result) => {
-          this.savingDrawer.set(false);
           if (!result.ok) {
             this.drawerFeedback.set({ text: result.message, ok: false });
+            this.toast.show(result.message, { variant: 'danger' });
             return;
           }
           this.closeDrawer();
@@ -244,11 +289,14 @@ export class AdminRulesetsPage implements OnInit {
 
     this.catalog
       .update(ruleset.id, payload)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.savingDrawer.set(false)),
+      )
       .subscribe((result) => {
-        this.savingDrawer.set(false);
         if (!result.ok) {
           this.drawerFeedback.set({ text: result.message, ok: false });
+          this.toast.show(result.message, { variant: 'danger' });
           return;
         }
         this.drawerFeedback.set({ text: 'Ruleset updated.', ok: true });
@@ -257,6 +305,7 @@ export class AdminRulesetsPage implements OnInit {
           repoUrl: result.item.git?.repoUrl ?? '',
           ref: result.item.git?.ref ?? 'main',
           entryPath: result.item.git?.entryPath ?? '',
+          gitToken: '',
         });
       });
   }
@@ -267,16 +316,31 @@ export class AdminRulesetsPage implements OnInit {
       return;
     }
 
+    if (this.isPrivateRepo()) {
+      this.showDrawerValidation.set(true);
+      this.drawerForm.controls.gitToken.markAsTouched();
+      if (this.drawerForm.controls.gitToken.invalid) {
+        return;
+      }
+    }
+
+    const gitToken = this.isPrivateRepo()
+      ? this.drawerForm.controls.gitToken.value.trim()
+      : undefined;
+
     this.syncingDrawer.set(true);
     this.drawerFeedback.set(null);
 
     this.catalog
-      .sync(ruleset.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .sync(ruleset.id, gitToken)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.syncingDrawer.set(false)),
+      )
       .subscribe((result) => {
-        this.syncingDrawer.set(false);
         if (!result.ok) {
           this.drawerFeedback.set({ text: result.message, ok: false });
+          this.toast.show(result.message, { variant: 'danger' });
           return;
         }
         this.drawerFeedback.set({ text: 'Ruleset synced from Git.', ok: true });
@@ -284,8 +348,19 @@ export class AdminRulesetsPage implements OnInit {
           repoUrl: result.item.git?.repoUrl ?? '',
           ref: result.item.git?.ref ?? 'main',
           entryPath: result.item.git?.entryPath ?? '',
+          gitToken: '',
         });
       });
+  }
+
+  private applyGitTokenValidators(visibility: 'public' | 'private'): void {
+    const control = this.drawerForm.controls.gitToken;
+    if (visibility === 'private') {
+      control.setValidators([Validators.required]);
+    } else {
+      control.clearValidators();
+    }
+    control.updateValueAndValidity({ emitEvent: false });
   }
 
   protected askDeleteFromDrawer(): void {

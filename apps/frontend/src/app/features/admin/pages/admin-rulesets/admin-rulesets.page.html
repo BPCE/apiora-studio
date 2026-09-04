@@ -175,13 +175,41 @@
         <form class="admin-rulesets__drawer-form" [formGroup]="drawerForm" (ngSubmit)="submitDrawer()">
           <p class="admin-rulesets__drawer-section-label">Git source</p>
 
+          <div class="admin-rulesets__visibility" role="group" aria-label="Repository visibility">
+            <span class="admin-rulesets__visibility-label">Repository</span>
+            <div class="admin-rulesets__visibility-toggle">
+              <button
+                type="button"
+                class="admin-rulesets__visibility-btn"
+                [class.admin-rulesets__visibility-btn--active]="!isPrivateRepo()"
+                [attr.aria-pressed]="!isPrivateRepo()"
+                (click)="setVisibility('public')"
+              >
+                Public
+              </button>
+              <button
+                type="button"
+                class="admin-rulesets__visibility-btn"
+                [class.admin-rulesets__visibility-btn--active]="isPrivateRepo()"
+                [attr.aria-pressed]="isPrivateRepo()"
+                (click)="setVisibility('private')"
+              >
+                Private
+              </button>
+            </div>
+          </div>
+
           <apiora-field
             class="admin-rulesets__field"
             label="Repository URL"
             controlId="drawer-ruleset-repo-url"
             [required]="true"
             [error]="drawerRepoError()"
-            hint="HTTPS clone URL (.git or Bitbucket /scm/)."
+            [hint]="
+              isPrivateRepo()
+                ? 'Clean HTTPS clone URL without credentials (e.g. …/scm/project/repo.git).'
+                : 'HTTPS clone URL (.git or Bitbucket /scm/).'
+            "
           >
             <apiora-input
               id="drawer-ruleset-repo-url"
@@ -192,6 +220,26 @@
               [invalid]="showDrawerValidation() && drawerForm.controls.repoUrl.invalid"
             />
           </apiora-field>
+
+          @if (isPrivateRepo()) {
+            <apiora-field
+              class="admin-rulesets__field"
+              label="Git read token"
+              controlId="drawer-ruleset-git-token"
+              [required]="true"
+              [error]="drawerTokenError()"
+              hint="Used only for this clone/sync. Injected into the HTTPS clone URL — never stored."
+            >
+              <apiora-input
+                id="drawer-ruleset-git-token"
+                type="password"
+                formControlName="gitToken"
+                placeholder="Read access token"
+                autocomplete="off"
+                [invalid]="showDrawerValidation() && drawerForm.controls.gitToken.invalid"
+              />
+            </apiora-field>
+          }
 
           <apiora-field
             class="admin-rulesets__field"

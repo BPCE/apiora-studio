@@ -30,6 +30,7 @@ import { API_VERSION } from '@common/consts/api.const';
 import { ErrorResponseDto } from '@common/dtos/error-response.dto';
 import { Admin } from '@infrastructure/security/decorators';
 import { CreateRulesetRequestDto } from '@modules/ruleset/api/dtos/requests/create-ruleset-request.dto';
+import { SyncRulesetRequestDto } from '@modules/ruleset/api/dtos/requests/sync-ruleset-request.dto';
 import { UpdateRulesetRequestDto } from '@modules/ruleset/api/dtos/requests/update-ruleset-request.dto';
 import { ListRulesetsResponseDto } from '@modules/ruleset/api/dtos/responses/list-rulesets-response.dto';
 import { RulesetDetailResponseDto } from '@modules/ruleset/api/dtos/responses/ruleset-detail-response.dto';
@@ -148,9 +149,12 @@ export class AdminRulesetController {
   @ApiForbiddenResponse({ type: ErrorResponseDto })
   async sync(
     @Param('rulesetId', ParseUUIDPipe) rulesetId: string,
+    @Body() dto: SyncRulesetRequestDto,
   ): Promise<RulesetDetailResponseDto> {
-    const ruleset: RulesetDetailModel =
-      await this.syncRulesetUseCase.execute(rulesetId);
+    const ruleset: RulesetDetailModel = await this.syncRulesetUseCase.execute(
+      rulesetId,
+      { gitToken: dto.gitToken },
+    );
     return RulesetDetailResponseMapper.toResponse(ruleset);
   }
 

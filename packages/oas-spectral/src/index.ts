@@ -20,6 +20,12 @@ export {
 } from './derive-ruleset-repo';
 export { gitCloneShallow } from './git-clone-shallow';
 export {
+  DEFAULT_BITBUCKET_GIT_USERNAME,
+  buildAuthenticatedGitCloneUrl,
+  resolveGitCloneUrl,
+  stripGitCredentialsFromUrl,
+} from './git-auth';
+export {
   ensureDefaultRulesetCache,
   type DefaultRulesetCacheResult,
   type EnsureDefaultRulesetCacheOptions,

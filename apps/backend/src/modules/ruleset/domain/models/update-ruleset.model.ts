@@ -4,4 +4,5 @@ export interface UpdateRulesetModel {
   repoUrl?: string;
   ref?: string;
   entryPath?: string;
+  gitToken?: string;
 }

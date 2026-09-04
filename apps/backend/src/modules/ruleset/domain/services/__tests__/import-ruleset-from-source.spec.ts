@@ -102,4 +102,62 @@ describe('[UNIT] resolveRulesetEntryPathInClone', () => {
       resolveRulesetEntryPathInClone(cloneRoot, 'rulesets/parent-ruleset.yaml'),
     ).resolves.toBe('rulesets/parent-ruleset.yaml');
   });
+
+  it('recursively detects one unusually named ruleset', async () => {
+    const cloneRoot = await mkdtemp(join(tmpdir(), 'apiora-ruleset-clone-'));
+
+    try {
+      await mkdir(join(cloneRoot, 'config', 'lint'), { recursive: true });
+      await writeFile(
+        join(cloneRoot, 'config', 'lint', 'company-spectral.yaml'),
+        'extends:\n  - spectral:oas\nrules: {}\n',
+        'utf8',
+      );
+
+      await expect(resolveRulesetEntryPathInClone(cloneRoot)).resolves.toBe(
+        'config/lint/company-spectral.yaml',
+      );
+    } finally {
+      await rm(cloneRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('lists recursively detected entries when auto-detection is ambiguous', async () => {
+    const cloneRoot = await mkdtemp(join(tmpdir(), 'apiora-ruleset-clone-'));
+
+    try {
+      await mkdir(join(cloneRoot, 'config'), { recursive: true });
+      await writeFile(
+        join(cloneRoot, 'config', 'api-ruleset.yml'),
+        'rules: {}\n',
+        'utf8',
+      );
+      await writeFile(
+        join(cloneRoot, 'custom-spectral.js'),
+        'export default { rules: {} };\n',
+        'utf8',
+      );
+
+      await expect(resolveRulesetEntryPathInClone(cloneRoot)).rejects.toThrow(
+        'Multiple Spectral ruleset entry files were detected: config/api-ruleset.yml, custom-spectral.js. Set entryPath explicitly.',
+      );
+    } finally {
+      await rm(cloneRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects TypeScript and paths outside the cloned repository', async () => {
+    const cloneRoot = await mkdtemp(join(tmpdir(), 'apiora-ruleset-clone-'));
+
+    try {
+      await expect(
+        resolveRulesetEntryPathInClone(cloneRoot, 'src/ruleset.ts'),
+      ).rejects.toThrow('Entry path must reference a YAML or JavaScript file');
+      await expect(
+        resolveRulesetEntryPathInClone(cloneRoot, '../ruleset.yaml'),
+      ).rejects.toThrow('Ruleset entry file not found');
+    } finally {
+      await rm(cloneRoot, { recursive: true, force: true });
+    }
+  });
 });

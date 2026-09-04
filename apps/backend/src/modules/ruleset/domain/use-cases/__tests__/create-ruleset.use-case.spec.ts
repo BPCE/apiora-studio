@@ -108,6 +108,7 @@ describe('[UNIT] CreateRulesetUseCase', () => {
         ref: 'main',
         entryPath: 'rulesets/main-ruleset.yaml',
       },
+      gitToken: undefined,
     });
     expect(rulesetPort.insert.mock.calls[0][0]).toMatchObject({
       name: 'Retail API rules',

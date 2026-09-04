@@ -1,3 +1,5 @@
+import { stripGitCredentialsFromUrl } from '@apiora/oas-spectral';
+
 import type { RulesetGitSource } from '@apiora/oas-spectral';
 
 import { RulesetValidationError } from '@modules/ruleset/domain/errors/ruleset.error';
@@ -25,7 +27,7 @@ export const resolveRulesetGitSource = (
   const entryPath = input.entryPath?.trim();
 
   return {
-    repoUrl,
+    repoUrl: stripGitCredentialsFromUrl(repoUrl),
     ref: input.ref?.trim() || 'main',
     ...(entryPath ? { entryPath: normalizeEntryPath(entryPath) } : {}),
   };

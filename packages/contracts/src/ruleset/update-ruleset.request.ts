@@ -8,6 +8,7 @@ import {
   RULESET_ENTRY_PATH_MAX,
   RULESET_REF_MAX,
   RULESET_REPO_URL_MAX,
+  RulesetGitTokenSchema,
 } from './ruleset-git-source.schema';
 
 export const UpdateRulesetRequestSchema = z
@@ -32,7 +33,7 @@ export const UpdateRulesetRequestSchema = z
       .max(RULESET_REPO_URL_MAX)
       .optional()
       .meta({
-        example: 'https://github.com/BPCE/bpce-api-guidelines-rulesets.git',
+        example: 'https://github.com/org/api-rulesets.git',
       }),
     ref: z
       .string()
@@ -48,6 +49,7 @@ export const UpdateRulesetRequestSchema = z
       .max(RULESET_ENTRY_PATH_MAX)
       .optional()
       .meta({ example: 'rulesets/main-universal-ruleset.yaml' }),
+    gitToken: RulesetGitTokenSchema.optional(),
   })
   .strict()
   .refine(
@@ -56,7 +58,8 @@ export const UpdateRulesetRequestSchema = z
       value.description !== undefined ||
       value.repoUrl !== undefined ||
       value.entryPath !== undefined ||
-      value.ref !== undefined,
+      value.ref !== undefined ||
+      value.gitToken !== undefined,
     {
       message:
         'At least one of name, description, or git source fields is required',
@@ -64,3 +67,11 @@ export const UpdateRulesetRequestSchema = z
   );
 
 export type UpdateRulesetRequest = z.input<typeof UpdateRulesetRequestSchema>;
+
+export const SyncRulesetRequestSchema = z
+  .object({
+    gitToken: RulesetGitTokenSchema.optional(),
+  })
+  .strict();
+
+export type SyncRulesetRequest = z.input<typeof SyncRulesetRequestSchema>;

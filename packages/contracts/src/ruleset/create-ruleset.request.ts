@@ -9,6 +9,7 @@ import {
   RULESET_REF_MAX,
   RULESET_REPO_URL_MAX,
   RulesetGitSourceSchema,
+  RulesetGitTokenSchema,
 } from './ruleset-git-source.schema';
 
 export const CreateRulesetRequestSchema = z
@@ -31,7 +32,7 @@ export const CreateRulesetRequestSchema = z
       .url()
       .max(RULESET_REPO_URL_MAX)
       .meta({
-        example: 'https://github.com/BPCE/bpce-api-guidelines-rulesets.git',
+        example: 'https://github.com/org/api-rulesets.git',
       }),
     ref: z
       .string()
@@ -51,6 +52,7 @@ export const CreateRulesetRequestSchema = z
         description:
           'Optional path to the Spectral entry file. Auto-detected when omitted.',
       }),
+    gitToken: RulesetGitTokenSchema.optional(),
   })
   .strict();
 
