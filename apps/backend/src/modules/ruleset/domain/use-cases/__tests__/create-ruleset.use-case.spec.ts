@@ -123,4 +123,40 @@ describe('[UNIT] CreateRulesetUseCase', () => {
     });
     expect(result.content).toContain('spectral:oas');
   });
+
+  it('passes a private token to the clone without persisting it', async () => {
+    rulesetPort.findBySlug.mockResolvedValue(null);
+    rulesetPort.insert.mockResolvedValue({
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Private API rules',
+      slug: 'private-api-rules',
+      description: '',
+      source: 'uploaded',
+      isPlatformDefault: false,
+      storageKey: 'catalog/rulesets-global/x/rulesets/main-ruleset.yaml',
+      git: {
+        repoUrl: 'https://github.com/org/repo.git',
+        ref: 'main',
+        entryPath: 'rulesets/main-ruleset.yaml',
+        commitSha: 'abc123',
+        syncedAt: '2026-08-31T10:00:00.000Z',
+      },
+      createdAt: new Date('2026-08-31T10:00:00.000Z'),
+      updatedAt: new Date('2026-08-31T10:00:00.000Z'),
+    });
+
+    await useCase.execute({
+      name: 'Private API rules',
+      repoUrl: 'https://github.com/org/repo.git',
+      gitToken: 'read-token',
+    });
+
+    expect(importRulesetFromGit).toHaveBeenCalledWith(
+      expect.objectContaining({ gitToken: 'read-token' }),
+    );
+    expect(rulesetPort.insert.mock.calls[0][0]).not.toHaveProperty('gitToken');
+    expect(rulesetPort.insert.mock.calls[0][0].git).not.toHaveProperty(
+      'gitToken',
+    );
+  });
 });
