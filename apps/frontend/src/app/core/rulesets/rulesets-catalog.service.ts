@@ -173,7 +173,8 @@ const validateNameDescription = (input: RulesetFormInput): string | null => {
 
 const toCreateBody = (input: RulesetFormInput) => {
   const entryPath = input.entryPath.trim();
-  const gitToken = input.gitToken?.trim();
+  const gitToken =
+    input.visibility === 'private' ? input.gitToken?.trim() : undefined;
 
   return {
     name: input.name.trim(),
@@ -189,7 +190,8 @@ const toUpdateBody = (input: RulesetFormInput) => {
   const repoUrl = input.repoUrl.trim();
   const entryPath = input.entryPath.trim();
   const ref = input.ref.trim();
-  const gitToken = input.gitToken?.trim();
+  const gitToken =
+    input.visibility === 'private' ? input.gitToken?.trim() : undefined;
 
   return {
     name: input.name.trim(),
