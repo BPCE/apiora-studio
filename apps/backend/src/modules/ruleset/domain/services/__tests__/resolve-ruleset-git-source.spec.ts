@@ -43,4 +43,12 @@ describe('[UNIT] resolveRulesetGitSource', () => {
   it('throws when repoUrl is missing', () => {
     expect(() => resolveRulesetGitSource({})).toThrow(RulesetValidationError);
   });
+
+  it('rejects non-HTTPS repository URLs outside the test fixture exception', () => {
+    expect(() =>
+      resolveRulesetGitSource({
+        repoUrl: 'http://127.0.0.1/internal-repository.git',
+      }),
+    ).toThrow('Repository URL must use HTTPS');
+  });
 });

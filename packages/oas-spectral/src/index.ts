@@ -22,6 +22,7 @@ export { gitCloneShallow } from './git-clone-shallow';
 export {
   DEFAULT_BITBUCKET_GIT_USERNAME,
   buildAuthenticatedGitCloneUrl,
+  redactGitCredentialsFromText,
   resolveGitCloneUrl,
   stripGitCredentialsFromUrl,
 } from './git-auth';

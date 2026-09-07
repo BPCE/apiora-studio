@@ -74,6 +74,7 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
         repoUrl: gitFixture.repoUrl,
         ref: gitFixture.ref,
         entryPath: gitFixture.entryPath,
+        gitToken: 'ephemeral-read-token',
       })
       .expect(201);
 
@@ -85,6 +86,10 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
     expect(createResponse.body.content).toBeTruthy();
     expect(createResponse.body.git.entryPath).toBe(gitFixture.entryPath);
     expect(createResponse.body.git.commitSha).toBeTruthy();
+    expect(createResponse.body).not.toHaveProperty('gitToken');
+    expect(JSON.stringify(createResponse.body)).not.toContain(
+      'ephemeral-read-token',
+    );
 
     const rulesetId = createResponse.body.id as string;
 
@@ -94,6 +99,7 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
       .expect(200);
 
     expect(getResponse.body.content).toBeTruthy();
+    expect(getResponse.body).not.toHaveProperty('gitToken');
 
     const updateResponse = await request(app.getHttpServer())
       .patch(`/v1/admin/rulesets/${rulesetId}`)

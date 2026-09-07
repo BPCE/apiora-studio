@@ -5,8 +5,10 @@ import type { MockProxy } from 'jest-mock-extended';
 import { CreateRulesetUseCase } from '@modules/ruleset/domain/use-cases/create-ruleset.use-case';
 
 import type { ConfigurationService } from '@infrastructure/config/configuration.service';
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
+
+const mockFinalizeStorage = jest.fn(() => Promise.resolve());
+const mockRollbackStorage = jest.fn(() => Promise.resolve());
 
 jest.mock(
   '@modules/ruleset/domain/services/import-ruleset-from-source',
@@ -15,7 +17,8 @@ jest.mock(
       Promise.resolve({
         storageKey: 'catalog/rulesets-global/x/rulesets/main-ruleset.yaml',
         content: 'extends:\n  - spectral:oas\n',
-        catalogPrefix: 'catalog/rulesets-global/x',
+        finalizeStorage: mockFinalizeStorage,
+        rollbackStorage: mockRollbackStorage,
         git: {
           repoUrl: 'https://github.com/org/repo.git',
           ref: 'main',
@@ -45,14 +48,14 @@ import { resolveRulesetGitSource } from '@modules/ruleset/domain/services/resolv
 describe('[UNIT] CreateRulesetUseCase', () => {
   let useCase: CreateRulesetUseCase;
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
-  const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
   const configurationService: MockProxy<ConfigurationService> =
     mock<ConfigurationService>();
 
   beforeEach(() => {
     mockReset(rulesetPort);
-    mockReset(storagePort);
     mockReset(configurationService);
+    mockFinalizeStorage.mockClear();
+    mockRollbackStorage.mockClear();
     jest.mocked(importRulesetFromGit).mockClear();
     jest.mocked(resolveRulesetGitSource).mockReturnValue({
       repoUrl: 'https://github.com/org/repo.git',
@@ -62,11 +65,7 @@ describe('[UNIT] CreateRulesetUseCase', () => {
     Object.defineProperty(configurationService, 'storageRoot', {
       value: '/var/storage',
     });
-    useCase = new CreateRulesetUseCase(
-      rulesetPort,
-      storagePort,
-      configurationService,
-    );
+    useCase = new CreateRulesetUseCase(rulesetPort, configurationService);
   });
 
   it('imports from Git source then inserts an uploaded catalogue row', async () => {
@@ -122,6 +121,8 @@ describe('[UNIT] CreateRulesetUseCase', () => {
       },
     });
     expect(result.content).toContain('spectral:oas');
+    expect(mockFinalizeStorage).toHaveBeenCalled();
+    expect(mockRollbackStorage).not.toHaveBeenCalled();
   });
 
   it('passes a private token to the clone without persisting it', async () => {
@@ -158,5 +159,21 @@ describe('[UNIT] CreateRulesetUseCase', () => {
     expect(rulesetPort.insert.mock.calls[0][0].git).not.toHaveProperty(
       'gitToken',
     );
+  });
+
+  it('restores catalogue storage when database insertion fails', async () => {
+    rulesetPort.findBySlug.mockResolvedValue(null);
+    rulesetPort.insert.mockRejectedValue(new Error('database unavailable'));
+
+    await expect(
+      useCase.execute({
+        name: 'Private API rules',
+        repoUrl: 'https://github.com/org/repo.git',
+        gitToken: 'read-token',
+      }),
+    ).rejects.toThrow('database unavailable');
+
+    expect(mockRollbackStorage).toHaveBeenCalled();
+    expect(mockFinalizeStorage).not.toHaveBeenCalled();
   });
 });

@@ -919,6 +919,12 @@ paths:
           schema:
             format: uuid
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncRulesetRequestDto"
       responses:
         "200":
           description: ""
@@ -1755,7 +1761,7 @@ components:
                     type: string
                     maxLength: 2000
                     format: uri
-                    example: https://github.com/BPCE/bpce-api-guidelines-rulesets.git
+                    example: https://github.com/org/api-rulesets.git
                   ref:
                     type: string
                     minLength: 1
@@ -1833,7 +1839,7 @@ components:
               type: string
               maxLength: 2000
               format: uri
-              example: https://github.com/BPCE/bpce-api-guidelines-rulesets.git
+              example: https://github.com/org/api-rulesets.git
             ref:
               type: string
               minLength: 1
@@ -1901,7 +1907,7 @@ components:
           type: string
           maxLength: 2000
           format: uri
-          example: https://github.com/BPCE/bpce-api-guidelines-rulesets.git
+          example: https://github.com/org/api-rulesets.git
         ref:
           type: string
           example: main
@@ -1913,6 +1919,12 @@ components:
           description: Optional path to the Spectral entry file. Auto-detected when omitted.
           minLength: 1
           maxLength: 500
+        gitToken:
+          type: string
+          minLength: 1
+          maxLength: 500
+          example: read-token-xxxxxxxxxxxxxxxx
+          description: Optional HTTPS Git read token for private repositories. Used only for clone; never stored or returned.
       required:
         - name
         - repoUrl
@@ -1931,7 +1943,7 @@ components:
           maxLength: 2000
         repoUrl:
           type: string
-          example: https://github.com/BPCE/bpce-api-guidelines-rulesets.git
+          example: https://github.com/org/api-rulesets.git
           maxLength: 2000
           format: uri
         ref:
@@ -1941,9 +1953,27 @@ components:
           maxLength: 200
         entryPath:
           type: string
-          example: rulesets/main-universal-ruleset.yaml
           minLength: 1
           maxLength: 500
+          example: rulesets/main-universal-ruleset.yaml
+          description: Set to null to restore entry-path auto-detection.
+          nullable: true
+        gitToken:
+          type: string
+          minLength: 1
+          maxLength: 500
+          example: read-token-xxxxxxxxxxxxxxxx
+          description: Optional HTTPS Git read token for private repositories. Used only for clone; never stored or returned.
+      additionalProperties: false
+    SyncRulesetRequestDto:
+      type: object
+      properties:
+        gitToken:
+          type: string
+          minLength: 1
+          maxLength: 500
+          example: read-token-xxxxxxxxxxxxxxxx
+          description: Optional HTTPS Git read token for private repositories. Used only for clone; never stored or returned.
       additionalProperties: false
     CreateProjectRequestDto:
       type: object

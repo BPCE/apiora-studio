@@ -4,12 +4,11 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { slugify } from '@common/utils/slugify.util';
 import { ConfigurationService } from '@infrastructure/config/configuration.service';
-import { RULESET_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
+import { RULESET_PORT } from '@infrastructure/tokens/port.tokens';
 import { RulesetConflictError } from '@modules/ruleset/domain/errors/ruleset.error';
 import { importRulesetFromGit } from '@modules/ruleset/domain/services/import-ruleset-from-source';
 import { resolveRulesetGitSource } from '@modules/ruleset/domain/services/resolve-ruleset-git-source';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { CreateRulesetModel } from '../models/create-ruleset.model';
 import type { RulesetDetailModel } from '../models/ruleset.model';
 import type { RulesetPort } from '../ports/ruleset.port';
@@ -18,7 +17,6 @@ import type { RulesetPort } from '../ports/ruleset.port';
 export class CreateRulesetUseCase {
   constructor(
     @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
-    @Inject(STORAGE_PORT) private readonly storagePort: StoragePort,
     private readonly configurationService: ConfigurationService,
   ) {}
 
@@ -34,9 +32,10 @@ export class CreateRulesetUseCase {
       gitToken: model.gitToken,
     });
 
-    const slug = await this.resolveUniqueSlug(slugify(model.name) || 'ruleset');
-
     try {
+      const slug = await this.resolveUniqueSlug(
+        slugify(model.name) || 'ruleset',
+      );
       const created = await this.rulesetPort.insert({
         id,
         name: model.name,
@@ -54,11 +53,10 @@ export class CreateRulesetUseCase {
         },
       });
 
+      await imported.finalizeStorage().catch(() => undefined);
       return { ...created, content: imported.content };
     } catch (error) {
-      await this.storagePort
-        .deletePrefix(imported.catalogPrefix)
-        .catch(() => undefined);
+      await imported.rollbackStorage();
       throw error;
     }
   }

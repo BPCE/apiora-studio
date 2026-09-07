@@ -21,6 +21,16 @@ export const stripGitCredentialsFromUrl = (repoUrl: string): string => {
 };
 
 /**
+ * Remove credentials from every HTTP(S) URL found in arbitrary Git output.
+ * Git may echo the clone URL in stderr, including percent-encoded secrets.
+ */
+export const redactGitCredentialsFromText = (text: string): string =>
+  text.replace(/\bhttps?:\/\/[^\s/@]+(?::[^\s/@]*)?@/gi, (userinfo) => {
+    const protocolEnd = userinfo.indexOf('//') + 2;
+    return userinfo.slice(0, protocolEnd);
+  });
+
+/**
  * Build an authenticated HTTPS clone URL:
  * `https://x-token-auth:<token>@host/scm/.../repo.git`
  *

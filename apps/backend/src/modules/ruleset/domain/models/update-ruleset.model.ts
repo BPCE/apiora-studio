@@ -3,6 +3,6 @@ export interface UpdateRulesetModel {
   description?: string;
   repoUrl?: string;
   ref?: string;
-  entryPath?: string;
+  entryPath?: string | null;
   gitToken?: string;
 }

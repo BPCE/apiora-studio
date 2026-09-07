@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildAuthenticatedGitCloneUrl,
   DEFAULT_BITBUCKET_GIT_USERNAME,
+  redactGitCredentialsFromText,
   resolveGitCloneUrl,
   stripGitCredentialsFromUrl,
 } from './git-auth';
@@ -22,6 +23,24 @@ describe('stripGitCredentialsFromUrl', () => {
         'https://x-token-auth:read-token-secret@git.example.com/scm/project/rulesets.git',
       ),
     ).toBe('https://git.example.com/scm/project/rulesets.git');
+  });
+});
+
+describe('redactGitCredentialsFromText', () => {
+  it('redacts plain and percent-encoded credentials from Git output', () => {
+    expect(
+      redactGitCredentialsFromText(
+        "fatal: unable to access 'https://x-token-auth:read%2Ftoken@git.example.com/repo.git/'",
+      ),
+    ).toBe("fatal: unable to access 'https://git.example.com/repo.git/'");
+  });
+
+  it('leaves clean URLs and unrelated text unchanged', () => {
+    expect(
+      redactGitCredentialsFromText(
+        'fatal: repository https://git.example.com/repo.git was not found',
+      ),
+    ).toBe('fatal: repository https://git.example.com/repo.git was not found');
   });
 });
 

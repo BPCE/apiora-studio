@@ -1,6 +1,17 @@
-import { cp, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { gitCloneShallow, resolveGitCloneUrl } from '@apiora/oas-spectral';
 
@@ -19,7 +30,8 @@ export type ImportRulesetFromGitInput = {
 export type ImportedRulesetBundle = {
   storageKey: string;
   content: string;
-  catalogPrefix: string;
+  finalizeStorage: () => Promise<void>;
+  rollbackStorage: () => Promise<void>;
   git: {
     repoUrl: string;
     ref: string;
@@ -49,6 +61,8 @@ const RULESET_ENTRY_EXTENSION_PATTERN = /\.(?:ya?ml|[cm]?js)$/i;
 const RULESET_ENTRY_NAME_PATTERN = /(?:spectral|ruleset)/i;
 const MAX_ENTRY_SCAN_DEPTH = 4;
 const MAX_ENTRY_SCAN_FILES = 5_000;
+export const MAX_RULESET_REPOSITORY_FILES = 10_000;
+export const MAX_RULESET_REPOSITORY_BYTES = 50 * 1024 * 1024;
 
 const normalizeEntryPath = (entryPath: string): string =>
   entryPath.replace(/^\/+/, '').replace(/\\/g, '/');
@@ -196,22 +210,163 @@ export const resolveRulesetEntryPathInClone = async (
   );
 };
 
-const copyCloneIntoCatalog = async (
-  cloneRoot: string,
-  catalogAbs: string,
+const validateCloneTree = async (cloneRoot: string): Promise<void> => {
+  let files = 0;
+  let bytes = 0;
+
+  const inspectDirectory = async (absoluteDirectory: string): Promise<void> => {
+    const entries = await readdir(absoluteDirectory, { withFileTypes: true });
+
+    for (const entry of entries) {
+      if (SKIP_COPY_NAMES.has(entry.name)) {
+        continue;
+      }
+
+      const absolutePath = join(absoluteDirectory, entry.name);
+      if (entry.isSymbolicLink()) {
+        throw new RulesetValidationError(
+          `Ruleset repository contains an unsupported symbolic link: ${relative(cloneRoot, absolutePath)}`,
+        );
+      }
+      if (entry.isDirectory()) {
+        await inspectDirectory(absolutePath);
+        continue;
+      }
+      if (!entry.isFile()) {
+        throw new RulesetValidationError(
+          `Ruleset repository contains an unsupported file type: ${relative(cloneRoot, absolutePath)}`,
+        );
+      }
+
+      files += 1;
+      if (files > MAX_RULESET_REPOSITORY_FILES) {
+        throw new RulesetValidationError(
+          `Ruleset repository exceeds the ${MAX_RULESET_REPOSITORY_FILES}-file limit.`,
+        );
+      }
+
+      bytes += (await stat(absolutePath)).size;
+      if (bytes > MAX_RULESET_REPOSITORY_BYTES) {
+        throw new RulesetValidationError(
+          `Ruleset repository exceeds the ${MAX_RULESET_REPOSITORY_BYTES / 1024 / 1024} MB size limit.`,
+        );
+      }
+    }
+  };
+
+  await inspectDirectory(resolve(cloneRoot));
+};
+
+type CatalogStorageTransaction = {
+  finalize: () => Promise<void>;
+  rollback: () => Promise<void>;
+};
+
+const pathExists = async (absolutePath: string): Promise<boolean> => {
+  try {
+    await stat(absolutePath);
+    return true;
+  } catch (error) {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'code' in error &&
+      error.code === 'ENOENT'
+    ) {
+      return false;
+    }
+    throw error;
+  }
+};
+
+const removeDirectoryWithRetry = async (
+  absolutePath: string,
 ): Promise<void> => {
-  await rm(catalogAbs, { recursive: true, force: true });
-  await mkdir(catalogAbs, { recursive: true });
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      await rm(absolutePath, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (attempt === maxAttempts) {
+        throw error;
+      }
+      await delay(25 * 2 ** (attempt - 1));
+    }
+  }
+};
+
+const copyCloneIntoDirectory = async (
+  cloneRoot: string,
+  destination: string,
+): Promise<void> => {
+  await mkdir(destination, { recursive: true });
 
   const entries = await readdir(cloneRoot, { withFileTypes: true });
   for (const entry of entries) {
     if (SKIP_COPY_NAMES.has(entry.name)) {
       continue;
     }
-    await cp(join(cloneRoot, entry.name), join(catalogAbs, entry.name), {
+    await cp(join(cloneRoot, entry.name), join(destination, entry.name), {
       recursive: true,
     });
   }
+};
+
+const replaceCatalogFromClone = async (
+  cloneRoot: string,
+  catalogAbs: string,
+): Promise<CatalogStorageTransaction> => {
+  await validateCloneTree(cloneRoot);
+  await mkdir(dirname(catalogAbs), { recursive: true });
+
+  const transactionId = randomUUID();
+  const stagingAbs = `${catalogAbs}.import-${transactionId}`;
+  const backupAbs = `${catalogAbs}.backup-${transactionId}`;
+  let hadExistingCatalog = false;
+
+  try {
+    await copyCloneIntoDirectory(cloneRoot, stagingAbs);
+    hadExistingCatalog = await pathExists(catalogAbs);
+    if (hadExistingCatalog) {
+      await rename(catalogAbs, backupAbs);
+    }
+
+    try {
+      await rename(stagingAbs, catalogAbs);
+    } catch (error) {
+      if (hadExistingCatalog) {
+        await rename(backupAbs, catalogAbs);
+      }
+      throw error;
+    }
+  } catch (error) {
+    await rm(stagingAbs, { recursive: true, force: true }).catch(
+      () => undefined,
+    );
+    throw error;
+  }
+
+  let settled = false;
+  return {
+    finalize: async () => {
+      if (settled) {
+        return;
+      }
+      await removeDirectoryWithRetry(backupAbs);
+      settled = true;
+    },
+    rollback: async () => {
+      if (settled) {
+        return;
+      }
+      await removeDirectoryWithRetry(catalogAbs);
+      if (hadExistingCatalog) {
+        await rename(backupAbs, catalogAbs);
+      }
+      settled = true;
+    },
+  };
 };
 
 /**
@@ -232,23 +387,23 @@ export const importRulesetBundleFromCloneRoot = async (
     cloneRoot,
     input.git.entryPath,
   );
-
-  await copyCloneIntoCatalog(cloneRoot, catalogAbs);
-
   const storageKey = `${catalogPrefix}/${entryPath}`;
-  const content = await readFile(
-    resolve(input.storageRoot, storageKey),
-    'utf8',
-  );
+  const content = await readFile(join(cloneRoot, entryPath), 'utf8');
 
   if (!content.trim()) {
     throw new RulesetValidationError('Ruleset entry file is empty');
   }
 
+  const storageTransaction = await replaceCatalogFromClone(
+    cloneRoot,
+    catalogAbs,
+  );
+
   return {
     storageKey,
     content,
-    catalogPrefix,
+    finalizeStorage: storageTransaction.finalize,
+    rollbackStorage: storageTransaction.rollback,
     git: {
       repoUrl: input.git.repoUrl,
       ref: input.git.ref,

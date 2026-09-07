@@ -5,8 +5,10 @@ import type { MockProxy } from 'jest-mock-extended';
 import { SyncRulesetUseCase } from '@modules/ruleset/domain/use-cases/sync-ruleset.use-case';
 
 import type { ConfigurationService } from '@infrastructure/config/configuration.service';
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
+
+const mockFinalizeStorage = jest.fn(() => Promise.resolve());
+const mockRollbackStorage = jest.fn(() => Promise.resolve());
 
 jest.mock(
   '@modules/ruleset/domain/services/import-ruleset-from-source',
@@ -15,7 +17,8 @@ jest.mock(
       Promise.resolve({
         storageKey: 'catalog/rulesets-global/ruleset-id/.spectral.yml',
         content: 'extends:\n  - spectral:oas\n',
-        catalogPrefix: 'catalog/rulesets-global/ruleset-id',
+        finalizeStorage: mockFinalizeStorage,
+        rollbackStorage: mockRollbackStorage,
         git: {
           repoUrl: 'https://git.example.com/org/rules.git',
           ref: 'main',
@@ -51,15 +54,15 @@ const existingRuleset = {
 
 describe('[UNIT] SyncRulesetUseCase', () => {
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
-  const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
   const configurationService: MockProxy<ConfigurationService> =
     mock<ConfigurationService>();
   let useCase: SyncRulesetUseCase;
 
   beforeEach(() => {
     mockReset(rulesetPort);
-    mockReset(storagePort);
     mockReset(configurationService);
+    mockFinalizeStorage.mockClear();
+    mockRollbackStorage.mockClear();
     jest.mocked(importRulesetFromGit).mockClear();
     Object.defineProperty(configurationService, 'storageRoot', {
       configurable: true,
@@ -74,11 +77,7 @@ describe('[UNIT] SyncRulesetUseCase', () => {
         syncedAt: '2026-09-07T10:00:00.000Z',
       },
     });
-    useCase = new SyncRulesetUseCase(
-      rulesetPort,
-      storagePort,
-      configurationService,
-    );
+    useCase = new SyncRulesetUseCase(rulesetPort, configurationService);
   });
 
   it('uses a private token for the clone without adding it to persistence', async () => {
@@ -98,5 +97,30 @@ describe('[UNIT] SyncRulesetUseCase', () => {
     expect(rulesetPort.update.mock.calls[0][1].git).not.toHaveProperty(
       'gitToken',
     );
+    expect(mockFinalizeStorage).toHaveBeenCalled();
+    expect(mockRollbackStorage).not.toHaveBeenCalled();
+  });
+
+  it('restores the previous catalogue when database update fails', async () => {
+    rulesetPort.update.mockRejectedValue(new Error('database unavailable'));
+
+    await expect(
+      useCase.execute(existingRuleset.id, { gitToken: 'read-token' }),
+    ).rejects.toThrow('database unavailable');
+
+    expect(mockRollbackStorage).toHaveBeenCalled();
+    expect(mockFinalizeStorage).not.toHaveBeenCalled();
+  });
+
+  it('rejects rulesets without a Git source before importing', async () => {
+    rulesetPort.findById.mockResolvedValue({
+      ...existingRuleset,
+      git: null,
+    });
+
+    await expect(useCase.execute(existingRuleset.id)).rejects.toThrow(
+      'This ruleset has no Git repository to sync',
+    );
+    expect(importRulesetFromGit).not.toHaveBeenCalled();
   });
 });
