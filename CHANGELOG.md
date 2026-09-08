@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/BPCE/apiora-studio/compare/v0.15.0...v0.15.1) (2026-09-08)
+
+
+### Bug Fixes
+
+* **rulesets:** harden Git import lifecycle ([#59](https://github.com/BPCE/apiora-studio/issues/59)) ([9556676](https://github.com/BPCE/apiora-studio/commit/9556676dca0360e8aaea44b6c172e038ac2befbc))
+
 ## [0.15.0](https://github.com/BPCE/apiora-studio/compare/v0.14.1...v0.15.0) (2026-09-04)
 
 
