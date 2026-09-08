@@ -10,9 +10,10 @@ import {
 } from '@modules/ruleset/domain/errors/ruleset.error';
 import { importRulesetFromGit } from '@modules/ruleset/domain/services/import-ruleset-from-source';
 import { resolveRulesetGitSource } from '@modules/ruleset/domain/services/resolve-ruleset-git-source';
+import { withRulesetOperationLock } from '@modules/ruleset/domain/services/ruleset-operation-lock';
 
 import type { StoragePort } from '@infrastructure/storage/storage.port';
-import type { RulesetDetailModel } from '../models/ruleset.model';
+import type { RulesetDetailModel, RulesetModel } from '../models/ruleset.model';
 import type { UpdateRulesetModel } from '../models/update-ruleset.model';
 import type { RulesetPort } from '../ports/ruleset.port';
 
@@ -25,6 +26,13 @@ export class UpdateRulesetUseCase {
   ) {}
 
   async execute(
+    id: string,
+    model: UpdateRulesetModel,
+  ): Promise<RulesetDetailModel> {
+    return withRulesetOperationLock(id, () => this.executeLocked(id, model));
+  }
+
+  private async executeLocked(
     id: string,
     model: UpdateRulesetModel,
   ): Promise<RulesetDetailModel> {
@@ -43,6 +51,8 @@ export class UpdateRulesetUseCase {
 
     let nextContent: string | undefined;
     let nextStorageKey: string | undefined;
+    let finalizeStorage: (() => Promise<void>) | undefined;
+    let rollbackStorage: (() => Promise<void>) | undefined;
     let nextGit = undefined as
       | {
           repoUrl: string | null;
@@ -73,12 +83,17 @@ export class UpdateRulesetUseCase {
         git: resolveRulesetGitSource({
           repoUrl,
           ref: model.ref ?? existing.git?.ref,
-          entryPath: model.entryPath ?? existing.git?.entryPath,
+          entryPath:
+            model.entryPath === null
+              ? undefined
+              : (model.entryPath ?? existing.git?.entryPath),
         }),
         gitToken: model.gitToken,
       });
       nextContent = imported.content;
       nextStorageKey = imported.storageKey;
+      finalizeStorage = imported.finalizeStorage;
+      rollbackStorage = imported.rollbackStorage;
       nextGit = {
         repoUrl: imported.git.repoUrl,
         ref: imported.git.ref,
@@ -88,18 +103,26 @@ export class UpdateRulesetUseCase {
       };
     }
 
-    const updated = await this.rulesetPort.update(id, {
-      name: model.name,
-      slug: nextSlug,
-      description: model.description,
-      storageKey: nextStorageKey,
-      git: nextGit,
-    });
+    let updated: RulesetModel;
+    try {
+      const persisted = await this.rulesetPort.update(id, {
+        name: model.name,
+        slug: nextSlug,
+        description: model.description,
+        storageKey: nextStorageKey,
+        git: nextGit,
+      });
 
-    if (!updated) {
-      throw new RulesetNotFoundError(id);
+      if (!persisted) {
+        throw new RulesetNotFoundError(id);
+      }
+      updated = persisted;
+    } catch (error) {
+      await rollbackStorage?.();
+      throw error;
     }
 
+    await finalizeStorage?.().catch(() => undefined);
     const content =
       nextContent ?? (await this.storagePort.readText(updated.storageKey));
 

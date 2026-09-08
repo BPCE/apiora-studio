@@ -8,12 +8,9 @@ The studio frontend is **wired to the REST API** (projects, spec, lint). Flows a
 | 1   | [V1 Roadmap](./01-v1-roadmap.md)                                     | Checkbox roadmap by phase                       |
 | 2   | [API Implemented](./02-api-implemented.md)                           | Detailed route and storage inventory            |
 | 3   | [Lint Spectral Design](./03-lint-spectral-design.md)                 | Lint worker design (scheduler, PG, scalability) |
-| 1   | [V1 Roadmap](./v1-roadmap)                                           | Checkbox roadmap by phase                       |
-| 2   | [API Implemented](./api-implemented)                                 | Detailed route and storage inventory            |
-| 3   | [Lint Spectral Design](./03-lint-spectral-design.md)                 | Lint worker design (scheduler, PG, scalability) |
 | 4   | [ADR 04: Lint, rulesets, consensus](./04-lint-ruleset-consensus-adr) | **Proposed** target architecture (PO review)    |
 
-## Quick status (May 2026)
+## Quick status (September 2026)
 
 | Phase                                              | Status                                |
 | -------------------------------------------------- | ------------------------------------- |

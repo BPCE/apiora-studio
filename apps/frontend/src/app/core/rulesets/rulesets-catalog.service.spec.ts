@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import type { RulesetDetail } from './ruleset.types';
@@ -112,7 +112,7 @@ describe('RulesetsCatalogService Git credentials', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('does not leak a stale token while updating a public repository', () => {
+  it('sends only metadata when Git source did not change', () => {
     service
       .update('ruleset-id', publicInput({ gitToken: ' stale-token ' }))
       .subscribe((result) => expect(result.ok).toBe(true));
@@ -120,9 +120,46 @@ describe('RulesetsCatalogService Git credentials', () => {
     expect(update).toHaveBeenCalledWith('ruleset-id', {
       name: 'API rules',
       description: '',
+    });
+  });
+
+  it('includes Git fields and an ephemeral token for an explicit re-import', () => {
+    service
+      .update(
+        'ruleset-id',
+        publicInput({
+          reimportGit: true,
+          gitToken: ' read-token ',
+          entryPath: ' ruleset.yml ',
+        }),
+      )
+      .subscribe((result) => expect(result.ok).toBe(true));
+
+    expect(update).toHaveBeenCalledWith('ruleset-id', {
+      name: 'API rules',
+      description: '',
       repoUrl: 'https://git.example.com/org/rules.git',
       ref: 'main',
+      entryPath: 'ruleset.yml',
+      gitToken: 'read-token',
     });
+  });
+
+  it('sends null to restore entry-path auto-detection', () => {
+    service
+      .update(
+        'ruleset-id',
+        publicInput({
+          reimportGit: true,
+          entryPath: '   ',
+        }),
+      )
+      .subscribe();
+
+    expect(update).toHaveBeenCalledWith(
+      'ruleset-id',
+      expect.objectContaining({ entryPath: null }),
+    );
   });
 
   it('only sends a sync token when one is supplied', () => {
@@ -132,6 +169,19 @@ describe('RulesetsCatalogService Git credentials', () => {
     expect(sync).toHaveBeenNthCalledWith(1, 'ruleset-id', {});
     expect(sync).toHaveBeenNthCalledWith(2, 'ruleset-id', {
       gitToken: 'read-token',
+    });
+  });
+
+  it('uses a sync-specific fallback error', () => {
+    sync.mockReturnValueOnce(
+      throwError(() => new Error('unexpected transport failure')),
+    );
+
+    service.sync('ruleset-id').subscribe((result) => {
+      expect(result).toEqual({
+        ok: false,
+        message: 'Unable to sync ruleset.',
+      });
     });
   });
 });

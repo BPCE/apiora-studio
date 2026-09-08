@@ -19,6 +19,8 @@ export type RulesetFormInput = {
   /** Present for private repos only; never persisted client-side beyond the request. */
   gitToken?: string;
   visibility: 'public' | 'private';
+  /** Update only: re-import when repository fields changed. */
+  reimportGit?: boolean;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -79,7 +81,10 @@ export class RulesetsCatalogService {
         return { ok: true as const, item };
       }),
       catchError((error: unknown) =>
-        of({ ok: false as const, message: resolveMutationError(error) }),
+        of({
+          ok: false as const,
+          message: resolveMutationError(error),
+        }),
       ),
     );
   }
@@ -99,7 +104,10 @@ export class RulesetsCatalogService {
         return { ok: true as const, item };
       }),
       catchError((error: unknown) =>
-        of({ ok: false as const, message: resolveMutationError(error) }),
+        of({
+          ok: false as const,
+          message: resolveMutationError(error),
+        }),
       ),
     );
   }
@@ -114,7 +122,10 @@ export class RulesetsCatalogService {
         return { ok: true as const, item };
       }),
       catchError((error: unknown) =>
-        of({ ok: false as const, message: resolveMutationError(error) }),
+        of({
+          ok: false as const,
+          message: resolveMutationError(error, 'Unable to sync ruleset.'),
+        }),
       ),
     );
   }
@@ -145,14 +156,7 @@ export const validateCreateFields = (input: RulesetFormInput): string | null => 
 };
 
 export const validateUpdateFields = (input: RulesetFormInput): string | null => {
-  const nameError = validateNameDescription(input);
-  if (nameError) {
-    return nameError;
-  }
-  if (input.visibility === 'private' && !input.gitToken?.trim()) {
-    return 'Git token is required for private repositories.';
-  }
-  return null;
+  return validateNameDescription(input);
 };
 
 const validateNameDescription = (input: RulesetFormInput): string | null => {
@@ -190,20 +194,19 @@ const toUpdateBody = (input: RulesetFormInput) => {
   const repoUrl = input.repoUrl.trim();
   const entryPath = input.entryPath.trim();
   const ref = input.ref.trim();
-  const gitToken =
-    input.visibility === 'private' ? input.gitToken?.trim() : undefined;
+  const gitToken = input.gitToken?.trim();
 
   return {
     name: input.name.trim(),
     description: input.description.trim(),
-    ...(repoUrl
+    ...(input.reimportGit && repoUrl
       ? {
           repoUrl,
-          ...(entryPath ? { entryPath } : {}),
+          entryPath: entryPath || null,
           ...(ref ? { ref } : {}),
         }
       : {}),
-    ...(gitToken ? { gitToken } : {}),
+    ...(input.reimportGit && gitToken ? { gitToken } : {}),
   };
 };
 
@@ -214,7 +217,10 @@ const resolveLoadError = (error: unknown): string => {
   return 'Unable to load rulesets.';
 };
 
-const resolveMutationError = (error: unknown): string => {
+const resolveMutationError = (
+  error: unknown,
+  fallback = 'Unable to save ruleset.',
+): string => {
   if (error instanceof HttpErrorResponse) {
     const message = error.error?.message;
     if (typeof message === 'string' && message.trim()) {
@@ -230,5 +236,5 @@ const resolveMutationError = (error: unknown): string => {
       return 'Backend unreachable. Is the API running on :3000?';
     }
   }
-  return 'Unable to save ruleset.';
+  return fallback;
 };

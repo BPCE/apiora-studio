@@ -9,29 +9,64 @@ import {
   RulesetsCatalogService,
   type RulesetMutationResult,
 } from '../../../../core/rulesets/rulesets-catalog.service';
+import type { Ruleset } from '../../../../core/rulesets/ruleset.types';
 import { AdminRulesetsPage } from './admin-rulesets.page';
 
 type AdminRulesetsTestApi = {
   drawerForm: FormGroup;
   drawerFeedback(): { text: string; ok: boolean } | null;
+  drawerOpen(): boolean;
   savingDrawer(): boolean;
+  syncingDrawer(): boolean;
   openCreateDrawer(): void;
+  openDrawer(ruleset: Ruleset): void;
+  closeDrawer(): void;
   setVisibility(visibility: 'public' | 'private'): void;
   submitDrawer(): void;
+  syncDrawer(): void;
+};
+
+const ruleset: Ruleset = {
+  id: '11111111-1111-4111-8111-111111111111',
+  name: 'Private rules',
+  slug: 'private-rules',
+  description: '',
+  source: 'uploaded',
+  isPlatformDefault: false,
+  git: {
+    repoUrl: 'https://git.example.com/org/rules.git',
+    ref: 'main',
+    entryPath: '.spectral.yml',
+    commitSha: 'abc123',
+    syncedAt: '2026-09-07T10:00:00.000Z',
+  },
+  createdAt: '2026-09-07T10:00:00.000Z',
+  updatedAt: '2026-09-07T10:00:00.000Z',
 };
 
 describe('AdminRulesetsPage Git import', () => {
   let fixture: ComponentFixture<AdminRulesetsPage>;
   let page: AdminRulesetsTestApi;
   let createResult: Subject<RulesetMutationResult>;
-  const rulesets = signal([]);
+  let updateResult: Subject<RulesetMutationResult>;
+  let syncResult: Subject<RulesetMutationResult>;
+  const rulesets = signal<Ruleset[]>([]);
   const create = vi.fn();
+  const update = vi.fn();
+  const sync = vi.fn();
   const toastShow = vi.fn();
 
   beforeEach(async () => {
+    rulesets.set([]);
     createResult = new Subject<RulesetMutationResult>();
+    updateResult = new Subject<RulesetMutationResult>();
+    syncResult = new Subject<RulesetMutationResult>();
     create.mockReset();
+    update.mockReset();
+    sync.mockReset();
     create.mockReturnValue(createResult);
+    update.mockReturnValue(updateResult);
+    sync.mockReturnValue(syncResult);
     toastShow.mockReset();
 
     await TestBed.configureTestingModule({
@@ -46,6 +81,8 @@ describe('AdminRulesetsPage Git import', () => {
             error: signal(null).asReadonly(),
             ensureLoaded: vi.fn(),
             create,
+            update,
+            sync,
           },
         },
         { provide: ToastService, useValue: { show: toastShow } },
@@ -85,5 +122,85 @@ describe('AdminRulesetsPage Git import', () => {
     expect(toastShow).toHaveBeenCalledWith('Git clone failed.', {
       variant: 'danger',
     });
+  });
+
+  it('submits the drawer form from the footer button', () => {
+    fixture.detectChanges();
+    const submitButton = fixture.nativeElement.querySelector(
+      'button[form="ruleset-drawer-form"]',
+    ) as HTMLButtonElement | null;
+
+    expect(submitButton).not.toBeNull();
+    submitButton?.click();
+    expect(create).toHaveBeenCalled();
+  });
+
+  it('sends the private token for a successful create', () => {
+    page.setVisibility('private');
+    page.drawerForm.patchValue({ gitToken: ' read-token ' });
+    page.submitDrawer();
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        visibility: 'private',
+        gitToken: 'read-token',
+      }),
+    );
+  });
+
+  it('updates metadata without requesting a Git re-import', () => {
+    rulesets.set([ruleset]);
+    page.openDrawer(ruleset);
+    page.drawerForm.patchValue({ name: 'Renamed rules' });
+    page.submitDrawer();
+
+    expect(update).toHaveBeenCalledWith(
+      ruleset.id,
+      expect.objectContaining({
+        name: 'Renamed rules',
+        reimportGit: false,
+      }),
+    );
+  });
+
+  it('re-imports when the Git source changes and forwards an optional token', () => {
+    rulesets.set([ruleset]);
+    page.openDrawer(ruleset);
+    page.drawerForm.patchValue({
+      repoUrl: 'https://git.example.com/org/new-rules.git',
+      gitToken: ' read-token ',
+    });
+    page.submitDrawer();
+
+    expect(update).toHaveBeenCalledWith(
+      ruleset.id,
+      expect.objectContaining({
+        repoUrl: 'https://git.example.com/org/new-rules.git',
+        reimportGit: true,
+        gitToken: 'read-token',
+      }),
+    );
+  });
+
+  it('sends an optional private token on sync and locks competing actions', () => {
+    rulesets.set([ruleset]);
+    page.openDrawer(ruleset);
+    page.drawerForm.patchValue({ gitToken: ' read-token ' });
+    page.syncDrawer();
+
+    expect(sync).toHaveBeenCalledWith(ruleset.id, 'read-token');
+    expect(page.syncingDrawer()).toBe(true);
+
+    page.submitDrawer();
+    page.closeDrawer();
+    expect(update).not.toHaveBeenCalled();
+    expect(page.drawerOpen()).toBe(true);
+
+    syncResult.next({
+      ok: false,
+      message: 'Unable to authenticate Git repository.',
+    });
+    syncResult.complete();
+    expect(page.syncingDrawer()).toBe(false);
   });
 });

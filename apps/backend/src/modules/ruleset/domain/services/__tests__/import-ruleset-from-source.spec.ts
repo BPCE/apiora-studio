@@ -1,9 +1,18 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  truncate,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import {
   importRulesetBundleFromCloneRoot,
+  MAX_RULESET_REPOSITORY_BYTES,
   resolveRulesetEntryPathInClone,
 } from '@modules/ruleset/domain/services/import-ruleset-from-source';
 
@@ -85,6 +94,108 @@ describe('[UNIT] importRulesetBundleFromCloneRoot', () => {
         'catalog/rulesets-global/auto-detect/spectral/ruleset.yml',
       );
       expect(imported.content).toContain('spectral:oas');
+    } finally {
+      await rm(storageRoot, { recursive: true, force: true });
+      await rm(cloneRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('restores the previous catalogue when the storage update is rolled back', async () => {
+    const storageRoot = await mkdtemp(
+      join(tmpdir(), 'apiora-ruleset-storage-'),
+    );
+    const cloneRoot = await mkdtemp(join(tmpdir(), 'apiora-ruleset-clone-'));
+    const catalogRoot = join(
+      storageRoot,
+      'catalog/rulesets-global/rollback-test',
+    );
+
+    try {
+      await mkdir(catalogRoot, { recursive: true });
+      await writeFile(join(catalogRoot, 'old-ruleset.yml'), 'rules: {}\n');
+      await writeFile(
+        join(cloneRoot, '.spectral.yml'),
+        'extends: spectral:oas\n',
+      );
+
+      const imported = await importRulesetBundleFromCloneRoot(
+        {
+          rulesetId: 'rollback-test',
+          storageRoot,
+          git: {
+            repoUrl: 'https://example.com/rulesets.git',
+            ref: 'main',
+          },
+        },
+        cloneRoot,
+        'abc123',
+        new Date('2026-09-07T10:00:00.000Z'),
+      );
+
+      await expect(
+        readFile(join(catalogRoot, '.spectral.yml'), 'utf8'),
+      ).resolves.toContain('spectral:oas');
+      await imported.rollbackStorage();
+      await expect(
+        readFile(join(catalogRoot, 'old-ruleset.yml'), 'utf8'),
+      ).resolves.toContain('rules:');
+      await expect(
+        readFile(join(catalogRoot, '.spectral.yml'), 'utf8'),
+      ).rejects.toThrow();
+    } finally {
+      await rm(storageRoot, { recursive: true, force: true });
+      await rm(cloneRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects symbolic links and oversized repositories before copying', async () => {
+    const storageRoot = await mkdtemp(
+      join(tmpdir(), 'apiora-ruleset-storage-'),
+    );
+    const cloneRoot = await mkdtemp(join(tmpdir(), 'apiora-ruleset-clone-'));
+
+    try {
+      await writeFile(join(cloneRoot, '.spectral.yml'), 'rules: {}\n');
+      await symlink('/etc/passwd', join(cloneRoot, 'external-secret'));
+
+      await expect(
+        importRulesetBundleFromCloneRoot(
+          {
+            rulesetId: 'symlink-test',
+            storageRoot,
+            git: {
+              repoUrl: 'https://example.com/rulesets.git',
+              ref: 'main',
+            },
+          },
+          cloneRoot,
+          'abc123',
+          new Date('2026-09-07T10:00:00.000Z'),
+        ),
+      ).rejects.toThrow('unsupported symbolic link');
+
+      await rm(join(cloneRoot, 'external-secret'));
+      await writeFile(join(cloneRoot, 'oversized.bin'), '');
+      await truncate(
+        join(cloneRoot, 'oversized.bin'),
+        MAX_RULESET_REPOSITORY_BYTES + 1,
+      );
+
+      await expect(
+        importRulesetBundleFromCloneRoot(
+          {
+            rulesetId: 'size-test',
+            storageRoot,
+            git: {
+              repoUrl: 'https://example.com/rulesets.git',
+              ref: 'main',
+            },
+          },
+          cloneRoot,
+          'abc123',
+          new Date('2026-09-07T10:00:00.000Z'),
+        ),
+      ).rejects.toThrow('50 MB size limit');
     } finally {
       await rm(storageRoot, { recursive: true, force: true });
       await rm(cloneRoot, { recursive: true, force: true });

@@ -163,6 +163,7 @@
         <button
           type="button"
           class="apiora-btn apiora-btn-icon"
+          [disabled]="isDrawerBusy()"
           (click)="closeDrawer()"
           aria-label="Close drawer"
           title="Close"
@@ -172,38 +173,45 @@
       </header>
 
       <div class="admin-rulesets__drawer-body">
-        <form class="admin-rulesets__drawer-form" [formGroup]="drawerForm" (ngSubmit)="submitDrawer()">
+        <form
+          id="ruleset-drawer-form"
+          class="admin-rulesets__drawer-form"
+          [formGroup]="drawerForm"
+          (ngSubmit)="submitDrawer()"
+        >
           <p class="admin-rulesets__drawer-section-label">Git source</p>
 
-          <div class="admin-rulesets__visibility" role="group" aria-label="Repository visibility">
-            <span class="admin-rulesets__visibility-label">Repository</span>
-            <div class="admin-rulesets__visibility-toggle">
-              <button
-                type="button"
-                class="admin-rulesets__visibility-btn"
-                [class.admin-rulesets__visibility-btn--active]="!isPrivateRepo()"
-                [attr.aria-pressed]="!isPrivateRepo()"
-                (click)="setVisibility('public')"
-              >
-                Public
-              </button>
-              <button
-                type="button"
-                class="admin-rulesets__visibility-btn"
-                [class.admin-rulesets__visibility-btn--active]="isPrivateRepo()"
-                [attr.aria-pressed]="isPrivateRepo()"
-                (click)="setVisibility('private')"
-              >
-                Private
-              </button>
+          @if (isCreateMode()) {
+            <div class="admin-rulesets__visibility" role="group" aria-label="Repository visibility">
+              <span class="admin-rulesets__visibility-label">Repository</span>
+              <div class="admin-rulesets__visibility-toggle">
+                <button
+                  type="button"
+                  class="admin-rulesets__visibility-btn"
+                  [class.admin-rulesets__visibility-btn--active]="!isPrivateRepo()"
+                  [attr.aria-pressed]="!isPrivateRepo()"
+                  (click)="setVisibility('public')"
+                >
+                  Public
+                </button>
+                <button
+                  type="button"
+                  class="admin-rulesets__visibility-btn"
+                  [class.admin-rulesets__visibility-btn--active]="isPrivateRepo()"
+                  [attr.aria-pressed]="isPrivateRepo()"
+                  (click)="setVisibility('private')"
+                >
+                  Private
+                </button>
+              </div>
             </div>
-          </div>
+          }
 
           <apiora-field
             class="admin-rulesets__field"
             label="Repository URL"
             controlId="drawer-ruleset-repo-url"
-            [required]="true"
+            [required]="isCreateMode() || !!drawerRuleset()?.git?.repoUrl"
             [error]="drawerRepoError()"
             [hint]="
               isPrivateRepo()
@@ -221,21 +229,25 @@
             />
           </apiora-field>
 
-          @if (isPrivateRepo()) {
+          @if (isPrivateRepo() || !isCreateMode()) {
             <apiora-field
               class="admin-rulesets__field"
               label="Git read token"
               controlId="drawer-ruleset-git-token"
-              [required]="true"
+              [required]="isCreateMode()"
               [error]="drawerTokenError()"
-              hint="Used only for this clone/sync. Injected into the HTTPS clone URL — never stored."
+              [hint]="
+                isCreateMode()
+                  ? 'Used only for this clone. Injected into the HTTPS clone URL — never stored.'
+                  : 'For private repositories, enter a read token before Sync or after changing the Git source. It is never stored.'
+              "
             >
               <apiora-input
                 id="drawer-ruleset-git-token"
                 type="password"
                 formControlName="gitToken"
                 placeholder="Read access token"
-                autocomplete="off"
+                autocomplete="new-password"
                 [invalid]="showDrawerValidation() && drawerForm.controls.gitToken.invalid"
               />
             </apiora-field>
@@ -246,6 +258,7 @@
             label="Branch or tag"
             controlId="drawer-ruleset-ref"
             [required]="false"
+            [error]="drawerRefError()"
           >
             <apiora-input
               id="drawer-ruleset-ref"
@@ -253,6 +266,7 @@
               formControlName="ref"
               placeholder="main"
               autocomplete="off"
+              [invalid]="showDrawerValidation() && drawerForm.controls.ref.invalid"
             />
           </apiora-field>
 
@@ -261,6 +275,7 @@
             label="Entry path"
             controlId="drawer-ruleset-entry-path"
             [required]="false"
+            [error]="drawerEntryPathError()"
             hint="Optional. Auto-detected (.spectral.yaml, spectral/ruleset.yml, rulesets/…)."
           >
             <apiora-input
@@ -269,6 +284,7 @@
               formControlName="entryPath"
               placeholder="Leave empty to auto-detect"
               autocomplete="off"
+              [invalid]="showDrawerValidation() && drawerForm.controls.entryPath.invalid"
             />
           </apiora-field>
 
@@ -326,7 +342,7 @@
               <button
                 type="button"
                 class="apiora-btn apiora-btn-secondary"
-                [disabled]="ruleset.isPlatformDefault"
+                [disabled]="ruleset.isPlatformDefault || isDrawerBusy()"
                 (click)="askDeleteFromDrawer()"
               >
                 Delete
@@ -335,7 +351,7 @@
                 <button
                   type="button"
                   class="apiora-btn apiora-btn-secondary"
-                  [disabled]="syncingDrawer()"
+                  [disabled]="isDrawerBusy()"
                   (click)="syncDrawer()"
                 >
                   @if (syncingDrawer()) {
@@ -353,15 +369,16 @@
           <button
             type="button"
             class="apiora-btn apiora-btn-secondary"
+            [disabled]="isDrawerBusy()"
             (click)="closeDrawer()"
           >
             Cancel
           </button>
           <button
-            type="button"
+            type="submit"
+            form="ruleset-drawer-form"
             class="apiora-btn apiora-btn-primary"
-            [disabled]="savingDrawer()"
-            (click)="submitDrawer()"
+            [disabled]="isDrawerBusy()"
           >
             @if (savingDrawer()) {
               <span>{{ isCreateMode() ? 'Importing…' : 'Saving…' }}</span>

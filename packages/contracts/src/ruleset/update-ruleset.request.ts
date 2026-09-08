@@ -47,8 +47,12 @@ export const UpdateRulesetRequestSchema = z
       .trim()
       .min(1)
       .max(RULESET_ENTRY_PATH_MAX)
+      .nullable()
       .optional()
-      .meta({ example: 'rulesets/main-universal-ruleset.yaml' }),
+      .meta({
+        example: 'rulesets/main-universal-ruleset.yaml',
+        description: 'Set to null to restore entry-path auto-detection.',
+      }),
     gitToken: RulesetGitTokenSchema.optional(),
   })
   .strict()

@@ -24,6 +24,21 @@ export const resolveRulesetGitSource = (
     );
   }
 
+  let protocol: string;
+  try {
+    protocol = new URL(repoUrl).protocol;
+  } catch {
+    throw new RulesetValidationError(
+      'Repository URL must be a valid HTTPS clone URL.',
+    );
+  }
+  const isTestFileUrl = process.env.NODE_ENV === 'test' && protocol === 'file:';
+  if (protocol !== 'https:' && !isTestFileUrl) {
+    throw new RulesetValidationError(
+      'Repository URL must use HTTPS. Other protocols are not allowed.',
+    );
+  }
+
   const entryPath = input.entryPath?.trim();
 
   return {

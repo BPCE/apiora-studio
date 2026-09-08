@@ -2,6 +2,11 @@ import { execFile } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { promisify } from 'node:util';
 
+import {
+  redactGitCredentialsFromText,
+  stripGitCredentialsFromUrl,
+} from './git-auth';
+
 const execFileAsync = promisify(execFile);
 
 /** Avoid interactive credential prompts that hang non-TTY Nest processes. */
@@ -17,18 +22,19 @@ const gitExecOptions = {
   env: { ...process.env, ...GIT_NON_INTERACTIVE_ENV },
 };
 
-const formatGitCloneError = (
+export const formatGitCloneError = (
   error: unknown,
   repoUrl: string,
   ref: string,
 ): string => {
+  const cleanRepoUrl = stripGitCredentialsFromUrl(repoUrl);
   if (
     error &&
     typeof error === 'object' &&
     'killed' in error &&
     (error as { killed?: boolean }).killed
   ) {
-    return `git clone timed out after ${GIT_CLONE_TIMEOUT_MS / 1000}s (${repoUrl} @ ${ref})`;
+    return `git clone timed out after ${GIT_CLONE_TIMEOUT_MS / 1000}s (${cleanRepoUrl} @ ${ref})`;
   }
 
   const stderr =
@@ -36,17 +42,26 @@ const formatGitCloneError = (
       ? String((error as { stderr: unknown }).stderr).trim()
       : '';
   if (stderr) {
+    if (
+      /authentication failed|could not read (?:username|password)|terminal prompts disabled/i.test(
+        stderr,
+      )
+    ) {
+      return `Git authentication failed for ${cleanRepoUrl}. Check the repository URL and read token.`;
+    }
     const branchMissing = stderr
       .split('\n')
       .map((line) => line.trim())
       .find((line) => /Remote branch .+ not found/i.test(line));
     if (branchMissing) {
-      return `${branchMissing} (repo: ${repoUrl})`;
+      return `${redactGitCredentialsFromText(branchMissing)} (repo: ${cleanRepoUrl})`;
     }
-    return stderr;
+    return redactGitCredentialsFromText(stderr);
   }
 
-  return error instanceof Error ? error.message : String(error);
+  return redactGitCredentialsFromText(
+    error instanceof Error ? error.message : String(error),
+  );
 };
 
 /** Shallow-clone a Git repository at ref and return the resolved commit SHA. */

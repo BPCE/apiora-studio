@@ -8,6 +8,7 @@ import {
   RulesetValidationError,
 } from '@modules/ruleset/domain/errors/ruleset.error';
 import { formatRulesetInUseMessage } from '@modules/ruleset/domain/services/format-ruleset-in-use-message';
+import { withRulesetOperationLock } from '@modules/ruleset/domain/services/ruleset-operation-lock';
 
 import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetPort } from '../ports/ruleset.port';
@@ -20,6 +21,10 @@ export class DeleteRulesetUseCase {
   ) {}
 
   async execute(id: string): Promise<void> {
+    return withRulesetOperationLock(id, () => this.executeLocked(id));
+  }
+
+  private async executeLocked(id: string): Promise<void> {
     const existing = await this.rulesetPort.findById(id);
     if (!existing) {
       throw new RulesetNotFoundError(id);

@@ -55,14 +55,18 @@ Admin manages Spectral YAML or JavaScript rulesets imported from Git. Metadata i
 | Method | Route | Role | Effect |
 |--------|-------|------|--------|
 | `GET` | `/v1/admin/rulesets` | Admin | List metadata |
-| `GET` | `/v1/admin/rulesets/:rulesetId` | Admin | Detail + YAML `content` |
+| `GET` | `/v1/admin/rulesets/:rulesetId` | Admin | Detail + ruleset `content` |
 | `POST` | `/v1/admin/rulesets` | Admin | Import `{ name, description?, repoUrl, ref?, entryPath?, gitToken? }` from Git (entry auto-detected when omitted) |
-| `PATCH` | `/v1/admin/rulesets/:rulesetId` | Admin | Update name / description / re-import via Git fields; accepts an optional `gitToken` |
+| `PATCH` | `/v1/admin/rulesets/:rulesetId` | Admin | Update name / description without cloning; re-import only when Git fields are present, with optional `gitToken` |
 | `POST` | `/v1/admin/rulesets/:rulesetId/sync` | Admin | Re-clone and refresh catalogue content; accepts `{ gitToken? }` for a private repository |
 | `DELETE` | `/v1/admin/rulesets/:rulesetId` | Admin | Delete (platform default → 400; in-use by project → 409) |
 | `GET` | `/v1/rulesets` | Workspace | Metadata list (project Linter tab picker) |
 
-`gitToken` is a write-only read token used only for the current clone. It is never persisted or returned by the API. Stored repository URLs never contain credentials.
+`gitToken` is a write-only read token used only for the current clone. It is never persisted or returned by the API, and credentials are redacted from Git errors. Stored repository URLs never contain credentials. Production imports accept HTTPS clone URLs only.
+
+Catalogue replacement is transactional at filesystem level: a clone is validated and copied to a staging directory, the previous catalogue is retained as a backup until PostgreSQL succeeds, and restored on failure. Update, sync, and delete operations are serialized per ruleset in the current single-instance API process; multi-replica deployment will require a distributed lock. Repositories containing symbolic links, more than 10,000 files, or more than 50 MB outside `.git`/`node_modules` are rejected.
+
+Because private/public visibility is not persisted, the edit drawer always exposes an optional read-token field. Enter it before **Sync from Git** or when changing Git source fields for a private repository.
 
 ### Example public Git repos (manual smoke tests)
 
