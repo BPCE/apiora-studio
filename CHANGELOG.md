@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.2](https://github.com/BPCE/apiora-studio/compare/v0.15.1...v0.15.2) (2026-09-15)
+
+
+### Bug Fixes
+
+* **studio:** modeling leftovers, Paths add-row, and endpoint tags ([#61](https://github.com/BPCE/apiora-studio/issues/61)) ([cc5f79b](https://github.com/BPCE/apiora-studio/commit/cc5f79be866acd0d8ee3ebe98a9571ca794c1ea9))
+
 ## [0.15.1](https://github.com/BPCE/apiora-studio/compare/v0.15.0...v0.15.1) (2026-09-08)
 
 
