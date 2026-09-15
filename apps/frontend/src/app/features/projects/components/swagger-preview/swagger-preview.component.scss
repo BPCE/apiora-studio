@@ -63,3 +63,8 @@ app-swagger-preview .swagger-ui .scheme-container {
   padding: 16px 0;
   box-shadow: none;
 }
+
+/* Swagger groups untagged operations under "default" — hide that label. */
+app-swagger-preview .swagger-ui .opblock-tag[data-tag="default"] {
+  display: none;
+}

@@ -25,6 +25,23 @@ describe('resolveEndpointsLintFocusTarget', () => {
     });
   });
 
+  it('focuses the tag field for operation tags diagnostics', () => {
+    expect(
+      resolveEndpointsLintFocusTarget(
+        {
+          path: '#/paths/~1orders/get/tags',
+          code: 'operation-tags',
+          message: 'Operation must have a tag.',
+        },
+        [endpoint],
+      ),
+    ).toEqual({
+      endpointId: 'ep-1',
+      fieldId: 'endpoint-ep-1-tag',
+      detailTab: 'infos',
+    });
+  });
+
   it('focuses the first endpoint missing operationId for generic runtime errors', () => {
     const secondEndpoint = createEmptyEndpoint('Create a pet');
     secondEndpoint.id = 'ep-2';

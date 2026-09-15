@@ -107,6 +107,18 @@
           [ngModel]="ep.operationId"
           (ngModelChange)="patchInfo({ operationId: $event })"
         />
+        <label class="apiora-label endpoint-detail__label" [attr.for]="fieldDomId('tag')"
+          >Tag</label
+        >
+        <input
+          [id]="fieldDomId('tag')"
+          type="text"
+          class="apiora-input apiora-input-sm w-full"
+          [ngClass]="lintControlClass('tag')"
+          placeholder="e.g. Orders"
+          [ngModel]="ep.tag"
+          (ngModelChange)="patchInfo({ tag: $event })"
+        />
       </div>
     }
 

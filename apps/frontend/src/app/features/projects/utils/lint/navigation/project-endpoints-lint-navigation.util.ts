@@ -8,7 +8,8 @@ export type ProjectEndpointsLintFieldId =
   | `endpoint-${string}-path`
   | `endpoint-${string}-summary`
   | `endpoint-${string}-description`
-  | `endpoint-${string}-operationId`;
+  | `endpoint-${string}-operationId`
+  | `endpoint-${string}-tag`;
 
 const includesToken = (haystack: string, token: string): boolean => haystack.includes(token);
 
@@ -23,7 +24,7 @@ export interface EndpointsLintFocusTarget {
 const inferEndpointField = (
   diagnostic: Pick<ProjectLintDiagnosticResponse, 'path' | 'code' | 'message'>,
   property?: string,
-): 'path' | 'summary' | 'description' | 'operationId' => {
+): 'path' | 'summary' | 'description' | 'operationId' | 'tag' => {
   const normalizedProperty = property?.toLowerCase() ?? '';
   const haystack = `${diagnostic.path} ${diagnostic.code} ${diagnostic.message}`.toLowerCase();
 
@@ -37,6 +38,15 @@ const inferEndpointField = (
     includesToken(haystack, 'validateopidnaming')
   ) {
     return 'operationId';
+  }
+
+  if (
+    normalizedProperty === 'tags' ||
+    normalizedProperty === 'tag' ||
+    includesToken(haystack, '/tags') ||
+    includesToken(haystack, 'operation-tags')
+  ) {
+    return 'tag';
   }
 
   if (normalizedProperty === 'summary' || includesToken(haystack, 'summary')) {
