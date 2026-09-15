@@ -351,4 +351,14 @@ describe("openapi-spec-modeling.util", () => {
       items: { $ref: "#/components/schemas/Pet" },
     });
   });
+
+  it("round-trips an empty object model without inventing a placeholder field", () => {
+    const created = createNewModelingModel("user");
+    const schema = buildSchemaFromModel(created);
+    expect(schema).toEqual({ type: "object" });
+
+    const parsed = tryParseModelFromSchema("user", schema);
+    expect(parsed?.name).toBe("user");
+    expect(parsed?.fields).toEqual([]);
+  });
 });

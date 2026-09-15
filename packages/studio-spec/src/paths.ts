@@ -171,6 +171,7 @@ export function parsePathsFromOpenApiYaml(
 
 export function buildOpenApiPathsFromRows(
   rows: OpenApiPathRowForm[],
+  previousPaths: Record<string, unknown> = {},
 ): Record<string, unknown> {
   const paths: Record<string, unknown> = {};
 
@@ -187,18 +188,43 @@ export function buildOpenApiPathsFromRows(
 
     const pathItem = paths[path] as Record<string, unknown>;
     const action = (row.action ?? "").trim();
-    const tag = (row.tag ?? "").trim();
     const operation: Record<string, unknown> = {
       summary: action || `${method.toUpperCase()} ${path}`,
-      tags: tag ? [tag] : [],
       responses: {
         "200": { description: "Success" },
       },
     };
+    copyOperationTags(operation, previousOperation(previousPaths, path, method));
     pathItem[method] = operation;
   }
 
   return paths;
+}
+
+function previousOperation(
+  previousPaths: Record<string, unknown>,
+  path: string,
+  method: string,
+): Record<string, unknown> | null {
+  const item = previousPaths[path];
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
+    return null;
+  }
+  const operation = (item as Record<string, unknown>)[method];
+  if (!operation || typeof operation !== "object" || Array.isArray(operation)) {
+    return null;
+  }
+  return operation as Record<string, unknown>;
+}
+
+function copyOperationTags(
+  target: Record<string, unknown>,
+  previous: Record<string, unknown> | null,
+): void {
+  const tags = previous?.["tags"];
+  if (Array.isArray(tags) && tags.length > 0) {
+    target["tags"] = tags;
+  }
 }
 
 function parseYamlDocument(content: string): Record<string, unknown> | null {

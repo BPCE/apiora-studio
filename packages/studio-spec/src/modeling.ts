@@ -408,7 +408,7 @@ export function tryParseModelFromSchema(
         name,
         type: "object",
         shared: false,
-        fields: [createEmptyModelingField()],
+        fields: [],
         exemple: "",
         schemaExtras: pickSchemaExtras(record),
       };
