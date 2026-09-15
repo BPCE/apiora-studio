@@ -72,11 +72,11 @@
         @if (activeTab() === 'form') {
           <form class="project-paths__form" [formGroup]="pathsForm">
             <div class="project-paths__table-wrap">
-              <table class="project-paths__table">
+              <div #pathsTableScroll class="project-paths__table-scroll">
+                <table class="project-paths__table">
                 <thead>
                   <tr>
                     <th>Action</th>
-                    <th>Tag</th>
                     <th class="project-paths__method-col">HTTP method</th>
                     <th>Path</th>
                     <th class="project-paths__table-action-col" aria-hidden="true"></th>
@@ -93,16 +93,6 @@
                           [ngClass]="lintControlClass('paths-row-' + rowIndex + '-action')"
                           formControlName="action"
                           placeholder="e.g. Get validated risk analysis"
-                        />
-                      </td>
-                      <td>
-                        <input
-                          type="text"
-                          class="apiora-input project-paths__table-input"
-                          [id]="'paths-row-' + rowIndex + '-tag'"
-                          [ngClass]="lintControlClass('paths-row-' + rowIndex + '-tag')"
-                          formControlName="tag"
-                          placeholder="e.g. Orders"
                         />
                       </td>
                       <td>
@@ -141,18 +131,19 @@
                     </tr>
                   }
                 </tbody>
-              </table>
-            </div>
+                </table>
+              </div>
 
-            <div class="project-paths__table-actions">
-              <button
-                type="button"
-                class="apiora-btn apiora-btn-secondary apiora-btn-xs"
-                (click)="addPathRow()"
-              >
-                <i class="ph ph-plus" aria-hidden="true"></i>
-                <span>Add path</span>
-              </button>
+              <div class="project-paths__table-actions">
+                <button
+                  type="button"
+                  class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                  (click)="addPathRow()"
+                >
+                  <i class="ph ph-plus" aria-hidden="true"></i>
+                  <span>Add path</span>
+                </button>
+              </div>
             </div>
           </form>
         }
