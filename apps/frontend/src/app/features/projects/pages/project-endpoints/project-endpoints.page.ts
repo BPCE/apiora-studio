@@ -68,6 +68,7 @@ import {
   buildPathsFromEndpoints,
   createEmptyEndpoint,
   createEmptyEndpointsDoc,
+  documentTagsFromEndpoints,
   endpointsFromPathRows,
   type EndpointOpenApiBuildContext,
   httpBaseDisplayLabel,
@@ -109,6 +110,7 @@ import {
   applyCodeEditorYaml,
   applyFormExport,
   bootstrapSessionAfterPageHydrate,
+  isBlankOpenApiYaml,
   mergeInfoWithLatestProjectState,
   persistProjectStepSpec,
   pickStudioExtensionSnapshots,
@@ -212,7 +214,7 @@ export class ProjectEndpointsPage implements OnInit {
     }
     const base = httpBaseDisplayLabel(this.infoSnapshot());
     return list.filter((ep) => {
-      const hay = `${ep.method} ${ep.path} ${base} ${ep.action} ${ep.description}`.toLowerCase();
+      const hay = `${ep.method} ${ep.path} ${base} ${ep.action} ${ep.description} ${ep.tag}`.toLowerCase();
       return hay.includes(q);
     });
   });
@@ -229,25 +231,37 @@ export class ProjectEndpointsPage implements OnInit {
   );
 
   protected readonly previewSpec = computed(() => {
-    const revision = this.formRevision();
-    const endpoints = this.endpointsDoc().endpoints;
-    void revision;
-    void endpoints;
+    this.formRevision();
     const onCodeTab = this.activeTab() === 'code';
     const codeYaml = onCodeTab ? (this.codeEditor?.codeEditorYaml() ?? '') : '';
-    return resolveSwaggerDoc(this.specSession, this.projectId, {
+    const formDoc = buildOpenApiDocument(
+      this.infoSnapshot(),
+      this.specVersion(),
+      this.buildSpecExtras(),
+      this.needsSnapshot(),
+      this.endpointsDoc(),
+      { preview: true },
+    );
+    const resolved = resolveSwaggerDoc(this.specSession, this.projectId, {
       preferCodeYaml: codeYaml,
       codeEditorOpen: onCodeTab,
-      buildFromForm: () =>
-        buildOpenApiDocument(
-          this.infoSnapshot(),
-          this.specVersion(),
-          this.buildSpecExtras(),
-          this.needsSnapshot(),
-          this.endpointsDoc(),
-          { preview: true },
-        ),
+      buildFromForm: () => formDoc,
     });
+    if (onCodeTab) {
+      return resolved;
+    }
+
+    const cached = this.specSession.get(this.projectId);
+    if (cached?.exportLocked && isBlankOpenApiYaml(cached.exportYaml)) {
+      return formDoc;
+    }
+
+    // Session export lags debounce and can ignore tag-only edits; overlay live form.
+    return {
+      ...resolved,
+      paths: formDoc.paths,
+      tags: formDoc.tags,
+    };
   });
 
   protected readonly workspaceLabel = computed(() => {
@@ -708,11 +722,6 @@ export class ProjectEndpointsPage implements OnInit {
 
     const globalSecurity = buildGlobalSecurityArray(security.globalRequirements);
 
-    const tags =
-      base.tags && base.tags.length > 0
-        ? base.tags
-        : [{ name: 'API', description: 'Operations for this API' }];
-
     return {
       paths: buildPathsFromEndpoints(
         this.endpointsDoc().endpoints,
@@ -720,7 +729,7 @@ export class ProjectEndpointsPage implements OnInit {
         this.modelingBuildContext(),
       ),
       components,
-      tags,
+      tags: documentTagsFromEndpoints(this.endpointsDoc().endpoints, base.tags),
       security: globalSecurity.length > 0 ? globalSecurity : undefined,
     };
   }

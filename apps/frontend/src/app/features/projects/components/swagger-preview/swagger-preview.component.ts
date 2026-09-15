@@ -87,6 +87,9 @@ export class SwaggerPreviewComponent implements AfterViewInit {
     if (json === this.lastRenderedJson) {
       return;
     }
+    const remountForTags =
+      this.lastRenderedJson.length > 0 &&
+      operationTagLayout(this.lastRenderedJson) !== operationTagLayout(json);
     this.lastRenderedJson = json;
 
     const host = this.host().nativeElement;
@@ -100,7 +103,7 @@ export class SwaggerPreviewComponent implements AfterViewInit {
       this.showFreeze(host, scrollTop, scrollLeft);
     }
 
-    const updatedInPlace = this.tryUpdateInPlace(spec);
+    const updatedInPlace = !remountForTags && this.tryUpdateInPlace(spec);
     if (!updatedInPlace) {
       this.mountSwagger(host, spec, scrollTop, scrollLeft, generation);
     }
@@ -238,5 +241,34 @@ export class SwaggerPreviewComponent implements AfterViewInit {
       clearTimeout(timer);
     }
     this.scrollRestoreTimers = [];
+  }
+}
+
+const HTTP_METHODS = new Set(['get', 'put', 'post', 'delete', 'patch', 'head', 'options', 'trace']);
+
+function operationTagLayout(specJson: string): string {
+  try {
+    const spec = JSON.parse(specJson) as {
+      tags?: Array<{ name?: string }>;
+      paths?: Record<string, Record<string, { tags?: unknown } | undefined>>;
+    };
+    const root = (spec.tags ?? []).map((tag) => String(tag.name ?? '')).join(',');
+    const ops: string[] = [];
+    for (const [path, item] of Object.entries(spec.paths ?? {})) {
+      if (!item || typeof item !== 'object') {
+        continue;
+      }
+      for (const [method, operation] of Object.entries(item)) {
+        if (!HTTP_METHODS.has(method.toLowerCase()) || !operation || typeof operation !== 'object') {
+          continue;
+        }
+        const tags = Array.isArray(operation.tags) ? operation.tags.map(String).join(',') : '';
+        ops.push(`${method.toLowerCase()} ${path}:${tags}`);
+      }
+    }
+    ops.sort();
+    return `${root}|${ops.join(';')}`;
+  } catch {
+    return specJson;
   }
 }

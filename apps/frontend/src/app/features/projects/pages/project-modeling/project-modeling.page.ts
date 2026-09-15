@@ -100,6 +100,7 @@ import {
 } from '@apiora/studio-spec';
 import {
   buildPathsFromEndpoints,
+  documentTagsFromEndpoints,
   type EndpointOpenApiBuildContext,
   mergeEndpointErrorSchemas,
   type OpenApiEndpointsDoc,
@@ -1042,7 +1043,6 @@ export class ProjectModelingPage implements OnInit {
     this.editorKind.set('model');
     this.activeExplorerSection.set(null);
     this.explorerFolderOpen.update((state) => ({ ...state, models: true }));
-    this.bumpSave();
   }
 
   protected selectRequestBodyRoute(key: string): void {
@@ -1538,6 +1538,7 @@ export class ProjectModelingPage implements OnInit {
     const model = createNewModelingModel(this.nextNumericModelName());
     this.models.update((list) => [...list, model]);
     this.selectModel(model.id);
+    this.bumpSave();
   }
 
   protected removeModel(id: string): void {
@@ -1885,10 +1886,6 @@ export class ProjectModelingPage implements OnInit {
       return null;
     }
 
-    if (this.models().length === 0) {
-      this.addModel();
-    }
-
     return resolveModelingLintFocusTarget(diagnostic, this.models());
   }
 
@@ -1949,9 +1946,11 @@ export class ProjectModelingPage implements OnInit {
 
     const globalSecurity = buildGlobalSecurityArray(security.globalRequirements);
     const tags =
-      base.tags && base.tags.length > 0
-        ? base.tags
-        : [{ name: 'API', description: 'Operations for this API' }];
+      endpoints.length > 0
+        ? documentTagsFromEndpoints(endpoints, base.tags)
+        : base.tags && base.tags.length > 0
+          ? base.tags
+          : undefined;
 
     const paths =
       endpoints.length > 0

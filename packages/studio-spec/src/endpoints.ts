@@ -71,6 +71,7 @@ export interface ApiEndpointForm {
   action: string;
   description: string;
   operationId: string;
+  tag: string;
   params: Record<EndpointParamKind, EndpointParamRow[]>;
   io: {
     inputs: EndpointIoInputRow[];
@@ -138,6 +139,7 @@ export function createEmptyEndpoint(goal = ""): ApiEndpointForm {
     action: goal,
     description: "",
     operationId: "",
+    tag: "",
     path: "",
     params: {
       headers: [],
@@ -194,6 +196,7 @@ export function parseEndpointsFromOpenApiYaml(
     const fromExtension = parseEndpointsPayload(
       doc[APIORA_ENDPOINTS_EXTENSION_KEY],
     );
+    applyOperationTagsFromOpenApiPaths(fromExtension.endpoints, doc["paths"]);
     syncEndpointIdCounterFromList(fromExtension.endpoints);
     return fromExtension;
   }
@@ -222,6 +225,7 @@ export function endpointsFromPathRows(
       const endpoint = createEmptyEndpoint((row.action ?? "").trim());
       endpoint.method = row.method;
       endpoint.path = (row.path ?? "").trim();
+      endpoint.tag = (row.tag ?? "").trim();
       return endpoint;
     });
 }
@@ -382,12 +386,16 @@ function buildOperationFromEndpoint(
 
   const operation: Record<string, unknown> = {
     summary: endpoint.action.trim() || `${endpoint.method} ${endpoint.path}`,
-    tags: ["API"],
     deprecated: !!endpoint.deprecated,
     responses,
     "x-error-style": endpoint.errors.style,
     "x-error-mapping": errorMapping,
   };
+
+  const tag = endpoint.tag.trim();
+  if (tag) {
+    operation["tags"] = [tag];
+  }
 
   const description = endpoint.description.trim();
   if (description) {
@@ -592,6 +600,9 @@ function hydrateEndpointFromOperation(
   operation: Record<string, unknown>,
 ): void {
   endpoint.operationId = readString(operation["operationId"]);
+  if (!endpoint.tag.trim()) {
+    endpoint.tag = readFirstOperationTag(operation["tags"]);
+  }
 
   const parameters = operation["parameters"];
   if (Array.isArray(parameters)) {
@@ -768,6 +779,7 @@ function parseEndpointEntry(entry: unknown): ApiEndpointForm | null {
     action: readString(record["action"]),
     description: readString(record["description"]),
     operationId: readString(record["operationId"]),
+    tag: readString(record["tag"]),
     params: {
       headers: [],
       path: [],
@@ -906,6 +918,79 @@ function parseErrors(record: Record<string, unknown>): EndpointErrorsForm {
   }
 
   return base;
+}
+
+function readFirstOperationTag(tags: unknown): string {
+  if (!Array.isArray(tags)) {
+    return "";
+  }
+
+  for (const entry of tags) {
+    const name = String(entry ?? "").trim();
+    if (name) {
+      return name;
+    }
+  }
+
+  return "";
+}
+
+function applyOperationTagsFromOpenApiPaths(
+  endpoints: ApiEndpointForm[],
+  pathsRaw: unknown,
+): void {
+  if (!pathsRaw || typeof pathsRaw !== "object" || Array.isArray(pathsRaw)) {
+    return;
+  }
+
+  const paths = pathsRaw as Record<string, unknown>;
+  for (const endpoint of endpoints) {
+    if (endpoint.tag.trim()) {
+      continue;
+    }
+
+    const pathKey = normalizeEndpointPath(endpoint.path);
+    const item = paths[pathKey] ?? paths[endpoint.path];
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      continue;
+    }
+
+    const operation = (item as Record<string, unknown>)[
+      endpoint.method.toLowerCase()
+    ];
+    if (!operation || typeof operation !== "object" || Array.isArray(operation)) {
+      continue;
+    }
+
+    endpoint.tag = readFirstOperationTag(
+      (operation as Record<string, unknown>)["tags"],
+    );
+  }
+}
+
+export function documentTagsFromEndpoints(
+  endpoints: ApiEndpointForm[],
+  existing?: { name: string; description?: string }[],
+): { name: string; description?: string }[] | undefined {
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const endpoint of endpoints) {
+    const name = endpoint.tag.trim();
+    if (!name || seen.has(name)) {
+      continue;
+    }
+    seen.add(name);
+    names.push(name);
+  }
+
+  if (names.length === 0) {
+    return undefined;
+  }
+
+  const existingByName = new Map(
+    (existing ?? []).map((tag) => [tag.name, tag] as const),
+  );
+  return names.map((name) => existingByName.get(name) ?? { name });
 }
 
 function parseParamType(value: unknown): EndpointParamType {

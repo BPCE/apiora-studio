@@ -191,7 +191,9 @@ export class EndpointDetailComponent {
     return methodBadgeClass(method);
   }
 
-  protected fieldDomId(suffix: 'summary' | 'description' | 'operationId'): string {
+  protected fieldDomId(
+    suffix: 'summary' | 'description' | 'operationId' | 'tag',
+  ): string {
     const endpointId = this.endpoint()?.id;
     if (!endpointId) {
       return `endpoint-unknown-${suffix}`;
@@ -200,7 +202,9 @@ export class EndpointDetailComponent {
     return `endpoint-${endpointId}-${suffix}`;
   }
 
-  protected lintControlClass(suffix: 'summary' | 'description' | 'operationId'): string {
+  protected lintControlClass(
+    suffix: 'summary' | 'description' | 'operationId' | 'tag',
+  ): string {
     return buildLintControlClass(this.fieldDomId(suffix), this.lintHighlight(), 'endpoint-detail');
   }
 
@@ -305,7 +309,7 @@ export class EndpointDetailComponent {
   }
 
   protected patchInfo(
-    patch: Partial<Pick<ApiEndpointForm, 'action' | 'description' | 'operationId'>>,
+    patch: Partial<Pick<ApiEndpointForm, 'action' | 'description' | 'operationId' | 'tag'>>,
   ): void {
     const ep = this.endpoint();
     if (!ep) {

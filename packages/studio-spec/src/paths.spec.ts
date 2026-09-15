@@ -46,6 +46,30 @@ paths: {}
     expect(paths["/items/{id}"]).toMatchObject({
       get: {
         summary: "Get item",
+      },
+    });
+    expect(
+      (paths["/items/{id}"] as { get: Record<string, unknown> }).get["tags"],
+    ).toBeUndefined();
+  });
+
+  it("preserves operation tags from previous paths", () => {
+    const paths = buildOpenApiPathsFromRows(
+      [{ action: "Get item", method: "GET", path: "/items/{id}", tag: "" }],
+      {
+        "/items/{id}": {
+          get: {
+            summary: "Old",
+            tags: ["Items"],
+            responses: { "200": { description: "OK" } },
+          },
+        },
+      },
+    );
+
+    expect(paths["/items/{id}"]).toMatchObject({
+      get: {
+        summary: "Get item",
         tags: ["Items"],
       },
     });
@@ -59,9 +83,11 @@ paths: {}
     expect(paths["/health"]).toMatchObject({
       get: {
         summary: "Health",
-        tags: [],
       },
     });
+    expect(
+      (paths["/health"] as { get: Record<string, unknown> }).get["tags"],
+    ).toBeUndefined();
   });
 
   it("reads the first operation tag into path rows", () => {
@@ -204,8 +230,10 @@ paths:
     expect(paths["/users"]).toMatchObject({
       get: {
         summary: "List users",
-        tags: [],
       },
     });
+    expect(
+      (paths["/users"] as { get: Record<string, unknown> }).get["tags"],
+    ).toBeUndefined();
   });
 });

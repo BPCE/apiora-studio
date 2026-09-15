@@ -235,16 +235,15 @@
                   <div class="project-modeling__model-workspace">
                     <div class="project-modeling__structure-card">
                       @if (selectedRouteLabel(); as route) {
-                        <div
-                          class="project-modeling__endpoint-chrome"
-                          title="Route from the Paths step (read-only)."
-                        >
+                        <div class="project-modeling__endpoint-chrome">
                           <span
                             class="project-modeling__endpoint-method"
                             [ngClass]="endpointMethodClass(route.method)"
                             >{{ route.method }}</span
                           >
-                          <span class="project-modeling__endpoint-uri"
+                          <span
+                            class="project-modeling__endpoint-uri"
+                            [title]="httpBaseLabel() + normalizedEndpointPath(route.path)"
                             >{{ httpBaseLabel() }}{{ normalizedEndpointPath(route.path) }}</span
                           >
                         </div>

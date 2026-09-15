@@ -1,26 +1,27 @@
+/* Swagger UI `opblock-summary-method` colors. */
 .endpoints-method--get {
-  background: rgb(209 250 229);
-  color: rgb(4 120 87);
+  background: #61affe;
+  color: #fff;
 }
 
 .endpoints-method--post {
-  background: rgb(219 234 254);
-  color: rgb(29 78 216);
+  background: #49cc90;
+  color: #fff;
 }
 
 .endpoints-method--put {
-  background: rgb(254 243 199);
-  color: rgb(180 83 9);
+  background: #fca130;
+  color: #fff;
 }
 
 .endpoints-method--patch {
-  background: rgb(224 231 255);
-  color: rgb(67 56 202);
+  background: #50e3c2;
+  color: #fff;
 }
 
 .endpoints-method--delete {
-  background: rgb(255 228 230);
-  color: rgb(190 18 60);
+  background: #f93e3e;
+  color: #fff;
 }
 
 .endpoints-method--default {
@@ -28,31 +29,7 @@
   color: rgb(51 65 85);
 }
 
-.dark .endpoints-method--get {
-  background: rgb(6 78 59 / 0.3);
-  color: rgb(110 231 183);
-}
-
-.dark .endpoints-method--post {
-  background: rgb(30 58 138 / 0.3);
-  color: rgb(147 197 253);
-}
-
-.dark .endpoints-method--put {
-  background: rgb(120 53 15 / 0.3);
-  color: rgb(252 211 77);
-}
-
-.dark .endpoints-method--patch {
-  background: rgb(49 46 129 / 0.3);
-  color: rgb(165 180 252);
-}
-
-.dark .endpoints-method--delete {
-  background: rgb(136 19 55 / 0.3);
-  color: rgb(251 113 133);
-}
-
+:host-context(.dark) .endpoints-method--default,
 .dark .endpoints-method--default {
   background: rgb(30 41 59);
   color: rgb(203 213 225);

@@ -207,6 +207,11 @@ function isStubbyPathsOverlay(lockedPaths: unknown, nextPaths: unknown): boolean
         if (nextSummary && lockedSummary && nextSummary !== lockedSummary) {
           return false;
         }
+        const lockedTags = JSON.stringify(lockedOp['tags'] ?? []);
+        const nextTags = JSON.stringify(nextOp['tags'] ?? []);
+        if (lockedTags !== nextTags) {
+          return false;
+        }
       }
     }
   }
@@ -398,20 +403,19 @@ function isStubbyFormOperation(op: Record<string, unknown>): boolean {
     return false;
   }
   const tags = op['tags'];
-  const tagsAreFormStub =
-    tags == null ||
-    (Array.isArray(tags) && tags.length === 0) ||
-    (Array.isArray(tags) && tags.length === 1 && String(tags[0]) === 'API');
+  if (tags != null && !Array.isArray(tags)) {
+    return false;
+  }
   const responses = asRecord(op['responses']);
   if (!responses) {
-    return tagsAreFormStub && keys.every((key) => key === 'summary' || key === 'tags' || key === 'description');
+    return keys.every((key) => key === 'summary' || key === 'tags' || key === 'description');
   }
   const statuses = Object.keys(responses);
   if (statuses.length !== 1 || statuses[0] !== '200') {
     return false;
   }
   const body = asRecord(responses['200']);
-  return !!body && isStubbyResponseBody(body) && tagsAreFormStub;
+  return !!body && isStubbyResponseBody(body);
 }
 
 /**
@@ -476,7 +480,8 @@ export function mergeComponentsRich(locked: unknown, next: unknown): unknown {
         }
         continue;
       }
-      result['schemas'] = { ...(lockedSchemas ?? {}), ...nextSchemas };
+      // Form catalog wins: spreading locked keys resurrects renamed/deleted models.
+      result['schemas'] = { ...nextSchemas };
       continue;
     }
     if (key === 'securitySchemes') {

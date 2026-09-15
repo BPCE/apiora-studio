@@ -6,6 +6,7 @@ import {
   APIORA_ENDPOINTS_EXTENSION_KEY,
   buildPathsFromEndpoints,
   createEmptyEndpoint,
+  documentTagsFromEndpoints,
   endpointsFromPathRows,
   listModelingExplorerRoutes,
   parseEndpointsFromOpenApiYaml,
@@ -100,6 +101,34 @@ describe("openapi-spec-endpoints", () => {
       unknown
     >;
     expect(post["summary"]).toBe("Create user");
+    expect(post["tags"]).toBeUndefined();
+  });
+
+  it("writes operation tags from the endpoint tag", () => {
+    const endpoint = createEmptyEndpoint("List orders");
+    endpoint.path = "/orders";
+    endpoint.tag = "Orders";
+    const paths = buildPathsFromEndpoints(
+      [endpoint],
+      createEmptySecurityForm(),
+    );
+    const get = (paths["/orders"] as Record<string, unknown>)["get"] as Record<
+      string,
+      unknown
+    >;
+    expect(get["tags"]).toEqual(["Orders"]);
+  });
+
+  it("builds document tags from endpoint tags", () => {
+    const orders = createEmptyEndpoint("List orders");
+    orders.tag = "Orders";
+    const users = createEmptyEndpoint("List users");
+    users.tag = "Users";
+    expect(documentTagsFromEndpoints([orders, users], [{ name: "Orders", description: "Shop" }])).toEqual([
+      { name: "Orders", description: "Shop" },
+      { name: "Users" },
+    ]);
+    expect(documentTagsFromEndpoints([createEmptyEndpoint("Ping")])).toBeUndefined();
   });
 
   it("includes modeling request body field constraints in paths", () => {
@@ -195,6 +224,32 @@ describe("openapi-spec-endpoints", () => {
     expect(doc.endpoints).toHaveLength(1);
     expect(doc.endpoints[0]?.method).toBe("GET");
     expect(doc.endpoints[0]?.path).toBe("/pets");
+    expect(doc.endpoints[0]?.tag).toBe("API");
+  });
+
+  it("hydrates endpoint tags from OpenAPI operations when the extension omits them", () => {
+    const endpoint = createEmptyEndpoint("List pets");
+    endpoint.path = "/pets";
+    endpoint.method = "GET";
+    const yaml = dump({
+      openapi: "3.0.3",
+      info: { title: "T", version: "1.0.0" },
+      paths: {
+        "/pets": {
+          get: {
+            summary: "List pets",
+            tags: ["Pets"],
+            responses: { "200": { description: "OK" } },
+          },
+        },
+      },
+      [APIORA_ENDPOINTS_EXTENSION_KEY]: serializeEndpointsForExtension({
+        apioraEndpointsVersion: 1,
+        endpoints: [endpoint],
+      }),
+    });
+
+    expect(parseEndpointsFromOpenApiYaml(yaml).endpoints[0]?.tag).toBe("Pets");
   });
 
   it("does not seed endpoints from Needs goals", () => {
@@ -221,9 +276,10 @@ describe("openapi-spec-endpoints", () => {
 
   it("maps path rows to endpoints", () => {
     const rows = endpointsFromPathRows([
-      { action: "Ping", method: "GET", path: "/ping", tag: "" },
+      { action: "Ping", method: "GET", path: "/ping", tag: "Health" },
     ]);
     expect(rows[0]?.path).toBe("/ping");
+    expect(rows[0]?.tag).toBe("Health");
   });
 
   it("skips path rows without a concrete path", () => {

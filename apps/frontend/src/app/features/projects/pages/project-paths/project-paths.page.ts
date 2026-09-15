@@ -174,6 +174,7 @@ export class ProjectPathsPage implements OnInit {
   protected readonly codeConsoleStorageKey = PROJECT_STEP_CODE_CONSOLE_HEIGHT_KEY.paths;
 
   private readonly formPanelRef = viewChild<ElementRef<HTMLElement>>('formPanel');
+  private readonly pathsTableScrollRef = viewChild<ElementRef<HTMLElement>>('pathsTableScroll');
   private readonly yamlEditorRef = viewChild(OpenApiYamlEditorComponent);
   private readonly formRevision = signal(0);
   protected codeEditor!: ProjectStepCodeEditorBridge;
@@ -298,6 +299,11 @@ export class ProjectPathsPage implements OnInit {
   }
 
   protected addPathRow(row?: OpenApiPathRowForm): void {
+    this.pushPathRow(row);
+    this.scrollLastPathRowIntoView();
+  }
+
+  private pushPathRow(row?: OpenApiPathRowForm): void {
     const source = row ?? createEmptyPathRow();
     this.endpoints.push(
       this.fb.nonNullable.group({
@@ -307,6 +313,24 @@ export class ProjectPathsPage implements OnInit {
         tag: [source.tag ?? ''],
       }),
     );
+  }
+
+  private scrollLastPathRowIntoView(): void {
+    const index = this.endpoints.length - 1;
+    if (index < 0) {
+      return;
+    }
+
+    queueMicrotask(() => {
+      requestAnimationFrame(() => {
+        const scroller = this.pathsTableScrollRef()?.nativeElement;
+        scroller?.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
+        const input = document.getElementById(`paths-row-${index}-action`);
+        if (input instanceof HTMLInputElement) {
+          input.focus();
+        }
+      });
+    });
   }
 
   protected removePathRow(index: number): void {
@@ -503,10 +527,10 @@ export class ProjectPathsPage implements OnInit {
   private setPathsForm(rows: OpenApiPathRowForm[]): void {
     this.endpoints.clear({ emitEvent: false });
     for (const row of rows) {
-      this.addPathRow(row);
+      this.pushPathRow(row);
     }
     if (this.endpoints.length === 0) {
-      this.addPathRow();
+      this.pushPathRow();
     }
   }
 
@@ -526,7 +550,7 @@ export class ProjectPathsPage implements OnInit {
   private buildSpecExtras(): OpenApiSpecExtras {
     const base = this.specExtras();
     return {
-      paths: buildOpenApiPathsFromRows(this.readPathRows()),
+      paths: buildOpenApiPathsFromRows(this.readPathRows(), base.paths),
       components: base.components,
       tags: base.tags,
     };
@@ -591,7 +615,10 @@ export class ProjectPathsPage implements OnInit {
         snapshots: {
           ...server.snapshots,
           specExtras: mergeOpenApiSpecExtras(server.snapshots.specExtras, {
-            paths: buildOpenApiPathsFromRows(this.readPathRows()),
+            paths: buildOpenApiPathsFromRows(
+              this.readPathRows(),
+              server.snapshots.specExtras.paths,
+            ),
           }),
         },
       }),
