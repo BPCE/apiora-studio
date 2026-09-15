@@ -38,7 +38,7 @@
           <span class="modeling-route-list__method" [ngClass]="methodClass(route.method)">{{
             route.method
           }}</span>
-          <span class="modeling-route-list__path">{{ route.path }}</span>
+          <span class="modeling-route-list__path" [title]="route.path">{{ route.path }}</span>
         </button>
       </div>
     }

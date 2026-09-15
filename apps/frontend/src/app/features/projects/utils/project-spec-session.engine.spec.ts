@@ -163,6 +163,57 @@ components:
       expect(next).not.toMatch(/tags:\s*\n\s*- API\b/);
     });
 
+    it('applies endpoint tag edits onto a locked export', () => {
+      const locked = dump({
+        openapi: '3.0.3',
+        info: { title: 'test', version: '1.0.0' },
+        paths: {
+          '/users': {
+            get: {
+              summary: 'GET users',
+              tags: ['user'],
+              operationId: 'getUsers',
+              responses: { '200': { description: 'OK' } },
+            },
+            post: {
+              summary: 'POST users',
+              tags: ['user'],
+              operationId: 'postUsers',
+              responses: { '200': { description: 'OK' } },
+            },
+          },
+        },
+      });
+      const next = dump({
+        openapi: '3.0.3',
+        info: { title: 'test', version: '1.0.0' },
+        tags: [{ name: 'user' }, { name: 'order' }],
+        paths: {
+          '/users': {
+            get: {
+              summary: 'GET users',
+              tags: ['user'],
+              deprecated: false,
+              responses: {},
+              'x-error-style': 'rfc7807',
+              'x-error-mapping': [],
+            },
+            post: {
+              summary: 'POST users',
+              tags: ['order'],
+              deprecated: false,
+              responses: {},
+              'x-error-style': 'rfc7807',
+              'x-error-mapping': [],
+            },
+          },
+        },
+      });
+
+      const merged = mergeFormExportIntoLockedDocument(locked, next);
+      expect(merged).toMatch(/tags:\s*\n\s*- order/);
+    });
+
     it('bootstrap hydrate does not rewrite locked export via Paths form', () => {
       const session = createSession();
       applyCodeEditorYaml(session as never, 'p1', PETSTORE_YAML, PETSTORE_YAML);
@@ -267,6 +318,43 @@ components:
       )['Order'] as { properties: Record<string, unknown> };
       expect(mergedOrder.properties['test']).toEqual({ type: 'string' });
       expect(mergedOrder.properties['id']).toBeTruthy();
+    });
+
+    it('does not resurrect a renamed modeling schema in the locked export', () => {
+      const session = createSession();
+      hydrateSessionFromServer(session as never, 'p1', MINIMAL_PROJECT_YAML);
+
+      const withModel1 = `openapi: 3.0.0
+info:
+  title: rere
+  version: 1.0.0
+paths: {}
+components:
+  schemas:
+    Model1:
+      type: object
+`;
+      applyFormExport(session as never, 'p1', withModel1, withModel1);
+
+      const withUser = `openapi: 3.0.0
+info:
+  title: rere
+  version: 1.0.0
+paths: {}
+components:
+  schemas:
+    user:
+      type: object
+`;
+      applyFormExport(session as never, 'p1', withUser, withUser);
+
+      const exportYaml = session.get('p1')?.exportYaml ?? '';
+      expect(exportYaml).toContain('user:');
+      expect(exportYaml).not.toMatch(/^\s*Model1:/m);
+
+      const hydrated = resolveHydrateContent('p1', MINIMAL_PROJECT_YAML, session as never);
+      expect(hydrated).toContain('user:');
+      expect(hydrated).not.toMatch(/^\s*Model1:/m);
     });
 
     it('does not accumulate intermediate x-* extension keys', () => {

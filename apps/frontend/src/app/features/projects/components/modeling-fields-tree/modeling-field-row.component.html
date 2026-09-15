@@ -9,6 +9,8 @@
     <div class="field-row__tree-h" aria-hidden="true"></div>
   }
 
+  <!-- Nested action buttons make role="button" on the row invalid; click selects the field. -->
+  <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
   <div
     class="field-row__line"
     [class.field-row__line--selected]="!readOnly() && isSelected()"
@@ -35,12 +37,14 @@
       @if (readOnly()) {
         <span class="field-row__type-label" [class]="typeClass()">{{ typeLabel() }}</span>
       } @else {
-        <span
+        <button
+          type="button"
           class="field-row__type-trigger field-row__schema-type modeling-type-menu__trigger"
           [class]="typeClass()"
           (click)="openTypeMenu($event)"
-          >{{ typeLabel() }}</span
         >
+          {{ typeLabel() }}
+        </button>
       }
     } @else if (readOnly()) {
       <span
@@ -50,7 +54,7 @@
       >
       <span class="field-row__colon">:</span>
       <span class="field-row__type-label" [class]="typeClass()">{{ typeLabel() }}</span>
-    } @else if (editingName()) {
+    } @else {
       <input
         #nameInput
         type="text"
@@ -62,36 +66,20 @@
         (ngModelChange)="updateName($event)"
         placeholder="(empty)"
         (click)="$event.stopPropagation()"
-        (blur)="commitNameEdit()"
+        (focus)="rememberNameBeforeEdit()"
         (keydown)="handleNameKeydown($event)"
       />
-    } @else {
-      <span
-        class="field-row__name field-row__name--display"
-        [class.field-row__name--empty]="!field().name"
-        [id]="fieldNameDomId() ?? undefined"
-        [ngClass]="lintControlClass()"
-        tabindex="-1"
-        >{{ field().name || '(empty)' }}</span
-      >
-      <button
-        type="button"
-        class="field-row__edit-btn"
-        title="Edit name"
-        aria-label="Edit field name"
-        (click)="startNameEdit($event)"
-      >
-        <i class="ph ph-pencil-simple-line text-xs" aria-hidden="true"></i>
-      </button>
     }
     @if (!readOnly() && !isSchemaEntry()) {
       <span class="field-row__colon">:</span>
-      <span
+      <button
+        type="button"
         class="field-row__type-trigger modeling-type-menu__trigger"
         [class]="typeClass()"
         (click)="openTypeMenu($event)"
-        >{{ typeLabel() }}</span
       >
+        {{ typeLabel() }}
+      </button>
       <button
         type="button"
         class="field-row__detail-btn"
@@ -116,10 +104,12 @@
     <span class="field-row__spacer"></span>
 
     @if (!readOnly() && showReqReadOnly()) {
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
       <label class="field-row__check" title="Required" (click)="$event.stopPropagation()">
         <input type="checkbox" [checked]="field().required" (change)="toggleRequired()" />
         <span>Req</span>
       </label>
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
       <label class="field-row__check" title="Read only" (click)="$event.stopPropagation()">
         <input type="checkbox" [checked]="field().readOnly" (change)="toggleReadOnly()" />
         <span>ReadOnly</span>

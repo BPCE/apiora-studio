@@ -8,7 +8,6 @@ import {
   Injector,
   input,
   output,
-  signal,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -54,7 +53,6 @@ export class ModelingFieldRowComponent {
   private readonly fieldDetailModal = inject(ModelingFieldDetailModalService);
   private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
 
-  protected readonly editingName = signal(false);
   private nameBeforeEdit = '';
 
   readonly field = input.required<ModelingField>();
@@ -82,7 +80,7 @@ export class ModelingFieldRowComponent {
         if (this.readOnly() || this.isSchemaEntry() || this.field().name.trim()) {
           return;
         }
-        this.beginNameEdit();
+        this.focusNameInput();
       },
       { injector: this.injector },
     );
@@ -191,30 +189,17 @@ export class ModelingFieldRowComponent {
     this.fieldChange.emit({ fieldId: this.fieldId(), patch: { name } });
   }
 
-  protected startNameEdit(event: MouseEvent): void {
-    event.stopPropagation();
-    this.selectField.emit(this.fieldId());
-    this.beginNameEdit();
-  }
-
-  protected commitNameEdit(): void {
-    this.editingName.set(false);
-  }
-
-  private beginNameEdit(): void {
+  protected rememberNameBeforeEdit(): void {
     this.nameBeforeEdit = this.field().name;
-    this.editingName.set(true);
-    afterNextRender(
-      () => {
-        const input = this.nameInput()?.nativeElement;
-        if (!input) {
-          return;
-        }
-        input.focus();
-        input.select();
-      },
-      { injector: this.injector },
-    );
+  }
+
+  private focusNameInput(): void {
+    const input = this.nameInput()?.nativeElement;
+    if (!input) {
+      return;
+    }
+    input.focus();
+    input.select();
   }
 
   protected handleNameKeydown(event: KeyboardEvent): void {
@@ -225,7 +210,7 @@ export class ModelingFieldRowComponent {
     if (event.key === 'Escape') {
       event.preventDefault();
       this.updateName(this.nameBeforeEdit);
-      this.editingName.set(false);
+      this.nameInput()?.nativeElement.blur();
       return;
     }
 
@@ -240,7 +225,6 @@ export class ModelingFieldRowComponent {
       return;
     }
 
-    this.editingName.set(false);
     this.nameEnter.emit({
       fieldId: this.fieldId(),
       name: target.value,
