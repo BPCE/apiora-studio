@@ -71,9 +71,7 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
       slug,
     });
 
-    projectPort.findBySlug
-      .calledWith(model.workspaceId, slug)
-      .mockResolvedValue(null);
+    projectPort.findByIdentity.mockResolvedValue(null);
     projectPort.create.mockResolvedValue(created);
     storagePort.writeText.mockResolvedValue(undefined);
 
@@ -98,7 +96,7 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
       slug,
     });
 
-    projectPort.findBySlug.mockResolvedValue(null);
+    projectPort.findByIdentity.mockResolvedValue(null);
     projectPort.create.mockResolvedValue(created);
     storagePort.writeText.mockResolvedValue(undefined);
 
@@ -120,7 +118,7 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
       slug,
     });
 
-    projectPort.findBySlug.mockResolvedValue(null);
+    projectPort.findByIdentity.mockResolvedValue(null);
     projectPort.create.mockResolvedValue(created);
     storagePort.writeText.mockResolvedValue(undefined);
 
@@ -147,7 +145,7 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
     projectPort.findById
       .calledWith(model.workspaceId, existing.id)
       .mockResolvedValue(existing);
-    projectPort.findBySlug.mockResolvedValue(null);
+    projectPort.findByIdentity.mockResolvedValue(null);
     projectPort.update.mockResolvedValue(updated);
     storagePort.writeText.mockResolvedValue(undefined);
     projectLintPort.markPending.mockResolvedValue(undefined);
@@ -175,17 +173,48 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
     expect(storagePort.writeText.mock.calls).toHaveLength(0);
   });
 
-  it('throws when the project slug already exists on create', async () => {
+  it('throws when the same name, spec version, and document version already exist on create', async () => {
     const model = buildImportModel();
     const slug = slugify('Payments API');
-    projectPort.findBySlug
-      .calledWith(model.workspaceId, slug)
-      .mockResolvedValue(buildProjectModel({ slug }));
+    projectPort.findByIdentity.mockResolvedValue(buildProjectModel({ slug }));
 
     await expect(useCase.execute(model)).rejects.toBeInstanceOf(
       ProjectSlugAlreadyExistsError,
     );
     expect(projectPort.create.mock.calls).toHaveLength(0);
+  });
+
+  it('creates a second project with the same name when the document version differs', async () => {
+    const model = buildImportModel({
+      content: `openapi: 3.0.3
+info:
+  title: Payments API
+  version: 2.0.0
+paths: {}
+`,
+    });
+    const slug = slugify('Payments API');
+    const created = buildProjectModel({
+      workspaceId: model.workspaceId,
+      title: 'Payments API',
+      slug,
+      documentVersion: '2.0.0',
+    });
+
+    projectPort.findByIdentity.mockResolvedValue(null);
+    projectPort.create.mockResolvedValue(created);
+    storagePort.writeText.mockResolvedValue(undefined);
+
+    const result = await useCase.execute(model);
+
+    expect(result.created).toBe(true);
+    expect(projectPort.findByIdentity.mock.calls[0]).toEqual([
+      model.workspaceId,
+      slug,
+      '3.0.3',
+      '2.0.0',
+    ]);
+    expect(projectPort.create.mock.calls[0][0].documentVersion).toBe('2.0.0');
   });
 
   it('rejects invalid OpenAPI content', async () => {

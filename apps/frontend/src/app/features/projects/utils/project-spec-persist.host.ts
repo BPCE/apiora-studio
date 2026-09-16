@@ -22,6 +22,7 @@ import {
   resolveSessionPersistYaml,
   type PersistProjectStepSpecResult,
 } from './project-spec-persist.util';
+import { resolveProjectSpecPersistError } from './resolve-project-create-error.util';
 import { bindProjectSpecUnloadGuard, createSerialPersist } from './project-spec-save.queue';
 
 export const PROJECT_SPEC_AUTO_SAVE_DEBOUNCE_MS = 600;
@@ -44,6 +45,7 @@ export function createProjectSpecPersistHost(options: {
   applySaved: (saved: ProjectSpecPersistSaved) => void;
   lintRefreshToken: WritableSignal<number>;
   afterPersist?: (saved: ProjectSpecPersistSaved) => Observable<ProjectSpecPersistSaved>;
+  onError?: (error: unknown) => void;
 }): {
   enqueue: () => void;
   markHydrated: () => void;
@@ -96,8 +98,12 @@ export function createProjectSpecPersistHost(options: {
         options.lintRefreshToken.update((token) => token + 1);
         options.lintBadge.refresh(options.getProjectId(), options.destroyRef, true);
       }),
-      catchError(() => {
-        options.toast.show(options.errorMessage, { variant: 'danger' });
+      catchError((error) => {
+        options.toast.show(
+          resolveProjectSpecPersistError(error, options.errorMessage),
+          { variant: 'danger' },
+        );
+        options.onError?.(error);
         return EMPTY;
       }),
     );

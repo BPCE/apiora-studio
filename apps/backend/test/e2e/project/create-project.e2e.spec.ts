@@ -98,7 +98,7 @@ describe('[E2E] POST /v1/projects - create project', () => {
       );
     });
 
-    it('should fail when project slug already exists in the workspace', async () => {
+    it('should fail when the same name, spec version, and document version already exist', async () => {
       const payload = {
         title: 'Customer Management API',
         projectType: 'rest',
@@ -118,7 +118,7 @@ describe('[E2E] POST /v1/projects - create project', () => {
         .expect(409);
 
       expect(response.body.message).toBe(
-        'A project with this name already exists.',
+        'A project with this name, spec version, and document version already exists.',
       );
     });
   });

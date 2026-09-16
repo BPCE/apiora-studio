@@ -10,11 +10,11 @@ import {
   RULESET_PORT,
   STORAGE_PORT,
 } from '@infrastructure/tokens/port.tokens';
+import { ensureProjectIdentityAvailable } from '@modules/project/domain/services/ensure-project-identity-available';
 import { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
 
 import {
   ProjectNotFoundError,
-  ProjectSlugAlreadyExistsError,
   ProjectValidationError,
 } from '../errors/project.error';
 
@@ -123,11 +123,13 @@ export class UpdateProjectUseCase {
       const normalizedTitle = model.title.trim();
       if (normalizedTitle !== project.title) {
         const slug = slugify(normalizedTitle);
-        await this.assertSlugAvailable(
-          model.workspaceId,
-          model.projectId,
+        await ensureProjectIdentityAvailable(this.projectPort, {
+          workspaceId: model.workspaceId,
           slug,
-        );
+          specVersion: project.specVersion,
+          documentVersion: project.documentVersion,
+          excludeProjectId: model.projectId,
+        });
         patch.title = normalizedTitle;
         patch.slug = slug;
       }
@@ -150,20 +152,6 @@ export class UpdateProjectUseCase {
     }
 
     return patch;
-  }
-
-  private async assertSlugAvailable(
-    workspaceId: string,
-    projectId: string,
-    slug: string,
-  ): Promise<void> {
-    const existingProject = await this.projectPort.findBySlug(
-      workspaceId,
-      slug,
-    );
-    if (existingProject && existingProject.id !== projectId) {
-      throw new ProjectSlugAlreadyExistsError(slug);
-    }
   }
 
   private async syncSpecInfoTitle(

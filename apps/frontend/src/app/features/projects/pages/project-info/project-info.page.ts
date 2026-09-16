@@ -82,6 +82,10 @@ import {
   projectInfoFieldError,
 } from '../../utils/project-info-form.validators';
 import { scheduleSyncProjectCurrentStep } from '../../utils/project-current-step.util';
+import {
+  isProjectIdentityConflictError,
+  PROJECT_VERSION_ALREADY_EXISTS_MESSAGE,
+} from '../../utils/resolve-project-create-error.util';
 
 @Component({
   selector: 'app-project-info-page',
@@ -127,6 +131,7 @@ export class ProjectInfoPage implements OnInit {
   protected readonly activeTab = signal<'form' | 'code' | 'assistant'>('form');
   protected readonly swaggerAsideTab = signal<'swagger' | 'guidelines' | 'linter'>('swagger');
   protected readonly lintRefreshToken = signal(0);
+  protected readonly versionConflict = signal('');
   private readonly specPersist = createProjectSpecPersistHost({
     destroyRef: this.destroyRef,
     specSession: this.specSession,
@@ -143,6 +148,11 @@ export class ProjectInfoPage implements OnInit {
     applySaved: (saved) => this.applyPersistedSpec(saved),
     lintRefreshToken: this.lintRefreshToken,
     afterPersist: (saved) => this.patchProjectTitleAfterPersist(saved),
+    onError: (error) => {
+      if (isProjectIdentityConflictError(error)) {
+        this.versionConflict.set(PROJECT_VERSION_ALREADY_EXISTS_MESSAGE);
+      }
+    },
   });
   protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
@@ -252,6 +262,9 @@ export class ProjectInfoPage implements OnInit {
     this.specPersist.bindAutosave(
       this.infoForm.valueChanges.pipe(
         tap(() => {
+          if (this.versionConflict()) {
+            this.versionConflict.set('');
+          }
           this.formRevision.update((revision) => revision + 1);
           this.syncSessionFromForm();
           this.codeEditor.notifyFormRevision();

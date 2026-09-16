@@ -1,8 +1,10 @@
+export const PROJECT_IDENTITY_CONFLICT_MESSAGE =
+  'A project with this name, spec version, and document version already exists.';
+
 export class ProjectSlugAlreadyExistsError extends Error {
-  constructor(slug: string) {
-    super('A project with this name already exists.');
+  constructor() {
+    super(PROJECT_IDENTITY_CONFLICT_MESSAGE);
     this.name = 'ProjectSlugAlreadyExistsError';
-    void slug;
   }
 }
 

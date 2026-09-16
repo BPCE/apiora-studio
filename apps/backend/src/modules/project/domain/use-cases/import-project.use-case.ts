@@ -22,11 +22,11 @@ import {
   PROJECT_PORT,
   STORAGE_PORT,
 } from '@infrastructure/tokens/port.tokens';
+import { ensureProjectIdentityAvailable } from '@modules/project/domain/services/ensure-project-identity-available';
 import { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
 
 import {
   ProjectNotFoundError,
-  ProjectSlugAlreadyExistsError,
   ProjectValidationError,
 } from '../errors/project.error';
 
@@ -93,16 +93,15 @@ export class ImportProjectUseCase {
     yaml: string;
   }): Promise<ProjectModel> {
     const slug = slugify(input.title);
-    const existingProject = await this.projectPort.findBySlug(
-      input.workspaceId,
-      slug,
-    );
-    if (existingProject) {
-      throw new ProjectSlugAlreadyExistsError(slug);
-    }
-
     const info = parseOpenApiInfoFieldsFromYaml(input.yaml);
     const documentVersion = info.version ?? DEFAULT_PROJECT_DOCUMENT_VERSION;
+    await ensureProjectIdentityAvailable(this.projectPort, {
+      workspaceId: input.workspaceId,
+      slug,
+      specVersion: input.specVersion,
+      documentVersion,
+    });
+
     const project = await this.projectPort.create({
       workspaceId: input.workspaceId,
       title: input.title,
@@ -140,29 +139,45 @@ export class ImportProjectUseCase {
       throw new ProjectNotFoundError(input.projectId);
     }
 
+    const info = parseOpenApiInfoFieldsFromYaml(input.yaml);
+    const documentVersion = info.version ?? project.documentVersion;
+    const nextTitle =
+      input.title !== project.title ? input.title : project.title;
+    const nextSlug =
+      input.title !== project.title ? slugify(input.title) : project.slug;
+    const nextSpecVersion = input.specVersion;
+
+    await ensureProjectIdentityAvailable(this.projectPort, {
+      workspaceId: input.workspaceId,
+      slug: nextSlug,
+      specVersion: nextSpecVersion,
+      documentVersion,
+      excludeProjectId: project.id,
+    });
+
     const storageKey = buildProjectSpecStorageKey(
       input.workspaceId,
       input.projectId,
     );
     await this.storagePort.writeText(storageKey, input.yaml);
 
-    const patch: { title?: string; slug?: string; specVersion?: string } = {};
-    if (input.title !== project.title) {
-      const slug = slugify(input.title);
-      if (slug !== project.slug) {
-        const conflict = await this.projectPort.findBySlug(
-          input.workspaceId,
-          slug,
-        );
-        if (conflict && conflict.id !== project.id) {
-          throw new ProjectSlugAlreadyExistsError(slug);
-        }
-        patch.slug = slug;
+    const patch: {
+      title?: string;
+      slug?: string;
+      specVersion?: string;
+      documentVersion?: string;
+    } = {};
+    if (nextTitle !== project.title) {
+      patch.title = nextTitle;
+      if (nextSlug !== project.slug) {
+        patch.slug = nextSlug;
       }
-      patch.title = input.title;
     }
-    if (input.specVersion !== project.specVersion) {
-      patch.specVersion = input.specVersion;
+    if (nextSpecVersion !== project.specVersion) {
+      patch.specVersion = nextSpecVersion;
+    }
+    if (documentVersion !== project.documentVersion) {
+      patch.documentVersion = documentVersion;
     }
 
     const updated =

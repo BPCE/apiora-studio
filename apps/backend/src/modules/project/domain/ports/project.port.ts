@@ -5,7 +5,12 @@ import type { UpdateProjectPatchModel } from '../models/update-project-patch.mod
 
 export interface ProjectPort {
   create(project: PersistProjectModel): Promise<ProjectModel>;
-  findBySlug(workspaceId: string, slug: string): Promise<ProjectModel | null>;
+  findByIdentity(
+    workspaceId: string,
+    slug: string,
+    specVersion: string,
+    documentVersion: string,
+  ): Promise<ProjectModel | null>;
   findById(
     workspaceId: string,
     projectId: string,

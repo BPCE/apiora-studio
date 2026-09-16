@@ -120,7 +120,7 @@ Common error codes:
 
 - `400`: invalid YAML, empty body, project patch with no fields
 - `404`: unknown project or missing spec (`GET` only when file absent)
-- `409`: slug already taken in workspace (create or rename)
+- `409`: name + spec version + document version already taken in workspace (create, import, rename, or spec save)
 
 ---
 

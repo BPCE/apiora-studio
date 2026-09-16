@@ -1,0 +1,2 @@
+DROP INDEX "projects_workspace_slug_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX "projects_workspace_identity_unique" ON "projects" USING btree ("workspace_id","slug","spec_version","document_version");

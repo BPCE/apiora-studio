@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 
 import { getDb } from '@infrastructure/database/drizzle.client';
 import { projectsTable } from '@infrastructure/database/schema';
+import { ProjectSlugAlreadyExistsError } from '@modules/project/domain/errors/project.error';
 import { CreateProjectEntityMapper } from '@modules/project/spi/mappers/create-project-entity.mapper';
 import { ProjectDomainMapper } from '@modules/project/spi/mappers/project-domain.mapper';
 
@@ -12,21 +13,29 @@ import type { ProjectModel } from '@modules/project/domain/models/project.model'
 import type { UpdateProjectPatchModel } from '@modules/project/domain/models/update-project-patch.model';
 import type { ProjectPort } from '@modules/project/domain/ports/project.port';
 
+const PROJECT_IDENTITY_UNIQUE_CONSTRAINT = 'projects_workspace_identity_unique';
+
 @Injectable()
 export class ProjectAdapter implements ProjectPort {
   async create(project: PersistProjectModel): Promise<ProjectModel> {
     const db = getDb();
-    const [createdProject] = await db
-      .insert(projectsTable)
-      .values(CreateProjectEntityMapper.toEntity(project))
-      .returning();
+    try {
+      const [createdProject] = await db
+        .insert(projectsTable)
+        .values(CreateProjectEntityMapper.toEntity(project))
+        .returning();
 
-    return ProjectDomainMapper.toModel(createdProject);
+      return ProjectDomainMapper.toModel(createdProject);
+    } catch (error) {
+      rethrowIfIdentityConflict(error);
+    }
   }
 
-  async findBySlug(
+  async findByIdentity(
     workspaceId: string,
     slug: string,
+    specVersion: string,
+    documentVersion: string,
   ): Promise<ProjectModel | null> {
     const db = getDb();
     const [project] = await db
@@ -36,6 +45,8 @@ export class ProjectAdapter implements ProjectPort {
         and(
           eq(projectsTable.workspaceId, workspaceId),
           eq(projectsTable.slug, slug),
+          eq(projectsTable.specVersion, specVersion),
+          eq(projectsTable.documentVersion, documentVersion),
         ),
       )
       .limit(1);
@@ -68,21 +79,27 @@ export class ProjectAdapter implements ProjectPort {
     patch: UpdateProjectPatchModel,
   ): Promise<ProjectModel | null> {
     const db = getDb();
-    const [updatedProject] = await db
-      .update(projectsTable)
-      .set({
-        ...patch,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(projectsTable.workspaceId, workspaceId),
-          eq(projectsTable.id, projectId),
-        ),
-      )
-      .returning();
+    try {
+      const [updatedProject] = await db
+        .update(projectsTable)
+        .set({
+          ...patch,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(projectsTable.workspaceId, workspaceId),
+            eq(projectsTable.id, projectId),
+          ),
+        )
+        .returning();
 
-    return updatedProject ? ProjectDomainMapper.toModel(updatedProject) : null;
+      return updatedProject
+        ? ProjectDomainMapper.toModel(updatedProject)
+        : null;
+    } catch (error) {
+      rethrowIfIdentityConflict(error);
+    }
   }
 
   async delete(workspaceId: string, projectId: string): Promise<boolean> {
@@ -125,4 +142,34 @@ export class ProjectAdapter implements ProjectPort {
       hasNext,
     };
   }
+}
+
+function rethrowIfIdentityConflict(error: unknown): never {
+  if (isIdentityUniqueViolation(error)) {
+    throw new ProjectSlugAlreadyExistsError();
+  }
+
+  throw error;
+}
+
+function isIdentityUniqueViolation(error: unknown): boolean {
+  const pgError = unwrapPgConstraintError(error);
+  return (
+    pgError?.code === '23505' &&
+    pgError.constraint === PROJECT_IDENTITY_UNIQUE_CONSTRAINT
+  );
+}
+
+function unwrapPgConstraintError(
+  error: unknown,
+): { code?: string; constraint?: string } | undefined {
+  if (!error || typeof error !== 'object') {
+    return undefined;
+  }
+
+  if ('cause' in error && error.cause && typeof error.cause === 'object') {
+    return error.cause;
+  }
+
+  return error;
 }
