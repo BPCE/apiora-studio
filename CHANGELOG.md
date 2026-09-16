@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.5](https://github.com/BPCE/apiora-studio/compare/v0.15.4...v0.15.5) (2026-09-16)
+
+
+### Bug Fixes
+
+* **projects:** unique identity is name, spec version, and document version ([#67](https://github.com/BPCE/apiora-studio/issues/67)) ([11983de](https://github.com/BPCE/apiora-studio/commit/11983de4161a3c7fa2bd813a052fb4d6a41c34a7))
+
 ## [0.15.4](https://github.com/BPCE/apiora-studio/compare/v0.15.3...v0.15.4) (2026-09-16)
 
 
