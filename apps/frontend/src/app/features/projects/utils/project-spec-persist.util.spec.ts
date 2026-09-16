@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { ProjectSpecSessionService } from '../services/project-spec-session.service';
+import { applyCodeEditorYaml } from './project-spec-session.engine';
 import {
   mergeInfoWithLatestProjectState,
   mergeOpenApiSpecExtras,
   parseServerSpecState,
   resolveOpenApiInfoTitle,
+  resolveSessionPersistYaml,
 } from './project-spec-persist.util';
 
 describe('resolveOpenApiInfoTitle', () => {
@@ -100,5 +103,32 @@ describe('mergeOpenApiSpecExtras', () => {
     expect(merged.components).toEqual(server.components);
     expect(merged.tags).toEqual(server.tags);
     expect(merged.security).toEqual(server.security);
+  });
+});
+
+describe('resolveSessionPersistYaml', () => {
+  const pasted = `openapi: 3.0.2
+info:
+  title: Swagger Petstore
+  version: 1.0.0
+paths:
+  /pet:
+    post:
+      summary: Add a new pet to the store
+`;
+
+  it('prefers the locked session document over a stale disk rebuild', () => {
+    const session = new ProjectSpecSessionService();
+    applyCodeEditorYaml(session, 'p1', pasted, pasted);
+
+    expect(
+      resolveSessionPersistYaml(session, 'p1', 'openapi: 3.0.0\ninfo:\n  title: Old disk\n'),
+    ).toContain('Swagger Petstore');
+    expect(resolveSessionPersistYaml(session, 'p1', 'stale')).not.toContain('Old disk');
+  });
+
+  it('falls back when the session is empty', () => {
+    const session = new ProjectSpecSessionService();
+    expect(resolveSessionPersistYaml(session, 'p1', 'fallback-yaml')).toBe('fallback-yaml');
   });
 });

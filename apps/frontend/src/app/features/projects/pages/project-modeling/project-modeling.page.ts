@@ -160,8 +160,8 @@ import {
   persistProjectStepSpec,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
+  resolveSessionPersistYaml,
   resolveSwaggerDoc,
-  type ServerSpecState,
   type StudioExtensionSnapshots,
 } from '../../utils/project-spec-persist.util';
 import {
@@ -2047,7 +2047,7 @@ export class ProjectModelingPage implements OnInit {
     );
   }
 
-  private persistSpec(_yaml: string) {
+  private persistSpec(yaml: string) {
     const project = this.project();
     if (!project) {
       return EMPTY;
@@ -2057,16 +2057,7 @@ export class ProjectModelingPage implements OnInit {
       this.projectsService,
       project,
       'modeling',
-      (server: ServerSpecState) => ({
-        info: server.info,
-        snapshots: {
-          ...server.snapshots,
-          specExtras: this.buildSpecExtrasFromServer(server.snapshots.specExtras),
-          modelingRequestBodies: this.modelingRequestBodies(),
-          modelingResponses: this.modelingResponses(),
-          modelingParameters: this.modelingParameters(),
-        },
-      }),
+      resolveSessionPersistYaml(this.specSession, this.projectId, yaml),
     ).pipe(
       tap(({ yaml, project: updated, info, snapshots }) => {
         const current = this.project();

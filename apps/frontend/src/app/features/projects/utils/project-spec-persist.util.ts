@@ -1,5 +1,4 @@
 import {
-  buildProjectPersistedYaml,
   loadSpecSnapshotsFromYaml,
   parseInfoFromOpenApiYaml,
   type OpenApiInfoForm,
@@ -10,6 +9,7 @@ import { map, Observable, switchMap } from 'rxjs';
 
 import type { Project, ProjectStep } from '@apiora/contracts';
 
+import type { ProjectSpecSessionService } from '../services/project-spec-session.service';
 import type { ProjectsService } from '../services/projects.service';
 
 export {
@@ -161,30 +161,37 @@ export function mergeServerWithLocalDocumentState(
   };
 }
 
+/** Prefer the in-memory session document so Code Editor paste/replace survives refresh. */
+export function resolveSessionPersistYaml(
+  session: ProjectSpecSessionService,
+  projectId: string,
+  fallbackYaml: string,
+): string {
+  const persisted = session.get(projectId)?.persistedYaml?.trim();
+  return persisted || fallbackYaml;
+}
+
 /**
- * Loads the latest spec from the API, merges only the caller's section with server state,
- * then persists. Avoids stale tab snapshots overwriting concurrent edits.
+ * Persist the live session YAML. Do not GET/rebuild from disk: that resurrects the
+ * previous spec after a Code Editor paste (session is current, disk is stale).
  */
 export function persistProjectStepSpec(
   projectsService: ProjectsService,
   project: Project,
   currentStep: ProjectStep,
-  mergeWithServer: PersistSpecMerge,
+  yaml: string,
 ): Observable<{
   yaml: string;
   project: Project;
   info: OpenApiInfoForm;
   snapshots: OpenApiProjectSpecSnapshots;
 }> {
-  return projectsService.getSpec(project.id).pipe(
-    switchMap((spec) => {
-      const server = parseServerSpecState(spec.content);
-      const { info, snapshots } = mergeWithServer(server);
-      const yaml = buildProjectPersistedYaml(info, snapshots);
-      return projectsService.saveSpec(project.id, yaml).pipe(
-        switchMap(() => projectsService.update(project.id, { currentStep })),
-        map((updated) => ({ yaml, project: updated, info, snapshots })),
-      );
+  const content = yaml.trim();
+  return projectsService.saveSpec(project.id, content).pipe(
+    switchMap(() => projectsService.update(project.id, { currentStep })),
+    map((updated) => {
+      const parsed = parseServerSpecState(content);
+      return { yaml: content, project: updated, info: parsed.info, snapshots: parsed.snapshots };
     }),
   );
 }

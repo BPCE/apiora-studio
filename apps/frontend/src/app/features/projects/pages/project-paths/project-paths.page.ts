@@ -95,12 +95,11 @@ import {
   applyFormExport,
   bootstrapSessionAfterPageHydrate,
   mergeInfoWithLatestProjectState,
-  mergeOpenApiSpecExtras,
   persistProjectStepSpec,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
+  resolveSessionPersistYaml,
   resolveSwaggerDoc,
-  type ServerSpecState,
   type StudioExtensionSnapshots,
 } from '../../utils/project-spec-persist.util';
 
@@ -587,7 +586,7 @@ export class ProjectPathsPage implements OnInit {
     );
   }
 
-  private persistSpec(_yaml: string) {
+  private persistSpec(yaml: string) {
     const project = this.project();
     if (!project) {
       return EMPTY;
@@ -597,18 +596,7 @@ export class ProjectPathsPage implements OnInit {
       this.projectsService,
       project,
       'paths',
-      (server: ServerSpecState) => ({
-        info: server.info,
-        snapshots: {
-          ...server.snapshots,
-          specExtras: mergeOpenApiSpecExtras(server.snapshots.specExtras, {
-            paths: buildOpenApiPathsFromRows(
-              this.readPathRows(),
-              server.snapshots.specExtras.paths,
-            ),
-          }),
-        },
-      }),
+      resolveSessionPersistYaml(this.specSession, this.projectId, yaml),
     ).pipe(
       tap(({ yaml, project: updated, info, snapshots }) => {
         const current = this.project();

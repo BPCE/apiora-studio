@@ -72,8 +72,8 @@ import {
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
   resolveOpenApiInfoTitle,
+  resolveSessionPersistYaml,
   resolveSwaggerDoc,
-  type ServerSpecState,
   type StudioExtensionSnapshots,
 } from '../../utils/project-spec-persist.util';
 import { type LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
@@ -694,7 +694,7 @@ export class ProjectInfoPage implements OnInit {
     );
   }
 
-  private persistSpec(_yaml: string) {
+  private persistSpec(yaml: string) {
     const project = this.project();
     if (!project) {
       return EMPTY;
@@ -706,10 +706,7 @@ export class ProjectInfoPage implements OnInit {
       this.projectsService,
       project,
       'info',
-      (server: ServerSpecState) => ({
-        info: this.readInfoForm(),
-        snapshots: server.snapshots,
-      }),
+      resolveSessionPersistYaml(this.specSession, this.projectId, yaml),
     ).pipe(
       switchMap(({ yaml, project: updated, snapshots }) => {
         if (!trimmedTitle || trimmedTitle === updated.title) {
