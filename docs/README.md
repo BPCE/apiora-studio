@@ -7,7 +7,7 @@ Product and technical documentation for this open-source workspace.
 | Folder | Audience | Content |
 |--------|----------|---------|
 | [product/](./product/) | Product owners, business, whole team | Scope, roadmap, features, non-technical journey |
-| [architecture/](./architecture/) | Engineering, architecture, operations | Stack, monorepo, backend, storage, data, realtime, security, design system |
+| [architecture/](./architecture/) | Engineering, architecture, operations | Stack, monorepo, backend, storage, data, realtime, studio session, security, design system |
 | [guides/](./guides/) | Day-to-day development | Install, workflow, Bruno, API integration |
 | [tracking/backend/](./tracking/backend/) | Implementation progress | Backend V1 checklist, API inventory, lint design |
 

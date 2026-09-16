@@ -198,15 +198,16 @@ E2E project: `apps/backend/test/e2e/project/*.e2e.spec.ts`, rulesets: `apps/back
 
 | Studio need | Implementation today | Product target |
 |-------------|----------------------|----------------|
-| Open a project | `GET /projects/:id` + `GET /spec` via `ProjectsService` | Same (initial load) |
-| Journey step forms | `@apiora/studio-spec` snapshots + `buildProjectPersistedYaml` | Same model via Y.Doc |
-| YAML code tab | Ace editor + `checkOpenApiForEditor` | Same |
-| Save edits | Debounced **`PUT /spec`** from each journey page | **Yjs**: server persists `spec.yaml`, no Save |
+| Open a project | `GET /projects/:id` + `GET /spec` into `ProjectSpecSessionService` | Same (initial load) |
+| Journey step forms | Immediate `applyFormExport` into the session; `@apiora/studio-spec` parse/build | Same model via Y.Doc |
+| YAML code tab | Ace + `applyCodeEditorYaml` / `resolveEditorYaml`; `checkOpenApiForEditor` | Same |
+| Swagger preview | `resolveSwaggerDoc` from the session (`doc`) | Same Y.Doc |
+| Save edits | Debounced serial **`PUT /spec`** of locked export + studio extensions | **Yjs**: server persists `spec.yaml`, no Save |
 | Lint panel | `GET /lint` + poll after save; field navigation in UI | + `spec.lint.completed` WebSocket event |
 | Rename project | `PATCH` (`title`) | Same |
 | Resume UI step | `PATCH` (`currentStep`) | Same (UX pointer only) |
 
-Swagger UI **does not** call the API: the frontend serializes YAML and calls `PUT /spec` (interim) until Yjs ships.
+Swagger UI **does not** call the API: it renders the in-memory session document. `PUT /spec` persists that document to disk (interim until Yjs). See [Studio spec session](../../architecture/11-studio-spec-session.md).
 
 ---
 

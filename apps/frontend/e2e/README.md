@@ -1,6 +1,6 @@
 # Frontend e2e (Playwright)
 
-Contract sync tests for Form ↔ Code Editor ↔ Swagger ↔ session.
+Contract sync tests for Form ↔ Code Editor ↔ Swagger ↔ session. Product model: [Studio spec session](../../docs/architecture/11-studio-spec-session.md).
 
 ## Run
 

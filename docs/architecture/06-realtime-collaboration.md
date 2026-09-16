@@ -18,6 +18,8 @@ Two (or more) clients on **the same project**:
 
 Product reference: **Notion** (shared document), not "last PUT wins".
 
+**Today (single tab):** Form, Ace, and Swagger already share one in-memory document. See [Studio spec session](./11-studio-spec-session.md). This page is the **multi-client** target (Yjs). The current editor is **Ace**, not Monaco.
+
 ## Retained stack
 
 | Component | Role |

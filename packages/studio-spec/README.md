@@ -4,6 +4,8 @@ Apiora studio domain model for the project **API journey** (Info, Needs, Paths, 
 
 One OpenAPI file (`spec.yaml`) is edited through six UI steps. This package holds parse/build logic, form types, and `x-apiora-*` extensions. It is **framework-agnostic** (no Angular).
 
+The Angular studio’s **live** source of truth is `ProjectSpecSessionService`, which uses these helpers to hydrate and to export form patches. See [Studio spec session](../../docs/architecture/11-studio-spec-session.md).
+
 ## Modules
 
 | Module | Role |

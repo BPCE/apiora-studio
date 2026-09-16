@@ -5,6 +5,7 @@ Official Angular application for the Apiora platform.
 ## Documentation
 
 - [Frontend application](../../docs/architecture/09-frontend-application.md)
+- [Studio spec session](../../docs/architecture/11-studio-spec-session.md)
 - [Development workflow](../../docs/guides/02-development.md)
 - [Getting started](../../docs/guides/01-getting-started.md)
 
