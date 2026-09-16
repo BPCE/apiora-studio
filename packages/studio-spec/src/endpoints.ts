@@ -12,6 +12,7 @@ import type { ModelingEndpointSchemasDoc } from "./modeling-request-bodies";
 import type { OpenApiInfoForm } from "./info";
 import {
   OPENAPI_HTTP_METHODS,
+  extractPathTemplateParamNames,
   type OpenApiHttpMethod,
   type OpenApiPathRowForm,
 } from "./paths";
@@ -173,6 +174,7 @@ export function createCrudSeedEndpoints(): ApiEndpointForm[] {
     const endpoint = createEmptyEndpoint(item.action);
     endpoint.method = item.method;
     endpoint.path = item.path;
+    syncEndpointPathParamsFromTemplate(endpoint);
     return endpoint;
   });
 }
@@ -226,8 +228,124 @@ export function endpointsFromPathRows(
       endpoint.method = row.method;
       endpoint.path = (row.path ?? "").trim();
       endpoint.tag = (row.tag ?? "").trim();
+      syncEndpointPathParamsFromTemplate(endpoint);
       return endpoint;
     });
+}
+
+/** Align `params.path` with `{tokens}` in the path. Template is the source of truth. */
+export function syncEndpointPathParamsFromTemplate(
+  endpoint: ApiEndpointForm,
+): void {
+  const names = extractPathTemplateParamNames(endpoint.path);
+  const byName = new Map(
+    endpoint.params.path
+      .filter((row) => row.name.trim())
+      .map((row) => [row.name.trim(), row] as const),
+  );
+  endpoint.params.path = names.map((name) => {
+    const existing = byName.get(name);
+    if (existing) {
+      return { ...existing, name, required: true };
+    }
+    return {
+      name,
+      type: "string",
+      required: true,
+      description: "",
+    };
+  });
+}
+
+/**
+ * OpenAPI `paths` is the contract for which operations exist. Keep endpoint
+ * forms (ids, headers, I/O) when the method + path still match, or when the
+ * path only changed by `{param}` tokens.
+ */
+export function reconcileEndpointsWithPathRows(
+  existing: ApiEndpointForm[],
+  rows: OpenApiPathRowForm[],
+): ApiEndpointForm[] {
+  const concrete = rows.filter((row) => (row.path ?? "").trim());
+  if (concrete.length === 0) {
+    return [];
+  }
+
+  const used = new Set<string>();
+  const result: ApiEndpointForm[] = [];
+
+  for (const row of concrete) {
+    const path = (row.path ?? "").trim();
+    const action = (row.action ?? "").trim();
+    const match = findMatchingEndpoint(existing, used, row.method, path, action);
+    const endpoint = match
+      ? {
+          ...match,
+          params: { ...match.params },
+        }
+      : createEmptyEndpoint(action);
+    if (match) {
+      used.add(match.id);
+    }
+    endpoint.method = row.method;
+    endpoint.path = path;
+    if (action) {
+      endpoint.action = action;
+    }
+    const tag = (row.tag ?? "").trim();
+    if (tag) {
+      endpoint.tag = tag;
+    }
+    syncEndpointPathParamsFromTemplate(endpoint);
+    result.push(endpoint);
+  }
+
+  return result;
+}
+
+function findMatchingEndpoint(
+  existing: ApiEndpointForm[],
+  used: Set<string>,
+  method: OpenApiHttpMethod,
+  path: string,
+  action: string,
+): ApiEndpointForm | undefined {
+  const unused = existing.filter((endpoint) => !used.has(endpoint.id));
+  const normalized = normalizeEndpointPath(path);
+  const exact = unused.find(
+    (endpoint) =>
+      endpoint.method === method &&
+      normalizeEndpointPath(endpoint.path) === normalized,
+  );
+  if (exact) {
+    return exact;
+  }
+
+  const staticKey = pathStaticKey(path);
+  const staticMatches = unused.filter(
+    (endpoint) =>
+      endpoint.method === method && pathStaticKey(endpoint.path) === staticKey,
+  );
+  if (staticMatches.length === 1) {
+    return staticMatches[0];
+  }
+
+  if (!action) {
+    return undefined;
+  }
+  const actionMatches = unused.filter(
+    (endpoint) =>
+      endpoint.method === method && endpoint.action.trim() === action,
+  );
+  return actionMatches.length === 1 ? actionMatches[0] : undefined;
+}
+
+function pathStaticKey(path: string): string {
+  const parts = normalizeEndpointPath(path)
+    .split("/")
+    .filter(Boolean)
+    .filter((segment) => !/^\{[^{}]+\}$/.test(segment));
+  return `/${parts.join("/")}`;
 }
 
 export function serializeEndpointsForExtension(
@@ -588,6 +706,7 @@ function endpointsFromOpenApiPaths(pathsRaw: unknown): ApiEndpointForm[] {
       endpoint.description = readString(op["description"]);
       endpoint.deprecated = !!op["deprecated"];
       hydrateEndpointFromOperation(endpoint, op);
+      syncEndpointPathParamsFromTemplate(endpoint);
       endpoints.push(endpoint);
     }
   }
@@ -809,6 +928,7 @@ function parseEndpointEntry(entry: unknown): ApiEndpointForm | null {
     endpoint.errors = parseErrors(errorsRaw as Record<string, unknown>);
   }
 
+  syncEndpointPathParamsFromTemplate(endpoint);
   return endpoint;
 }
 

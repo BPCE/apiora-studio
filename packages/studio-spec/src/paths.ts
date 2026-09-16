@@ -23,6 +23,192 @@ export function createEmptyPathRow(): OpenApiPathRowForm {
   return { action: "", method: "GET", path: "", tag: "" };
 }
 
+/** `{userId}` tokens in an OpenAPI path template, in order, without duplicates. */
+export function extractPathTemplateParamNames(path: string): string[] {
+  const names: string[] = [];
+  const seen = new Set<string>();
+  const re = /\{([^{}]+)\}/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(path))) {
+    const name = match[1]?.trim();
+    if (!name || seen.has(name)) {
+      continue;
+    }
+    seen.add(name);
+    names.push(name);
+  }
+  return names;
+}
+
+export function collectPathTemplateParamNamesFromPaths(paths: unknown): string[] {
+  if (!paths || typeof paths !== "object" || Array.isArray(paths)) {
+    return [];
+  }
+
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const path of Object.keys(paths as Record<string, unknown>)) {
+    for (const name of extractPathTemplateParamNames(path)) {
+      if (seen.has(name)) {
+        continue;
+      }
+      seen.add(name);
+      names.push(name);
+    }
+  }
+  return names;
+}
+
+/**
+ * Keep OpenAPI `in: path` parameters aligned with `{tokens}` in the path key.
+ * Query/header params and `$ref` entries are left untouched.
+ * Do not call from `buildOpenApiPathsFromRows` (stubby overlay).
+ */
+export function ensureOpenApiPathParametersFromTemplates(
+  paths: Record<string, unknown>,
+): Record<string, unknown> {
+  const result: Record<string, unknown> = { ...paths };
+
+  for (const [path, item] of Object.entries(paths)) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      continue;
+    }
+
+    const names = extractPathTemplateParamNames(path);
+    const nameSet = new Set(names);
+    const pathItem = { ...(item as Record<string, unknown>) };
+    let changed = false;
+
+    const pathItemParameters = syncParameterList(
+      pathItem["parameters"],
+      nameSet,
+      new Set(),
+      false,
+    );
+    if (pathItemParameters !== pathItem["parameters"]) {
+      if (pathItemParameters === undefined) {
+        delete pathItem["parameters"];
+      } else {
+        pathItem["parameters"] = pathItemParameters;
+      }
+      changed = true;
+    }
+
+    const pathItemParamNames = pathParameterNames(pathItem["parameters"]);
+
+    for (const method of OPENAPI_HTTP_METHODS) {
+      const key = method.toLowerCase();
+      const operationRaw = pathItem[key];
+      if (
+        !operationRaw ||
+        typeof operationRaw !== "object" ||
+        Array.isArray(operationRaw)
+      ) {
+        continue;
+      }
+
+      const operation = { ...(operationRaw as Record<string, unknown>) };
+      const operationParameters = syncParameterList(
+        operation["parameters"],
+        nameSet,
+        new Set(pathItemParamNames),
+        true,
+      );
+      if (operationParameters !== operation["parameters"]) {
+        if (operationParameters === undefined) {
+          delete operation["parameters"];
+        } else {
+          operation["parameters"] = operationParameters;
+        }
+        pathItem[key] = operation;
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      result[path] = pathItem;
+    }
+  }
+
+  return result;
+}
+
+function syncParameterList(
+  raw: unknown,
+  requiredPathNames: Set<string>,
+  alreadyPresent: Set<string>,
+  addMissing: boolean,
+): unknown[] | undefined | unknown {
+  const parameters = Array.isArray(raw) ? [...raw] : [];
+  const kept: unknown[] = [];
+  const present = new Set(alreadyPresent);
+
+  for (const entry of parameters) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      kept.push(entry);
+      continue;
+    }
+    const param = entry as Record<string, unknown>;
+    if ("$ref" in param) {
+      kept.push(entry);
+      continue;
+    }
+    if (String(param["in"] ?? "").trim() !== "path") {
+      kept.push(entry);
+      continue;
+    }
+    const name = String(param["name"] ?? "").trim();
+    if (!name || !requiredPathNames.has(name)) {
+      continue;
+    }
+    present.add(name);
+    kept.push(entry);
+  }
+
+  if (addMissing) {
+    for (const name of requiredPathNames) {
+      if (present.has(name)) {
+        continue;
+      }
+      present.add(name);
+      kept.push({
+        name,
+        in: "path",
+        required: true,
+        schema: { type: "string" },
+      });
+    }
+  }
+
+  if (kept.length === 0) {
+    return Array.isArray(raw) ? undefined : raw;
+  }
+
+  return kept;
+}
+
+function pathParameterNames(raw: unknown): string[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+
+  const names: string[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      continue;
+    }
+    const param = entry as Record<string, unknown>;
+    if (String(param["in"] ?? "").trim() !== "path") {
+      continue;
+    }
+    const name = String(param["name"] ?? "").trim();
+    if (name) {
+      names.push(name);
+    }
+  }
+  return names;
+}
+
 export function extractGoalsFromNeeds(
   needs: OpenApiNeedsForm | null | undefined,
 ): string[] {

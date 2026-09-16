@@ -87,4 +87,85 @@ externalDocs:
     expect(exported).toContain("externalDocs:");
     expect(exported).toContain("url: https://example.com/docs");
   });
+
+  it("hydrates path template params into modeling and endpoints", () => {
+    const yaml = `openapi: 3.0.3
+info:
+  title: test
+  version: 1.0.0
+paths:
+  /users/{userId}:
+    get:
+      summary: Get user
+      responses:
+        "200":
+          description: Success
+`;
+    const snapshots = loadSpecSnapshotsFromYaml(yaml);
+    expect(snapshots.modelingParameters.parameters).toEqual([
+      expect.objectContaining({ name: "userId", in: "path", required: true }),
+    ]);
+    expect(snapshots.endpoints?.endpoints[0]?.params.path).toEqual([
+      expect.objectContaining({ name: "userId", required: true }),
+    ]);
+    expect(
+      (
+        snapshots.specExtras.paths["/users/{userId}"] as {
+          get: { parameters: unknown[] };
+        }
+      ).get.parameters,
+    ).toEqual([
+      expect.objectContaining({ name: "userId", in: "path", required: true }),
+    ]);
+  });
+
+  it("realigns stale endpoints and modeling params onto current paths", () => {
+    const yaml = `openapi: 3.0.3
+info:
+  title: test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      summary: GET User By ID
+      responses:
+        "200":
+          description: Success
+x-apiora-endpoints:
+  apioraEndpointsVersion: 1
+  endpoints:
+    - id: ep-stale
+      method: GET
+      path: /users/{userId}
+      action: GET User By ID
+      params:
+        path:
+          - name: userId
+            type: string
+            required: true
+            description: ""
+        headers: []
+        query: []
+x-apiora-modeling-parameters:
+  apioraModelingParametersVersion: 1
+  parameters:
+    - id: param-stale
+      name: userId
+      type: string
+      required: true
+      in: path
+      description: ""
+      format: ""
+      example: ""
+`;
+    const snapshots = loadSpecSnapshotsFromYaml(yaml);
+    expect(snapshots.endpoints?.endpoints).toEqual([
+      expect.objectContaining({
+        id: "ep-stale",
+        path: "/users",
+        params: expect.objectContaining({ path: [] }),
+      }),
+    ]);
+    expect(snapshots.modelingParameters.parameters).toEqual([]);
+  });
 });

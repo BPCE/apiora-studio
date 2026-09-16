@@ -1,4 +1,5 @@
 import {
+  ensureOpenApiPathParametersFromTemplates,
   omitApioraStudioExtensions,
   stripApioraStudioExtensionsFromYaml,
   type OpenApiDocument,
@@ -683,7 +684,9 @@ export function mergeFormExportIntoLockedDocument(
     ...lockedDoc,
     info: mergeInfoPreserveUnknown(lockedInfo, nextInfo),
     servers: nextServersMissing ? lockedDoc.servers : nextDoc.servers,
-    paths: mergePathsRich(lockedDoc.paths, nextDoc.paths),
+    paths: ensureOpenApiPathParametersFromTemplates(
+      mergePathsRich(lockedDoc.paths, nextDoc.paths),
+    ),
     components: mergeComponentsRich(lockedDoc.components, nextDoc.components) as OpenApiDocument['components'],
   };
   if (nextDoc.tags !== undefined) {

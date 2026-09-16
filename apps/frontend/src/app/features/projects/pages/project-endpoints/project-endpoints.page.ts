@@ -59,13 +59,14 @@ import {
   createEmptyEndpoint,
   createEmptyEndpointsDoc,
   documentTagsFromEndpoints,
-  endpointsFromPathRows,
   type EndpointOpenApiBuildContext,
   httpBaseDisplayLabel,
   mergeEndpointErrorSchemas,
   normalizeEndpointPath,
   type OpenApiEndpointsDoc,
   parseEndpointsFromOpenApiYaml,
+  reconcileEndpointsWithPathRows,
+  syncEndpointPathParamsFromTemplate,
 } from '@apiora/studio-spec';
 import {
   buildOpenApiDocument,
@@ -76,7 +77,6 @@ import {
 } from '@apiora/studio-spec';
 import { type OpenApiNeedsForm } from '@apiora/studio-spec';
 import {
-  type OpenApiPathRowForm,
   parsePathsFromOpenApiPathsObject,
   parsePathsFromOpenApiYaml,
 } from '@apiora/studio-spec';
@@ -420,11 +420,15 @@ export class ProjectEndpointsPage implements OnInit {
   }
 
   protected onEndpointChange(endpoint: ApiEndpointForm): void {
+    const next = {
+      ...endpoint,
+      path: normalizeEndpointPath(endpoint.path),
+      params: { ...endpoint.params },
+    };
+    syncEndpointPathParamsFromTemplate(next);
     this.patchEndpointsDoc((doc) => ({
       ...doc,
-      endpoints: doc.endpoints.map((ep) =>
-        ep.id === endpoint.id ? { ...endpoint, path: normalizeEndpointPath(endpoint.path) } : ep,
-      ),
+      endpoints: doc.endpoints.map((ep) => (ep.id === next.id ? next : ep)),
     }));
   }
 
@@ -452,7 +456,16 @@ export class ProjectEndpointsPage implements OnInit {
     }
     this.patchEndpointsDoc((doc) => ({
       ...doc,
-      endpoints: doc.endpoints.map((ep) => (ep.id === id ? { ...ep, ...normalized } : ep)),
+      endpoints: doc.endpoints.map((ep) => {
+        if (ep.id !== id) {
+          return ep;
+        }
+        const next = { ...ep, ...normalized, params: { ...ep.params } };
+        if (normalized.path != null) {
+          syncEndpointPathParamsFromTemplate(next);
+        }
+        return next;
+      }),
     }));
   }
 
@@ -461,32 +474,14 @@ export class ProjectEndpointsPage implements OnInit {
     pathsObject?: unknown,
   ): OpenApiEndpointsDoc {
     const parsed = parseEndpointsFromOpenApiYaml(content);
-    if (parsed.endpoints.some((ep) => ep.path.trim())) {
-      return parsed;
-    }
-
-    const fromPathRows = this.endpointsFromStoredPathRows(content, pathsObject);
-    if (fromPathRows.length > 0) {
-      return {
-        apioraEndpointsVersion: parsed.apioraEndpointsVersion,
-        endpoints: fromPathRows,
-      };
-    }
-
-    // Needs goals fill Paths actions only; Endpoints wait for concrete Paths.
-    return createEmptyEndpointsDoc();
-  }
-
-  private endpointsFromStoredPathRows(
-    content: string,
-    pathsObject?: unknown,
-  ): ApiEndpointForm[] {
-    const rows = (
+    const rows =
       pathsObject !== undefined
         ? parsePathsFromOpenApiPathsObject(pathsObject)
-        : parsePathsFromOpenApiYaml(content)
-    ).filter((row: OpenApiPathRowForm) => row.path.trim() || row.action.trim());
-    return endpointsFromPathRows(rows);
+        : parsePathsFromOpenApiYaml(content);
+    return {
+      apioraEndpointsVersion: parsed.apioraEndpointsVersion,
+      endpoints: reconcileEndpointsWithPathRows(parsed.endpoints, rows),
+    };
   }
 
   private patchEndpointsDoc(updater: (doc: OpenApiEndpointsDoc) => OpenApiEndpointsDoc): void {

@@ -4,6 +4,8 @@ import {
   MODELING_PARAMETER_LOCATION_OPTIONS,
   MODELING_PARAMETER_LOCATIONS,
   createEmptyModelingParameter,
+  createEmptyModelingParametersDoc,
+  ensureModelingParametersFromPathTemplates,
   normalizeModelingParameter,
 } from './modeling-parameters';
 
@@ -38,5 +40,43 @@ describe('modeling-parameters', () => {
         in: 'header',
       }).in,
     ).toBe('header');
+  });
+
+  it('adds missing path parameters from OpenAPI path templates', () => {
+    const doc = ensureModelingParametersFromPathTemplates(
+      createEmptyModelingParametersDoc(),
+      {
+        '/users/{userId}': {
+          get: { summary: 'Get user' },
+        },
+      },
+    );
+
+    expect(doc.parameters).toEqual([
+      expect.objectContaining({
+        name: 'userId',
+        in: 'path',
+        required: true,
+        type: 'string',
+      }),
+    ]);
+  });
+
+  it('removes path parameters that are no longer in any template', () => {
+    const current = ensureModelingParametersFromPathTemplates(
+      createEmptyModelingParametersDoc(),
+      {
+        '/users/{userId}': {
+          get: { summary: 'Get user' },
+        },
+      },
+    );
+    const next = ensureModelingParametersFromPathTemplates(current, {
+      '/users': {
+        get: { summary: 'Get user' },
+      },
+    });
+
+    expect(next.parameters).toEqual([]);
   });
 });

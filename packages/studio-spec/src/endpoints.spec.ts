@@ -10,6 +10,7 @@ import {
   endpointsFromPathRows,
   listModelingExplorerRoutes,
   parseEndpointsFromOpenApiYaml,
+  reconcileEndpointsWithPathRows,
   serializeEndpointsForExtension,
 } from "./endpoints";
 import {
@@ -280,6 +281,44 @@ describe("openapi-spec-endpoints", () => {
     ]);
     expect(rows[0]?.path).toBe("/ping");
     expect(rows[0]?.tag).toBe("Health");
+    expect(rows[0]?.params.path).toEqual([]);
+  });
+
+  it("fills path params from the path template", () => {
+    const rows = endpointsFromPathRows([
+      { action: "Get user", method: "GET", path: "/users/{userId}", tag: "" },
+    ]);
+    expect(rows[0]?.params.path).toEqual([
+      {
+        name: "userId",
+        type: "string",
+        required: true,
+        description: "",
+      },
+    ]);
+  });
+
+  it("drops path params when the template no longer has them", () => {
+    const existing = createEmptyEndpoint("Get user");
+    existing.method = "GET";
+    existing.path = "/users/{userId}";
+    existing.params.path = [
+      {
+        name: "userId",
+        type: "string",
+        required: true,
+        description: "",
+      },
+    ];
+
+    const reconciled = reconcileEndpointsWithPathRows([existing], [
+      { action: "Get user", method: "GET", path: "/users", tag: "" },
+    ]);
+
+    expect(reconciled).toHaveLength(1);
+    expect(reconciled[0]?.id).toBe(existing.id);
+    expect(reconciled[0]?.path).toBe("/users");
+    expect(reconciled[0]?.params.path).toEqual([]);
   });
 
   it("skips path rows without a concrete path", () => {
