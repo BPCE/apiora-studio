@@ -13,7 +13,6 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import type { Project } from '@apiora/contracts';
 import {
   ButtonComponent,
   FieldComponent,
@@ -27,6 +26,7 @@ import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { GuidelinesCatalogService } from '../../../core/guidelines/guidelines-catalog.service';
 import { VersionFooterComponent } from '../../../core/version/version-footer.component';
+import { ProjectClientStateService } from '../../projects/services/project-client-state.service';
 import { ProjectsService } from '../../projects/services/projects.service';
 import { projectStepRouteSegment } from '../../projects/utils/project-format';
 
@@ -63,6 +63,7 @@ export class WorkspaceShellComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly projectsService = inject(ProjectsService);
+  private readonly clientState = inject(ProjectClientStateService);
   private readonly guidelinesCatalog = inject(GuidelinesCatalogService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -76,8 +77,6 @@ export class WorkspaceShellComponent implements OnInit {
   protected readonly oasMenuOpen = signal(false);
   protected readonly switching = signal(false);
   protected readonly showSwitchValidation = signal(false);
-  protected readonly resumeProject = signal<Project | null>(null);
-
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -99,11 +98,11 @@ export class WorkspaceShellComponent implements OnInit {
   });
 
   protected readonly showResumeBanner = computed(() => {
-    return !!this.resumeProject() && !PROJECT_EDITOR_URL.test(this.currentUrl());
+    return !!this.clientState.resumeProject() && !PROJECT_EDITOR_URL.test(this.currentUrl());
   });
 
   protected readonly resumeProjectLink = computed(() => {
-    const project = this.resumeProject();
+    const project = this.clientState.resumeProject();
     if (!project) {
       return null;
     }
@@ -269,21 +268,9 @@ export class WorkspaceShellComponent implements OnInit {
   }
 
   private loadResumeProject(): void {
-    this.projectsService
-      .list()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (response) => {
-          const items = [...response.items].sort(
-            (left, right) =>
-              new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
-          );
-          this.resumeProject.set(items[0] ?? null);
-        },
-        error: () => {
-          this.resumeProject.set(null);
-        },
-      });
+    this.clientState.refreshResumeFromList(
+      this.projectsService.list().pipe(takeUntilDestroyed(this.destroyRef)),
+    );
   }
 
   private async openSwitchedWorkspace(): Promise<void> {

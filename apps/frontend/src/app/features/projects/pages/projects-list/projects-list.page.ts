@@ -25,6 +25,7 @@ import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
 
+import { ProjectClientStateService } from '../../services/project-client-state.service';
 import { ProjectsService } from '../../services/projects.service';
 import {
   formatProjectStep,
@@ -61,6 +62,7 @@ export class ProjectsListPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly projectsService = inject(ProjectsService);
+  private readonly clientState = inject(ProjectClientStateService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -201,6 +203,7 @@ export class ProjectsListPage implements OnInit {
           this.showProjectValidation.set(false);
           this.projectForm.reset();
           this.toast.show(`Project "${title}" created.`, { variant: 'success' });
+          this.clientState.rememberResume(project);
           void this.router.navigate(['/workspace/projects', project.id, 'info']);
         },
         error: (error: unknown) => {
@@ -246,6 +249,7 @@ export class ProjectsListPage implements OnInit {
           this.deletingId.set(null);
           this.deleteProjectModalOpen.set(false);
           this.projectToDelete.set(null);
+          this.clientState.clear(project.id);
           this.toast.show(`Project "${project.title}" deleted.`, {
             variant: 'success',
           });
@@ -282,6 +286,7 @@ export class ProjectsListPage implements OnInit {
       .subscribe({
         next: (response) => {
           this.projects.set(response.items);
+          this.clientState.syncResumeFromProjects(response.items);
           this.loading.set(false);
         },
         error: () => {
