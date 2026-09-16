@@ -68,9 +68,6 @@ import {
   applyCodeEditorYaml,
   applyFormExport,
   bootstrapSessionAfterPageHydrate,
-  createEmptyOpenApiPreviewDocument,
-  isBlankOpenApiYaml,
-  mergeInfoPreserveUnknown,
   persistProjectStepSpec,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
@@ -171,40 +168,19 @@ export class ProjectInfoPage implements OnInit {
   protected readonly previewSpec = computed(() => {
     this.formRevision();
     const onCodeTab = this.activeTab() === 'code';
-    const codeYaml = onCodeTab ? (this.codeEditor?.codeEditorYaml() ?? '') : '';
-    const formDoc = buildOpenApiDocument(
-      this.readInfoForm(),
-      this.specVersion(),
-      this.specExtras(),
-      this.needsSnapshot(),
-      null,
-      { preview: true },
-    );
-    const resolved = resolveSwaggerDoc(this.specSession, this.projectId, {
-      preferCodeYaml: codeYaml,
+    return resolveSwaggerDoc(this.specSession, this.projectId, {
+      preferCodeYaml: onCodeTab ? (this.codeEditor?.codeEditorYaml() ?? '') : '',
       codeEditorOpen: onCodeTab,
-      buildFromForm: () => formDoc,
+      buildFromForm: () =>
+        buildOpenApiDocument(
+          this.readInfoForm(),
+          this.specVersion(),
+          this.specExtras(),
+          this.needsSnapshot(),
+          null,
+          { preview: true },
+        ),
     });
-    if (onCodeTab) {
-      return resolved;
-    }
-    const cached = this.specSession.get(this.projectId);
-    if (cached?.exportLocked && isBlankOpenApiYaml(cached.exportYaml)) {
-      return createEmptyOpenApiPreviewDocument();
-    }
-    const lockedInfo =
-      resolved.info && typeof resolved.info === 'object' && !Array.isArray(resolved.info)
-        ? (resolved.info as Record<string, unknown>)
-        : {};
-    const formInfo =
-      formDoc.info && typeof formDoc.info === 'object' && !Array.isArray(formDoc.info)
-        ? (formDoc.info as Record<string, unknown>)
-        : {};
-    return {
-      ...resolved,
-      info: mergeInfoPreserveUnknown(lockedInfo, formInfo),
-      servers: formDoc.servers ?? resolved.servers,
-    };
   });
 
   protected readonly workspaceLabel = computed(() => {
@@ -273,19 +249,11 @@ export class ProjectInfoPage implements OnInit {
         takeUntilDestroyed(this.destroyRef),
         tap(() => {
           this.formRevision.update((revision) => revision + 1);
+          this.syncSessionFromForm();
           this.codeEditor.notifyFormRevision();
         }),
         debounceTime(AUTO_SAVE_DEBOUNCE_MS),
         filter(() => this.autoSaveEnabled && !this.loading()),
-        tap(() => {
-          applyFormExport(
-            this.specSession,
-            this.projectId,
-            this.buildExportYaml(),
-            this.buildCurrentYaml(),
-          );
-          this.codeEditor.notifyFormRevision();
-        }),
         map(() => this.buildCurrentYaml()),
         distinctUntilChanged(),
         filter((yaml) => yaml !== this.lastPersistedYaml && this.infoForm.valid),
@@ -711,6 +679,18 @@ export class ProjectInfoPage implements OnInit {
         this.lintFocusTimer = timer;
       },
       onSuccess,
+    );
+  }
+
+  private syncSessionFromForm(): void {
+    if (!this.autoSaveEnabled || this.loading()) {
+      return;
+    }
+    applyFormExport(
+      this.specSession,
+      this.projectId,
+      this.buildExportYaml(),
+      this.buildCurrentYaml(),
     );
   }
 

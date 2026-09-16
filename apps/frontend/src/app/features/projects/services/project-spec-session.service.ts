@@ -1,7 +1,17 @@
 import { Injectable } from '@angular/core';
 
+import type { OpenApiDocument } from '@apiora/studio-spec';
+
+export type ProjectSpecOrigin = 'form' | 'code' | 'server';
+
 export type ProjectSpecSessionEntry = {
-  /** User-facing OpenAPI YAML (never contains x-apiora-*). */
+  /**
+   * Canonical user-facing OpenAPI object (never contains x-apiora-*).
+   * Form, Code Editor, and Swagger are projections of this document.
+   * Always written atomically with `exportYaml` / `persistedYaml`.
+   */
+  doc: OpenApiDocument;
+  /** User-facing OpenAPI YAML (never contains x-apiora-*). Dump/patch of `doc`. */
   exportYaml: string;
   /** Full persisted document including x-apiora-* studio extensions. */
   persistedYaml: string;
@@ -10,6 +20,8 @@ export type ProjectSpecSessionEntry = {
    * Form patches merge into it; tab navigation must not resurrect server content.
    */
   exportLocked: boolean;
+  /** Last writer that committed this entry. */
+  origin: ProjectSpecOrigin;
   /**
    * Path-operation count from the last successful server `getSpec`.
    * Used to skip re-fetch on tab switch unless the unlocked session fell behind.

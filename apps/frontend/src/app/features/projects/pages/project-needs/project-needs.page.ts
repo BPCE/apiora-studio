@@ -242,19 +242,11 @@ export class ProjectNeedsPage implements OnInit {
         takeUntilDestroyed(this.destroyRef),
         tap(() => {
           this.formRevision.update((revision) => revision + 1);
+          this.syncSessionFromForm();
           this.codeEditor.notifyFormRevision();
         }),
         debounceTime(AUTO_SAVE_DEBOUNCE_MS),
         filter(() => this.autoSaveEnabled && !this.loading()),
-        tap(() => {
-          applyFormExport(
-            this.specSession,
-            this.projectId,
-            this.buildExportYaml(),
-            this.buildCurrentYaml(),
-          );
-          this.codeEditor.notifyFormRevision();
-        }),
         map(() => this.buildCurrentYaml()),
         distinctUntilChanged(),
         filter((yaml) => yaml !== this.lastPersistedYaml),
@@ -571,6 +563,18 @@ export class ProjectNeedsPage implements OnInit {
       this.persistSpec(yaml).subscribe();
     }
     return true;
+  }
+
+  private syncSessionFromForm(): void {
+    if (!this.autoSaveEnabled || this.loading()) {
+      return;
+    }
+    applyFormExport(
+      this.specSession,
+      this.projectId,
+      this.buildExportYaml(),
+      this.buildCurrentYaml(),
+    );
   }
 
   private persistSpec(_yaml: string) {

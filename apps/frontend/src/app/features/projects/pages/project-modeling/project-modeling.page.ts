@@ -156,7 +156,6 @@ import {
   applyCodeEditorYaml,
   applyFormExport,
   bootstrapSessionAfterPageHydrate,
-  mergeComponentsRich,
   mergeInfoWithLatestProjectState,
   persistProjectStepSpec,
   pickStudioExtensionSnapshots,
@@ -678,28 +677,19 @@ export class ProjectModelingPage implements OnInit {
   protected readonly previewSpec = computed(() => {
     this.formRevision();
     const onCodeTab = this.activeTab() === 'code';
-    const codeYaml = onCodeTab ? (this.codeEditor?.codeEditorYaml() ?? '') : '';
-    const formDoc = buildOpenApiDocument(
-      this.infoSnapshot(),
-      this.specVersion(),
-      this.buildSpecExtras(),
-      this.needsSnapshot(),
-      this.endpointsSnapshot(),
-      { preview: true },
-    );
-    const resolved = resolveSwaggerDoc(this.specSession, this.projectId, {
-      preferCodeYaml: codeYaml,
+    return resolveSwaggerDoc(this.specSession, this.projectId, {
+      preferCodeYaml: onCodeTab ? (this.codeEditor?.codeEditorYaml() ?? '') : '',
       codeEditorOpen: onCodeTab,
-      buildFromForm: () => formDoc,
+      buildFromForm: () =>
+        buildOpenApiDocument(
+          this.infoSnapshot(),
+          this.specVersion(),
+          this.buildSpecExtras(),
+          this.needsSnapshot(),
+          this.endpointsSnapshot(),
+          { preview: true },
+        ),
     });
-    if (onCodeTab) {
-      return resolved;
-    }
-    // Session export lags debounce and may stay locked; overlay form components for live schemas.
-    return {
-      ...resolved,
-      components: mergeComponentsRich(resolved.components, formDoc.components) as typeof resolved.components,
-    };
   });
 
   protected readonly workspaceLabel = computed(() => {
@@ -752,15 +742,6 @@ export class ProjectModelingPage implements OnInit {
         takeUntilDestroyed(this.destroyRef),
         debounceTime(AUTO_SAVE_DEBOUNCE_MS),
         filter(() => this.autoSaveEnabled && !this.loading() && this.allowFormSessionExport),
-        tap(() => {
-          applyFormExport(
-            this.specSession,
-            this.projectId,
-            this.buildExportYaml(),
-            this.buildCurrentYaml(),
-          );
-          this.codeEditor?.notifyFormRevision();
-        }),
         map(() => this.buildCurrentYaml()),
         distinctUntilChanged(),
         filter((yaml) => yaml !== this.lastPersistedYaml),
@@ -1920,6 +1901,7 @@ export class ProjectModelingPage implements OnInit {
     }
     this.formRevision.update((revision) => revision + 1);
     this.saveRevision.update((revision) => revision + 1);
+    this.syncSessionFromForm();
     this.codeEditor?.notifyFormRevision();
   }
 
@@ -2051,6 +2033,18 @@ export class ProjectModelingPage implements OnInit {
       this.persistSpec(yaml).subscribe();
     }
     return true;
+  }
+
+  private syncSessionFromForm(): void {
+    if (!this.autoSaveEnabled || this.loading() || !this.allowFormSessionExport) {
+      return;
+    }
+    applyFormExport(
+      this.specSession,
+      this.projectId,
+      this.buildExportYaml(),
+      this.buildCurrentYaml(),
+    );
   }
 
   private persistSpec(_yaml: string) {

@@ -13,7 +13,8 @@ export type ProjectWorkspaceEntry = {
 
 /**
  * In-memory workspace cache for the open project editor.
- * Survives journey-step route changes so we can skip YAML re-parse on tab switches.
+ * Derived from the session document; survives journey-step route changes so we can
+ * skip YAML re-parse on tab switches when the session revision is unchanged.
  */
 @Injectable({ providedIn: 'root' })
 export class ProjectWorkspaceStore {

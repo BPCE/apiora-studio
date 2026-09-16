@@ -26,9 +26,11 @@ function createSession() {
     entries: new Map<
       string,
       {
+        doc: { openapi?: string; info: Record<string, unknown>; paths: Record<string, unknown> };
         exportYaml: string;
         persistedYaml: string;
         exportLocked: boolean;
+        origin: 'form' | 'code' | 'server';
         lastServerOps?: number;
       }
     >(),
@@ -38,9 +40,11 @@ function createSession() {
     set(
       projectId: string,
       entry: {
+        doc: { openapi?: string; info: Record<string, unknown>; paths: Record<string, unknown> };
         exportYaml: string;
         persistedYaml: string;
         exportLocked: boolean;
+        origin: 'form' | 'code' | 'server';
         lastServerOps?: number;
       },
     ) {
@@ -472,6 +476,68 @@ x-apiora-endpoints:
         lastServerOps: 20,
       });
       expect(peekSessionHydrateYaml(session as never, 'p1')).toBeNull();
+    });
+  });
+
+  describe('G. single source of truth', () => {
+    const stubbyForm = () =>
+      ({
+        openapi: '3.0.0',
+        info: { title: 'From form', version: '9.9.9' },
+        paths: { '/should-not-appear': {} },
+        components: { schemas: {} },
+      }) as never;
+
+    it('writes canonical doc + origin atomically on hydrate, form, and code', () => {
+      const session = createSession();
+      hydrateSessionFromServer(session as never, 'p1', MINIMAL_PROJECT_YAML);
+      expect(session.get('p1')?.origin).toBe('server');
+      expect(session.get('p1')?.doc.info['title']).toBe('rere');
+
+      applyFormExport(
+        session as never,
+        'p1',
+        MINIMAL_PROJECT_YAML.replace('title: rere', 'title: Live form'),
+        MINIMAL_PROJECT_YAML.replace('title: rere', 'title: Live form'),
+      );
+      expect(session.get('p1')?.origin).toBe('form');
+      expect(session.get('p1')?.doc.info['title']).toBe('Live form');
+      expect(session.get('p1')?.exportYaml).toContain('title: Live form');
+
+      applyCodeEditorYaml(session as never, 'p1', PETSTORE_YAML, PETSTORE_YAML);
+      expect(session.get('p1')?.origin).toBe('code');
+      expect(String(session.get('p1')?.doc.info['title'] ?? '')).toContain('Petstore');
+    });
+
+    it('serves Swagger from session.doc and ignores a stubby form rebuild', () => {
+      const session = createSession();
+      applyCodeEditorYaml(session as never, 'p1', PETSTORE_YAML, PETSTORE_YAML);
+
+      const swagger = resolveSwaggerDoc(session as never, 'p1', {
+        buildFromForm: stubbyForm,
+      });
+      expect(String(swagger.info['title'] ?? '')).toContain('Petstore');
+      expect(swagger.paths['/should-not-appear']).toBeUndefined();
+      expect(Object.keys(swagger.paths).length).toBeGreaterThan(0);
+    });
+
+    it('does not let Swagger mutate the session document', () => {
+      const session = createSession();
+      hydrateSessionFromServer(session as never, 'p1', MINIMAL_PROJECT_YAML);
+      const swagger = resolveSwaggerDoc(session as never, 'p1', { buildFromForm: stubbyForm });
+      swagger.info['title'] = 'hacked';
+      expect(session.get('p1')?.doc.info['title']).toBe('rere');
+    });
+
+    it('keeps last valid session doc when Code YAML is invalid', () => {
+      const session = createSession();
+      applyCodeEditorYaml(session as never, 'p1', PETSTORE_YAML, PETSTORE_YAML);
+      const swagger = resolveSwaggerDoc(session as never, 'p1', {
+        preferCodeYaml: 'not: yaml: [[[',
+        codeEditorOpen: true,
+        buildFromForm: stubbyForm,
+      });
+      expect(String(swagger.info['title'] ?? '')).toContain('Petstore');
     });
   });
 });

@@ -234,9 +234,8 @@ export class ProjectSecurityPage implements OnInit {
   protected readonly previewSpec = computed(() => {
     this.formRevision();
     const onCodeTab = this.activeTab() === 'code';
-    const codeYaml = onCodeTab ? (this.codeEditor?.codeEditorYaml() ?? '') : '';
     return resolveSwaggerDoc(this.specSession, this.projectId, {
-      preferCodeYaml: codeYaml,
+      preferCodeYaml: onCodeTab ? (this.codeEditor?.codeEditorYaml() ?? '') : '',
       codeEditorOpen: onCodeTab,
       buildFromForm: () =>
         buildOpenApiDocument(
@@ -272,15 +271,6 @@ export class ProjectSecurityPage implements OnInit {
         takeUntilDestroyed(this.destroyRef),
         debounceTime(AUTO_SAVE_DEBOUNCE_MS),
         filter(() => this.autoSaveEnabled && !this.loading() && this.allowFormSessionExport),
-        tap(() => {
-          applyFormExport(
-            this.specSession,
-            this.projectId,
-            this.buildExportYaml(),
-            this.buildCurrentYaml(),
-          );
-          this.codeEditor?.notifyFormRevision();
-        }),
         map(() => this.buildCurrentYaml()),
         distinctUntilChanged(),
         filter((yaml) => yaml !== this.lastPersistedYaml),
@@ -705,6 +695,7 @@ export class ProjectSecurityPage implements OnInit {
     this.allowFormSessionExport = true;
     this.securityForm.update(updater);
     this.formRevision.update((revision) => revision + 1);
+    this.syncSessionFromForm();
     this.codeEditor?.notifyFormRevision();
   }
 
@@ -817,6 +808,18 @@ export class ProjectSecurityPage implements OnInit {
       this.persistSpec(yaml).subscribe();
     }
     return true;
+  }
+
+  private syncSessionFromForm(): void {
+    if (!this.autoSaveEnabled || this.loading() || !this.allowFormSessionExport) {
+      return;
+    }
+    applyFormExport(
+      this.specSession,
+      this.projectId,
+      this.buildExportYaml(),
+      this.buildCurrentYaml(),
+    );
   }
 
   private persistSpec(_yaml: string) {
