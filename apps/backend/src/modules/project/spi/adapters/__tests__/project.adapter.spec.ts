@@ -1,4 +1,5 @@
 import { getDb } from '@infrastructure/database/drizzle.client';
+import { ProjectSlugAlreadyExistsError } from '@modules/project/domain/errors/project.error';
 import { ProjectAdapter } from '@modules/project/spi/adapters/project.adapter';
 import { buildProjectEntity } from '@modules/project/spi/entities/__fixtures__/project-entity.fixture';
 import { CreateProjectEntityMapper } from '@modules/project/spi/mappers/create-project-entity.mapper';
@@ -45,7 +46,36 @@ describe('[UNIT] ProjectAdapter - project persistence', () => {
     expect(result).toEqual(ProjectDomainMapper.toModel(createdProject));
   });
 
-  it('finds a project by slug in a workspace', async () => {
+  it('maps identity unique violations to a conflict error', async () => {
+    const project = {
+      workspaceId: '10bd316d-3ca8-46df-a42b-277216c9a777',
+      title: 'Customer Management API',
+      slug: 'customer-management-api',
+      description: '',
+      projectType: 'rest' as const,
+      specFamily: 'openapi' as const,
+      specVersion: '3.0.3',
+      documentVersion: '1.0.0',
+      currentStep: 'info' as const,
+    };
+    const projectReturning = jest.fn().mockRejectedValue({
+      cause: {
+        code: '23505',
+        constraint: 'projects_workspace_identity_unique',
+      },
+    });
+    const projectValues = jest.fn().mockReturnValue({
+      returning: projectReturning,
+    });
+    const insert = jest.fn().mockReturnValue({ values: projectValues });
+    (getDb as jest.Mock).mockReturnValue({ insert });
+
+    await expect(adapter.create(project)).rejects.toBeInstanceOf(
+      ProjectSlugAlreadyExistsError,
+    );
+  });
+
+  it('finds a project by workspace identity', async () => {
     const entity = buildProjectEntity({ slug: 'customer-management-api' });
     const limit = jest.fn().mockResolvedValue([entity]);
     const where = jest.fn().mockReturnValue({ limit });
@@ -53,9 +83,11 @@ describe('[UNIT] ProjectAdapter - project persistence', () => {
     const select = jest.fn().mockReturnValue({ from });
     (getDb as jest.Mock).mockReturnValue({ select });
 
-    const result = await adapter.findBySlug(
+    const result = await adapter.findByIdentity(
       entity.workspaceId,
       'customer-management-api',
+      '3.0.3',
+      '1.0.0',
     );
 
     expect(result).toEqual(ProjectDomainMapper.toModel(entity));

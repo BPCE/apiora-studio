@@ -13,6 +13,7 @@ import {
   PROJECT_SPEC_AUTO_SAVE_DEBOUNCE_MS,
   type ProjectSpecPersistSaved,
 } from './project-spec-persist.host';
+import { PROJECT_VERSION_ALREADY_EXISTS_MESSAGE } from './resolve-project-create-error.util';
 import { applyCodeEditorYaml, applyFormExport } from './project-spec-session.engine';
 
 const PROJECT_ID = 'p1';
@@ -243,6 +244,27 @@ describe('createProjectSpecPersistHost', () => {
 
     expect(harness.saveSpec).toHaveBeenCalledTimes(2);
     expect(harness.applySaved).toHaveBeenCalledTimes(1);
+    harness.destroy();
+  });
+
+  it('toasts that the version already exists on 409', () => {
+    const harness = createHarness();
+    applyCodeEditorYaml(harness.session, PROJECT_ID, PASTED_YAML, STUBBY_DUMP);
+    harness.saveSpec.mockReturnValue(
+      throwError(() => ({
+        status: 409,
+        error: {
+          message:
+            'A project with this name, spec version, and document version already exists.',
+        },
+      })),
+    );
+
+    harness.host.enqueue();
+
+    expect(harness.toast.show).toHaveBeenCalledWith(PROJECT_VERSION_ALREADY_EXISTS_MESSAGE, {
+      variant: 'danger',
+    });
     harness.destroy();
   });
 

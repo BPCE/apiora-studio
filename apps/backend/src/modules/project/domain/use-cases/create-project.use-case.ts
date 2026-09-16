@@ -12,12 +12,10 @@ import {
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 import { slugify } from '@common/utils/slugify.util';
 import { PROJECT_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
+import { ensureProjectIdentityAvailable } from '@modules/project/domain/services/ensure-project-identity-available';
 import { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
 
-import {
-  ProjectSlugAlreadyExistsError,
-  ProjectValidationError,
-} from '../errors/project.error';
+import { ProjectValidationError } from '../errors/project.error';
 
 import type { ProjectType, SpecFamily } from '@common/consts/project.const';
 import type { StoragePort } from '@infrastructure/storage/storage.port';
@@ -38,15 +36,13 @@ export class CreateProjectUseCase {
     this.validateSpecVersion(model.projectType, model.specVersion);
 
     const slug = slugify(model.title);
-    const existingProject = await this.projectPort.findBySlug(
-      model.workspaceId,
-      slug,
-    );
-    if (existingProject) {
-      throw new ProjectSlugAlreadyExistsError(slug);
-    }
-
     const documentVersion = DEFAULT_PROJECT_DOCUMENT_VERSION;
+    await ensureProjectIdentityAvailable(this.projectPort, {
+      workspaceId: model.workspaceId,
+      slug,
+      specVersion: model.specVersion,
+      documentVersion,
+    });
 
     const project = await this.projectPort.create({
       workspaceId: model.workspaceId,

@@ -20,7 +20,7 @@ A **project** is a REST API design in a workspace. Its **OpenAPI contract** is a
 
 ## Project metadata (PostgreSQL)
 
-- `workspace_id`, `title`, `slug` (unique per workspace)
+- `workspace_id`, `title`, `slug` (unique per workspace with `spec_version` + `document_version`)
 - `project_type`, `spec_version`, `document_version`
 - `current_step`: UX resume pointer only (`info`, `needs`, `paths`, …)
 - No `status` / `draft_version` columns on `projects` (removed in migration `0003`)

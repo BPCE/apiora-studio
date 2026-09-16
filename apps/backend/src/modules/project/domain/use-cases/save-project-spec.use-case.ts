@@ -7,6 +7,7 @@ import {
   PROJECT_PORT,
   STORAGE_PORT,
 } from '@infrastructure/tokens/port.tokens';
+import { ensureProjectIdentityAvailable } from '@modules/project/domain/services/ensure-project-identity-available';
 import { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
 import { buildProjectMetadataPatchFromSpec } from '@modules/project/domain/services/project-metadata-from-spec.util';
 
@@ -46,12 +47,27 @@ export class SaveProjectSpecUseCase {
       throw new ProjectValidationError(validation.message);
     }
 
+    const metadataPatch = buildProjectMetadataPatchFromSpec(
+      project,
+      model.content,
+    );
+    if (metadataPatch.specVersion || metadataPatch.documentVersion) {
+      await ensureProjectIdentityAvailable(this.projectPort, {
+        workspaceId: project.workspaceId,
+        slug: project.slug,
+        specVersion: metadataPatch.specVersion ?? project.specVersion,
+        documentVersion:
+          metadataPatch.documentVersion ?? project.documentVersion,
+        excludeProjectId: project.id,
+      });
+    }
+
     const storageKey = buildProjectSpecStorageKey(
       model.workspaceId,
       model.projectId,
     );
     await this.storagePort.writeText(storageKey, model.content);
-    await this.syncProjectMetadataFromSpec(project, model.content);
+    await this.syncProjectMetadataFromSpec(project, metadataPatch);
     await this.projectLintPort.markPending(model.projectId);
     this.projectLintScheduler.schedule(model.workspaceId, model.projectId);
 
@@ -60,9 +76,8 @@ export class SaveProjectSpecUseCase {
 
   private async syncProjectMetadataFromSpec(
     project: ProjectModel,
-    content: string,
+    patch: ReturnType<typeof buildProjectMetadataPatchFromSpec>,
   ): Promise<void> {
-    const patch = buildProjectMetadataPatchFromSpec(project, content);
     if (Object.keys(patch).length === 0) {
       return;
     }

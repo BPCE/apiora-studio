@@ -59,9 +59,11 @@ export const projectsTable = pgTable(
       .defaultNow(),
   },
   (table) => [
-    uniqueIndex('projects_workspace_slug_unique').on(
+    uniqueIndex('projects_workspace_identity_unique').on(
       table.workspaceId,
       table.slug,
+      table.specVersion,
+      table.documentVersion,
     ),
     index('projects_workspace_updated_idx').on(
       table.workspaceId,

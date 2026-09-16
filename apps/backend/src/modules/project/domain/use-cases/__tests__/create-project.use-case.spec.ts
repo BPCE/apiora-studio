@@ -44,8 +44,8 @@ describe('[UNIT] CreateProjectUseCase - create project', () => {
       slug,
     });
 
-    projectPort.findBySlug
-      .calledWith(model.workspaceId, slug)
+    projectPort.findByIdentity
+      .calledWith(model.workspaceId, slug, model.specVersion, '1.0.0')
       .mockResolvedValue(null);
     projectPort.create.mockResolvedValue(createdProject);
     storagePort.writeText.mockResolvedValue(undefined);
@@ -66,11 +66,11 @@ describe('[UNIT] CreateProjectUseCase - create project', () => {
     expect(result).toEqual(createdProject);
   });
 
-  it('throws when the project slug already exists in the workspace', async () => {
+  it('throws when the same name, spec version, and document version already exist', async () => {
     const model = buildCreateProjectModel();
     const slug = slugify(model.title);
-    projectPort.findBySlug
-      .calledWith(model.workspaceId, slug)
+    projectPort.findByIdentity
+      .calledWith(model.workspaceId, slug, model.specVersion, '1.0.0')
       .mockResolvedValue(buildProjectModel({ slug }));
 
     await expect(useCase.execute(model)).rejects.toBeInstanceOf(
@@ -80,13 +80,40 @@ describe('[UNIT] CreateProjectUseCase - create project', () => {
     expect(storagePort.writeText.mock.calls).toHaveLength(0);
   });
 
+  it('allows the same name when the spec version or document version differs', async () => {
+    const model = buildCreateProjectModel({
+      title: 'Customer Management API',
+      specVersion: '3.0.3',
+    });
+    const slug = slugify(model.title);
+    const createdProject = buildProjectModel({
+      workspaceId: model.workspaceId,
+      title: model.title,
+      slug,
+      specVersion: '3.0.3',
+      documentVersion: '1.0.0',
+    });
+
+    projectPort.findByIdentity.mockResolvedValue(null);
+    projectPort.create.mockResolvedValue(createdProject);
+    storagePort.writeText.mockResolvedValue(undefined);
+
+    await expect(useCase.execute(model)).resolves.toEqual(createdProject);
+    expect(projectPort.findByIdentity.mock.calls[0]).toEqual([
+      model.workspaceId,
+      slug,
+      '3.0.3',
+      '1.0.0',
+    ]);
+  });
+
   it('rejects project types that are modeled but not creatable yet', async () => {
     const model = buildCreateProjectModel({ projectType: 'asyncapi' });
 
     await expect(useCase.execute(model)).rejects.toBeInstanceOf(
       ProjectValidationError,
     );
-    expect(projectPort.findBySlug.mock.calls).toHaveLength(0);
+    expect(projectPort.findByIdentity.mock.calls).toHaveLength(0);
     expect(projectPort.create.mock.calls).toHaveLength(0);
   });
 });

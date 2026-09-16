@@ -48,7 +48,7 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
     });
 
     projectPort.findById.mockResolvedValue(project);
-    projectPort.findBySlug.mockResolvedValue(null);
+    projectPort.findByIdentity.mockResolvedValue(null);
     projectPort.update.mockResolvedValue(updatedProject);
     storagePort.exists.mockResolvedValue(true);
     storagePort.readText.mockResolvedValue(
@@ -156,10 +156,10 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
     ).rejects.toBeInstanceOf(ProjectNotFoundError);
   });
 
-  it('throws when the new slug already exists in the workspace', async () => {
+  it('throws when the new name collides on spec version and document version', async () => {
     const project = buildProjectModel();
     projectPort.findById.mockResolvedValue(project);
-    projectPort.findBySlug.mockResolvedValue(
+    projectPort.findByIdentity.mockResolvedValue(
       buildProjectModel({ id: 'other-project-id', slug: 'payments-api' }),
     );
 

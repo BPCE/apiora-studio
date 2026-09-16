@@ -95,6 +95,26 @@ describe('[E2E] POST /v1/projects/import - import OpenAPI', () => {
       expect(specResponse.body.content).toContain('title: JSON Payments API');
       expect(specResponse.body.content.trimStart().startsWith('{')).toBe(false);
     });
+
+    it('should allow the same title when the document version differs', async () => {
+      await request(app.getHttpServer())
+        .post('/v1/projects/import')
+        .set('Authorization', `Bearer ${workspaceToken}`)
+        .send({ content: IMPORT_YAML })
+        .expect(201);
+
+      const response = await request(app.getHttpServer())
+        .post('/v1/projects/import')
+        .set('Authorization', `Bearer ${workspaceToken}`)
+        .send({
+          content: IMPORT_YAML.replace('version: 1.0.0', 'version: 2.0.0'),
+        })
+        .expect(201);
+
+      expect(response.body.title).toBe('Payments API');
+      expect(response.body.documentVersion).toBe('2.0.0');
+      expect(response.body.specVersion).toBe('3.0.3');
+    });
   });
 
   describe('200 Replace', () => {
@@ -146,6 +166,24 @@ describe('[E2E] POST /v1/projects/import - import OpenAPI', () => {
         .expect(400);
 
       expect(response.body.message).toBeDefined();
+    });
+
+    it('should fail when the imported identity already exists', async () => {
+      await request(app.getHttpServer())
+        .post('/v1/projects/import')
+        .set('Authorization', `Bearer ${workspaceToken}`)
+        .send({ content: IMPORT_YAML })
+        .expect(201);
+
+      const response = await request(app.getHttpServer())
+        .post('/v1/projects/import')
+        .set('Authorization', `Bearer ${workspaceToken}`)
+        .send({ content: IMPORT_YAML })
+        .expect(409);
+
+      expect(response.body.message).toBe(
+        'A project with this name, spec version, and document version already exists.',
+      );
     });
 
     it('should fail when importing into a missing project', async () => {

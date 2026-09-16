@@ -4,6 +4,7 @@ import type { MockProxy } from 'jest-mock-extended';
 
 import {
   ProjectNotFoundError,
+  ProjectSlugAlreadyExistsError,
   ProjectValidationError,
 } from '@modules/project/domain/errors/project.error';
 import { buildProjectModel } from '@modules/project/domain/models/__fixtures__/project-model.fixture';
@@ -42,6 +43,7 @@ describe('[UNIT] SaveProjectSpecUseCase - save project spec', () => {
       diagnostics: [],
       rulesetId: null,
     });
+    projectPort.findByIdentity.mockResolvedValue(null);
     useCase = new SaveProjectSpecUseCase(
       projectPort,
       storagePort,
@@ -146,6 +148,29 @@ paths: {}
     });
 
     expect(projectPort.update.mock.calls).toHaveLength(0);
+  });
+
+  it('rejects a spec whose identity collides with another project', async () => {
+    const project = buildProjectModel();
+    projectPort.findById.mockResolvedValue(project);
+    projectPort.findByIdentity.mockResolvedValue(
+      buildProjectModel({ id: 'other-project-id' }),
+    );
+
+    await expect(
+      useCase.execute({
+        workspaceId: project.workspaceId,
+        projectId: project.id,
+        content: `openapi: 3.0.3
+info:
+  title: Payments API
+  version: 2.1.0
+paths: {}
+`,
+      }),
+    ).rejects.toBeInstanceOf(ProjectSlugAlreadyExistsError);
+
+    expect(storagePort.writeText.mock.calls).toHaveLength(0);
   });
 
   it('throws when the project does not exist', async () => {

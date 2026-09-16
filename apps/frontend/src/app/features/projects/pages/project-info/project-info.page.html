@@ -96,9 +96,14 @@
                 type="text"
                 class="apiora-input apiora-input-mono project-info__input"
                 [ngClass]="lintControlClass('api-version')"
+                [class.project-info__input--invalid]="versionConflict()"
+                [attr.aria-invalid]="versionConflict() ? true : null"
                 formControlName="version"
                 placeholder="e.g. 1.0.0"
               />
+              @if (versionConflict(); as error) {
+                <p class="project-info__field-error">{{ error }}</p>
+              }
             </div>
 
             <div class="project-info__field">
