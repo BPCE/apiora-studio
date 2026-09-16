@@ -22,7 +22,6 @@ import {
   filter,
   map,
   of,
-  switchMap,
   tap,
 } from 'rxjs';
 
@@ -93,7 +92,9 @@ import { scheduleSyncProjectCurrentStep } from '../../utils/project-current-step
 import {
   applyCodeEditorYaml,
   applyFormExport,
+  bindProjectSpecUnloadGuard,
   bootstrapSessionAfterPageHydrate,
+  createSerialPersist,
   mergeInfoWithLatestProjectState,
   persistProjectStepSpec,
   pickStudioExtensionSnapshots,
@@ -132,6 +133,9 @@ export class ProjectPathsPage implements OnInit {
   private readonly projectsService = inject(ProjectsService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly persistQueue = createSerialPersist(this.destroyRef, (yaml) =>
+    this.persistSpec(yaml),
+  );
   private readonly lintNavigation = inject(ProjectLintNavigationService);
   private readonly specSession = inject(ProjectSpecSessionService);
   private readonly workspaceStore = inject(ProjectWorkspaceStore);
@@ -221,6 +225,7 @@ export class ProjectPathsPage implements OnInit {
     }
 
     this.projectId = projectId;
+    this.bindPersistUnloadGuard();
 
     this.codeEditor = new ProjectStepCodeEditorBridge({
       destroyRef: this.destroyRef,
@@ -254,10 +259,10 @@ export class ProjectPathsPage implements OnInit {
         }),
         debounceTime(AUTO_SAVE_DEBOUNCE_MS),
         filter(() => this.autoSaveEnabled && !this.loading()),
-        map(() => this.buildCurrentYaml()),
+        map(() => this.sessionPersistYaml()),
         distinctUntilChanged(),
         filter((yaml) => yaml !== this.lastPersistedYaml),
-        switchMap((yaml) => this.persistSpec(yaml)),
+        tap((yaml) => this.persistQueue.enqueue(yaml)),
       )
       .subscribe();
 
@@ -413,7 +418,6 @@ export class ProjectPathsPage implements OnInit {
         this.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
         this.setPathsForm(resolvePathRowsFromOpenApiPaths(loaded.specExtras.paths, loaded.needs));
         this.formRevision.update((revision) => revision + 1);
-        this.lastPersistedYaml = content;
         bootstrapSessionAfterPageHydrate(
           this.specSession,
           this.projectId,
@@ -421,6 +425,7 @@ export class ProjectPathsPage implements OnInit {
           this.buildExportYaml(),
           this.buildCurrentYaml(),
         );
+        this.lastPersistedYaml = this.sessionPersistYaml();
         rememberProjectWorkspaceBundle(
           this.projectId,
           project,
@@ -567,9 +572,8 @@ export class ProjectPathsPage implements OnInit {
 
     const yaml = this.buildCurrentYaml();
     applyCodeEditorYaml(this.specSession, this.projectId, text, yaml);
-    if (yaml !== this.lastPersistedYaml && this.autoSaveEnabled) {
-      this.lastPersistedYaml = yaml;
-      this.persistSpec(yaml).subscribe();
+    if (this.autoSaveEnabled) {
+      this.persistQueue.enqueue(this.sessionPersistYaml());
     }
     return true;
   }
@@ -586,9 +590,30 @@ export class ProjectPathsPage implements OnInit {
     );
   }
 
+  private sessionPersistYaml(): string {
+    return resolveSessionPersistYaml(this.specSession, this.projectId, this.buildCurrentYaml());
+  }
+
+  private bindPersistUnloadGuard(): void {
+    bindProjectSpecUnloadGuard(this.destroyRef, () => {
+      if (this.persistQueue.isBusy()) {
+        return true;
+      }
+      if (!this.autoSaveEnabled || this.loading()) {
+        return false;
+      }
+      return this.sessionPersistYaml() !== this.lastPersistedYaml;
+    });
+  }
+
   private persistSpec(yaml: string) {
     const project = this.project();
     if (!project) {
+      return EMPTY;
+    }
+
+    const content = resolveSessionPersistYaml(this.specSession, this.projectId, yaml);
+    if (!content || content === this.lastPersistedYaml) {
       return EMPTY;
     }
 
@@ -596,7 +621,7 @@ export class ProjectPathsPage implements OnInit {
       this.projectsService,
       project,
       'paths',
-      resolveSessionPersistYaml(this.specSession, this.projectId, yaml),
+      content,
     ).pipe(
       tap(({ yaml, project: updated, info, snapshots }) => {
         const current = this.project();

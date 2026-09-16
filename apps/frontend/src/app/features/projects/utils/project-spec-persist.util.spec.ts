@@ -111,20 +111,44 @@ describe('resolveSessionPersistYaml', () => {
 info:
   title: Swagger Petstore
   version: 1.0.0
+tags:
+  - name: pet
+    description: Everything about your Pets
+    externalDocs:
+      description: Find out more
+      url: http://swagger.io
 paths:
   /pet:
     post:
       summary: Add a new pet to the store
 `;
 
-  it('prefers the locked session document over a stale disk rebuild', () => {
-    const session = new ProjectSpecSessionService();
-    applyCodeEditorYaml(session, 'p1', pasted, pasted);
+  const stubbyDump = `openapi: 3.0.2
+info:
+  title: Swagger Petstore
+  version: 1.0.0
+x-apiora-needs:
+  apioraNeedsVersion: 1
+  whos: kept
+  whats: []
+tags:
+  - name: pet
+paths:
+  /pet:
+    post:
+      summary: Add a new pet to the store
+`;
 
-    expect(
-      resolveSessionPersistYaml(session, 'p1', 'openapi: 3.0.0\ninfo:\n  title: Old disk\n'),
-    ).toContain('Swagger Petstore');
-    expect(resolveSessionPersistYaml(session, 'p1', 'stale')).not.toContain('Old disk');
+  it('persists locked export plus studio extensions, not a stubby form rebuild', () => {
+    const session = new ProjectSpecSessionService();
+    applyCodeEditorYaml(session, 'p1', pasted, stubbyDump);
+
+    const yaml = resolveSessionPersistYaml(session, 'p1', stubbyDump);
+    expect(yaml).toContain('Swagger Petstore');
+    expect(yaml).toContain('externalDocs');
+    expect(yaml).toContain('http://swagger.io');
+    expect(yaml).toContain('x-apiora-needs');
+    expect(yaml).toContain('whos: kept');
   });
 
   it('falls back when the session is empty', () => {

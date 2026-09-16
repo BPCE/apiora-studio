@@ -22,7 +22,6 @@ import {
   filter,
   map,
   of,
-  switchMap,
   tap,
 } from 'rxjs';
 
@@ -102,7 +101,9 @@ import { scheduleSyncProjectCurrentStep } from '../../utils/project-current-step
 import {
   applyCodeEditorYaml,
   applyFormExport,
+  bindProjectSpecUnloadGuard,
   bootstrapSessionAfterPageHydrate,
+  createSerialPersist,
   mergeInfoWithLatestProjectState,
   persistProjectStepSpec,
   pickStudioExtensionSnapshots,
@@ -142,6 +143,9 @@ export class ProjectSecurityPage implements OnInit {
   private readonly projectsService = inject(ProjectsService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly persistQueue = createSerialPersist(this.destroyRef, (yaml) =>
+    this.persistSpec(yaml),
+  );
   private readonly lintNavigation = inject(ProjectLintNavigationService);
   private readonly specSession = inject(ProjectSpecSessionService);
   private readonly workspaceStore = inject(ProjectWorkspaceStore);
@@ -271,10 +275,10 @@ export class ProjectSecurityPage implements OnInit {
         takeUntilDestroyed(this.destroyRef),
         debounceTime(AUTO_SAVE_DEBOUNCE_MS),
         filter(() => this.autoSaveEnabled && !this.loading() && this.allowFormSessionExport),
-        map(() => this.buildCurrentYaml()),
+        map(() => this.sessionPersistYaml()),
         distinctUntilChanged(),
         filter((yaml) => yaml !== this.lastPersistedYaml),
-        switchMap((yaml) => this.persistSpec(yaml)),
+        tap((yaml) => this.persistQueue.enqueue(yaml)),
       )
       .subscribe();
   }
@@ -287,6 +291,7 @@ export class ProjectSecurityPage implements OnInit {
     }
 
     this.projectId = projectId;
+    this.bindPersistUnloadGuard();
 
     this.codeEditor = new ProjectStepCodeEditorBridge({
       destroyRef: this.destroyRef,
@@ -367,7 +372,6 @@ export class ProjectSecurityPage implements OnInit {
       }
       return { ...form, schemes, globalRequirements, endpointOverrides };
     });
-    this.syncSpecExtrasSecurityComponents();
     this.schedulePersistFromForm();
   }
 
@@ -418,10 +422,6 @@ export class ProjectSecurityPage implements OnInit {
 
       return { ...form, schemes, globalRequirements, endpointOverrides };
     });
-
-    if (patch.name !== undefined || patch.oauthScopes !== undefined) {
-      this.syncSpecExtrasSecurityComponents();
-    }
   }
 
   protected onSchemeTypeChange(index: number, type: string): void {
@@ -643,8 +643,7 @@ export class ProjectSecurityPage implements OnInit {
           this.workspaceStore,
         );
 
-        // Form rebuild can differ from locked bytes; do not autosave that on open.
-        this.lastPersistedYaml = this.buildCurrentYaml();
+        this.lastPersistedYaml = this.sessionPersistYaml();
         this.autoSaveEnabled = true;
         this.loading.set(false);
         this.lintBadge.refresh(this.projectId, this.destroyRef);
@@ -694,6 +693,7 @@ export class ProjectSecurityPage implements OnInit {
   private patchSecurityForm(updater: (form: OpenApiSecurityForm) => OpenApiSecurityForm): void {
     this.allowFormSessionExport = true;
     this.securityForm.update(updater);
+    this.syncSpecExtrasSecurityComponents();
     this.formRevision.update((revision) => revision + 1);
     this.syncSessionFromForm();
     this.codeEditor?.notifyFormRevision();
@@ -717,12 +717,7 @@ export class ProjectSecurityPage implements OnInit {
       return;
     }
 
-    const yaml = this.buildCurrentYaml();
-    if (yaml === this.lastPersistedYaml) {
-      return;
-    }
-
-    this.persistSpec(yaml).subscribe();
+    this.persistQueue.enqueue(this.sessionPersistYaml());
   }
 
   private buildSpecExtrasFromServer(base: OpenApiSpecExtras): OpenApiSpecExtras {
@@ -803,9 +798,8 @@ export class ProjectSecurityPage implements OnInit {
 
     const yaml = this.buildCurrentYaml();
     applyCodeEditorYaml(this.specSession, this.projectId, text, yaml);
-    if (yaml !== this.lastPersistedYaml && this.autoSaveEnabled) {
-      this.lastPersistedYaml = yaml;
-      this.persistSpec(yaml).subscribe();
+    if (this.autoSaveEnabled) {
+      this.persistQueue.enqueue(this.sessionPersistYaml());
     }
     return true;
   }
@@ -822,9 +816,30 @@ export class ProjectSecurityPage implements OnInit {
     );
   }
 
+  private sessionPersistYaml(): string {
+    return resolveSessionPersistYaml(this.specSession, this.projectId, this.buildCurrentYaml());
+  }
+
+  private bindPersistUnloadGuard(): void {
+    bindProjectSpecUnloadGuard(this.destroyRef, () => {
+      if (this.persistQueue.isBusy()) {
+        return true;
+      }
+      if (!this.autoSaveEnabled || this.loading()) {
+        return false;
+      }
+      return this.sessionPersistYaml() !== this.lastPersistedYaml;
+    });
+  }
+
   private persistSpec(yaml: string) {
     const project = this.project();
     if (!project) {
+      return EMPTY;
+    }
+
+    const content = resolveSessionPersistYaml(this.specSession, this.projectId, yaml);
+    if (!content || content === this.lastPersistedYaml) {
       return EMPTY;
     }
 
@@ -832,7 +847,7 @@ export class ProjectSecurityPage implements OnInit {
       this.projectsService,
       project,
       'security',
-      resolveSessionPersistYaml(this.specSession, this.projectId, yaml),
+      content,
     ).pipe(
       tap(({ yaml, project: updated, info, snapshots }) => {
         const current = this.project();

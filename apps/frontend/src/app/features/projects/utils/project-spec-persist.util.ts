@@ -11,6 +11,13 @@ import type { Project, ProjectStep } from '@apiora/contracts';
 
 import type { ProjectSpecSessionService } from '../services/project-spec-session.service';
 import type { ProjectsService } from '../services/projects.service';
+import {
+  EMPTY_OPENAPI_YAML,
+  isBlankOpenApiYaml,
+  mergeOpenApiWithStudioExtensions,
+} from './project-spec-session.engine';
+
+export { bindProjectSpecUnloadGuard, createSerialPersist } from './project-spec-save.queue';
 
 export {
   applyCodeEditorYaml,
@@ -161,14 +168,25 @@ export function mergeServerWithLocalDocumentState(
   };
 }
 
-/** Prefer the in-memory session document so Code Editor paste/replace survives refresh. */
+/**
+ * YAML to PUT: locked export contract plus studio extensions.
+ * Do not persist a form rebuild — that drops tags.externalDocs, examples, etc.
+ */
 export function resolveSessionPersistYaml(
   session: ProjectSpecSessionService,
   projectId: string,
   fallbackYaml: string,
 ): string {
-  const persisted = session.get(projectId)?.persistedYaml?.trim();
-  return persisted || fallbackYaml;
+  const entry = session.get(projectId);
+  if (!entry) {
+    return fallbackYaml;
+  }
+
+  const exportYaml = entry.exportLocked && isBlankOpenApiYaml(entry.exportYaml)
+    ? EMPTY_OPENAPI_YAML
+    : entry.exportYaml;
+  const merged = mergeOpenApiWithStudioExtensions(exportYaml, entry.persistedYaml);
+  return merged.trim() || fallbackYaml;
 }
 
 /**

@@ -67,7 +67,9 @@ import {
 import {
   applyCodeEditorYaml,
   applyFormExport,
+  bindProjectSpecUnloadGuard,
   bootstrapSessionAfterPageHydrate,
+  createSerialPersist,
   persistProjectStepSpec,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
@@ -122,6 +124,9 @@ export class ProjectInfoPage implements OnInit {
   private readonly projectsService = inject(ProjectsService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly persistQueue = createSerialPersist(this.destroyRef, (yaml) =>
+    this.persistSpec(yaml),
+  );
   private readonly fb = inject(FormBuilder);
   private readonly lintNavigation = inject(ProjectLintNavigationService);
   private readonly specSession = inject(ProjectSpecSessionService);
@@ -221,6 +226,7 @@ export class ProjectInfoPage implements OnInit {
     }
 
     this.projectId = projectId;
+    this.bindPersistUnloadGuard();
 
     this.codeEditor = new ProjectStepCodeEditorBridge({
       destroyRef: this.destroyRef,
@@ -254,10 +260,10 @@ export class ProjectInfoPage implements OnInit {
         }),
         debounceTime(AUTO_SAVE_DEBOUNCE_MS),
         filter(() => this.autoSaveEnabled && !this.loading()),
-        map(() => this.buildCurrentYaml()),
+        map(() => this.sessionPersistYaml()),
         distinctUntilChanged(),
         filter((yaml) => yaml !== this.lastPersistedYaml && this.infoForm.valid),
-        switchMap((yaml) => this.persistSpec(yaml)),
+        tap((yaml) => this.persistQueue.enqueue(yaml)),
       )
       .subscribe();
 
@@ -523,7 +529,6 @@ export class ProjectInfoPage implements OnInit {
             { emitEvent: false },
           );
           this.formRevision.update((revision) => revision + 1);
-          this.lastPersistedYaml = content;
           bootstrapSessionAfterPageHydrate(
             this.specSession,
             this.projectId,
@@ -531,6 +536,7 @@ export class ProjectInfoPage implements OnInit {
             this.buildExportYaml(),
             this.buildCurrentYaml(),
           );
+          this.lastPersistedYaml = this.sessionPersistYaml();
           rememberProjectWorkspaceBundle(
             this.projectId,
             project,
@@ -658,9 +664,8 @@ export class ProjectInfoPage implements OnInit {
 
     const yaml = this.buildCurrentYaml();
     applyCodeEditorYaml(this.specSession, this.projectId, text, yaml);
-    if (yaml !== this.lastPersistedYaml && this.autoSaveEnabled) {
-      this.lastPersistedYaml = yaml;
-      this.persistSpec(yaml).subscribe();
+    if (this.autoSaveEnabled) {
+      this.persistQueue.enqueue(this.sessionPersistYaml());
     }
     return true;
   }
@@ -694,9 +699,30 @@ export class ProjectInfoPage implements OnInit {
     );
   }
 
+  private sessionPersistYaml(): string {
+    return resolveSessionPersistYaml(this.specSession, this.projectId, this.buildCurrentYaml());
+  }
+
+  private bindPersistUnloadGuard(): void {
+    bindProjectSpecUnloadGuard(this.destroyRef, () => {
+      if (this.persistQueue.isBusy()) {
+        return true;
+      }
+      if (!this.autoSaveEnabled || this.loading()) {
+        return false;
+      }
+      return this.sessionPersistYaml() !== this.lastPersistedYaml;
+    });
+  }
+
   private persistSpec(yaml: string) {
     const project = this.project();
     if (!project) {
+      return EMPTY;
+    }
+
+    const content = resolveSessionPersistYaml(this.specSession, this.projectId, yaml);
+    if (!content || content === this.lastPersistedYaml) {
       return EMPTY;
     }
 
@@ -706,7 +732,7 @@ export class ProjectInfoPage implements OnInit {
       this.projectsService,
       project,
       'info',
-      resolveSessionPersistYaml(this.specSession, this.projectId, yaml),
+      content,
     ).pipe(
       switchMap(({ yaml, project: updated, snapshots }) => {
         if (!trimmedTitle || trimmedTitle === updated.title) {
