@@ -1,6 +1,8 @@
 import {
+  APIORA_ENDPOINTS_VERSION,
   type OpenApiEndpointsDoc,
   parseEndpointsFromOpenApiYaml,
+  reconcileEndpointsWithPathRows,
 } from "./endpoints";
 import {
   buildOpenApiSpecYaml,
@@ -16,6 +18,7 @@ import {
 } from "./info";
 import {
   createEmptyModelingParametersDoc,
+  ensureModelingParametersFromPathTemplates,
   parseModelingParametersFromOpenApiYaml,
   type ModelingParametersDoc,
 } from "./modeling-parameters";
@@ -30,6 +33,7 @@ import {
   type ModelingEndpointSchemasDoc as ModelingResponsesDoc,
 } from "./modeling-responses";
 import { type OpenApiNeedsForm, parseNeedsFromOpenApiYaml } from "./needs";
+import { ensureOpenApiPathParametersFromTemplates, parsePathsFromOpenApiPathsObject } from "./paths";
 import {
   DEFAULT_OPENAPI_IDENTITY,
   resolveSnapshotsIdentity,
@@ -83,16 +87,38 @@ export function completeProjectSpecSnapshots(
     partial.specVersion,
     partial.specIdentity,
   );
+  const specExtras =
+    specIdentity.family === "openapi"
+      ? {
+          ...partial.specExtras,
+          paths: ensureOpenApiPathParametersFromTemplates(
+            partial.specExtras.paths,
+          ),
+        }
+      : partial.specExtras;
+  const sourceEndpoints = partial.endpoints ?? empty.endpoints;
+  const endpoints = {
+    apioraEndpointsVersion:
+      sourceEndpoints?.apioraEndpointsVersion ?? APIORA_ENDPOINTS_VERSION,
+    endpoints: reconcileEndpointsWithPathRows(
+      sourceEndpoints?.endpoints ?? [],
+      parsePathsFromOpenApiPathsObject(specExtras.paths),
+    ),
+  };
+  const modelingParameters = ensureModelingParametersFromPathTemplates(
+    partial.modelingParameters ?? empty.modelingParameters,
+    specExtras.paths,
+  );
   return {
     specVersion: specIdentity.version,
     specIdentity,
-    specExtras: partial.specExtras,
+    specExtras,
     needs: partial.needs ?? empty.needs,
-    endpoints: partial.endpoints ?? empty.endpoints,
+    endpoints,
     modelingRequestBodies:
       partial.modelingRequestBodies ?? empty.modelingRequestBodies,
     modelingResponses: partial.modelingResponses ?? empty.modelingResponses,
-    modelingParameters: partial.modelingParameters ?? empty.modelingParameters,
+    modelingParameters,
   };
 }
 
@@ -110,7 +136,7 @@ export function loadSpecSnapshotsFromYaml(
   content: string,
 ): OpenApiProjectSpecSnapshots {
   const specIdentity = parseOpenApiSpecIdentity(content);
-  return {
+  return completeProjectSpecSnapshots({
     specVersion: specIdentity.version,
     specIdentity,
     specExtras: parseOpenApiSpecExtras(content),
@@ -119,7 +145,7 @@ export function loadSpecSnapshotsFromYaml(
     modelingRequestBodies: parseModelingRequestBodiesFromOpenApiYaml(content),
     modelingResponses: parseModelingResponsesFromOpenApiYaml(content),
     modelingParameters: parseModelingParametersFromOpenApiYaml(content),
-  };
+  });
 }
 
 /** Full OpenAPI YAML for Code Editor and file export (x-apiora studio extensions omitted). */
@@ -212,7 +238,7 @@ export function applyExportYamlToSpecState(
   return {
     ok: true,
     info: parseInfoFromOpenApiYaml(trimmed),
-    snapshots: {
+    snapshots: completeProjectSpecSnapshots({
       specVersion: specIdentity.version,
       specIdentity,
       specExtras: parseOpenApiSpecExtras(trimmed),
@@ -221,6 +247,6 @@ export function applyExportYamlToSpecState(
       modelingRequestBodies: studioSnapshots.modelingRequestBodies,
       modelingResponses: studioSnapshots.modelingResponses,
       modelingParameters: studioSnapshots.modelingParameters,
-    },
+    }),
   };
 }

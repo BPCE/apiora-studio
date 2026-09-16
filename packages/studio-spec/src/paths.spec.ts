@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { buildOpenApiSpecYaml, createEmptyOpenApiInfoForm } from "./info";
+import {
+  buildOpenApiSpecYaml,
+  createEmptyOpenApiInfoForm,
+} from "./info";
 import {
   buildOpenApiPathsFromRows,
   createEmptyPathRow,
+  ensureOpenApiPathParametersFromTemplates,
+  extractPathTemplateParamNames,
   type OpenApiPathRowForm,
   parsePathsFromOpenApiYaml,
   resolvePathRowsFromOpenApiPaths,
@@ -51,6 +56,96 @@ paths: {}
     expect(
       (paths["/items/{id}"] as { get: Record<string, unknown> }).get["tags"],
     ).toBeUndefined();
+  });
+
+  it("extracts unique path template param names in order", () => {
+    expect(extractPathTemplateParamNames("/users/{userId}/orders/{orderId}")).toEqual([
+      "userId",
+      "orderId",
+    ]);
+    expect(extractPathTemplateParamNames("/users/{userId}/{userId}")).toEqual(["userId"]);
+    expect(extractPathTemplateParamNames("/users")).toEqual([]);
+  });
+
+  it("adds missing OpenAPI path parameters from the template", () => {
+    const paths = ensureOpenApiPathParametersFromTemplates({
+      "/users/{userId}": {
+        get: {
+          summary: "Get user",
+          responses: { "200": { description: "Success" } },
+        },
+      },
+    });
+
+    expect(
+      (paths["/users/{userId}"] as { get: { parameters: unknown[] } }).get.parameters,
+    ).toEqual([
+      {
+        name: "userId",
+        in: "path",
+        required: true,
+        schema: { type: "string" },
+      },
+    ]);
+  });
+
+  it("does not duplicate existing path parameters", () => {
+    const paths = ensureOpenApiPathParametersFromTemplates({
+      "/users/{userId}": {
+        get: {
+          parameters: [
+            {
+              name: "userId",
+              in: "path",
+              required: true,
+              schema: { type: "integer" },
+            },
+          ],
+          responses: { "200": { description: "Success" } },
+        },
+      },
+    });
+
+    expect(
+      (paths["/users/{userId}"] as { get: { parameters: unknown[] } }).get.parameters,
+    ).toHaveLength(1);
+    expect(
+      (paths["/users/{userId}"] as { get: { parameters: Array<{ schema: unknown }> } }).get
+        .parameters[0]?.schema,
+    ).toEqual({ type: "integer" });
+  });
+
+  it("removes path parameters that are no longer in the template", () => {
+    const paths = ensureOpenApiPathParametersFromTemplates({
+      "/users": {
+        get: {
+          parameters: [
+            {
+              name: "userId",
+              in: "path",
+              required: true,
+              schema: { type: "string" },
+            },
+            {
+              name: "limit",
+              in: "query",
+              schema: { type: "integer" },
+            },
+          ],
+          responses: { "200": { description: "Success" } },
+        },
+      },
+    });
+
+    expect(
+      (paths["/users"] as { get: { parameters: Array<{ name: string }> } }).get.parameters,
+    ).toEqual([
+      {
+        name: "limit",
+        in: "query",
+        schema: { type: "integer" },
+      },
+    ]);
   });
 
   it("preserves operation tags from previous paths", () => {

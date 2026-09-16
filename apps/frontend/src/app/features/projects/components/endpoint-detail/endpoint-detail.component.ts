@@ -27,6 +27,7 @@ import {
   type EndpointParamType,
   defaultResponseCodeForMethod,
   endpointKeyFromParts,
+  extractPathTemplateParamNames,
   getModelingRequestBodySchema,
   getModelingResponseSchema,
   isModelingEndpointSchemaDocEmpty,
@@ -521,19 +522,6 @@ function coerceParamType(value: string): EndpointParamType {
   return 'string';
 }
 
-function getPathTemplateParamNames(path: string): string[] {
-  const names: string[] = [];
-  const re = /\{([^}]+)\}/g;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(path))) {
-    const name = match[1]?.trim();
-    if (name) {
-      names.push(name);
-    }
-  }
-  return names;
-}
-
 function buildEndpointUriPreview(httpBase: string, ep: ApiEndpointForm): string {
   const base = httpBase.trim().replace(/\/+$/, '') || 'https://api.example.com/v1';
   let path = ep.path.trim() || '/';
@@ -542,7 +530,7 @@ function buildEndpointUriPreview(httpBase: string, ep: ApiEndpointForm): string 
   }
   let url = `${base}${path}`;
 
-  const pathNamesInRoute = getPathTemplateParamNames(ep.path);
+  const pathNamesInRoute = extractPathTemplateParamNames(ep.path);
   for (const row of ep.params.path) {
     const name = row.name.trim();
     if (!name || pathNamesInRoute.includes(name) || url.includes(`{${name}}`)) {

@@ -218,6 +218,29 @@ components:
       expect(merged).toMatch(/tags:\s*\n\s*- order/);
     });
 
+    it('adds path parameters from a new path template', () => {
+      const locked = dump({
+        openapi: '3.0.3',
+        info: { title: 'test', version: '1.0.0' },
+        paths: {},
+      });
+      const next = dump({
+        openapi: '3.0.3',
+        info: { title: 'test', version: '1.0.0' },
+        paths: {
+          '/users/{userId}': {
+            get: {
+              summary: 'Get user',
+              responses: { '200': { description: 'Success' } },
+            },
+          },
+        },
+      });
+      const merged = mergeFormExportIntoLockedDocument(locked, next);
+      expect(merged).toContain('name: userId');
+      expect(merged).toMatch(/in:\s*path/);
+    });
+
     it('bootstrap hydrate does not rewrite locked export via Paths form', () => {
       const session = createSession();
       applyCodeEditorYaml(session as never, 'p1', PETSTORE_YAML, PETSTORE_YAML);

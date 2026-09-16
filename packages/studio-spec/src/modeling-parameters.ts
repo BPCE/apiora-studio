@@ -1,5 +1,7 @@
 import { load } from "js-yaml";
 
+import { collectPathTemplateParamNamesFromPaths } from "./paths";
+
 export const APIORA_MODELING_PARAMETERS_KEY = "x-apiora-modeling-parameters";
 export const APIORA_MODELING_PARAMETERS_VERSION = 1;
 
@@ -113,6 +115,50 @@ export function serializeModelingParametersForExtension(
   return {
     apioraModelingParametersVersion: APIORA_MODELING_PARAMETERS_VERSION,
     parameters: doc.parameters.map((param) => normalizeModelingParameter(param)),
+  };
+}
+
+/** Align Modeling path parameters with `{tokens}` in OpenAPI path keys. */
+export function ensureModelingParametersFromPathTemplates(
+  doc: ModelingParametersDoc,
+  paths: unknown,
+): ModelingParametersDoc {
+  const names = collectPathTemplateParamNamesFromPaths(paths);
+  const nameSet = new Set(names);
+  const kept = doc.parameters.filter((param) => {
+    if (param.in !== "path") {
+      return true;
+    }
+    const name = param.name.trim();
+    return Boolean(name) && nameSet.has(name);
+  });
+  const existing = new Set(
+    kept
+      .filter((param) => param.in === "path")
+      .map((param) => param.name.trim()),
+  );
+  const extras: ModelingParameter[] = [];
+  for (const name of names) {
+    if (existing.has(name)) {
+      continue;
+    }
+    existing.add(name);
+    extras.push({
+      ...createEmptyModelingParameter(),
+      name,
+      type: "string",
+      required: true,
+      in: "path",
+    });
+  }
+
+  if (extras.length === 0 && kept.length === doc.parameters.length) {
+    return doc;
+  }
+
+  return {
+    ...doc,
+    parameters: [...kept, ...extras],
   };
 }
 
