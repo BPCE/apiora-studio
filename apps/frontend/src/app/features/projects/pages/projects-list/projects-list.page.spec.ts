@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 import type { Project } from '@apiora/contracts';
 import { AuthService } from '../../../../core/auth/services/auth.service';
+import { ProjectClientStateService } from '../../services/project-client-state.service';
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectsListPage } from './projects-list.page';
 
@@ -99,5 +100,34 @@ describe('ProjectsListPage', () => {
     fixture.detectChanges();
 
     expect(deleteProject).toHaveBeenCalledWith('p1');
+  });
+
+  it('drops resume and editor cache after the current project is deleted', () => {
+    const clientState = TestBed.inject(ProjectClientStateService);
+    expect(clientState.resumeProject()?.id).toBe('p1');
+
+    list.mockReturnValue(
+      of({
+        items: [],
+        page: 1,
+        limit: 100,
+        hasNext: false,
+      }),
+    );
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const deleteButton = compiled.querySelector('.projects-list__delete-btn') as HTMLButtonElement;
+    deleteButton.click();
+    fixture.detectChanges();
+
+    const confirmButton = Array.from(compiled.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'Delete project',
+    ) as HTMLButtonElement | undefined;
+    confirmButton?.click();
+    fixture.detectChanges();
+
+    expect(deleteProject).toHaveBeenCalledWith('p1');
+    expect(clientState.resumeProject()).toBeNull();
+    expect(compiled.textContent).not.toContain('Return to current project');
   });
 });

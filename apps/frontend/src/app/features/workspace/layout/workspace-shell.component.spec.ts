@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { GuidelinesCatalogService } from '../../../core/guidelines/guidelines-catalog.service';
+import { ProjectClientStateService } from '../../projects/services/project-client-state.service';
 import { ProjectsService } from '../../projects/services/projects.service';
 import { WorkspaceShellComponent } from './workspace-shell.component';
 
@@ -158,5 +159,44 @@ describe('WorkspaceShellComponent', () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
     expect(toastShow).toHaveBeenCalledWith('Invalid credentials', { variant: 'danger' });
     expect(component.switching()).toBe(false);
+  });
+
+  it('shows the resume banner from the latest project and hides it after that project is cleared', () => {
+    const resumeProject = {
+      id: 'p1',
+      workspaceId: 'w1',
+      title: 'test',
+      slug: 'test',
+      description: '',
+      projectType: 'rest' as const,
+      specFamily: 'openapi' as const,
+      specVersion: '3.0.3',
+      documentVersion: '1.0.0',
+      currentStep: 'info' as const,
+      activeRulesetId: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-09-16T00:00:00.000Z',
+    };
+    list.mockReturnValue(
+      of({
+        items: [resumeProject],
+        page: 1,
+        limit: 20,
+        hasNext: false,
+      }),
+    );
+
+    fixture = TestBed.createComponent(WorkspaceShellComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('A current project journey is in progress.');
+    expect(compiled.textContent).toContain('Return to current project');
+
+    TestBed.inject(ProjectClientStateService).clear('p1');
+    fixture.detectChanges();
+
+    expect(compiled.textContent).not.toContain('Return to current project');
+    expect(compiled.textContent).not.toContain('A current project journey is in progress.');
   });
 });
