@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.6](https://github.com/BPCE/apiora-studio/compare/v0.15.5...v0.15.6) (2026-09-16)
+
+
+### Bug Fixes
+
+* **studio:** keep path params in sync with path templates ([#69](https://github.com/BPCE/apiora-studio/issues/69)) ([c6d178e](https://github.com/BPCE/apiora-studio/commit/c6d178e00a273c9690b475eecf2985643a1e4f9b))
+
 ## [0.15.5](https://github.com/BPCE/apiora-studio/compare/v0.15.4...v0.15.5) (2026-09-16)
 
 
