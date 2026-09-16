@@ -14,17 +14,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { SplitPanelComponent, ToastService } from '@apiora/angular-ui';
-import {
-  catchError,
-  debounceTime,
-  distinctUntilChanged,
-  EMPTY,
-  filter,
-  map,
-  of,
-  switchMap,
-  tap,
-} from 'rxjs';
+import { catchError, EMPTY, of } from 'rxjs';
 
 import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
 import { AuthService } from '../../../../core/auth/services/auth.service';
@@ -103,16 +93,14 @@ import {
   applyCodeEditorYaml,
   applyFormExport,
   bootstrapSessionAfterPageHydrate,
+  createProjectSpecPersistHost,
   mergeInfoWithLatestProjectState,
-  persistProjectStepSpec,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
   resolveSwaggerDoc,
-  type ServerSpecState,
+  type ProjectSpecPersistSaved,
   type StudioExtensionSnapshots,
 } from '../../utils/project-spec-persist.util';
-
-const AUTO_SAVE_DEBOUNCE_MS = 600;
 
 @Component({
   selector: 'app-project-security-page',
@@ -159,6 +147,22 @@ export class ProjectSecurityPage implements OnInit {
   protected readonly activeTab = signal<'form' | 'code' | 'assistant'>('form');
   protected readonly swaggerAsideTab = signal<'swagger' | 'guidelines' | 'linter'>('swagger');
   protected readonly lintRefreshToken = signal(0);
+  private readonly specPersist = createProjectSpecPersistHost({
+    destroyRef: this.destroyRef,
+    specSession: this.specSession,
+    projectsService: this.projectsService,
+    lintBadge: this.lintBadge,
+    toast: this.toast,
+    step: 'security',
+    errorMessage: 'Could not save API security.',
+    getProjectId: () => this.projectId,
+    getProject: () => this.project(),
+    isAutoSaveEnabled: () => this.autoSaveEnabled,
+    isLoading: () => this.loading(),
+    buildFallbackYaml: () => this.buildCurrentYaml(),
+    applySaved: (saved) => this.applyPersistedSpec(saved),
+    lintRefreshToken: this.lintRefreshToken,
+  });
   protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
     fieldId: string;
@@ -234,9 +238,8 @@ export class ProjectSecurityPage implements OnInit {
   protected readonly previewSpec = computed(() => {
     this.formRevision();
     const onCodeTab = this.activeTab() === 'code';
-    const codeYaml = onCodeTab ? (this.codeEditor?.codeEditorYaml() ?? '') : '';
     return resolveSwaggerDoc(this.specSession, this.projectId, {
-      preferCodeYaml: codeYaml,
+      preferCodeYaml: onCodeTab ? (this.codeEditor?.codeEditorYaml() ?? '') : '',
       codeEditorOpen: onCodeTab,
       buildFromForm: () =>
         buildOpenApiDocument(
@@ -263,30 +266,12 @@ export class ProjectSecurityPage implements OnInit {
   private autoSaveEnabled = false;
   /** After hydrate, ignore form→session until the user edits Security (avoids dump on open). */
   private allowFormSessionExport = false;
-  private lastPersistedYaml = '';
   private lintFocusTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
-    toObservable(this.formRevision)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        debounceTime(AUTO_SAVE_DEBOUNCE_MS),
-        filter(() => this.autoSaveEnabled && !this.loading() && this.allowFormSessionExport),
-        tap(() => {
-          applyFormExport(
-            this.specSession,
-            this.projectId,
-            this.buildExportYaml(),
-            this.buildCurrentYaml(),
-          );
-          this.codeEditor?.notifyFormRevision();
-        }),
-        map(() => this.buildCurrentYaml()),
-        distinctUntilChanged(),
-        filter((yaml) => yaml !== this.lastPersistedYaml),
-        switchMap((yaml) => this.persistSpec(yaml)),
-      )
-      .subscribe();
+    this.specPersist.bindAutosave(toObservable(this.formRevision), {
+      canAutosave: () => this.autoSaveEnabled && !this.loading() && this.allowFormSessionExport,
+    });
   }
 
   ngOnInit(): void {
@@ -297,6 +282,7 @@ export class ProjectSecurityPage implements OnInit {
     }
 
     this.projectId = projectId;
+    this.specPersist.bindUnloadGuard();
 
     this.codeEditor = new ProjectStepCodeEditorBridge({
       destroyRef: this.destroyRef,
@@ -377,7 +363,6 @@ export class ProjectSecurityPage implements OnInit {
       }
       return { ...form, schemes, globalRequirements, endpointOverrides };
     });
-    this.syncSpecExtrasSecurityComponents();
     this.schedulePersistFromForm();
   }
 
@@ -428,10 +413,6 @@ export class ProjectSecurityPage implements OnInit {
 
       return { ...form, schemes, globalRequirements, endpointOverrides };
     });
-
-    if (patch.name !== undefined || patch.oauthScopes !== undefined) {
-      this.syncSpecExtrasSecurityComponents();
-    }
   }
 
   protected onSchemeTypeChange(index: number, type: string): void {
@@ -653,8 +634,7 @@ export class ProjectSecurityPage implements OnInit {
           this.workspaceStore,
         );
 
-        // Form rebuild can differ from locked bytes; do not autosave that on open.
-        this.lastPersistedYaml = this.buildCurrentYaml();
+        this.specPersist.markHydrated();
         this.autoSaveEnabled = true;
         this.loading.set(false);
         this.lintBadge.refresh(this.projectId, this.destroyRef);
@@ -704,7 +684,9 @@ export class ProjectSecurityPage implements OnInit {
   private patchSecurityForm(updater: (form: OpenApiSecurityForm) => OpenApiSecurityForm): void {
     this.allowFormSessionExport = true;
     this.securityForm.update(updater);
+    this.syncSpecExtrasSecurityComponents();
     this.formRevision.update((revision) => revision + 1);
+    this.syncSessionFromForm();
     this.codeEditor?.notifyFormRevision();
   }
 
@@ -726,12 +708,7 @@ export class ProjectSecurityPage implements OnInit {
       return;
     }
 
-    const yaml = this.buildCurrentYaml();
-    if (yaml === this.lastPersistedYaml) {
-      return;
-    }
-
-    this.persistSpec(yaml).subscribe();
+    this.specPersist.enqueue();
   }
 
   private buildSpecExtrasFromServer(base: OpenApiSpecExtras): OpenApiSpecExtras {
@@ -812,58 +789,38 @@ export class ProjectSecurityPage implements OnInit {
 
     const yaml = this.buildCurrentYaml();
     applyCodeEditorYaml(this.specSession, this.projectId, text, yaml);
-    if (yaml !== this.lastPersistedYaml && this.autoSaveEnabled) {
-      this.lastPersistedYaml = yaml;
-      this.persistSpec(yaml).subscribe();
+    if (this.autoSaveEnabled) {
+      this.specPersist.enqueue();
     }
     return true;
   }
 
-  private persistSpec(_yaml: string) {
-    const project = this.project();
-    if (!project) {
-      return EMPTY;
+  private syncSessionFromForm(): void {
+    if (!this.autoSaveEnabled || this.loading() || !this.allowFormSessionExport) {
+      return;
     }
-
-    return persistProjectStepSpec(
-      this.projectsService,
-      project,
-      'security',
-      (server: ServerSpecState) => ({
-        info: server.info,
-        snapshots: {
-          ...server.snapshots,
-          specExtras: this.buildSpecExtrasFromServer(server.snapshots.specExtras),
-        },
-      }),
-    ).pipe(
-      tap(({ yaml, project: updated, info, snapshots }) => {
-        const current = this.project();
-        if (!current) {
-          return;
-        }
-        this.infoSnapshot.set(info);
-        this.needsSnapshot.set(snapshots.needs);
-        this.endpointsSnapshot.set(snapshots.endpoints);
-        this.studioExtensions.set(pickStudioExtensionSnapshots(snapshots));
-        this.specExtras.set({
-          paths: snapshots.specExtras.paths,
-          components: snapshots.specExtras.components,
-          tags: snapshots.specExtras.tags,
-        });
-        this.project.set({
-          ...updated,
-          currentStep: 'security',
-        });
-        this.lastPersistedYaml = yaml;
-        this.lintRefreshToken.update((token) => token + 1);
-        this.lintBadge.refresh(this.projectId, this.destroyRef, true);
-      }),
-      catchError(() => {
-        this.toast.show('Could not save API security.', { variant: 'danger' });
-        return EMPTY;
-      }),
+    applyFormExport(
+      this.specSession,
+      this.projectId,
+      this.buildExportYaml(),
+      this.buildCurrentYaml(),
     );
+  }
+
+  private applyPersistedSpec(saved: ProjectSpecPersistSaved): void {
+    this.infoSnapshot.set(saved.info);
+    this.needsSnapshot.set(saved.snapshots.needs);
+    this.endpointsSnapshot.set(saved.snapshots.endpoints);
+    this.studioExtensions.set(pickStudioExtensionSnapshots(saved.snapshots));
+    this.specExtras.set({
+      paths: saved.snapshots.specExtras.paths,
+      components: saved.snapshots.specExtras.components,
+      tags: saved.snapshots.specExtras.tags,
+    });
+    this.project.set({
+      ...saved.project,
+      currentStep: 'security',
+    });
   }
 
   private nextSchemeName(): string {

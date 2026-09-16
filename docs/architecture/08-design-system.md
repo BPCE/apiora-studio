@@ -93,7 +93,7 @@ Deploy `apps/storybook/dist` to GitHub Pages or Netlify for public OSS documenta
 - Signal stores per feature
 - Imports UI from `@apiora/angular-ui`, never duplicated markup
 - **Shipped today:** landing, admin, workspace hub, project list, full API journey (Info → Endpoints), YAML code tab, Swagger preview, Spectral linter panel with field navigation
-- **Saves via:** `PUT /projects/:id/spec` (debounced); **target:** Yjs + WebSocket (no explicit Save)
+- **Saves via:** live session document, then `PUT /projects/:id/spec` (600 ms debounce); **target:** Yjs + WebSocket (no explicit Save). See [Studio spec session](./11-studio-spec-session.md).
 - **Planned modules:** workspace OAS tools, rules catalogue, shared assets library, assistant tab content
 
 ## React or other frameworks

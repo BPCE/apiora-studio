@@ -136,6 +136,8 @@ apps/frontend/src/app/
 
 Align feature names with [Scope and Vision](../product/01-scope-and-vision.md).
 
+Live Form / Code / Swagger sync for an open project is documented in [Studio spec session](./11-studio-spec-session.md).
+
 ## API base URL (no `/api` path prefix, no dev proxy)
 
 The Nest API is versioned at **`/v1`** (see `API_VERSION_URI_PREFIX` in the backend). Do **not** add a `/api` segment to HTTP paths.

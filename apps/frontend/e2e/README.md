@@ -1,6 +1,6 @@
 # Frontend e2e (Playwright)
 
-Contract sync tests for Form ↔ Code Editor ↔ Swagger ↔ session.
+Contract sync tests for Form ↔ Code Editor ↔ Swagger ↔ session. Product model: [Studio spec session](../../docs/architecture/11-studio-spec-session.md).
 
 ## Run
 
@@ -30,6 +30,8 @@ API calls under `/v1/**` are mocked (no backend required). Auth is a fake JWT in
 4. Clear Code Editor then visit Needs: stays empty
 5. Needs edit: Code Editor has no `x-apiora-*`
 6. Export download: no `x-apiora-*`
+7. Paste Petstore then reload: GET/PUT mock keeps Petstore (no resurrected empty spec)
+8. Invalid Code Editor YAML: Swagger stays on the last valid contract
 
 ## Product defaults (servers)
 

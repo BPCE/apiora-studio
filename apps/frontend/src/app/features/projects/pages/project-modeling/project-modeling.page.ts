@@ -24,17 +24,7 @@ import {
   SplitPanelComponent,
   ToastService,
 } from '@apiora/angular-ui';
-import {
-  catchError,
-  debounceTime,
-  distinctUntilChanged,
-  EMPTY,
-  filter,
-  map,
-  of,
-  switchMap,
-  tap,
-} from 'rxjs';
+import { catchError, EMPTY, of } from 'rxjs';
 
 import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
 import { AuthService } from '../../../../core/auth/services/auth.service';
@@ -156,13 +146,12 @@ import {
   applyCodeEditorYaml,
   applyFormExport,
   bootstrapSessionAfterPageHydrate,
-  mergeComponentsRich,
+  createProjectSpecPersistHost,
   mergeInfoWithLatestProjectState,
-  persistProjectStepSpec,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
   resolveSwaggerDoc,
-  type ServerSpecState,
+  type ProjectSpecPersistSaved,
   type StudioExtensionSnapshots,
 } from '../../utils/project-spec-persist.util';
 import {
@@ -174,8 +163,6 @@ import {
   type ModelingEditorKind,
   type ModelingSchemaTreeContext,
 } from './project-modeling-detail-modal.util';
-
-const AUTO_SAVE_DEBOUNCE_MS = 600;
 
 const REQUEST_BODY_METHODS = new Set(['POST', 'PUT', 'PATCH']);
 
@@ -286,6 +273,22 @@ export class ProjectModelingPage implements OnInit {
   protected readonly activeTab = signal<'form' | 'code' | 'assistant'>('form');
   protected readonly swaggerAsideTab = signal<'swagger' | 'guidelines' | 'linter'>('swagger');
   protected readonly lintRefreshToken = signal(0);
+  private readonly specPersist = createProjectSpecPersistHost({
+    destroyRef: this.destroyRef,
+    specSession: this.specSession,
+    projectsService: this.projectsService,
+    lintBadge: this.lintBadge,
+    toast: this.toast,
+    step: 'modeling',
+    errorMessage: 'Could not save API modeling.',
+    getProjectId: () => this.projectId,
+    getProject: () => this.project(),
+    isAutoSaveEnabled: () => this.autoSaveEnabled,
+    isLoading: () => this.loading(),
+    buildFallbackYaml: () => this.buildCurrentYaml(),
+    applySaved: (saved) => this.applyPersistedSpec(saved),
+    lintRefreshToken: this.lintRefreshToken,
+  });
   protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
     fieldId: string;
@@ -678,28 +681,19 @@ export class ProjectModelingPage implements OnInit {
   protected readonly previewSpec = computed(() => {
     this.formRevision();
     const onCodeTab = this.activeTab() === 'code';
-    const codeYaml = onCodeTab ? (this.codeEditor?.codeEditorYaml() ?? '') : '';
-    const formDoc = buildOpenApiDocument(
-      this.infoSnapshot(),
-      this.specVersion(),
-      this.buildSpecExtras(),
-      this.needsSnapshot(),
-      this.endpointsSnapshot(),
-      { preview: true },
-    );
-    const resolved = resolveSwaggerDoc(this.specSession, this.projectId, {
-      preferCodeYaml: codeYaml,
+    return resolveSwaggerDoc(this.specSession, this.projectId, {
+      preferCodeYaml: onCodeTab ? (this.codeEditor?.codeEditorYaml() ?? '') : '',
       codeEditorOpen: onCodeTab,
-      buildFromForm: () => formDoc,
+      buildFromForm: () =>
+        buildOpenApiDocument(
+          this.infoSnapshot(),
+          this.specVersion(),
+          this.buildSpecExtras(),
+          this.needsSnapshot(),
+          this.endpointsSnapshot(),
+          { preview: true },
+        ),
     });
-    if (onCodeTab) {
-      return resolved;
-    }
-    // Session export lags debounce and may stay locked; overlay form components for live schemas.
-    return {
-      ...resolved,
-      components: mergeComponentsRich(resolved.components, formDoc.components) as typeof resolved.components,
-    };
   });
 
   protected readonly workspaceLabel = computed(() => {
@@ -715,7 +709,6 @@ export class ProjectModelingPage implements OnInit {
   private autoSaveEnabled = false;
   /** After hydrate, ignore form→session until the user edits (avoids dump on open). */
   private allowFormSessionExport = false;
-  private lastPersistedYaml = '';
   private lintFocusTimer: ReturnType<typeof setTimeout> | null = null;
   private explorerResizerTeardown: (() => void) | null = null;
 
@@ -747,26 +740,9 @@ export class ProjectModelingPage implements OnInit {
       this.teardownExplorerResizer();
     });
 
-    toObservable(this.saveRevision)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        debounceTime(AUTO_SAVE_DEBOUNCE_MS),
-        filter(() => this.autoSaveEnabled && !this.loading() && this.allowFormSessionExport),
-        tap(() => {
-          applyFormExport(
-            this.specSession,
-            this.projectId,
-            this.buildExportYaml(),
-            this.buildCurrentYaml(),
-          );
-          this.codeEditor?.notifyFormRevision();
-        }),
-        map(() => this.buildCurrentYaml()),
-        distinctUntilChanged(),
-        filter((yaml) => yaml !== this.lastPersistedYaml),
-        switchMap((yaml) => this.persistSpec(yaml)),
-      )
-      .subscribe();
+    this.specPersist.bindAutosave(toObservable(this.saveRevision), {
+      canAutosave: () => this.autoSaveEnabled && !this.loading() && this.allowFormSessionExport,
+    });
   }
 
   private mountExplorerResizer(): void {
@@ -804,6 +780,7 @@ export class ProjectModelingPage implements OnInit {
     }
 
     this.projectId = projectId;
+    this.specPersist.bindUnloadGuard();
 
     this.codeEditor = new ProjectStepCodeEditorBridge({
       destroyRef: this.destroyRef,
@@ -1848,8 +1825,7 @@ export class ProjectModelingPage implements OnInit {
           this.workspaceStore,
         );
 
-        // Form rebuild (models select) can differ from locked bytes; do not autosave on open.
-        this.lastPersistedYaml = this.buildCurrentYaml();
+        this.specPersist.markHydrated();
         this.autoSaveEnabled = true;
         this.loading.set(false);
         this.lintBadge.refresh(this.projectId, this.destroyRef);
@@ -1920,6 +1896,7 @@ export class ProjectModelingPage implements OnInit {
     }
     this.formRevision.update((revision) => revision + 1);
     this.saveRevision.update((revision) => revision + 1);
+    this.syncSessionFromForm();
     this.codeEditor?.notifyFormRevision();
   }
 
@@ -2046,62 +2023,39 @@ export class ProjectModelingPage implements OnInit {
 
     const yaml = this.buildCurrentYaml();
     applyCodeEditorYaml(this.specSession, this.projectId, text, yaml);
-    if (yaml !== this.lastPersistedYaml && this.autoSaveEnabled) {
-      this.lastPersistedYaml = yaml;
-      this.persistSpec(yaml).subscribe();
+    if (this.autoSaveEnabled) {
+      this.specPersist.enqueue();
     }
     return true;
   }
 
-  private persistSpec(_yaml: string) {
-    const project = this.project();
-    if (!project) {
-      return EMPTY;
+  private syncSessionFromForm(): void {
+    if (!this.autoSaveEnabled || this.loading() || !this.allowFormSessionExport) {
+      return;
     }
-
-    return persistProjectStepSpec(
-      this.projectsService,
-      project,
-      'modeling',
-      (server: ServerSpecState) => ({
-        info: server.info,
-        snapshots: {
-          ...server.snapshots,
-          specExtras: this.buildSpecExtrasFromServer(server.snapshots.specExtras),
-          modelingRequestBodies: this.modelingRequestBodies(),
-          modelingResponses: this.modelingResponses(),
-          modelingParameters: this.modelingParameters(),
-        },
-      }),
-    ).pipe(
-      tap(({ yaml, project: updated, info, snapshots }) => {
-        const current = this.project();
-        if (!current) {
-          return;
-        }
-        this.infoSnapshot.set(info);
-        this.needsSnapshot.set(snapshots.needs);
-        this.endpointsSnapshot.set(snapshots.endpoints);
-        this.modelingRequestBodies.set(snapshots.modelingRequestBodies);
-        this.modelingResponses.set(snapshots.modelingResponses);
-        this.modelingParameters.set(snapshots.modelingParameters);
-        this.studioExtensions.set(pickStudioExtensionSnapshots(snapshots));
-        this.pathsSnapshot.set(snapshots.specExtras.paths);
-        this.tagsSnapshot.set(snapshots.specExtras.tags);
-        this.componentsSnapshot.set(snapshots.specExtras.components);
-        this.project.set({
-          ...updated,
-          currentStep: 'modeling',
-        });
-        this.lastPersistedYaml = yaml;
-        this.lintRefreshToken.update((token) => token + 1);
-        this.lintBadge.refresh(this.projectId, this.destroyRef, true);
-      }),
-      catchError(() => {
-        this.toast.show('Could not save API modeling.', { variant: 'danger' });
-        return EMPTY;
-      }),
+    applyFormExport(
+      this.specSession,
+      this.projectId,
+      this.buildExportYaml(),
+      this.buildCurrentYaml(),
     );
+  }
+
+  private applyPersistedSpec(saved: ProjectSpecPersistSaved): void {
+    this.infoSnapshot.set(saved.info);
+    this.needsSnapshot.set(saved.snapshots.needs);
+    this.endpointsSnapshot.set(saved.snapshots.endpoints);
+    this.modelingRequestBodies.set(saved.snapshots.modelingRequestBodies);
+    this.modelingResponses.set(saved.snapshots.modelingResponses);
+    this.modelingParameters.set(saved.snapshots.modelingParameters);
+    this.studioExtensions.set(pickStudioExtensionSnapshots(saved.snapshots));
+    this.pathsSnapshot.set(saved.snapshots.specExtras.paths);
+    this.tagsSnapshot.set(saved.snapshots.specExtras.tags);
+    this.componentsSnapshot.set(saved.snapshots.specExtras.components);
+    this.project.set({
+      ...saved.project,
+      currentStep: 'modeling',
+    });
   }
 
   private ensureUniqueModelIds(models: ModelingModel[]): ModelingModel[] {

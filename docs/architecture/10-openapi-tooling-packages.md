@@ -48,7 +48,7 @@ Planned later:
         @apiora/studio-spec (frontend studio journey; depends on oas-parser + oas-diagnostics)
                 │
         apps/backend (worker + PUT /spec admission)
-        apps/frontend (YAML editor, journey step forms, spec snapshots, OAS tools)
+        apps/frontend (session SoT, YAML editor, journey step forms, OAS tools)
         (future) apps/vscode-extension
 ```
 
@@ -68,9 +68,10 @@ Planned later:
 | YAML editor Problems (on type) | `checkOpenApiForEditor` from `@apiora/studio-spec` |
 | OAS Diff | `diffOpenApi` from `@apiora/oas-diff` |
 | OAS Check | `checkOpenApiWithRuleset` from `@apiora/oas-check` |
-| OAS Edit | Ace YAML editor + Swagger preview (local draft) |
+| OAS Edit | Ace YAML editor + Swagger preview (session `doc`) |
 | Journey step forms (Info, Needs, Paths, …) | `@apiora/studio-spec` parse/build helpers |
-| Spec snapshots (form ↔ YAML sync) | `loadSpecSnapshotsFromYaml`, `buildProjectPersistedYaml` from `@apiora/studio-spec` |
+| Live Form ↔ YAML ↔ Swagger | `ProjectSpecSessionService` ([Studio spec session](./11-studio-spec-session.md)) |
+| Spec snapshots (hydrate / persist YAML) | `loadSpecSnapshotsFromYaml`, `buildProjectPersistedYaml` from `@apiora/studio-spec` |
 | Lint field navigation (UI) | `apps/frontend/.../utils/lint/` (`core/`, `navigation/`, `bridge/`; uses `@apiora/studio-spec` types) |
 | YAML editor chrome (Ace) | `apps/frontend/.../utils/editor/` |
 | **Linter aside tab** | `GET /lint` via `ProjectsService.getLint()` + `ProjectLinterPanelComponent` |
@@ -122,5 +123,6 @@ Root `pnpm build` builds all packages under `packages/**` (including these four)
 ## Related documentation
 
 - [Features and flows: Spectral lint](../product/03-features-and-flows.md)
+- [Studio spec session](./11-studio-spec-session.md)
 - [Backend data and Drizzle](../../apps/backend/docs/04-data-and-drizzle.md)
 - [Packages and workspace](./02-packages-and-workspace.md)

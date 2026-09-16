@@ -76,7 +76,7 @@ flowchart TB
 
 ## Editing flow
 
-**Today (shipped):** clients load `GET /spec`, edit in the Angular studio or Bruno, persist with **`PUT /spec`** (debounced on the frontend). Lint runs async; clients poll **`GET /lint`**.
+**Today (shipped):** clients load `GET /spec` into an in-memory [spec session](./11-studio-spec-session.md). The Angular studio writes that session immediately (form and Ace); Swagger reads it. Disk persist is a debounced **`PUT /spec`** (serial queue). Bruno and other tools still PUT the full YAML. Lint runs async; clients poll **`GET /lint`**.
 
 **Target (Notion-like):**
 
@@ -127,7 +127,7 @@ A **ReadWriteMany** volume (NFS, CSI) is required if several pods write the same
 
 - **Core:** JWT, admin / workspace guards, `ProjectsService`
 - **Features:** `landing`, `admin`, `workspace`, `projects` (list + create), journey steps (Info, Needs, Paths, Modeling, Security, Endpoints)
-- **Editing:** form + code tabs; `@apiora/studio-spec` for YAML snapshots; debounced `PUT /spec`
+- **Editing:** form + Ace tabs; session document as SoT (`ProjectSpecSessionService`); `@apiora/studio-spec` for parse/build; debounced serial `PUT /spec`
 - **Lint:** `GET /lint` + Problems panel; click diagnostic to focus form field
 
 ### Planned

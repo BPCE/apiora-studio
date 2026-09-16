@@ -58,7 +58,7 @@ flowchart TB
 
 - Lazy routes per domain (`landing`, `admin`, `workspace`, `projects`, journey steps)
 - Signal-based feature stores, `ProjectsService` against `/v1/projects`
-- Journey step forms + YAML editor via `@apiora/studio-spec` snapshots
+- Journey step forms + YAML editor via `@apiora/studio-spec` snapshots, live SoT in `ProjectSpecSessionService` ([Studio spec session](./11-studio-spec-session.md))
 - Spectral Problems panel via `GET /lint` (poll after `PUT /spec`)
 - Imports UI from `@apiora/angular-ui`, never duplicated markup
 

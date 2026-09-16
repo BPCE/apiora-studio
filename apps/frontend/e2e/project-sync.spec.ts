@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { seedWorkspaceAuth } from './fixtures/auth';
 import {
@@ -256,5 +255,42 @@ x-apiora-needs:
     expect(content).not.toContain('x-apiora');
     expect(content).toContain('openapi:');
     expect(content).toContain('title: rere');
+  });
+
+  test('B. paste Petstore then reload hydrates from the PUT, not the old disk spec', async ({
+    page,
+  }) => {
+    const api = await installMockedProjectApi(page, MINIMAL_SPEC_YAML);
+    await openProjectStep(page, 'info');
+    await waitForInfoLoaded(page);
+
+    await setAceYaml(page, PETSTORE_YAML);
+    await expect.poll(() => api.getSpecContent(), { timeout: 15_000 }).toContain('/pet');
+    expect(api.getSpecContent()).toContain('externalDocs');
+
+    await page.reload();
+    await page.waitForSelector('app-workspace-shell', { timeout: 30_000 });
+    await waitForInfoLoaded(page);
+
+    await expect(page.locator(selectors.swaggerRoot)).toContainText(/pet/i, { timeout: 15_000 });
+    await openCodeEditor(page);
+    const yaml = await readAceYaml(page);
+    expect(yaml).toContain('/pet');
+    expect(yaml).toContain('operationId: addPet');
+    expect(yaml.toLowerCase()).toContain('petstore');
+    expect(api.getSpecContent()).toContain('/pet');
+  });
+
+  test('G. invalid Code Editor YAML keeps the last valid Swagger preview', async ({ page }) => {
+    await installMockedProjectApi(page, PETSTORE_YAML);
+    await openProjectStep(page, 'info');
+    await waitForInfoLoaded(page);
+
+    await setAceYaml(page, PETSTORE_YAML);
+    await expect(page.locator(selectors.swaggerRoot)).toContainText(/pet/i, { timeout: 15_000 });
+
+    await setAceYaml(page, ':::: not yaml: [[[');
+    await expect(page.locator(selectors.swaggerRoot)).toContainText(/pet/i);
+    await expect(page.locator(selectors.swaggerRoot)).not.toContainText(/no operations/i);
   });
 });

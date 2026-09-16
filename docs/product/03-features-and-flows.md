@@ -16,7 +16,7 @@
 | Landing | Workspace login | `POST /auth/workspace/login` |
 | Hub | Module navigation | `GET /workspaces/current` |
 | Projects | List, create | `GET/POST /projects` |
-| Steps + OAS Edit | **Live** edit of the same contract | WebSocket Yjs + `GET /spec` |
+| Steps + OAS Edit | **Live** edit of the same contract | `GET /spec` + in-memory session; **target** Yjs WebSocket |
 | Export | Download YAML/JSON | `GET /projects/:id/spec?format=` |
 | OAS Check | Problems panel | `GET /projects/:id/lint` |
 | Rules | Global rulesets | Admin CRUD + catalog |
@@ -38,14 +38,14 @@ sequenceDiagram
 ## Project journey
 
 1. `POST /projects` → PG row + minimal **`spec.yaml`**.
-2. Open project → `GET /spec` (initial load) + **Yjs WebSocket** connection.
-3. Edit on any step (Info … Endpoints) or code editor: **same document**, live sync.
+2. Open project → `GET /spec` (initial load) into the [studio spec session](../architecture/11-studio-spec-session.md). **Target:** also open a Yjs WebSocket.
+3. Edit on any step (Info … Endpoints) or code editor: **same in-memory document**, live Form / Ace / Swagger. Disk persist is a debounced `PUT /spec`. **Target:** same Yjs document across clients.
 4. Download **anytime** (even if only the title is set).
 5. Background lint → Problems panel updated.
 
 **No Save button.** No "contract completed" status.
 
-Steps are **screens** that read/write YAML sections via the Yjs doc (form binding or editor).
+Steps are **screens** that read/write the session document (form binding or Ace). **Target:** the same YAML sections via a Yjs doc.
 
 ```mermaid
 flowchart LR
@@ -55,6 +55,8 @@ flowchart LR
 `current_step` = UX resume pointer only (optional `PATCH /projects/:id`).
 
 ## Collaboration (Notion-like)
+
+**Target** (not shipped). Single-tab Form / Ace / Swagger already share one session document. Multi-client live sync is Yjs. See [Studio spec session](../architecture/11-studio-spec-session.md) and [Realtime collaboration](../architecture/06-realtime-collaboration.md).
 
 ```mermaid
 sequenceDiagram

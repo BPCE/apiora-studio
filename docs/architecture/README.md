@@ -1,6 +1,6 @@
 # Technical architecture
 
-Structural documentation: monorepo, stack, persistence, realtime, security, design system.
+Structural documentation: monorepo, stack, persistence, realtime, studio spec session, security, design system.
 
 ## Index
 
@@ -16,6 +16,7 @@ Structural documentation: monorepo, stack, persistence, realtime, security, desi
 | 8 | [Design System](./08-design-system.md) | Tokens, `@apiora/angular-ui`, Storybook |
 | 9 | [Frontend Application](./09-frontend-application.md) | Angular scaffold, API base URL, feature layout |
 | 10 | [Openapi Tooling Packages](./10-openapi-tooling-packages.md) | `oas-parser`, `oas-spectral`, VS Code reuse |
+| 11 | [Studio Spec Session](./11-studio-spec-session.md) | In-memory OpenAPI SoT: form, Ace, Swagger, debounced PUT |
 
 ## Backend implementation docs
 

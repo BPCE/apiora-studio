@@ -14,17 +14,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { SplitPanelComponent, ToastService } from '@apiora/angular-ui';
-import {
-  catchError,
-  debounceTime,
-  distinctUntilChanged,
-  EMPTY,
-  filter,
-  map,
-  of,
-  switchMap,
-  tap,
-} from 'rxjs';
+import { catchError, EMPTY, of, tap } from 'rxjs';
 
 import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
 import { AuthService } from '../../../../core/auth/services/auth.service';
@@ -86,16 +76,14 @@ import {
   applyCodeEditorYaml,
   applyFormExport,
   bootstrapSessionAfterPageHydrate,
+  createProjectSpecPersistHost,
   mergeInfoWithLatestProjectState,
-  persistProjectStepSpec,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
   resolveSwaggerDoc,
-  type ServerSpecState,
+  type ProjectSpecPersistSaved,
   type StudioExtensionSnapshots,
 } from '../../utils/project-spec-persist.util';
-
-const AUTO_SAVE_DEBOUNCE_MS = 600;
 
 @Component({
   selector: 'app-project-needs-page',
@@ -141,6 +129,22 @@ export class ProjectNeedsPage implements OnInit {
   protected readonly activeTab = signal<'form' | 'code' | 'assistant'>('form');
   protected readonly swaggerAsideTab = signal<'swagger' | 'guidelines' | 'linter'>('swagger');
   protected readonly lintRefreshToken = signal(0);
+  private readonly specPersist = createProjectSpecPersistHost({
+    destroyRef: this.destroyRef,
+    specSession: this.specSession,
+    projectsService: this.projectsService,
+    lintBadge: this.lintBadge,
+    toast: this.toast,
+    step: 'needs',
+    errorMessage: 'Could not save API needs.',
+    getProjectId: () => this.projectId,
+    getProject: () => this.project(),
+    isAutoSaveEnabled: () => this.autoSaveEnabled,
+    isLoading: () => this.loading(),
+    buildFallbackYaml: () => this.buildCurrentYaml(),
+    applySaved: (saved) => this.applyPersistedSpec(saved),
+    lintRefreshToken: this.lintRefreshToken,
+  });
   protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
     fieldId: string;
@@ -203,7 +207,6 @@ export class ProjectNeedsPage implements OnInit {
   protected projectId = '';
 
   private autoSaveEnabled = false;
-  private lastPersistedYaml = '';
   private lintFocusTimer: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
@@ -214,6 +217,7 @@ export class ProjectNeedsPage implements OnInit {
     }
 
     this.projectId = projectId;
+    this.specPersist.bindUnloadGuard();
 
     this.codeEditor = new ProjectStepCodeEditorBridge({
       destroyRef: this.destroyRef,
@@ -237,30 +241,15 @@ export class ProjectNeedsPage implements OnInit {
         this.applyNeedsLintFocus(diagnostic, severity, preferredFieldId, onSuccess),
     });
 
-    this.needsForm.valueChanges
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
+    this.specPersist.bindAutosave(
+      this.needsForm.valueChanges.pipe(
         tap(() => {
           this.formRevision.update((revision) => revision + 1);
+          this.syncSessionFromForm();
           this.codeEditor.notifyFormRevision();
         }),
-        debounceTime(AUTO_SAVE_DEBOUNCE_MS),
-        filter(() => this.autoSaveEnabled && !this.loading()),
-        tap(() => {
-          applyFormExport(
-            this.specSession,
-            this.projectId,
-            this.buildExportYaml(),
-            this.buildCurrentYaml(),
-          );
-          this.codeEditor.notifyFormRevision();
-        }),
-        map(() => this.buildCurrentYaml()),
-        distinctUntilChanged(),
-        filter((yaml) => yaml !== this.lastPersistedYaml),
-        switchMap((yaml) => this.persistSpec(yaml)),
-      )
-      .subscribe();
+      ),
+    );
 
     this.loadProject(projectId);
   }
@@ -429,7 +418,6 @@ export class ProjectNeedsPage implements OnInit {
         const needs = parseNeedsFromOpenApiYaml(content);
         this.setNeedsForm(needs);
         this.formRevision.update((revision) => revision + 1);
-        this.lastPersistedYaml = content;
         bootstrapSessionAfterPageHydrate(
           this.specSession,
           this.projectId,
@@ -437,6 +425,7 @@ export class ProjectNeedsPage implements OnInit {
           this.buildExportYaml(),
           this.buildCurrentYaml(),
         );
+        this.specPersist.markHydrated();
         rememberProjectWorkspaceBundle(
           this.projectId,
           project,
@@ -566,52 +555,32 @@ export class ProjectNeedsPage implements OnInit {
 
     const yaml = this.buildCurrentYaml();
     applyCodeEditorYaml(this.specSession, this.projectId, text, yaml);
-    if (yaml !== this.lastPersistedYaml && this.autoSaveEnabled) {
-      this.lastPersistedYaml = yaml;
-      this.persistSpec(yaml).subscribe();
+    if (this.autoSaveEnabled) {
+      this.specPersist.enqueue();
     }
     return true;
   }
 
-  private persistSpec(_yaml: string) {
-    const project = this.project();
-    if (!project) {
-      return EMPTY;
+  private syncSessionFromForm(): void {
+    if (!this.autoSaveEnabled || this.loading()) {
+      return;
     }
-
-    return persistProjectStepSpec(
-      this.projectsService,
-      project,
-      'needs',
-      (server: ServerSpecState) => ({
-        info: server.info,
-        snapshots: {
-          ...server.snapshots,
-          needs: this.readNeedsForm(),
-        },
-      }),
-    ).pipe(
-      tap(({ yaml, project: updated, info, snapshots }) => {
-        const current = this.project();
-        if (!current) {
-          return;
-        }
-        this.infoSnapshot.set(info);
-        this.endpointsSnapshot.set(snapshots.endpoints);
-        this.studioExtensions.set(pickStudioExtensionSnapshots(snapshots));
-        this.specExtras.set(snapshots.specExtras);
-        this.project.set({
-          ...updated,
-          currentStep: 'needs',
-        });
-        this.lastPersistedYaml = yaml;
-        this.lintRefreshToken.update((token) => token + 1);
-        this.lintBadge.refresh(this.projectId, this.destroyRef, true);
-      }),
-      catchError(() => {
-        this.toast.show('Could not save API needs.', { variant: 'danger' });
-        return EMPTY;
-      }),
+    applyFormExport(
+      this.specSession,
+      this.projectId,
+      this.buildExportYaml(),
+      this.buildCurrentYaml(),
     );
+  }
+
+  private applyPersistedSpec(saved: ProjectSpecPersistSaved): void {
+    this.infoSnapshot.set(saved.info);
+    this.endpointsSnapshot.set(saved.snapshots.endpoints);
+    this.studioExtensions.set(pickStudioExtensionSnapshots(saved.snapshots));
+    this.specExtras.set(saved.snapshots.specExtras);
+    this.project.set({
+      ...saved.project,
+      currentStep: 'needs',
+    });
   }
 }
