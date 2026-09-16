@@ -1,5 +1,5 @@
 import type { DestroyRef } from '@angular/core';
-import { of, Subject, tap } from 'rxjs';
+import { catchError, EMPTY, of, Subject, tap, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { bindProjectSpecUnloadGuard, createSerialPersist } from './project-spec-save.queue';
@@ -46,6 +46,21 @@ describe('createSerialPersist', () => {
     const queue = createSerialPersist(fakeDestroyRef(), persist);
     queue.enqueue('   ');
     expect(persist).not.toHaveBeenCalled();
+    expect(queue.isBusy()).toBe(false);
+  });
+
+  it('drains after persist errors when the persist observable completes', () => {
+    const persist = vi.fn(() =>
+      throwError(() => new Error('network')).pipe(catchError(() => EMPTY)),
+    );
+    const queue = createSerialPersist(fakeDestroyRef(), persist);
+
+    queue.enqueue('first');
+    queue.enqueue('second');
+
+    expect(persist).toHaveBeenCalledTimes(2);
+    expect(persist).toHaveBeenNthCalledWith(1, 'first');
+    expect(persist).toHaveBeenNthCalledWith(2, 'second');
     expect(queue.isBusy()).toBe(false);
   });
 });

@@ -539,5 +539,18 @@ x-apiora-endpoints:
       });
       expect(String(swagger.info['title'] ?? '')).toContain('Petstore');
     });
+
+    it('does not resurrect disk spec when hydrating after a locked paste', () => {
+      const session = createSession();
+      applyCodeEditorYaml(session as never, 'p1', PETSTORE_YAML, PETSTORE_YAML);
+      hydrateSessionFromServer(session as never, 'p1', MINIMAL_PROJECT_YAML);
+
+      expect(session.get('p1')?.exportLocked).toBe(true);
+      expect(resolveEditorYaml(session as never, 'p1', MINIMAL_PROJECT_YAML)).toContain('/pet');
+      expect(resolveEditorYaml(session as never, 'p1', MINIMAL_PROJECT_YAML)).not.toContain(
+        'title: rere',
+      );
+      expect(String(session.get('p1')?.doc.info['title'] ?? '')).toContain('Petstore');
+    });
   });
 });

@@ -1,10 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import { dump } from 'js-yaml';
+import { of } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
+
+import type { Project } from '@apiora/contracts';
+import {
+  buildSecuritySchemesComponent,
+  createEmptySecurityScheme,
+} from '@apiora/studio-spec';
 
 import { ProjectSpecSessionService } from '../services/project-spec-session.service';
-import { applyCodeEditorYaml } from './project-spec-session.engine';
+import type { ProjectsService } from '../services/projects.service';
+import {
+  applyCodeEditorYaml,
+  applyFormExport,
+  EMPTY_OPENAPI_YAML,
+} from './project-spec-session.engine';
 import {
   mergeInfoWithLatestProjectState,
   parseServerSpecState,
+  persistProjectStepSpec,
   resolveOpenApiInfoTitle,
   resolveSessionPersistYaml,
 } from './project-spec-persist.util';
@@ -133,5 +147,100 @@ paths:
   it('falls back when the session is empty', () => {
     const session = new ProjectSpecSessionService();
     expect(resolveSessionPersistYaml(session, 'p1', 'fallback-yaml')).toBe('fallback-yaml');
+  });
+
+  it('persists empty OpenAPI plus extensions when the locked export is blank', () => {
+    const session = new ProjectSpecSessionService();
+    const persisted = `${EMPTY_OPENAPI_YAML.trimEnd()}
+x-apiora-needs:
+  apioraNeedsVersion: 1
+  whos: kept
+  whats: []
+`;
+    applyCodeEditorYaml(session, 'p1', '   \n', persisted);
+
+    const yaml = resolveSessionPersistYaml(session, 'p1', 'fallback-yaml');
+    expect(yaml).toContain('openapi:');
+    expect(yaml).toContain('x-apiora-needs');
+    expect(yaml).toContain('whos: kept');
+    expect(yaml).not.toBe('fallback-yaml');
+  });
+
+  it('includes securitySchemes in persist yaml only when they are already in the form export', () => {
+    const session = new ProjectSpecSessionService();
+    const locked = `openapi: 3.0.3
+info:
+  title: rere
+  version: 1.0.0
+paths: {}
+`;
+    applyCodeEditorYaml(session, 'p1', locked, locked);
+
+    applyFormExport(session, 'p1', locked, locked);
+    expect(resolveSessionPersistYaml(session, 'p1', locked)).not.toContain('BearerAuth');
+
+    const schemes = buildSecuritySchemesComponent([
+      { ...createEmptySecurityScheme(), name: 'BearerAuth', type: 'http-bearer' },
+    ]);
+    const withSchemes = dump({
+      openapi: '3.0.3',
+      info: { title: 'rere', version: '1.0.0' },
+      paths: {},
+      components: { securitySchemes: schemes },
+    });
+    applyFormExport(session, 'p1', withSchemes, withSchemes);
+
+    const yaml = resolveSessionPersistYaml(session, 'p1', withSchemes);
+    expect(yaml).toContain('BearerAuth');
+    expect(yaml).toContain('bearer');
+  });
+});
+
+describe('persistProjectStepSpec', () => {
+  const project: Project = {
+    id: 'p1',
+    workspaceId: 'w1',
+    title: 'rere',
+    slug: 'rere',
+    description: '',
+    projectType: 'rest',
+    specFamily: 'openapi',
+    specVersion: '3.0.3',
+    documentVersion: '1.0.0',
+    currentStep: 'info',
+    activeRulesetId: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+
+  const yaml = `openapi: 3.0.3
+info:
+  title: Swagger Petstore
+  version: 1.0.0
+tags:
+  - name: pet
+    externalDocs:
+      url: http://swagger.io
+paths:
+  /pet:
+    post:
+      summary: Add a new pet to the store
+`;
+
+  it('PUTs the given yaml and PATCHes currentStep without GET', () => {
+    const getSpec = vi.fn();
+    const saveSpec = vi.fn(() => of({ format: 'yaml' as const, content: 'ignored-disk' }));
+    const update = vi.fn(() => of({ ...project, currentStep: 'needs' as const }));
+    const service = { getSpec, saveSpec, update } as unknown as ProjectsService;
+
+    persistProjectStepSpec(service, project, 'needs', `${yaml}\n  `).subscribe((saved) => {
+      expect(saved.yaml).toBe(yaml.trim());
+      expect(saved.info.title).toBe('Swagger Petstore');
+      expect(saved.project.currentStep).toBe('needs');
+    });
+
+    expect(getSpec).not.toHaveBeenCalled();
+    expect(saveSpec).toHaveBeenCalledWith('p1', yaml.trim());
+    expect(update).toHaveBeenCalledWith('p1', { currentStep: 'needs' });
   });
 });
