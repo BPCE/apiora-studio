@@ -7,7 +7,7 @@ import { bindProjectSpecUnloadGuard, createSerialPersist } from './project-spec-
 function fakeDestroyRef(): DestroyRef {
   return {
     onDestroy: () => () => undefined,
-  } as DestroyRef;
+  } as unknown as DestroyRef;
 }
 
 describe('createSerialPersist', () => {
@@ -58,7 +58,7 @@ describe('bindProjectSpecUnloadGuard', () => {
         destroyCallbacks.push(callback);
         return () => undefined;
       },
-    } as DestroyRef;
+    } as unknown as DestroyRef;
 
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');
