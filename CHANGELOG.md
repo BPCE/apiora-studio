@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.4](https://github.com/BPCE/apiora-studio/compare/v0.15.3...v0.15.4) (2026-09-16)
+
+
+### Bug Fixes
+
+* **studio:** drop resume banner and editor cache when a project is de… ([#65](https://github.com/BPCE/apiora-studio/issues/65)) ([f964965](https://github.com/BPCE/apiora-studio/commit/f964965291b698b962cbe8d679969bfb7e6ce4c0))
+
 ## [0.15.3](https://github.com/BPCE/apiora-studio/compare/v0.15.2...v0.15.3) (2026-09-16)
 
 
