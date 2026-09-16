@@ -13,16 +13,7 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { SplitPanelComponent, ToastService } from '@apiora/angular-ui';
-import {
-  catchError,
-  debounceTime,
-  distinctUntilChanged,
-  EMPTY,
-  filter,
-  map,
-  of,
-  tap,
-} from 'rxjs';
+import { catchError, EMPTY, of } from 'rxjs';
 
 import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
 import { AuthService } from '../../../../core/auth/services/auth.service';
@@ -108,19 +99,16 @@ import { initHorizontalSplitResizer } from '../../utils/horizontal-split-resizer
 import {
   applyCodeEditorYaml,
   applyFormExport,
-  bindProjectSpecUnloadGuard,
   bootstrapSessionAfterPageHydrate,
-  createSerialPersist,
+  createProjectSpecPersistHost,
   mergeInfoWithLatestProjectState,
-  persistProjectStepSpec,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
-  resolveSessionPersistYaml,
   resolveSwaggerDoc,
+  type ProjectSpecPersistSaved,
   type StudioExtensionSnapshots,
 } from '../../utils/project-spec-persist.util';
 
-const AUTO_SAVE_DEBOUNCE_MS = 600;
 const LIST_SPLIT_STORAGE_KEY = 'Apiora-endpoints-list-width-v1';
 const LIST_SPLIT_CSS_VAR = '--endpoints-list-width';
 
@@ -151,9 +139,6 @@ export class ProjectEndpointsPage implements OnInit {
   private readonly projectsService = inject(ProjectsService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly persistQueue = createSerialPersist(this.destroyRef, (yaml) =>
-    this.persistSpec(yaml),
-  );
   private readonly lintNavigation = inject(ProjectLintNavigationService);
   private readonly specSession = inject(ProjectSpecSessionService);
   private readonly workspaceStore = inject(ProjectWorkspaceStore);
@@ -170,6 +155,22 @@ export class ProjectEndpointsPage implements OnInit {
   protected readonly activeTab = signal<'form' | 'code' | 'assistant'>('form');
   protected readonly swaggerAsideTab = signal<'swagger' | 'guidelines' | 'linter'>('swagger');
   protected readonly lintRefreshToken = signal(0);
+  private readonly specPersist = createProjectSpecPersistHost({
+    destroyRef: this.destroyRef,
+    specSession: this.specSession,
+    projectsService: this.projectsService,
+    lintBadge: this.lintBadge,
+    toast: this.toast,
+    step: 'endpoints',
+    errorMessage: 'Could not save API endpoints.',
+    getProjectId: () => this.projectId,
+    getProject: () => this.project(),
+    isAutoSaveEnabled: () => this.autoSaveEnabled,
+    isLoading: () => this.loading(),
+    buildFallbackYaml: () => this.buildCurrentYaml(),
+    applySaved: (saved) => this.applyPersistedSpec(saved),
+    lintRefreshToken: this.lintRefreshToken,
+  });
   protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
     fieldId: string;
@@ -264,7 +265,6 @@ export class ProjectEndpointsPage implements OnInit {
   private autoSaveEnabled = false;
   /** After hydrate, ignore form→session until the user edits (avoids dump on open). */
   private allowFormSessionExport = false;
-  private lastPersistedYaml = '';
   private lintFocusTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -280,17 +280,9 @@ export class ProjectEndpointsPage implements OnInit {
       this.teardownListResizer();
     });
 
-    toObservable(this.formRevision)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        debounceTime(AUTO_SAVE_DEBOUNCE_MS),
-        filter(() => this.autoSaveEnabled && !this.loading() && this.allowFormSessionExport),
-        map(() => this.sessionPersistYaml()),
-        distinctUntilChanged(),
-        filter((yaml) => yaml !== this.lastPersistedYaml),
-        tap((yaml) => this.persistQueue.enqueue(yaml)),
-      )
-      .subscribe();
+    this.specPersist.bindAutosave(toObservable(this.formRevision), {
+      canAutosave: () => this.autoSaveEnabled && !this.loading() && this.allowFormSessionExport,
+    });
   }
 
   private mountListResizer(): void {
@@ -328,7 +320,7 @@ export class ProjectEndpointsPage implements OnInit {
     }
 
     this.projectId = projectId;
-    this.bindPersistUnloadGuard();
+    this.specPersist.bindUnloadGuard();
 
     this.codeEditor = new ProjectStepCodeEditorBridge({
       destroyRef: this.destroyRef,
@@ -579,7 +571,7 @@ export class ProjectEndpointsPage implements OnInit {
           this.workspaceStore,
         );
 
-        this.lastPersistedYaml = this.sessionPersistYaml();
+        this.specPersist.markHydrated();
         this.autoSaveEnabled = true;
         this.loading.set(false);
         this.lintBadge.refresh(this.projectId, this.destroyRef);
@@ -757,7 +749,7 @@ export class ProjectEndpointsPage implements OnInit {
     const yaml = this.buildCurrentYaml();
     applyCodeEditorYaml(this.specSession, this.projectId, text, yaml);
     if (this.autoSaveEnabled) {
-      this.persistQueue.enqueue(this.sessionPersistYaml());
+      this.specPersist.enqueue();
     }
     return true;
   }
@@ -774,67 +766,21 @@ export class ProjectEndpointsPage implements OnInit {
     );
   }
 
-  private sessionPersistYaml(): string {
-    return resolveSessionPersistYaml(this.specSession, this.projectId, this.buildCurrentYaml());
-  }
-
-  private bindPersistUnloadGuard(): void {
-    bindProjectSpecUnloadGuard(this.destroyRef, () => {
-      if (this.persistQueue.isBusy()) {
-        return true;
-      }
-      if (!this.autoSaveEnabled || this.loading()) {
-        return false;
-      }
-      return this.sessionPersistYaml() !== this.lastPersistedYaml;
+  private applyPersistedSpec(saved: ProjectSpecPersistSaved): void {
+    this.infoSnapshot.set(saved.info);
+    this.needsSnapshot.set(saved.snapshots.needs);
+    if (saved.snapshots.endpoints) {
+      this.endpointsDoc.set(saved.snapshots.endpoints);
+    }
+    this.studioExtensions.set(pickStudioExtensionSnapshots(saved.snapshots));
+    this.specExtras.set({
+      paths: saved.snapshots.specExtras.paths,
+      components: saved.snapshots.specExtras.components,
+      tags: saved.snapshots.specExtras.tags,
     });
-  }
-
-  private persistSpec(yaml: string) {
-    const project = this.project();
-    if (!project) {
-      return EMPTY;
-    }
-
-    const content = resolveSessionPersistYaml(this.specSession, this.projectId, yaml);
-    if (!content || content === this.lastPersistedYaml) {
-      return EMPTY;
-    }
-
-    return persistProjectStepSpec(
-      this.projectsService,
-      project,
-      'endpoints',
-      content,
-    ).pipe(
-      tap(({ yaml, project: updated, info, snapshots }) => {
-        const current = this.project();
-        if (!current) {
-          return;
-        }
-        this.infoSnapshot.set(info);
-        this.needsSnapshot.set(snapshots.needs);
-        if (snapshots.endpoints) {
-          this.endpointsDoc.set(snapshots.endpoints);
-        }
-        this.studioExtensions.set(pickStudioExtensionSnapshots(snapshots));
-        this.specExtras.set({
-          paths: snapshots.specExtras.paths,
-          components: snapshots.specExtras.components,
-          tags: snapshots.specExtras.tags,
-        });
-        this.project.set({
-          ...updated,
-          currentStep: 'endpoints',
-        });
-        this.lastPersistedYaml = yaml;
-        this.lintRefreshToken.update((token) => token + 1);
-        this.lintBadge.refresh(this.projectId, this.destroyRef, true);
-      }),
-      catchError(() => {
-        this.toast.show('Could not save API endpoints.', { variant: 'danger' });
-        return EMPTY;
-      }),
-    );
+    this.project.set({
+      ...saved.project,
+      currentStep: 'endpoints',
+    });
   }
 }

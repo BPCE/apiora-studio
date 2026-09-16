@@ -13,17 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SplitPanelComponent, ToastService } from '@apiora/angular-ui';
-import {
-  catchError,
-  debounceTime,
-  distinctUntilChanged,
-  EMPTY,
-  filter,
-  map,
-  of,
-  switchMap,
-  tap,
-} from 'rxjs';
+import { catchError, EMPTY, map, of, tap } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
@@ -67,15 +57,13 @@ import {
 import {
   applyCodeEditorYaml,
   applyFormExport,
-  bindProjectSpecUnloadGuard,
   bootstrapSessionAfterPageHydrate,
-  createSerialPersist,
-  persistProjectStepSpec,
+  createProjectSpecPersistHost,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
   resolveOpenApiInfoTitle,
-  resolveSessionPersistYaml,
   resolveSwaggerDoc,
+  type ProjectSpecPersistSaved,
   type StudioExtensionSnapshots,
 } from '../../utils/project-spec-persist.util';
 import { type LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
@@ -94,8 +82,6 @@ import {
   projectInfoFieldError,
 } from '../../utils/project-info-form.validators';
 import { scheduleSyncProjectCurrentStep } from '../../utils/project-current-step.util';
-
-const AUTO_SAVE_DEBOUNCE_MS = 600;
 
 @Component({
   selector: 'app-project-info-page',
@@ -124,9 +110,6 @@ export class ProjectInfoPage implements OnInit {
   private readonly projectsService = inject(ProjectsService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly persistQueue = createSerialPersist(this.destroyRef, (yaml) =>
-    this.persistSpec(yaml),
-  );
   private readonly fb = inject(FormBuilder);
   private readonly lintNavigation = inject(ProjectLintNavigationService);
   private readonly specSession = inject(ProjectSpecSessionService);
@@ -144,6 +127,23 @@ export class ProjectInfoPage implements OnInit {
   protected readonly activeTab = signal<'form' | 'code' | 'assistant'>('form');
   protected readonly swaggerAsideTab = signal<'swagger' | 'guidelines' | 'linter'>('swagger');
   protected readonly lintRefreshToken = signal(0);
+  private readonly specPersist = createProjectSpecPersistHost({
+    destroyRef: this.destroyRef,
+    specSession: this.specSession,
+    projectsService: this.projectsService,
+    lintBadge: this.lintBadge,
+    toast: this.toast,
+    step: 'info',
+    errorMessage: 'Could not save API info.',
+    getProjectId: () => this.projectId,
+    getProject: () => this.project(),
+    isAutoSaveEnabled: () => this.autoSaveEnabled,
+    isLoading: () => this.loading(),
+    buildFallbackYaml: () => this.buildCurrentYaml(),
+    applySaved: (saved) => this.applyPersistedSpec(saved),
+    lintRefreshToken: this.lintRefreshToken,
+    afterPersist: (saved) => this.patchProjectTitleAfterPersist(saved),
+  });
   protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
     fieldId: string;
@@ -215,7 +215,6 @@ export class ProjectInfoPage implements OnInit {
   protected projectId = '';
 
   private autoSaveEnabled = false;
-  private lastPersistedYaml = '';
   private lintFocusTimer: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
@@ -226,7 +225,7 @@ export class ProjectInfoPage implements OnInit {
     }
 
     this.projectId = projectId;
-    this.bindPersistUnloadGuard();
+    this.specPersist.bindUnloadGuard();
 
     this.codeEditor = new ProjectStepCodeEditorBridge({
       destroyRef: this.destroyRef,
@@ -250,22 +249,16 @@ export class ProjectInfoPage implements OnInit {
         this.applyInfoLintFocus(diagnostic, severity, preferredFieldId, onSuccess),
     });
 
-    this.infoForm.valueChanges
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
+    this.specPersist.bindAutosave(
+      this.infoForm.valueChanges.pipe(
         tap(() => {
           this.formRevision.update((revision) => revision + 1);
           this.syncSessionFromForm();
           this.codeEditor.notifyFormRevision();
         }),
-        debounceTime(AUTO_SAVE_DEBOUNCE_MS),
-        filter(() => this.autoSaveEnabled && !this.loading()),
-        map(() => this.sessionPersistYaml()),
-        distinctUntilChanged(),
-        filter((yaml) => yaml !== this.lastPersistedYaml && this.infoForm.valid),
-        tap((yaml) => this.persistQueue.enqueue(yaml)),
-      )
-      .subscribe();
+      ),
+      { extraFilter: () => this.infoForm.valid },
+    );
 
     this.loadProject(projectId);
   }
@@ -536,7 +529,7 @@ export class ProjectInfoPage implements OnInit {
             this.buildExportYaml(),
             this.buildCurrentYaml(),
           );
-          this.lastPersistedYaml = this.sessionPersistYaml();
+          this.specPersist.markHydrated();
           rememberProjectWorkspaceBundle(
             this.projectId,
             project,
@@ -665,7 +658,7 @@ export class ProjectInfoPage implements OnInit {
     const yaml = this.buildCurrentYaml();
     applyCodeEditorYaml(this.specSession, this.projectId, text, yaml);
     if (this.autoSaveEnabled) {
-      this.persistQueue.enqueue(this.sessionPersistYaml());
+      this.specPersist.enqueue();
     }
     return true;
   }
@@ -699,70 +692,25 @@ export class ProjectInfoPage implements OnInit {
     );
   }
 
-  private sessionPersistYaml(): string {
-    return resolveSessionPersistYaml(this.specSession, this.projectId, this.buildCurrentYaml());
-  }
-
-  private bindPersistUnloadGuard(): void {
-    bindProjectSpecUnloadGuard(this.destroyRef, () => {
-      if (this.persistQueue.isBusy()) {
-        return true;
-      }
-      if (!this.autoSaveEnabled || this.loading()) {
-        return false;
-      }
-      return this.sessionPersistYaml() !== this.lastPersistedYaml;
-    });
-  }
-
-  private persistSpec(yaml: string) {
-    const project = this.project();
-    if (!project) {
-      return EMPTY;
-    }
-
-    const content = resolveSessionPersistYaml(this.specSession, this.projectId, yaml);
-    if (!content || content === this.lastPersistedYaml) {
-      return EMPTY;
-    }
-
+  private patchProjectTitleAfterPersist(saved: ProjectSpecPersistSaved) {
     const trimmedTitle = this.readInfoForm().title.trim();
-
-    return persistProjectStepSpec(
-      this.projectsService,
-      project,
-      'info',
-      content,
-    ).pipe(
-      switchMap(({ yaml, project: updated, snapshots }) => {
-        if (!trimmedTitle || trimmedTitle === updated.title) {
-          return of({ yaml, project: updated, snapshots });
-        }
-        return this.projectsService.update(project.id, { title: trimmedTitle }).pipe(
-          map((patched) => ({ yaml, project: patched, snapshots })),
-        );
-      }),
-      tap(({ yaml, project: updated, snapshots }) => {
-        const current = this.project();
-        if (!current) {
-          return;
-        }
-        this.specExtras.set(snapshots.specExtras);
-        this.needsSnapshot.set(snapshots.needs);
-        this.endpointsSnapshot.set(snapshots.endpoints);
-        this.studioExtensions.set(pickStudioExtensionSnapshots(snapshots));
-        this.project.set({
-          ...updated,
-          title: trimmedTitle || updated.title,
-        });
-        this.lastPersistedYaml = yaml;
-        this.lintRefreshToken.update((token) => token + 1);
-        this.lintBadge.refresh(this.projectId, this.destroyRef, true);
-      }),
-      catchError(() => {
-        this.toast.show('Could not save API info.', { variant: 'danger' });
-        return EMPTY;
-      }),
+    if (!trimmedTitle || trimmedTitle === saved.project.title) {
+      return of(saved);
+    }
+    return this.projectsService.update(saved.project.id, { title: trimmedTitle }).pipe(
+      map((patched) => ({ ...saved, project: patched })),
     );
+  }
+
+  private applyPersistedSpec(saved: ProjectSpecPersistSaved): void {
+    const trimmedTitle = this.readInfoForm().title.trim();
+    this.specExtras.set(saved.snapshots.specExtras);
+    this.needsSnapshot.set(saved.snapshots.needs);
+    this.endpointsSnapshot.set(saved.snapshots.endpoints);
+    this.studioExtensions.set(pickStudioExtensionSnapshots(saved.snapshots));
+    this.project.set({
+      ...saved.project,
+      title: trimmedTitle || saved.project.title,
+    });
   }
 }

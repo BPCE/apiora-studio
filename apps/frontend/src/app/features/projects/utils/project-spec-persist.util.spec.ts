@@ -4,7 +4,6 @@ import { ProjectSpecSessionService } from '../services/project-spec-session.serv
 import { applyCodeEditorYaml } from './project-spec-session.engine';
 import {
   mergeInfoWithLatestProjectState,
-  mergeOpenApiSpecExtras,
   parseServerSpecState,
   resolveOpenApiInfoTitle,
   resolveSessionPersistYaml,
@@ -83,26 +82,6 @@ paths: {}
 
     expect(server.info.title).toBe('Payments API');
     expect(server.snapshots.needs?.whats[0]?.what).toBe('List payments');
-  });
-});
-
-describe('mergeOpenApiSpecExtras', () => {
-  it('keeps server sections not overridden by the active tab', () => {
-    const server = {
-      paths: { '/users': {} },
-      components: { schemas: { User: { type: 'object' } } },
-      tags: [{ name: 'Users' }],
-      security: [{ bearerAuth: [] }],
-    };
-
-    const merged = mergeOpenApiSpecExtras(server, {
-      paths: { '/orders': {} },
-    });
-
-    expect(merged.paths).toEqual({ '/orders': {} });
-    expect(merged.components).toEqual(server.components);
-    expect(merged.tags).toEqual(server.tags);
-    expect(merged.security).toEqual(server.security);
   });
 });
 
