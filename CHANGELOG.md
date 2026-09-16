@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.3](https://github.com/BPCE/apiora-studio/compare/v0.15.2...v0.15.3) (2026-09-16)
+
+
+### Bug Fixes
+
+* **studio:** keep form, YAML, and Swagger on one session document. ([#63](https://github.com/BPCE/apiora-studio/issues/63)) ([55ad8ea](https://github.com/BPCE/apiora-studio/commit/55ad8ea9ad6210617260f9cc5d794b8c2c9a48e1))
+
 ## [0.15.2](https://github.com/BPCE/apiora-studio/compare/v0.15.1...v0.15.2) (2026-09-15)
 
 
