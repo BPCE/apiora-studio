@@ -1,12 +1,11 @@
 <main class="admin-login">
   <section class="admin-login__card">
     <header class="admin-login__header">
-      <a routerLink="/" class="apiora-btn apiora-btn-secondary admin-login__back">
-        <i class="ph ph-arrow-left" aria-hidden="true"></i>
-        <span>Back to product home</span>
-      </a>
-      <div class="admin-login__header-row">
-        <h1 class="admin-login__title">Admin access</h1>
+      <div class="admin-login__top">
+        <a routerLink="/" class="apiora-btn apiora-btn-secondary admin-login__back">
+          <i class="ph ph-arrow-left" aria-hidden="true"></i>
+          <span>Back to product home</span>
+        </a>
         <div class="admin-login__header-actions">
           <app-version-footer />
           <button
@@ -28,8 +27,24 @@
           </button>
         </div>
       </div>
+      <div class="admin-login__brand">
+        <div class="admin-login__brand-logo-wrap">
+          <img
+            class="admin-login__brand-logo"
+            src="/img/logo.png"
+            alt=""
+            width="36"
+            height="36"
+          />
+        </div>
+        <div class="admin-login__brand-text">
+          <span class="logo-wordmark admin-login__wordmark">Apiora</span>
+          <span class="logo-tagline admin-login__tagline">Admin access</span>
+        </div>
+      </div>
+      <h1 class="admin-login__title">Sign in to the admin console</h1>
       <p class="admin-login__lead">
-        Sign in to manage workspaces, users, and governance settings.
+        Manage workspaces, guidelines, and Spectral rulesets.
       </p>
     </header>
 

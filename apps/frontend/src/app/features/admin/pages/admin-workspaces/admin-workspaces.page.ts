@@ -22,9 +22,12 @@ import {
   ModalComponent,
   ModalFooterComponent,
   ModalHeaderComponent,
+  EmptyStateComponent,
   SpinnerComponent,
   ToastService,
 } from '@apiora/angular-ui';
+
+import { AdminConfirmDeleteComponent } from '../../components/admin-confirm-delete/admin-confirm-delete.component';
 
 import { WorkspacesService } from '../../services/workspaces.service';
 import {
@@ -50,6 +53,8 @@ type WorkspaceModalContext = 'create' | 'manage';
     InputComponent,
     ButtonComponent,
     SpinnerComponent,
+    EmptyStateComponent,
+    AdminConfirmDeleteComponent,
     ModalComponent,
     ModalHeaderComponent,
     ModalBodyComponent,
@@ -72,6 +77,7 @@ export class AdminWorkspacesPage implements OnInit {
   protected readonly workspaces = signal<Workspace[]>([]);
   protected readonly page = signal(1);
   protected readonly hasNext = signal(false);
+  protected readonly createModalOpen = signal(false);
   protected readonly workspaceModalOpen = signal(false);
   protected readonly workspaceModalStep = signal<WorkspaceModalStep>('handoff');
   protected readonly workspaceModalContext = signal<WorkspaceModalContext>(
@@ -137,6 +143,7 @@ export class AdminWorkspacesPage implements OnInit {
           this.form.reset();
           this.showValidation.set(false);
           this.creating.set(false);
+          this.createModalOpen.set(false);
           this.openCredentialsHandoff(
             {
               workspace: workspace.name,
@@ -194,10 +201,17 @@ export class AdminWorkspacesPage implements OnInit {
     this.deleteConfirmRevision.update((revision) => revision + 1);
   }
 
-  protected closeDeleteOverlay(event: MouseEvent): void {
-    if (event.target === event.currentTarget) {
-      this.closeDeleteModal();
+  protected openCreateModal(): void {
+    this.showValidation.set(false);
+    this.createError.set('');
+    this.createModalOpen.set(true);
+  }
+
+  protected closeCreateModal(): void {
+    if (this.creating()) {
+      return;
     }
+    this.createModalOpen.set(false);
   }
 
   protected openEditWorkspaceModal(workspace: Workspace): void {

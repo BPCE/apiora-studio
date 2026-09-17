@@ -14,6 +14,10 @@ import {
   EmptyStateComponent,
   FieldComponent,
   InputComponent,
+  ModalBodyComponent,
+  ModalComponent,
+  ModalFooterComponent,
+  ModalHeaderComponent,
   SpinnerComponent,
   ToastService,
 } from '@apiora/angular-ui';
@@ -24,6 +28,7 @@ import {
   RULESET_REPO_URL_MAX,
 } from '@apiora/contracts';
 import { finalize } from 'rxjs';
+import { AdminConfirmDeleteComponent } from '../../components/admin-confirm-delete/admin-confirm-delete.component';
 import {
   adminDeleteHint,
   resolveAdminDeleteError,
@@ -47,6 +52,11 @@ type DrawerMode = 'create' | 'edit';
     InputComponent,
     EmptyStateComponent,
     SpinnerComponent,
+    ModalComponent,
+    ModalHeaderComponent,
+    ModalBodyComponent,
+    ModalFooterComponent,
+    AdminConfirmDeleteComponent,
   ],
   templateUrl: './admin-rulesets.page.html',
   styleUrl: './admin-rulesets.page.scss',
@@ -300,12 +310,6 @@ export class AdminRulesetsPage implements OnInit {
     this.drawerForm.controls.gitToken.setValue('');
   }
 
-  protected closeDrawerOverlay(event: MouseEvent): void {
-    if (event.target === event.currentTarget) {
-      this.closeDrawer();
-    }
-  }
-
   protected submitDrawer(): void {
     if (this.isDrawerBusy()) {
       return;
@@ -499,21 +503,6 @@ export class AdminRulesetsPage implements OnInit {
     this.rulesetToDelete.set(null);
     this.deleteConfirmControl.reset('');
     this.deleteConfirmRevision.set(0);
-  }
-
-  protected closeDeleteOverlay(event: MouseEvent): void {
-    if (event.target === event.currentTarget) {
-      this.closeDeleteModal();
-    }
-  }
-
-  protected onOverlaySpace(event: Event, which: 'drawer' | 'delete'): void {
-    event.preventDefault();
-    if (which === 'drawer') {
-      this.closeDrawer();
-      return;
-    }
-    this.closeDeleteModal();
   }
 
   protected onDeleteConfirmInput(): void {

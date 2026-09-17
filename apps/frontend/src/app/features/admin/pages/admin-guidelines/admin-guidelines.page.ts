@@ -15,9 +15,15 @@ import {
   EmptyStateComponent,
   FieldComponent,
   InputComponent,
+  ModalBodyComponent,
+  ModalComponent,
+  ModalFooterComponent,
+  ModalHeaderComponent,
   TextareaComponent,
   ToastService,
 } from '@apiora/angular-ui';
+
+import { AdminConfirmDeleteComponent } from '../../components/admin-confirm-delete/admin-confirm-delete.component';
 
 import {
   adminDeleteHint,
@@ -49,6 +55,11 @@ import { renderGuidelineMarkdown } from '../../../../core/guidelines/render-guid
     TextareaComponent,
     EmptyStateComponent,
     GuidelineMermaidDirective,
+    ModalComponent,
+    ModalHeaderComponent,
+    ModalBodyComponent,
+    ModalFooterComponent,
+    AdminConfirmDeleteComponent,
   ],
   templateUrl: './admin-guidelines.page.html',
   styleUrl: './admin-guidelines.page.scss',
@@ -66,7 +77,7 @@ export class AdminGuidelinesPage implements OnInit {
   protected readonly feedback = signal<{ text: string; ok: boolean } | null>(null);
   protected readonly editingId = signal<string | null>(null);
   protected readonly selectedId = signal<string | null>(null);
-  protected readonly drawerFullscreen = signal(false);
+  protected readonly editorOpen = signal(false);
   protected readonly deleteModalOpen = signal(false);
   protected readonly guidelineToDelete = signal<Guideline | null>(null);
   private readonly deleteConfirmRevision = signal(0);
@@ -149,8 +160,26 @@ export class AdminGuidelinesPage implements OnInit {
     return this.selectedId() === id;
   }
 
+  protected openCreate(): void {
+    this.editingId.set(null);
+    this.form.reset();
+    this.showValidation.set(false);
+    this.feedback.set(null);
+    this.editorOpen.set(true);
+  }
+
+  protected closeEditor(): void {
+    if (this.saving()) {
+      return;
+    }
+    this.editorOpen.set(false);
+    this.editingId.set(null);
+    this.form.reset();
+    this.showValidation.set(false);
+    this.feedback.set(null);
+  }
+
   protected openDrawer(guideline: Guideline): void {
-    this.drawerFullscreen.set(false);
     this.selectedId.set(guideline.id);
   }
 
@@ -162,33 +191,7 @@ export class AdminGuidelinesPage implements OnInit {
   }
 
   protected closeDrawer(): void {
-    this.drawerFullscreen.set(false);
     this.selectedId.set(null);
-  }
-
-  protected toggleDrawerFullscreen(): void {
-    this.drawerFullscreen.update((value) => !value);
-  }
-
-  protected closeDrawerOverlay(event: MouseEvent): void {
-    if (event.target === event.currentTarget) {
-      this.closeDrawer();
-    }
-  }
-
-  protected closeDeleteOverlay(event: MouseEvent): void {
-    if (event.target === event.currentTarget) {
-      this.closeDeleteModal();
-    }
-  }
-
-  protected onOverlaySpace(event: Event, which: 'drawer' | 'delete'): void {
-    event.preventDefault();
-    if (which === 'drawer') {
-      this.closeDrawer();
-      return;
-    }
-    this.closeDeleteModal();
   }
 
   protected showPrevious(): void {
@@ -256,6 +259,7 @@ export class AdminGuidelinesPage implements OnInit {
       this.editingId.set(null);
       this.form.reset();
       this.showValidation.set(false);
+      this.editorOpen.set(false);
       this.feedback.set({
         text: editingId ? 'Guideline updated.' : 'Guideline created.',
         ok: true,
@@ -271,6 +275,7 @@ export class AdminGuidelinesPage implements OnInit {
       text: 'Editing guideline: update title/content then save.',
       ok: true,
     });
+    this.editorOpen.set(true);
   }
 
   protected openDeleteModal(guideline: Guideline): void {
@@ -393,15 +398,18 @@ export class AdminGuidelinesPage implements OnInit {
       return;
     }
 
+    if (this.editorOpen()) {
+      if (event.key === 'Escape') {
+        this.closeEditor();
+      }
+      return;
+    }
+
     if (!this.drawerOpen()) {
       return;
     }
 
     if (event.key === 'Escape') {
-      if (this.drawerFullscreen()) {
-        this.drawerFullscreen.set(false);
-        return;
-      }
       this.closeDrawer();
       return;
     }

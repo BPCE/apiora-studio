@@ -1,51 +1,69 @@
-<section class="admin-dashboard__intro apiora-panel">
-  <h1 class="admin-dashboard__heading">Scale Apiora across teams</h1>
-  <p class="admin-dashboard__lead">
-    Workspaces onboard people where they belong. Guidelines set the design bar everyone sees in the
-    studio. Rules turn your policies into checks before APIs ship.
-  </p>
-</section>
+<section class="admin-dashboard">
+  <header class="admin-dashboard__hero">
+    <h1 class="admin-dashboard__title">
+      <i class="ph ph-shield-check admin-dashboard__title-icon" aria-hidden="true"></i>
+      <span>Admin</span>
+      <span class="admin-dashboard__title-name">console</span>
+    </h1>
+    <p class="admin-dashboard__lead">
+      Workspaces onboard people where they belong. Guidelines set the design bar everyone sees in
+      the studio. Rulesets turn your policies into checks before APIs ship.
+    </p>
+  </header>
 
-<section class="admin-dashboard__modules" aria-labelledby="admin-modules-heading">
-  <h2 id="admin-modules-heading" class="sr-only">Admin modules</h2>
-  <div class="admin-dashboard__grid">
-    <a routerLink="/admin/workspaces" class="admin-module-card admin-module-card--workspaces">
-      <div class="admin-module-card__icon">
-        <i class="ph-fill ph-buildings" aria-hidden="true"></i>
-      </div>
-      <div class="admin-module-card__body">
-        <h3 class="admin-module-card__title">Workspace management</h3>
-        <p class="admin-module-card__text">
-          Create workspaces, assign owners, and review lifecycle status.
-        </p>
-      </div>
-      <i class="ph ph-caret-right admin-module-card__chevron" aria-hidden="true"></i>
-    </a>
+  <section class="admin-dashboard__section" aria-labelledby="admin-modules-heading">
+    <div class="admin-dashboard__section-heading">
+      <span class="admin-dashboard__section-line" aria-hidden="true"></span>
+      <h2 id="admin-modules-heading" class="admin-dashboard__section-title">Governance hub</h2>
+      <span
+        class="admin-dashboard__section-line admin-dashboard__section-line--grow"
+        aria-hidden="true"
+      ></span>
+    </div>
+    <p class="admin-dashboard__section-lead">
+      Open a catalogue to create, review, or retire platform resources.
+    </p>
 
-    <a routerLink="/admin/guidelines" class="admin-module-card admin-module-card--guidelines">
-      <div class="admin-module-card__icon admin-module-card__icon--violet">
-        <i class="ph-fill ph-notebook" aria-hidden="true"></i>
-      </div>
-      <div class="admin-module-card__body">
-        <h3 class="admin-module-card__title">Guidelines</h3>
-        <p class="admin-module-card__text">
-          Design guidelines your teams see inside each workspace.
-        </p>
-      </div>
-      <i class="ph ph-caret-right admin-module-card__chevron" aria-hidden="true"></i>
-    </a>
+    <div class="admin-dashboard__grid">
+      <a routerLink="/admin/workspaces" class="admin-dashboard__card admin-dashboard__card--fuchsia">
+        <div class="admin-dashboard__card-icon">
+          <i class="ph-fill ph-buildings" aria-hidden="true"></i>
+        </div>
+        <div class="admin-dashboard__card-body">
+          <h3 class="admin-dashboard__card-title">Workspaces</h3>
+          <p class="admin-dashboard__card-text">
+            Create workspaces, assign owners, and review lifecycle status.
+          </p>
+        </div>
+        <i class="ph ph-caret-right admin-dashboard__card-chevron" aria-hidden="true"></i>
+      </a>
 
-    <a routerLink="/admin/rulesets" class="admin-module-card admin-module-card--rulesets">
-      <div class="admin-module-card__icon admin-module-card__icon--teal">
-        <i class="ph-fill ph-list-checks" aria-hidden="true"></i>
-      </div>
-      <div class="admin-module-card__body">
-        <h3 class="admin-module-card__title">Rulesets</h3>
-        <p class="admin-module-card__text">
-          Spectral rulesets for API quality gates. Projects can bind via `activeRulesetId`.
-        </p>
-      </div>
-      <i class="ph ph-caret-right admin-module-card__chevron" aria-hidden="true"></i>
-    </a>
-  </div>
+      <a routerLink="/admin/guidelines" class="admin-dashboard__card admin-dashboard__card--violet">
+        <div class="admin-dashboard__card-icon">
+          <i class="ph-fill ph-notebook" aria-hidden="true"></i>
+        </div>
+        <div class="admin-dashboard__card-body">
+          <h3 class="admin-dashboard__card-title">Guidelines</h3>
+          <p class="admin-dashboard__card-text">
+            Design guidelines your teams see inside each workspace.
+          </p>
+        </div>
+        <i class="ph ph-caret-right admin-dashboard__card-chevron" aria-hidden="true"></i>
+      </a>
+
+      <a routerLink="/admin/rulesets" class="admin-dashboard__card admin-dashboard__card--teal">
+        <div class="admin-dashboard__card-icon">
+          <i class="ph-fill ph-list-checks" aria-hidden="true"></i>
+        </div>
+        <div class="admin-dashboard__card-body">
+          <h3 class="admin-dashboard__card-title">Rulesets</h3>
+          <p class="admin-dashboard__card-text">
+            Spectral rulesets for API quality gates. Projects can bind via
+            <code>activeRulesetId</code>.
+          </p>
+        </div>
+        <i class="ph ph-caret-right admin-dashboard__card-chevron" aria-hidden="true"></i>
+      </a>
+    </div>
+  </section>
 </section>

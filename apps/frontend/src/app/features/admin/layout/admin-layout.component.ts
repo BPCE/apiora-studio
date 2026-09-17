@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,17 +5,19 @@ import {
   inject,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { ThemeService } from '@apiora/angular-ui';
 
 import { AdminAuthService } from '../../../core/admin-auth/services/admin-auth.service';
 import { VersionFooterComponent } from '../../../core/version/version-footer.component';
 
+type AdminNavId = 'overview' | 'workspaces' | 'guidelines' | 'rulesets';
+
 @Component({
   selector: 'app-admin-layout',
   standalone: true,
-  imports: [RouterOutlet, NgTemplateOutlet, VersionFooterComponent],
+  imports: [RouterLink, RouterOutlet, VersionFooterComponent],
   templateUrl: './admin-layout.component.html',
   styleUrl: './admin-layout.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,6 +31,33 @@ export class AdminLayoutComponent {
   private readonly router = inject(Router);
   protected readonly theme = inject(ThemeService);
 
+  protected readonly navItems: ReadonlyArray<{
+    id: AdminNavId;
+    label: string;
+    href: string;
+    icon: string;
+  }> = [
+    { id: 'overview', label: 'Overview', href: '/admin', icon: 'ph-house' },
+    {
+      id: 'workspaces',
+      label: 'Workspaces',
+      href: '/admin/workspaces',
+      icon: 'ph-buildings',
+    },
+    {
+      id: 'guidelines',
+      label: 'Guidelines',
+      href: '/admin/guidelines',
+      icon: 'ph-notebook',
+    },
+    {
+      id: 'rulesets',
+      label: 'Rulesets',
+      href: '/admin/rulesets',
+      icon: 'ph-list-checks',
+    },
+  ];
+
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -39,18 +67,18 @@ export class AdminLayoutComponent {
     { initialValue: this.router.url },
   );
 
-  protected readonly headerKind = computed(() => {
+  protected readonly activeNav = computed((): AdminNavId => {
     const url = this.currentUrl();
     if (url.startsWith('/admin/workspaces')) {
-      return 'workspaces' as const;
+      return 'workspaces';
     }
     if (url.startsWith('/admin/guidelines')) {
-      return 'guidelines' as const;
+      return 'guidelines';
     }
     if (url.startsWith('/admin/rulesets')) {
-      return 'rulesets' as const;
+      return 'rulesets';
     }
-    return 'dashboard' as const;
+    return 'overview';
   });
 
   protected toggleTheme(): void {
