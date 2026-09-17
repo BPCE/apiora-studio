@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.7](https://github.com/BPCE/apiora-studio/compare/v0.15.6...v0.15.7) (2026-09-17)
+
+
+### Bug Fixes
+
+* **studio:** modeling Enter, split layout, and endpoints list UX ([#71](https://github.com/BPCE/apiora-studio/issues/71)) ([cc013d9](https://github.com/BPCE/apiora-studio/commit/cc013d96434b5e612d68313f210854f024390d3b))
+
 ## [0.15.6](https://github.com/BPCE/apiora-studio/compare/v0.15.5...v0.15.6) (2026-09-16)
 
 
