@@ -1,14 +1,8 @@
-import { load } from "js-yaml";
+import { load } from 'js-yaml';
 
-import type { OpenApiNeedsForm } from "./needs";
+import type { OpenApiNeedsForm } from './needs';
 
-export const OPENAPI_HTTP_METHODS = [
-  "GET",
-  "POST",
-  "PUT",
-  "PATCH",
-  "DELETE",
-] as const;
+export const OPENAPI_HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 
 export type OpenApiHttpMethod = (typeof OPENAPI_HTTP_METHODS)[number];
 
@@ -20,7 +14,7 @@ export interface OpenApiPathRowForm {
 }
 
 export function createEmptyPathRow(): OpenApiPathRowForm {
-  return { action: "", method: "GET", path: "", tag: "" };
+  return { action: '', method: 'GET', path: '', tag: '' };
 }
 
 /** `{userId}` tokens in an OpenAPI path template, in order, without duplicates. */
@@ -41,7 +35,7 @@ export function extractPathTemplateParamNames(path: string): string[] {
 }
 
 export function collectPathTemplateParamNamesFromPaths(paths: unknown): string[] {
-  if (!paths || typeof paths !== "object" || Array.isArray(paths)) {
+  if (!paths || typeof paths !== 'object' || Array.isArray(paths)) {
     return [];
   }
 
@@ -70,7 +64,7 @@ export function ensureOpenApiPathParametersFromTemplates(
   const result: Record<string, unknown> = { ...paths };
 
   for (const [path, item] of Object.entries(paths)) {
-    if (!item || typeof item !== "object" || Array.isArray(item)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
       continue;
     }
 
@@ -79,46 +73,37 @@ export function ensureOpenApiPathParametersFromTemplates(
     const pathItem = { ...(item as Record<string, unknown>) };
     let changed = false;
 
-    const pathItemParameters = syncParameterList(
-      pathItem["parameters"],
-      nameSet,
-      new Set(),
-      false,
-    );
-    if (pathItemParameters !== pathItem["parameters"]) {
+    const pathItemParameters = syncParameterList(pathItem['parameters'], nameSet, new Set(), false);
+    if (pathItemParameters !== pathItem['parameters']) {
       if (pathItemParameters === undefined) {
-        delete pathItem["parameters"];
+        delete pathItem['parameters'];
       } else {
-        pathItem["parameters"] = pathItemParameters;
+        pathItem['parameters'] = pathItemParameters;
       }
       changed = true;
     }
 
-    const pathItemParamNames = pathParameterNames(pathItem["parameters"]);
+    const pathItemParamNames = pathParameterNames(pathItem['parameters']);
 
     for (const method of OPENAPI_HTTP_METHODS) {
       const key = method.toLowerCase();
       const operationRaw = pathItem[key];
-      if (
-        !operationRaw ||
-        typeof operationRaw !== "object" ||
-        Array.isArray(operationRaw)
-      ) {
+      if (!operationRaw || typeof operationRaw !== 'object' || Array.isArray(operationRaw)) {
         continue;
       }
 
       const operation = { ...(operationRaw as Record<string, unknown>) };
       const operationParameters = syncParameterList(
-        operation["parameters"],
+        operation['parameters'],
         nameSet,
         new Set(pathItemParamNames),
         true,
       );
-      if (operationParameters !== operation["parameters"]) {
+      if (operationParameters !== operation['parameters']) {
         if (operationParameters === undefined) {
-          delete operation["parameters"];
+          delete operation['parameters'];
         } else {
-          operation["parameters"] = operationParameters;
+          operation['parameters'] = operationParameters;
         }
         pathItem[key] = operation;
         changed = true;
@@ -144,20 +129,20 @@ function syncParameterList(
   const present = new Set(alreadyPresent);
 
   for (const entry of parameters) {
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
       kept.push(entry);
       continue;
     }
     const param = entry as Record<string, unknown>;
-    if ("$ref" in param) {
+    if ('$ref' in param) {
       kept.push(entry);
       continue;
     }
-    if (String(param["in"] ?? "").trim() !== "path") {
+    if (String(param['in'] ?? '').trim() !== 'path') {
       kept.push(entry);
       continue;
     }
-    const name = String(param["name"] ?? "").trim();
+    const name = String(param['name'] ?? '').trim();
     if (!name || !requiredPathNames.has(name)) {
       continue;
     }
@@ -173,9 +158,9 @@ function syncParameterList(
       present.add(name);
       kept.push({
         name,
-        in: "path",
+        in: 'path',
         required: true,
-        schema: { type: "string" },
+        schema: { type: 'string' },
       });
     }
   }
@@ -194,14 +179,14 @@ function pathParameterNames(raw: unknown): string[] {
 
   const names: string[] = [];
   for (const entry of raw) {
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
       continue;
     }
     const param = entry as Record<string, unknown>;
-    if (String(param["in"] ?? "").trim() !== "path") {
+    if (String(param['in'] ?? '').trim() !== 'path') {
       continue;
     }
-    const name = String(param["name"] ?? "").trim();
+    const name = String(param['name'] ?? '').trim();
     if (name) {
       names.push(name);
     }
@@ -209,9 +194,7 @@ function pathParameterNames(raw: unknown): string[] {
   return names;
 }
 
-export function extractGoalsFromNeeds(
-  needs: OpenApiNeedsForm | null | undefined,
-): string[] {
+export function extractGoalsFromNeeds(needs: OpenApiNeedsForm | null | undefined): string[] {
   if (!needs) {
     return [];
   }
@@ -254,9 +237,9 @@ export function resolvePathRowsFromOpenApiPaths(
 
   return goals.map((goal) => ({
     action: goal,
-    method: "GET" as const,
-    path: "",
-    tag: "",
+    method: 'GET' as const,
+    path: '',
+    tag: '',
   }));
 }
 
@@ -269,7 +252,7 @@ export function resolvePathRowsFromOpenApiYaml(
   needs: OpenApiNeedsForm | null | undefined,
 ): OpenApiPathRowForm[] {
   const doc = parseYamlDocument(content);
-  return resolvePathRowsFromOpenApiPaths(doc?.["paths"], needs);
+  return resolvePathRowsFromOpenApiPaths(doc?.['paths'], needs);
 }
 
 /** Append Needs goals that are not already represented by a Path Action. */
@@ -293,9 +276,9 @@ export function mergeUnmetGoalsIntoPathRows(
     existingActions.add(goal);
     extras.push({
       action: goal,
-      method: "GET",
-      path: "",
-      tag: "",
+      method: 'GET',
+      path: '',
+      tag: '',
     });
   }
 
@@ -303,39 +286,28 @@ export function mergeUnmetGoalsIntoPathRows(
 }
 
 /** Build path rows from a parsed OpenAPI `paths` map (no YAML re-parse). */
-export function parsePathsFromOpenApiPathsObject(
-  pathsRaw: unknown,
-): OpenApiPathRowForm[] {
-  if (!pathsRaw || typeof pathsRaw !== "object" || Array.isArray(pathsRaw)) {
+export function parsePathsFromOpenApiPathsObject(pathsRaw: unknown): OpenApiPathRowForm[] {
+  if (!pathsRaw || typeof pathsRaw !== 'object' || Array.isArray(pathsRaw)) {
     return [createEmptyPathRow()];
   }
 
   const rows: OpenApiPathRowForm[] = [];
-  for (const [path, pathItem] of Object.entries(
-    pathsRaw as Record<string, unknown>,
-  )) {
-    if (!pathItem || typeof pathItem !== "object" || Array.isArray(pathItem)) {
+  for (const [path, pathItem] of Object.entries(pathsRaw as Record<string, unknown>)) {
+    if (!pathItem || typeof pathItem !== 'object' || Array.isArray(pathItem)) {
       continue;
     }
 
     const item = pathItem as Record<string, unknown>;
     for (const method of OPENAPI_HTTP_METHODS) {
       const operation = item[method.toLowerCase()];
-      if (
-        !operation ||
-        typeof operation !== "object" ||
-        Array.isArray(operation)
-      ) {
+      if (!operation || typeof operation !== 'object' || Array.isArray(operation)) {
         continue;
       }
 
       const op = operation as Record<string, unknown>;
-      const summary = readString(op["summary"]);
-      const tagsRaw = op["tags"];
-      const tag =
-        Array.isArray(tagsRaw) && tagsRaw.length > 0
-          ? readString(tagsRaw[0])
-          : "";
+      const summary = readString(op['summary']);
+      const tagsRaw = op['tags'];
+      const tag = Array.isArray(tagsRaw) && tagsRaw.length > 0 ? readString(tagsRaw[0]) : '';
       rows.push({
         path,
         method,
@@ -348,11 +320,9 @@ export function parsePathsFromOpenApiPathsObject(
   return rows.length > 0 ? rows : [createEmptyPathRow()];
 }
 
-export function parsePathsFromOpenApiYaml(
-  content: string,
-): OpenApiPathRowForm[] {
+export function parsePathsFromOpenApiYaml(content: string): OpenApiPathRowForm[] {
   const doc = parseYamlDocument(content);
-  return parsePathsFromOpenApiPathsObject(doc?.["paths"]);
+  return parsePathsFromOpenApiPathsObject(doc?.['paths']);
 }
 
 export function buildOpenApiPathsFromRows(
@@ -362,8 +332,8 @@ export function buildOpenApiPathsFromRows(
   const paths: Record<string, unknown> = {};
 
   for (const row of rows) {
-    const path = (row.path ?? "").trim();
-    const method = (row.method ?? "").trim().toLowerCase();
+    const path = (row.path ?? '').trim();
+    const method = (row.method ?? '').trim().toLowerCase();
     if (!path || !method) {
       continue;
     }
@@ -373,11 +343,11 @@ export function buildOpenApiPathsFromRows(
     }
 
     const pathItem = paths[path] as Record<string, unknown>;
-    const action = (row.action ?? "").trim();
+    const action = (row.action ?? '').trim();
     const operation: Record<string, unknown> = {
       summary: action || `${method.toUpperCase()} ${path}`,
       responses: {
-        "200": { description: "Success" },
+        '200': { description: 'Success' },
       },
     };
     copyOperationTags(operation, previousOperation(previousPaths, path, method));
@@ -393,11 +363,11 @@ function previousOperation(
   method: string,
 ): Record<string, unknown> | null {
   const item = previousPaths[path];
-  if (!item || typeof item !== "object" || Array.isArray(item)) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
     return null;
   }
   const operation = (item as Record<string, unknown>)[method];
-  if (!operation || typeof operation !== "object" || Array.isArray(operation)) {
+  if (!operation || typeof operation !== 'object' || Array.isArray(operation)) {
     return null;
   }
   return operation as Record<string, unknown>;
@@ -407,16 +377,16 @@ function copyOperationTags(
   target: Record<string, unknown>,
   previous: Record<string, unknown> | null,
 ): void {
-  const tags = previous?.["tags"];
+  const tags = previous?.['tags'];
   if (Array.isArray(tags) && tags.length > 0) {
-    target["tags"] = tags;
+    target['tags'] = tags;
   }
 }
 
 function parseYamlDocument(content: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = load(content);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return null;
     }
     return parsed as Record<string, unknown>;
@@ -426,5 +396,5 @@ function parseYamlDocument(content: string): Record<string, unknown> | null {
 }
 
 function readString(value: unknown): string {
-  return value == null ? "" : String(value).trim();
+  return value == null ? '' : String(value).trim();
 }

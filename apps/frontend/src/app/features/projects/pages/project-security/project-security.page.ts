@@ -50,7 +50,7 @@ import {
   completeProjectSpecSnapshots,
   createEmptyProjectSpecSnapshots,
 } from '@apiora/studio-spec';
-import { type OpenApiEndpointsDoc, listJourneyRoutes } from '@apiora/studio-spec';
+import { type OpenApiEndpointsDoc } from '@apiora/studio-spec';
 import {
   buildOpenApiDocument,
   createEmptyOpenApiComponents,
@@ -65,13 +65,7 @@ import {
   type OpenApiPathRowForm,
 } from '@apiora/studio-spec';
 import {
-  applySecurityToPaths,
-  buildGlobalSecurityArray,
-  buildSecuritySchemesComponent,
   createEmptySecurityForm,
-  createEmptySecurityScheme,
-  endpointSecurityKey,
-  mergePathsWithSecurity,
   oauthScopesByScheme,
   parseSecurityFromOpenApiYaml,
   SECURITY_SCHEME_TYPES,
@@ -101,6 +95,28 @@ import {
   type ProjectSpecPersistSaved,
   type StudioExtensionSnapshots,
 } from '../../utils/project-spec-persist.util';
+import {
+  addEndpointSecurityLineAt,
+  addGlobalSecurityRequirement,
+  appendEmptySecurityScheme,
+  buildEndpointSecurityBlocks,
+  buildSecurityRouteRows,
+  namedSecuritySchemes,
+  removeEndpointSecurityLineAt,
+  removeGlobalSecurityRequirementAt,
+  removeSecuritySchemeAt,
+  schemeHasOAuthScopes,
+  scopesForSchemeName,
+  selectedOptionValues,
+  type EndpointSecurityBlock,
+  updateEndpointSecurityLineAt,
+  updateGlobalSecurityRequirementAt,
+  updateSecuritySchemeAt,
+} from './project-security-form.util';
+import {
+  buildSecuritySpecExtras,
+  withSecuritySchemeComponents,
+} from './project-security-spec.util';
 
 @Component({
   selector: 'app-project-security-page',
@@ -193,47 +209,16 @@ export class ProjectSecurityPage implements OnInit {
   protected lintFocus!: ProjectStepLintFocusBridge;
 
   protected readonly schemeNameOptions = computed(() =>
-    this.securityForm()
-      .schemes.map((scheme) => scheme.name.trim())
-      .filter(Boolean),
+    namedSecuritySchemes(this.securityForm().schemes),
   );
 
   protected readonly oauthScopesMap = computed(() =>
     oauthScopesByScheme(this.securityForm().schemes),
   );
 
-  protected readonly securityRouteRows = computed(() => {
-    const seen = new Set<string>();
-    const rows: Array<{ method: string; path: string }> = [];
-
-    for (const row of this.pathRows()) {
-      const path = row.path.trim();
-      if (!path) {
-        continue;
-      }
-      const key = endpointSecurityKey(row.method, path);
-      if (seen.has(key)) {
-        continue;
-      }
-      seen.add(key);
-      rows.push({ method: row.method, path });
-    }
-
-    for (const route of listJourneyRoutes(this.endpointsSnapshot())) {
-      const path = route.path.trim();
-      if (!path) {
-        continue;
-      }
-      const key = endpointSecurityKey(route.method, path);
-      if (seen.has(key)) {
-        continue;
-      }
-      seen.add(key);
-      rows.push({ method: route.method, path });
-    }
-
-    return rows;
-  });
+  protected readonly securityRouteRows = computed(() =>
+    buildSecurityRouteRows(this.pathRows(), this.endpointsSnapshot()),
+  );
 
   protected readonly previewSpec = computed(() => {
     this.formRevision();
@@ -317,102 +302,32 @@ export class ProjectSecurityPage implements OnInit {
     return this.securityForm().globalRequirements;
   }
 
-  protected endpointBlocks(): {
-    key: string;
-    method: string;
-    path: string;
-    lines: EndpointSecurityLineForm[];
-  }[] {
-    const overrides = this.securityForm().endpointOverrides;
-    return this.securityRouteRows().map((row) => {
-      const key = endpointSecurityKey(row.method, row.path);
-      return {
-        key,
-        method: row.method,
-        path: row.path,
-        lines: overrides[key] ?? [],
-      };
-    });
+  protected endpointBlocks(): EndpointSecurityBlock[] {
+    return buildEndpointSecurityBlocks(
+      this.securityRouteRows(),
+      this.securityForm().endpointOverrides,
+    );
   }
 
   protected scopesForScheme(schemeName: string): string[] {
-    return this.oauthScopesMap()[schemeName] ?? [];
+    return scopesForSchemeName(this.oauthScopesMap(), schemeName);
   }
 
   protected hasOAuthScopes(schemeName: string): boolean {
-    return this.scopesForScheme(schemeName).length > 0;
+    return schemeHasOAuthScopes(this.oauthScopesMap(), schemeName);
   }
 
   protected addSchemeRow(): void {
-    const scheme = createEmptySecurityScheme();
-    scheme.name = this.nextSchemeName();
-    this.patchSecurityForm((form) => ({
-      ...form,
-      schemes: [...form.schemes, scheme],
-    }));
+    this.patchSecurityForm(appendEmptySecurityScheme);
   }
 
   protected removeSchemeRow(index: number): void {
-    const removed = this.securityForm().schemes[index]?.name.trim();
-    this.patchSecurityForm((form) => {
-      const schemes = form.schemes.filter((_, i) => i !== index);
-      const globalRequirements = form.globalRequirements.filter((req) => req.scheme !== removed);
-      const endpointOverrides = { ...form.endpointOverrides };
-      for (const [key, lines] of Object.entries(endpointOverrides)) {
-        endpointOverrides[key] = lines.filter((line) => line.scheme !== removed);
-      }
-      return { ...form, schemes, globalRequirements, endpointOverrides };
-    });
+    this.patchSecurityForm((form) => removeSecuritySchemeAt(form, index));
     this.schedulePersistFromForm();
   }
 
   protected updateScheme(index: number, patch: Partial<SecuritySchemeForm>): void {
-    const previous = this.securityForm().schemes[index];
-    const previousName = previous?.name.trim() ?? '';
-
-    this.patchSecurityForm((form) => {
-      const schemes = form.schemes.map((scheme, i) =>
-        i === index ? { ...scheme, ...patch } : scheme,
-      );
-      const nextName = (patch.name ?? previous?.name ?? '').trim();
-      let globalRequirements = form.globalRequirements;
-      let endpointOverrides = form.endpointOverrides;
-
-      if (previousName && nextName && previousName !== nextName) {
-        globalRequirements = form.globalRequirements.map((req) =>
-          req.scheme === previousName ? { ...req, scheme: nextName } : req,
-        );
-        endpointOverrides = Object.fromEntries(
-          Object.entries(form.endpointOverrides).map(([key, lines]) => [
-            key,
-            lines.map((line) =>
-              line.scheme === previousName ? { ...line, scheme: nextName } : line,
-            ),
-          ]),
-        );
-      }
-
-      if (patch.oauthScopes !== undefined && nextName) {
-        const allowed = new Set(oauthScopesByScheme(schemes)[nextName] ?? []);
-        globalRequirements = globalRequirements.map((req) =>
-          req.scheme === nextName
-            ? { ...req, scopes: req.scopes.filter((scope) => allowed.has(scope)) }
-            : req,
-        );
-        endpointOverrides = Object.fromEntries(
-          Object.entries(endpointOverrides).map(([key, lines]) => [
-            key,
-            lines.map((line) =>
-              line.scheme === nextName
-                ? { ...line, scopes: line.scopes.filter((scope) => allowed.has(scope)) }
-                : line,
-            ),
-          ]),
-        );
-      }
-
-      return { ...form, schemes, globalRequirements, endpointOverrides };
-    });
+    this.patchSecurityForm((form) => updateSecuritySchemeAt(form, index, patch));
   }
 
   protected onSchemeTypeChange(index: number, type: string): void {
@@ -421,17 +336,11 @@ export class ProjectSecurityPage implements OnInit {
 
   protected addGlobalRequirementRow(): void {
     const scheme = this.schemeNameOptions()[0] ?? '';
-    this.patchSecurityForm((form) => ({
-      ...form,
-      globalRequirements: [...form.globalRequirements, { scheme, scopes: [] }],
-    }));
+    this.patchSecurityForm((form) => addGlobalSecurityRequirement(form, scheme));
   }
 
   protected removeGlobalRequirementRow(index: number): void {
-    this.patchSecurityForm((form) => ({
-      ...form,
-      globalRequirements: form.globalRequirements.filter((_, i) => i !== index),
-    }));
+    this.patchSecurityForm((form) => removeGlobalSecurityRequirementAt(form, index));
     this.schedulePersistFromForm();
   }
 
@@ -439,44 +348,20 @@ export class ProjectSecurityPage implements OnInit {
     index: number,
     patch: Partial<GlobalSecurityRequirementForm>,
   ): void {
-    this.patchSecurityForm((form) => ({
-      ...form,
-      globalRequirements: form.globalRequirements.map((req, i) => {
-        if (i !== index) {
-          return req;
-        }
-        const merged = { ...req, ...patch };
-        if (patch.scheme !== undefined && patch.scheme !== req.scheme) {
-          merged.scopes = [];
-        }
-        return merged;
-      }),
-    }));
+    this.patchSecurityForm((form) => updateGlobalSecurityRequirementAt(form, index, patch));
   }
 
   protected onGlobalScopesChange(index: number, event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    const scopes = Array.from(select.selectedOptions).map((opt) => opt.value);
-    this.updateGlobalRequirement(index, { scopes });
+    this.updateGlobalRequirement(index, { scopes: selectedOptionValues(event) });
   }
 
   protected addEndpointSecurityLine(blockKey: string): void {
     const scheme = this.schemeNameOptions()[0] ?? '';
-    this.patchSecurityForm((form) => {
-      const lines = [...(form.endpointOverrides[blockKey] ?? []), { scheme, scopes: [] }];
-      return {
-        ...form,
-        endpointOverrides: { ...form.endpointOverrides, [blockKey]: lines },
-      };
-    });
+    this.patchSecurityForm((form) => addEndpointSecurityLineAt(form, blockKey, scheme));
   }
 
   protected removeEndpointSecurityLine(blockKey: string, lineIndex: number): void {
-    this.patchSecurityForm((form) => {
-      const lines = (form.endpointOverrides[blockKey] ?? []).filter((_, i) => i !== lineIndex);
-      const endpointOverrides = { ...form.endpointOverrides, [blockKey]: lines };
-      return { ...form, endpointOverrides };
-    });
+    this.patchSecurityForm((form) => removeEndpointSecurityLineAt(form, blockKey, lineIndex));
     this.schedulePersistFromForm();
   }
 
@@ -485,28 +370,13 @@ export class ProjectSecurityPage implements OnInit {
     lineIndex: number,
     patch: Partial<EndpointSecurityLineForm>,
   ): void {
-    this.patchSecurityForm((form) => {
-      const lines = (form.endpointOverrides[blockKey] ?? []).map((line, i) => {
-        if (i !== lineIndex) {
-          return line;
-        }
-        const merged = { ...line, ...patch };
-        if (patch.scheme !== undefined && patch.scheme !== line.scheme) {
-          merged.scopes = [];
-        }
-        return merged;
-      });
-      return {
-        ...form,
-        endpointOverrides: { ...form.endpointOverrides, [blockKey]: lines },
-      };
-    });
+    this.patchSecurityForm((form) =>
+      updateEndpointSecurityLineAt(form, blockKey, lineIndex, patch),
+    );
   }
 
   protected onEndpointScopesChange(blockKey: string, lineIndex: number, event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    const scopes = Array.from(select.selectedOptions).map((opt) => opt.value);
-    this.updateEndpointLine(blockKey, lineIndex, { scopes });
+    this.updateEndpointLine(blockKey, lineIndex, { scopes: selectedOptionValues(event) });
   }
 
   protected switchTab(tab: 'form' | 'code' | 'assistant'): void {
@@ -691,16 +561,10 @@ export class ProjectSecurityPage implements OnInit {
   }
 
   private syncSpecExtrasSecurityComponents(): void {
-    const schemes = buildSecuritySchemesComponent(this.securityForm().schemes);
-    this.specExtras.update((extras) => {
-      const components = { ...extras.components };
-      if (Object.keys(schemes).length > 0) {
-        components['securitySchemes'] = schemes;
-      } else {
-        delete components['securitySchemes'];
-      }
-      return { ...extras, components };
-    });
+    this.specExtras.update((extras) => ({
+      ...extras,
+      components: withSecuritySchemeComponents(extras.components, this.securityForm().schemes),
+    }));
   }
 
   private schedulePersistFromForm(): void {
@@ -711,46 +575,12 @@ export class ProjectSecurityPage implements OnInit {
     this.specPersist.enqueue();
   }
 
-  private buildSpecExtrasFromServer(base: OpenApiSpecExtras): OpenApiSpecExtras {
-    const securityState = this.securityForm();
-    const schemes = buildSecuritySchemesComponent(securityState.schemes);
-    const components = { ...base.components };
-
-    if (Object.keys(schemes).length > 0) {
-      components['securitySchemes'] = schemes;
-    } else {
-      delete components['securitySchemes'];
-    }
-
-    const globalSecurity = buildGlobalSecurityArray(securityState.globalRequirements);
-
-    // Never rebuild paths from empty-action route rows (that replaces summaries with
-    // "POST /pet" and wipes locked richness). Overlay security onto existing paths.
-    const paths =
-      Object.keys(base.paths).length > 0
-        ? applySecurityToPaths(base.paths, securityState.endpointOverrides)
-        : this.securityRouteRows().length > 0
-          ? mergePathsWithSecurity(
-              this.securityRouteRows().map((row) => ({
-                path: row.path,
-                method: row.method as OpenApiPathRowForm['method'],
-                action: '',
-                tag: '',
-              })),
-              securityState.endpointOverrides,
-            )
-          : {};
-
-    return {
-      paths,
-      components,
-      tags: base.tags,
-      security: globalSecurity.length > 0 ? globalSecurity : undefined,
-    };
-  }
-
   private buildSpecExtras(): OpenApiSpecExtras {
-    return this.buildSpecExtrasFromServer(this.specExtras());
+    return buildSecuritySpecExtras(
+      this.specExtras(),
+      this.securityForm(),
+      this.securityRouteRows(),
+    );
   }
 
   private readSpecSnapshots() {
@@ -821,14 +651,5 @@ export class ProjectSecurityPage implements OnInit {
       ...saved.project,
       currentStep: 'security',
     });
-  }
-
-  private nextSchemeName(): string {
-    const names = new Set(this.securityForm().schemes.map((scheme) => scheme.name.trim()));
-    let index = 1;
-    while (names.has(`Scheme${index}`)) {
-      index += 1;
-    }
-    return `Scheme${index}`;
   }
 }

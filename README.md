@@ -94,7 +94,12 @@ Licensed under the [Apache License 2.0](./LICENSE).
 
 ## Contributing
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md). Feedback and pull requests are welcome.
+See [CONTRIBUTING.md](./CONTRIBUTING.md) and the [Code of Conduct](./CODE_OF_CONDUCT.md).
+Feedback and pull requests are welcome.
+
+## Security
+
+See [SECURITY.md](./SECURITY.md) to report a vulnerability privately.
 
 ---
 

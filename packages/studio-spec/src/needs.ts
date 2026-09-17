@@ -1,6 +1,6 @@
-import { load } from "js-yaml";
+import { load } from 'js-yaml';
 
-export const APIORA_NEEDS_EXTENSION_KEY = "x-apiora-needs";
+export const APIORA_NEEDS_EXTENSION_KEY = 'x-apiora-needs';
 export const APIORA_NEEDS_VERSION = 1;
 
 export interface OpenApiNeedRowForm {
@@ -24,17 +24,17 @@ export interface OpenApiNeedsForm {
 }
 
 export function createEmptyNeedRow(): OpenApiNeedRowForm {
-  return { how: "", inputs: "", outputs: "", goal: "" };
+  return { how: '', inputs: '', outputs: '', goal: '' };
 }
 
 export function createEmptyWhatBlock(): OpenApiWhatBlockForm {
-  return { what: "", rows: [createEmptyNeedRow()] };
+  return { what: '', rows: [createEmptyNeedRow()] };
 }
 
 export function createEmptyOpenApiNeedsForm(): OpenApiNeedsForm {
   return {
     apioraNeedsVersion: APIORA_NEEDS_VERSION,
-    whos: "",
+    whos: '',
     whosUsers: false,
     whosApplications: false,
     whats: [createEmptyWhatBlock()],
@@ -66,18 +66,12 @@ export function needsHasContent(needs: OpenApiNeedsForm): boolean {
     (block) =>
       block.what.trim() ||
       block.rows.some(
-        (row) =>
-          row.how.trim() ||
-          row.inputs.trim() ||
-          row.outputs.trim() ||
-          row.goal.trim(),
+        (row) => row.how.trim() || row.inputs.trim() || row.outputs.trim() || row.goal.trim(),
       ),
   );
 }
 
-export function serializeNeedsForExtension(
-  needs: OpenApiNeedsForm,
-): Record<string, unknown> {
+export function serializeNeedsForExtension(needs: OpenApiNeedsForm): Record<string, unknown> {
   return {
     apioraNeedsVersion: APIORA_NEEDS_VERSION,
     whos: needs.whos.trim(),
@@ -97,21 +91,21 @@ export function serializeNeedsForExtension(
 
 function parseNeedsPayload(raw: unknown): OpenApiNeedsForm {
   const base = createEmptyOpenApiNeedsForm();
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return base;
   }
 
   const record = raw as Record<string, unknown>;
-  base.whos = readString(record["whos"]);
-  base.whosUsers = !!record["whosUsers"];
-  base.whosApplications = !!record["whosApplications"];
+  base.whos = readString(record['whos']);
+  base.whosUsers = !!record['whosUsers'];
+  base.whosApplications = !!record['whosApplications'];
 
-  const version = record["apioraNeedsVersion"];
-  if (typeof version === "number" && Number.isFinite(version)) {
+  const version = record['apioraNeedsVersion'];
+  if (typeof version === 'number' && Number.isFinite(version)) {
     base.apioraNeedsVersion = version;
   }
 
-  const whatsRaw = record["whats"];
+  const whatsRaw = record['whats'];
   if (!Array.isArray(whatsRaw)) {
     return base;
   }
@@ -130,12 +124,12 @@ function parseNeedsPayload(raw: unknown): OpenApiNeedsForm {
 }
 
 function parseWhatBlock(entry: unknown): OpenApiWhatBlockForm | null {
-  if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
     return null;
   }
 
   const record = entry as Record<string, unknown>;
-  const rowsRaw = record["rows"];
+  const rowsRaw = record['rows'];
   const rows = Array.isArray(rowsRaw)
     ? rowsRaw
         .map((row) => parseNeedRow(row))
@@ -143,29 +137,29 @@ function parseWhatBlock(entry: unknown): OpenApiWhatBlockForm | null {
     : [];
 
   return {
-    what: readString(record["what"]),
+    what: readString(record['what']),
     rows: rows.length > 0 ? rows : [],
   };
 }
 
 function parseNeedRow(entry: unknown): OpenApiNeedRowForm | null {
-  if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
     return null;
   }
 
   const record = entry as Record<string, unknown>;
   return {
-    how: readString(record["how"]),
-    inputs: readString(record["inputs"]),
-    outputs: readString(record["outputs"]),
-    goal: readString(record["goal"]),
+    how: readString(record['how']),
+    inputs: readString(record['inputs']),
+    outputs: readString(record['outputs']),
+    goal: readString(record['goal']),
   };
 }
 
 function parseYamlDocument(content: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = load(content);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return null;
     }
     return parsed as Record<string, unknown>;
@@ -175,5 +169,5 @@ function parseYamlDocument(content: string): Record<string, unknown> | null {
 }
 
 function readString(value: unknown): string {
-  return value == null ? "" : String(value).trim();
+  return value == null ? '' : String(value).trim();
 }

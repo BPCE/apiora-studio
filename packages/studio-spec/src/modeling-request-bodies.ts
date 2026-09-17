@@ -1,15 +1,14 @@
-import { load } from "js-yaml";
+import { load } from 'js-yaml';
 
-import { canonicalizeSpecDocument } from "./spec-adapter";
+import { canonicalizeSpecDocument } from './spec-adapter';
 import {
   hydrateModelingEndpointSchemasFromOpenApiPaths,
   parseModelingEndpointSchemasPayload,
   serializeModelingEndpointSchemasForExtension,
   type ModelingEndpointSchemasDoc,
-} from "./modeling-endpoint-schemas";
+} from './modeling-endpoint-schemas';
 
-export const APIORA_MODELING_REQUEST_BODIES_KEY =
-  "x-apiora-modeling-request-bodies";
+export const APIORA_MODELING_REQUEST_BODIES_KEY = 'x-apiora-modeling-request-bodies';
 
 export type { ModelingEndpointSchemasDoc };
 
@@ -17,7 +16,7 @@ export {
   createEmptyModelingEndpointSchemasDoc,
   ensureModelingEndpointSchema as ensureModelingRequestBodySchema,
   getModelingEndpointSchema as getModelingRequestBodySchema,
-} from "./modeling-endpoint-schemas";
+} from './modeling-endpoint-schemas';
 
 export function parseModelingRequestBodiesFromOpenApiYaml(
   content: string,
@@ -33,8 +32,8 @@ export function parseModelingRequestBodiesFromOpenApiYaml(
   const canonical = canonicalizeSpecDocument(doc);
   return hydrateModelingEndpointSchemasFromOpenApiPaths(
     fromExtension,
-    canonical?.document["paths"] ?? doc["paths"],
-    "requestBody",
+    canonical?.document['paths'] ?? doc['paths'],
+    'requestBody',
   );
 }
 
@@ -47,7 +46,7 @@ export function serializeModelingRequestBodiesForExtension(
 function parseYamlDocument(content: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = load(content);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return null;
     }
     return parsed as Record<string, unknown>;

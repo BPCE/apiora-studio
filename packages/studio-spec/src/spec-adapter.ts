@@ -1,29 +1,22 @@
-import {
-  detectSpecIdentity,
-  specIdentityFromVersion,
-  type SpecIdentity,
-} from "@apiora/oas-parser";
+import { detectSpecIdentity, specIdentityFromVersion, type SpecIdentity } from '@apiora/oas-parser';
 
-import { oas3FromCanonical, oas3ToCanonical } from "./adapters/oas3-adapter";
-import {
-  swagger2FromCanonical,
-  swagger2ToCanonical,
-} from "./adapters/swagger2-adapter";
-import { isSpecRecord } from "./spec-record";
+import { oas3FromCanonical, oas3ToCanonical } from './adapters/oas3-adapter';
+import { swagger2FromCanonical, swagger2ToCanonical } from './adapters/swagger2-adapter';
+import { isSpecRecord } from './spec-record';
 
-export type { SpecIdentity } from "@apiora/oas-parser";
+export type { SpecIdentity } from '@apiora/oas-parser';
 export {
   DEFAULT_OPENAPI_IDENTITY,
   SWAGGER_2_IDENTITY,
   detectSpecIdentity,
   isSwagger2Identity,
   specIdentityFromVersion,
-} from "@apiora/oas-parser";
+} from '@apiora/oas-parser';
 
-export type { CanonicalizeResult } from "./adapters/oas3-adapter";
+export type { CanonicalizeResult } from './adapters/oas3-adapter';
 
 export interface SpecAdapter {
-  toCanonical(doc: Record<string, unknown>): import("./adapters/oas3-adapter").CanonicalizeResult;
+  toCanonical(doc: Record<string, unknown>): import('./adapters/oas3-adapter').CanonicalizeResult;
   fromCanonical(
     document: Record<string, unknown>,
     identity: SpecIdentity,
@@ -42,12 +35,12 @@ const swagger2Adapter: SpecAdapter = {
 };
 
 export function getSpecAdapter(identity: SpecIdentity): SpecAdapter {
-  return identity.family === "swagger" ? swagger2Adapter : oas3Adapter;
+  return identity.family === 'swagger' ? swagger2Adapter : oas3Adapter;
 }
 
 export function canonicalizeSpecDocument(
   doc: Record<string, unknown> | null | undefined,
-): import("./adapters/oas3-adapter").CanonicalizeResult | null {
+): import('./adapters/oas3-adapter').CanonicalizeResult | null {
   if (!isSpecRecord(doc)) {
     return null;
   }

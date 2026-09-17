@@ -1,14 +1,14 @@
-import { load } from "js-yaml";
+import { load } from 'js-yaml';
 
-import { canonicalizeSpecDocument } from "./spec-adapter";
+import { canonicalizeSpecDocument } from './spec-adapter';
 import {
   hydrateModelingEndpointSchemasFromOpenApiPaths,
   parseModelingEndpointSchemasPayload,
   serializeModelingEndpointSchemasForExtension,
   type ModelingEndpointSchemasDoc,
-} from "./modeling-endpoint-schemas";
+} from './modeling-endpoint-schemas';
 
-export const APIORA_MODELING_RESPONSES_KEY = "x-apiora-modeling-responses";
+export const APIORA_MODELING_RESPONSES_KEY = 'x-apiora-modeling-responses';
 
 export type { ModelingEndpointSchemasDoc };
 
@@ -16,11 +16,9 @@ export {
   createEmptyModelingEndpointSchemasDoc,
   ensureModelingEndpointSchema as ensureModelingResponseSchema,
   getModelingEndpointSchema as getModelingResponseSchema,
-} from "./modeling-endpoint-schemas";
+} from './modeling-endpoint-schemas';
 
-export function parseModelingResponsesFromOpenApiYaml(
-  content: string,
-): ModelingEndpointSchemasDoc {
+export function parseModelingResponsesFromOpenApiYaml(content: string): ModelingEndpointSchemasDoc {
   const doc = parseYamlDocument(content);
   if (!doc) {
     return parseModelingEndpointSchemasPayload(null);
@@ -32,8 +30,8 @@ export function parseModelingResponsesFromOpenApiYaml(
   const canonical = canonicalizeSpecDocument(doc);
   return hydrateModelingEndpointSchemasFromOpenApiPaths(
     fromExtension,
-    canonical?.document["paths"] ?? doc["paths"],
-    "response",
+    canonical?.document['paths'] ?? doc['paths'],
+    'response',
   );
 }
 
@@ -46,7 +44,7 @@ export function serializeModelingResponsesForExtension(
 function parseYamlDocument(content: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = load(content);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return null;
     }
     return parsed as Record<string, unknown>;

@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest';
 
-import { dump } from "js-yaml";
+import { dump } from 'js-yaml';
 
 import {
   APIORA_ENDPOINTS_EXTENSION_KEY,
@@ -12,30 +12,27 @@ import {
   parseEndpointsFromOpenApiYaml,
   reconcileEndpointsWithPathRows,
   serializeEndpointsForExtension,
-} from "./endpoints";
+} from './endpoints';
 import {
   createEmptyModelingEndpointSchemaDoc,
   endpointKeyFromParts,
-} from "./modeling-endpoint-schema";
-import { createEmptyModelingEndpointSchemasDoc } from "./modeling-endpoint-schemas";
-import {
-  createEmptyModelingField,
-  normalizeModelingField,
-} from "./modeling";
-import { createEmptySecurityForm } from "./security";
+} from './modeling-endpoint-schema';
+import { createEmptyModelingEndpointSchemasDoc } from './modeling-endpoint-schemas';
+import { createEmptyModelingField, normalizeModelingField } from './modeling';
+import { createEmptySecurityForm } from './security';
 
-describe("openapi-spec-endpoints", () => {
-  it("serializes endpoints extension", () => {
-    const endpoint = createEmptyEndpoint("List users");
-    endpoint.path = "/users";
+describe('openapi-spec-endpoints', () => {
+  it('serializes endpoints extension', () => {
+    const endpoint = createEmptyEndpoint('List users');
+    endpoint.path = '/users';
     const payload = serializeEndpointsForExtension({
       apioraEndpointsVersion: 1,
       endpoints: [endpoint],
     });
-    expect(payload["endpoints"]).toHaveLength(1);
+    expect(payload['endpoints']).toHaveLength(1);
   });
 
-  it("serializes an explicit empty endpoints extension", () => {
+  it('serializes an explicit empty endpoints extension', () => {
     expect(
       serializeEndpointsForExtension({
         apioraEndpointsVersion: 1,
@@ -47,16 +44,16 @@ describe("openapi-spec-endpoints", () => {
     });
   });
 
-  it("keeps an explicit empty endpoints extension on parse", () => {
+  it('keeps an explicit empty endpoints extension on parse', () => {
     const yaml = dump({
-      openapi: "3.0.3",
-      info: { title: "T", version: "1.0.0" },
+      openapi: '3.0.3',
+      info: { title: 'T', version: '1.0.0' },
       paths: {
-        "/pets": {
+        '/pets': {
           get: {
-            summary: "List pets",
-            tags: ["API"],
-            responses: { "200": { description: "OK" } },
+            summary: 'List pets',
+            tags: ['API'],
+            responses: { '200': { description: 'OK' } },
           },
         },
       },
@@ -69,13 +66,13 @@ describe("openapi-spec-endpoints", () => {
     expect(parseEndpointsFromOpenApiYaml(yaml).endpoints).toEqual([]);
   });
 
-  it("parses x-apiora-endpoints from yaml", () => {
-    const endpoint = createEmptyEndpoint("Get item");
-    endpoint.path = "/items/{id}";
-    endpoint.method = "GET";
+  it('parses x-apiora-endpoints from yaml', () => {
+    const endpoint = createEmptyEndpoint('Get item');
+    endpoint.path = '/items/{id}';
+    endpoint.method = 'GET';
     const yaml = dump({
-      openapi: "3.0.3",
-      info: { title: "T", version: "1.0.0" },
+      openapi: '3.0.3',
+      info: { title: 'T', version: '1.0.0' },
       paths: {},
       [APIORA_ENDPOINTS_EXTENSION_KEY]: serializeEndpointsForExtension({
         apioraEndpointsVersion: 1,
@@ -84,163 +81,140 @@ describe("openapi-spec-endpoints", () => {
     });
     const doc = parseEndpointsFromOpenApiYaml(yaml);
     expect(doc.endpoints).toHaveLength(1);
-    expect(doc.endpoints[0]?.path).toBe("/items/{id}");
+    expect(doc.endpoints[0]?.path).toBe('/items/{id}');
   });
 
-  it("builds OpenAPI paths from endpoint forms", () => {
-    const endpoint = createEmptyEndpoint("Create user");
-    endpoint.method = "POST";
-    endpoint.path = "/users";
-    endpoint.action = "Create user";
-    const paths = buildPathsFromEndpoints(
-      [endpoint],
-      createEmptySecurityForm(),
-    );
-    expect(paths["/users"]).toBeTruthy();
-    const post = (paths["/users"] as Record<string, unknown>)["post"] as Record<
-      string,
-      unknown
-    >;
-    expect(post["summary"]).toBe("Create user");
-    expect(post["tags"]).toBeUndefined();
+  it('builds OpenAPI paths from endpoint forms', () => {
+    const endpoint = createEmptyEndpoint('Create user');
+    endpoint.method = 'POST';
+    endpoint.path = '/users';
+    endpoint.action = 'Create user';
+    const paths = buildPathsFromEndpoints([endpoint], createEmptySecurityForm());
+    expect(paths['/users']).toBeTruthy();
+    const post = (paths['/users'] as Record<string, unknown>)['post'] as Record<string, unknown>;
+    expect(post['summary']).toBe('Create user');
+    expect(post['tags']).toBeUndefined();
   });
 
-  it("writes operation tags from the endpoint tag", () => {
-    const endpoint = createEmptyEndpoint("List orders");
-    endpoint.path = "/orders";
-    endpoint.tag = "Orders";
-    const paths = buildPathsFromEndpoints(
-      [endpoint],
-      createEmptySecurityForm(),
-    );
-    const get = (paths["/orders"] as Record<string, unknown>)["get"] as Record<
-      string,
-      unknown
-    >;
-    expect(get["tags"]).toEqual(["Orders"]);
+  it('writes operation tags from the endpoint tag', () => {
+    const endpoint = createEmptyEndpoint('List orders');
+    endpoint.path = '/orders';
+    endpoint.tag = 'Orders';
+    const paths = buildPathsFromEndpoints([endpoint], createEmptySecurityForm());
+    const get = (paths['/orders'] as Record<string, unknown>)['get'] as Record<string, unknown>;
+    expect(get['tags']).toEqual(['Orders']);
   });
 
-  it("builds document tags from endpoint tags", () => {
-    const orders = createEmptyEndpoint("List orders");
-    orders.tag = "Orders";
-    const users = createEmptyEndpoint("List users");
-    users.tag = "Users";
-    expect(documentTagsFromEndpoints([orders, users], [{ name: "Orders", description: "Shop" }])).toEqual([
-      { name: "Orders", description: "Shop" },
-      { name: "Users" },
-    ]);
-    expect(documentTagsFromEndpoints([createEmptyEndpoint("Ping")])).toBeUndefined();
+  it('builds document tags from endpoint tags', () => {
+    const orders = createEmptyEndpoint('List orders');
+    orders.tag = 'Orders';
+    const users = createEmptyEndpoint('List users');
+    users.tag = 'Users';
+    expect(
+      documentTagsFromEndpoints([orders, users], [{ name: 'Orders', description: 'Shop' }]),
+    ).toEqual([{ name: 'Orders', description: 'Shop' }, { name: 'Users' }]);
+    expect(documentTagsFromEndpoints([createEmptyEndpoint('Ping')])).toBeUndefined();
   });
 
-  it("includes modeling request body field constraints in paths", () => {
-    const endpoint = createEmptyEndpoint("Create item");
-    endpoint.method = "POST";
-    endpoint.path = "/items";
+  it('includes modeling request body field constraints in paths', () => {
+    const endpoint = createEmptyEndpoint('Create item');
+    endpoint.method = 'POST';
+    endpoint.path = '/items';
 
     const requestBodySchemas = createEmptyModelingEndpointSchemasDoc();
     const key = endpointKeyFromParts(endpoint.method, endpoint.path);
     requestBodySchemas.schemas[key] = {
       ...createEmptyModelingEndpointSchemaDoc(),
-      sourceMode: "inline",
-      type: "object",
+      sourceMode: 'inline',
+      type: 'object',
       fields: [
         normalizeModelingField({
           ...createEmptyModelingField(),
-          name: "createdAt",
-          type: "string",
-          description: "Creation date",
-          format: "date",
+          name: 'createdAt',
+          type: 'string',
+          description: 'Creation date',
+          format: 'date',
           readOnly: true,
-          fieldDefault: "2024-01-01",
-          example: "2024-06-15",
-          enumText: "draft",
-          minLength: "3",
-          maxLength: "10",
-          pattern: "^draft",
+          fieldDefault: '2024-01-01',
+          example: '2024-06-15',
+          enumText: 'draft',
+          minLength: '3',
+          maxLength: '10',
+          pattern: '^draft',
         }),
       ],
     };
 
-    const paths = buildPathsFromEndpoints(
-      [endpoint],
-      createEmptySecurityForm(),
-      { requestBodySchemas },
-    );
+    const paths = buildPathsFromEndpoints([endpoint], createEmptySecurityForm(), {
+      requestBodySchemas,
+    });
 
-    const post = (paths["/items"] as Record<string, unknown>)["post"] as Record<
+    const post = (paths['/items'] as Record<string, unknown>)['post'] as Record<string, unknown>;
+    const requestBody = post['requestBody'] as Record<string, unknown>;
+    const content = requestBody['content'] as Record<string, unknown>;
+    const schema = (content['application/json'] as Record<string, unknown>)['schema'] as Record<
       string,
       unknown
     >;
-    const requestBody = post["requestBody"] as Record<string, unknown>;
-    const content = requestBody["content"] as Record<string, unknown>;
-    const schema = (
-      content["application/json"] as Record<string, unknown>
-    )["schema"] as Record<string, unknown>;
-    const properties = schema["properties"] as Record<string, unknown>;
-    const field = properties["createdAt"] as Record<string, unknown>;
+    const properties = schema['properties'] as Record<string, unknown>;
+    const field = properties['createdAt'] as Record<string, unknown>;
 
     expect(field).toMatchObject({
-      type: "string",
-      description: "Creation date",
-      format: "date",
+      type: 'string',
+      description: 'Creation date',
+      format: 'date',
       readOnly: true,
-      default: "2024-01-01",
-      example: "2024-06-15",
-      enum: ["draft"],
+      default: '2024-01-01',
+      example: '2024-06-15',
+      enum: ['draft'],
       minLength: 3,
       maxLength: 10,
-      pattern: "^draft",
+      pattern: '^draft',
     });
   });
 
-  it("does not inject default HTTP responses", () => {
-    const endpoint = createEmptyEndpoint("Ping");
-    endpoint.path = "/ping";
-    const paths = buildPathsFromEndpoints(
-      [endpoint],
-      createEmptySecurityForm(),
-    );
-    const get = (paths["/ping"] as Record<string, unknown>)["get"] as Record<
-      string,
-      unknown
-    >;
-    expect(get["responses"]).toEqual({});
+  it('does not inject default HTTP responses', () => {
+    const endpoint = createEmptyEndpoint('Ping');
+    endpoint.path = '/ping';
+    const paths = buildPathsFromEndpoints([endpoint], createEmptySecurityForm());
+    const get = (paths['/ping'] as Record<string, unknown>)['get'] as Record<string, unknown>;
+    expect(get['responses']).toEqual({});
   });
 
-  it("migrates from path rows when extension is absent", () => {
+  it('migrates from path rows when extension is absent', () => {
     const yaml = dump({
-      openapi: "3.0.3",
-      info: { title: "T", version: "1.0.0" },
+      openapi: '3.0.3',
+      info: { title: 'T', version: '1.0.0' },
       paths: {
-        "/pets": {
+        '/pets': {
           get: {
-            summary: "List pets",
-            tags: ["API"],
-            responses: { "200": { description: "OK" } },
+            summary: 'List pets',
+            tags: ['API'],
+            responses: { '200': { description: 'OK' } },
           },
         },
       },
     });
     const doc = parseEndpointsFromOpenApiYaml(yaml);
     expect(doc.endpoints).toHaveLength(1);
-    expect(doc.endpoints[0]?.method).toBe("GET");
-    expect(doc.endpoints[0]?.path).toBe("/pets");
-    expect(doc.endpoints[0]?.tag).toBe("API");
+    expect(doc.endpoints[0]?.method).toBe('GET');
+    expect(doc.endpoints[0]?.path).toBe('/pets');
+    expect(doc.endpoints[0]?.tag).toBe('API');
   });
 
-  it("hydrates endpoint tags from OpenAPI operations when the extension omits them", () => {
-    const endpoint = createEmptyEndpoint("List pets");
-    endpoint.path = "/pets";
-    endpoint.method = "GET";
+  it('hydrates endpoint tags from OpenAPI operations when the extension omits them', () => {
+    const endpoint = createEmptyEndpoint('List pets');
+    endpoint.path = '/pets';
+    endpoint.method = 'GET';
     const yaml = dump({
-      openapi: "3.0.3",
-      info: { title: "T", version: "1.0.0" },
+      openapi: '3.0.3',
+      info: { title: 'T', version: '1.0.0' },
       paths: {
-        "/pets": {
+        '/pets': {
           get: {
-            summary: "List pets",
-            tags: ["Pets"],
-            responses: { "200": { description: "OK" } },
+            summary: 'List pets',
+            tags: ['Pets'],
+            responses: { '200': { description: 'OK' } },
           },
         },
       },
@@ -250,23 +224,23 @@ describe("openapi-spec-endpoints", () => {
       }),
     });
 
-    expect(parseEndpointsFromOpenApiYaml(yaml).endpoints[0]?.tag).toBe("Pets");
+    expect(parseEndpointsFromOpenApiYaml(yaml).endpoints[0]?.tag).toBe('Pets');
   });
 
-  it("does not seed endpoints from Needs goals", () => {
+  it('does not seed endpoints from Needs goals', () => {
     const yaml = dump({
-      openapi: "3.0.3",
-      info: { title: "T", version: "1.0.0" },
+      openapi: '3.0.3',
+      info: { title: 'T', version: '1.0.0' },
       paths: {},
-      "x-apiora-needs": {
+      'x-apiora-needs': {
         apioraNeedsVersion: 1,
-        whos: "",
+        whos: '',
         whosUsers: false,
         whosApplications: false,
         whats: [
           {
-            what: "Core",
-            rows: [{ how: "", inputs: "", outputs: "", goal: "Draft goal" }],
+            what: 'Core',
+            rows: [{ how: '', inputs: '', outputs: '', goal: 'Draft goal' }],
           },
         ],
       },
@@ -275,82 +249,81 @@ describe("openapi-spec-endpoints", () => {
     expect(parseEndpointsFromOpenApiYaml(yaml).endpoints).toEqual([]);
   });
 
-  it("maps path rows to endpoints", () => {
+  it('maps path rows to endpoints', () => {
     const rows = endpointsFromPathRows([
-      { action: "Ping", method: "GET", path: "/ping", tag: "Health" },
+      { action: 'Ping', method: 'GET', path: '/ping', tag: 'Health' },
     ]);
-    expect(rows[0]?.path).toBe("/ping");
-    expect(rows[0]?.tag).toBe("Health");
+    expect(rows[0]?.path).toBe('/ping');
+    expect(rows[0]?.tag).toBe('Health');
     expect(rows[0]?.params.path).toEqual([]);
   });
 
-  it("fills path params from the path template", () => {
+  it('fills path params from the path template', () => {
     const rows = endpointsFromPathRows([
-      { action: "Get user", method: "GET", path: "/users/{userId}", tag: "" },
+      { action: 'Get user', method: 'GET', path: '/users/{userId}', tag: '' },
     ]);
     expect(rows[0]?.params.path).toEqual([
       {
-        name: "userId",
-        type: "string",
+        name: 'userId',
+        type: 'string',
         required: true,
-        description: "",
+        description: '',
       },
     ]);
   });
 
-  it("drops path params when the template no longer has them", () => {
-    const existing = createEmptyEndpoint("Get user");
-    existing.method = "GET";
-    existing.path = "/users/{userId}";
+  it('drops path params when the template no longer has them', () => {
+    const existing = createEmptyEndpoint('Get user');
+    existing.method = 'GET';
+    existing.path = '/users/{userId}';
     existing.params.path = [
       {
-        name: "userId",
-        type: "string",
+        name: 'userId',
+        type: 'string',
         required: true,
-        description: "",
+        description: '',
       },
     ];
 
-    const reconciled = reconcileEndpointsWithPathRows([existing], [
-      { action: "Get user", method: "GET", path: "/users", tag: "" },
-    ]);
+    const reconciled = reconcileEndpointsWithPathRows(
+      [existing],
+      [{ action: 'Get user', method: 'GET', path: '/users', tag: '' }],
+    );
 
     expect(reconciled).toHaveLength(1);
     expect(reconciled[0]?.id).toBe(existing.id);
-    expect(reconciled[0]?.path).toBe("/users");
+    expect(reconciled[0]?.path).toBe('/users');
     expect(reconciled[0]?.params.path).toEqual([]);
   });
 
-  it("skips path rows without a concrete path", () => {
+  it('skips path rows without a concrete path', () => {
     expect(
       endpointsFromPathRows([
-        { action: "Draft goal", method: "GET", path: "", tag: "" },
-        { action: "List users", method: "GET", path: "/users", tag: "" },
+        { action: 'Draft goal', method: 'GET', path: '', tag: '' },
+        { action: 'List users', method: 'GET', path: '/users', tag: '' },
       ]),
     ).toEqual([
       expect.objectContaining({
-        action: "List users",
-        method: "GET",
-        path: "/users",
+        action: 'List users',
+        method: 'GET',
+        path: '/users',
       }),
     ]);
   });
 
-  it("falls back to OpenAPI paths when endpoints extension is empty", () => {
+  it('falls back to OpenAPI paths when endpoints extension is empty', () => {
     const routes = listModelingExplorerRoutes(
       { apioraEndpointsVersion: 1, endpoints: [] },
       {
-        "/users": {
+        '/users': {
           get: {
-            summary: "List users",
-            responses: { "200": { description: "OK" } },
+            summary: 'List users',
+            responses: { '200': { description: 'OK' } },
           },
         },
       },
     );
 
-    expect(routes).toEqual([
-      { method: "GET", path: "/users", action: "List users" },
-    ]);
+    expect(routes).toEqual([{ method: 'GET', path: '/users', action: 'List users' }]);
   });
 });

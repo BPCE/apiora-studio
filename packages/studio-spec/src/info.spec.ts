@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  APIORA_ENDPOINTS_EXTENSION_KEY,
-  createEmptyEndpointsDoc,
-} from './endpoints';
-import {
-  APIORA_NEEDS_EXTENSION_KEY,
-  createEmptyOpenApiNeedsForm,
-} from './needs';
+import { APIORA_ENDPOINTS_EXTENSION_KEY, createEmptyEndpointsDoc } from './endpoints';
+import { APIORA_NEEDS_EXTENSION_KEY, createEmptyOpenApiNeedsForm } from './needs';
 import {
   buildOpenApiDocument,
   buildOpenApiSpecYaml,
@@ -49,10 +43,12 @@ paths: {}
     expect(parseInfoFromOpenApiYaml(yaml).servers).toEqual([
       { url: 'https://api.example.com/v1', description: '' },
     ]);
-    expect(buildOpenApiSpecYaml(parseInfoFromOpenApiYaml(yaml), '2.0', {
-      paths: {},
-      components: { schemas: {} },
-    })).toContain('swagger:');
+    expect(
+      buildOpenApiSpecYaml(parseInfoFromOpenApiYaml(yaml), '2.0', {
+        paths: {},
+        components: { schemas: {} },
+      }),
+    ).toContain('swagger:');
   });
 
   it('parses an explicit empty servers array', () => {
@@ -186,14 +182,16 @@ paths: {}
 
     expect(yaml).toContain('title:');
     expect(yaml).not.toContain('Untitled API');
-    expect(buildOpenApiDocument(
-      { ...createEmptyOpenApiInfoForm(), title: '', version: '1.0.0' },
-      '3.0.3',
-      undefined,
-      null,
-      null,
-      { preview: true },
-    ).info['title']).toBe('Untitled API');
+    expect(
+      buildOpenApiDocument(
+        { ...createEmptyOpenApiInfoForm(), title: '', version: '1.0.0' },
+        '3.0.3',
+        undefined,
+        null,
+        null,
+        { preview: true },
+      ).info['title'],
+    ).toBe('Untitled API');
   });
 
   it('builds an OpenAPI document for Swagger UI preview', () => {

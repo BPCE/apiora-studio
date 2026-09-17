@@ -39,6 +39,14 @@ module.exports = defineConfig([
           style: 'kebab-case',
         },
       ],
+      'max-lines': [
+        'error',
+        {
+          max: 800,
+          skipBlankLines: true,
+          skipComments: true,
+        },
+      ],
     },
   },
   {

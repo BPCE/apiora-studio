@@ -1,35 +1,34 @@
-import { load } from "js-yaml";
+import { load } from 'js-yaml';
 
-import { collectPathTemplateParamNamesFromPaths } from "./paths";
+import { collectPathTemplateParamNamesFromPaths } from './paths';
 
-export const APIORA_MODELING_PARAMETERS_KEY = "x-apiora-modeling-parameters";
+export const APIORA_MODELING_PARAMETERS_KEY = 'x-apiora-modeling-parameters';
 export const APIORA_MODELING_PARAMETERS_VERSION = 1;
 
 export const MODELING_PARAMETER_PRIMITIVE_TYPES = [
-  "string",
-  "integer",
-  "number",
-  "boolean",
+  'string',
+  'integer',
+  'number',
+  'boolean',
 ] as const;
 
-export type ModelingParameterPrimitiveType =
-  (typeof MODELING_PARAMETER_PRIMITIVE_TYPES)[number];
+export type ModelingParameterPrimitiveType = (typeof MODELING_PARAMETER_PRIMITIVE_TYPES)[number];
 
-export type ModelingParameterLocation = "query" | "path" | "header";
+export type ModelingParameterLocation = 'query' | 'path' | 'header';
 
 export const MODELING_PARAMETER_LOCATIONS = [
-  "query",
-  "path",
-  "header",
+  'query',
+  'path',
+  'header',
 ] as const satisfies readonly ModelingParameterLocation[];
 
 export const MODELING_PARAMETER_LOCATION_OPTIONS: readonly {
   value: ModelingParameterLocation;
   label: string;
 }[] = [
-  { value: "query", label: "Query" },
-  { value: "path", label: "Path" },
-  { value: "header", label: "Header" },
+  { value: 'query', label: 'Query' },
+  { value: 'path', label: 'Path' },
+  { value: 'header', label: 'Header' },
 ];
 
 export interface ModelingParameter {
@@ -55,13 +54,13 @@ export function createModelingParameterId(): string {
 export function createEmptyModelingParameter(): ModelingParameter {
   return {
     id: createModelingParameterId(),
-    name: "",
-    type: "string",
+    name: '',
+    type: 'string',
     required: false,
-    in: "query",
-    description: "",
-    format: "",
-    example: "",
+    in: 'query',
+    description: '',
+    format: '',
+    example: '',
   };
 }
 
@@ -72,36 +71,31 @@ export function createEmptyModelingParametersDoc(): ModelingParametersDoc {
   };
 }
 
-export function normalizeModelingParameter(
-  param: ModelingParameter,
-): ModelingParameter {
-  const typeRaw = String(param.type || "string").toLowerCase();
-  const type: ModelingParameterPrimitiveType =
-    MODELING_PARAMETER_PRIMITIVE_TYPES.includes(
-      typeRaw as ModelingParameterPrimitiveType,
-    )
-      ? (typeRaw as ModelingParameterPrimitiveType)
-      : "string";
+export function normalizeModelingParameter(param: ModelingParameter): ModelingParameter {
+  const typeRaw = String(param.type || 'string').toLowerCase();
+  const type: ModelingParameterPrimitiveType = MODELING_PARAMETER_PRIMITIVE_TYPES.includes(
+    typeRaw as ModelingParameterPrimitiveType,
+  )
+    ? (typeRaw as ModelingParameterPrimitiveType)
+    : 'string';
 
-  const inRaw = String(param.in || "query").toLowerCase();
+  const inRaw = String(param.in || 'query').toLowerCase();
   const location: ModelingParameterLocation =
-    inRaw === "path" || inRaw === "header" ? inRaw : "query";
+    inRaw === 'path' || inRaw === 'header' ? inRaw : 'query';
 
   return {
     id: param.id || createModelingParameterId(),
-    name: param.name ?? "",
+    name: param.name ?? '',
     type,
     required: !!param.required,
     in: location,
-    description: param.description ?? "",
-    format: param.format ?? "",
-    example: param.example ?? "",
+    description: param.description ?? '',
+    format: param.format ?? '',
+    example: param.example ?? '',
   };
 }
 
-export function parseModelingParametersFromOpenApiYaml(
-  content: string,
-): ModelingParametersDoc {
+export function parseModelingParametersFromOpenApiYaml(content: string): ModelingParametersDoc {
   const doc = parseYamlDocument(content);
   if (!doc || !(APIORA_MODELING_PARAMETERS_KEY in doc)) {
     return createEmptyModelingParametersDoc();
@@ -126,16 +120,14 @@ export function ensureModelingParametersFromPathTemplates(
   const names = collectPathTemplateParamNamesFromPaths(paths);
   const nameSet = new Set(names);
   const kept = doc.parameters.filter((param) => {
-    if (param.in !== "path") {
+    if (param.in !== 'path') {
       return true;
     }
     const name = param.name.trim();
     return Boolean(name) && nameSet.has(name);
   });
   const existing = new Set(
-    kept
-      .filter((param) => param.in === "path")
-      .map((param) => param.name.trim()),
+    kept.filter((param) => param.in === 'path').map((param) => param.name.trim()),
   );
   const extras: ModelingParameter[] = [];
   for (const name of names) {
@@ -146,9 +138,9 @@ export function ensureModelingParametersFromPathTemplates(
     extras.push({
       ...createEmptyModelingParameter(),
       name,
-      type: "string",
+      type: 'string',
       required: true,
-      in: "path",
+      in: 'path',
     });
   }
 
@@ -163,30 +155,30 @@ export function ensureModelingParametersFromPathTemplates(
 }
 
 function parseModelingParametersPayload(raw: unknown): ModelingParametersDoc {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return createEmptyModelingParametersDoc();
   }
 
   const record = raw as Record<string, unknown>;
-  const parametersRaw = record["parameters"];
+  const parametersRaw = record['parameters'];
   const parameters: ModelingParameter[] = [];
 
   if (Array.isArray(parametersRaw)) {
     for (const entry of parametersRaw) {
-      if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
         continue;
       }
       const row = entry as Record<string, unknown>;
       parameters.push(
         normalizeModelingParameter({
-          id: String(row["id"] ?? ""),
-          name: String(row["name"] ?? ""),
-          type: String(row["type"] ?? "string") as ModelingParameterPrimitiveType,
-          required: !!row["required"],
-          in: String(row["in"] ?? "query") as ModelingParameterLocation,
-          description: String(row["description"] ?? ""),
-          format: String(row["format"] ?? ""),
-          example: String(row["example"] ?? ""),
+          id: String(row['id'] ?? ''),
+          name: String(row['name'] ?? ''),
+          type: String(row['type'] ?? 'string') as ModelingParameterPrimitiveType,
+          required: !!row['required'],
+          in: String(row['in'] ?? 'query') as ModelingParameterLocation,
+          description: String(row['description'] ?? ''),
+          format: String(row['format'] ?? ''),
+          example: String(row['example'] ?? ''),
         }),
       );
     }
@@ -201,7 +193,7 @@ function parseModelingParametersPayload(raw: unknown): ModelingParametersDoc {
 function parseYamlDocument(content: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = load(content);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return null;
     }
     return parsed as Record<string, unknown>;

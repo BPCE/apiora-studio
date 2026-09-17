@@ -1,37 +1,37 @@
-import { dump, load } from "js-yaml";
-import { detectSpecIdentity, type SpecIdentity } from "@apiora/oas-parser";
+import { dump, load } from 'js-yaml';
+import { detectSpecIdentity, type SpecIdentity } from '@apiora/oas-parser';
 
 import {
   canonicalizeSpecDocument,
   resolveSnapshotsIdentity,
   serializeCanonicalDocument,
-} from "./spec-adapter";
+} from './spec-adapter';
 
 import {
   APIORA_ENDPOINTS_EXTENSION_KEY,
   type OpenApiEndpointsDoc,
   serializeEndpointsForExtension,
-} from "./endpoints";
+} from './endpoints';
 import {
   APIORA_MODELING_PARAMETERS_KEY,
   type ModelingParametersDoc,
   serializeModelingParametersForExtension,
-} from "./modeling-parameters";
+} from './modeling-parameters';
 import {
   APIORA_MODELING_REQUEST_BODIES_KEY,
   type ModelingEndpointSchemasDoc as ModelingRequestBodiesDoc,
   serializeModelingRequestBodiesForExtension,
-} from "./modeling-request-bodies";
+} from './modeling-request-bodies';
 import {
   APIORA_MODELING_RESPONSES_KEY,
   type ModelingEndpointSchemasDoc as ModelingResponsesDoc,
   serializeModelingResponsesForExtension,
-} from "./modeling-responses";
+} from './modeling-responses';
 import {
   APIORA_NEEDS_EXTENSION_KEY,
   type OpenApiNeedsForm,
   serializeNeedsForExtension,
-} from "./needs";
+} from './needs';
 
 export interface OpenApiServerForm {
   url: string;
@@ -92,40 +92,40 @@ export function createEmptyOpenApiComponents(): Record<string, unknown> {
 
 /** Product defaults for new Info forms when YAML has no servers. */
 export const DEFAULT_OPENAPI_SERVERS: OpenApiServerForm[] = [
-  { url: "https://api.example.com/v1", description: "Production" },
-  { url: "https://api-dev.example.com/v1", description: "Development" },
+  { url: 'https://api.example.com/v1', description: 'Production' },
+  { url: 'https://api-dev.example.com/v1', description: 'Development' },
 ];
 
 export function createEmptyOpenApiInfoForm(): OpenApiInfoForm {
   return {
-    title: "",
-    version: "1.0.0",
-    description: "",
+    title: '',
+    version: '1.0.0',
+    description: '',
     servers: DEFAULT_OPENAPI_SERVERS.map((server) => ({ ...server })),
-    contact: { name: "", email: "" },
-    license: { name: "", url: "" },
+    contact: { name: '', email: '' },
+    license: { name: '', url: '' },
     extensions: [],
   };
 }
 
 const INFO_STANDARD_KEYS = new Set([
-  "title",
-  "version",
-  "description",
-  "summary",
-  "termsOfService",
-  "contact",
-  "license",
+  'title',
+  'version',
+  'description',
+  'summary',
+  'termsOfService',
+  'contact',
+  'license',
 ]);
 
 export function normalizeInfoExtensionKey(keyRaw: string): string {
   const key = keyRaw.trim();
   if (!key) {
-    return "";
+    return '';
   }
 
   if (/^x-/i.test(key)) {
-    return key.charAt(0) === "X" ? `x${key.slice(1)}` : key;
+    return key.charAt(0) === 'X' ? `x${key.slice(1)}` : key;
   }
 
   return `x-${key}`;
@@ -133,10 +133,10 @@ export function normalizeInfoExtensionKey(keyRaw: string): string {
 
 export function serializeInfoExtensionValueForForm(value: unknown): string {
   if (value === null || value === undefined) {
-    return "";
+    return '';
   }
 
-  if (typeof value === "string") {
+  if (typeof value === 'string') {
     return value;
   }
 
@@ -146,7 +146,7 @@ export function serializeInfoExtensionValueForForm(value: unknown): string {
 export function parseInfoExtensionValue(raw: string): unknown {
   const trimmed = raw.trim();
   if (!trimmed) {
-    return "";
+    return '';
   }
 
   try {
@@ -192,37 +192,37 @@ export function parseInfoFromOpenApiYaml(content: string): OpenApiInfoForm {
     return base;
   }
 
-  const infoRaw = canonical.document["info"];
+  const infoRaw = canonical.document['info'];
   const info =
-    infoRaw && typeof infoRaw === "object" && !Array.isArray(infoRaw)
+    infoRaw && typeof infoRaw === 'object' && !Array.isArray(infoRaw)
       ? (infoRaw as Record<string, unknown>)
       : {};
 
-  base.title = readString(info["title"]);
-  base.version = readString(info["version"]) || base.version;
-  base.description = readString(info["description"]);
+  base.title = readString(info['title']);
+  base.version = readString(info['version']) || base.version;
+  base.description = readString(info['description']);
 
-  const contactRaw = info["contact"];
+  const contactRaw = info['contact'];
   const contact =
-    contactRaw && typeof contactRaw === "object" && !Array.isArray(contactRaw)
+    contactRaw && typeof contactRaw === 'object' && !Array.isArray(contactRaw)
       ? (contactRaw as Record<string, unknown>)
       : null;
   if (contact) {
     base.contact = {
-      name: readString(contact["name"]),
-      email: readString(contact["email"]),
+      name: readString(contact['name']),
+      email: readString(contact['email']),
     };
   }
 
-  const licenseRaw = info["license"];
+  const licenseRaw = info['license'];
   const license =
-    licenseRaw && typeof licenseRaw === "object" && !Array.isArray(licenseRaw)
+    licenseRaw && typeof licenseRaw === 'object' && !Array.isArray(licenseRaw)
       ? (licenseRaw as Record<string, unknown>)
       : null;
   if (license) {
     base.license = {
-      name: readString(license["name"]),
-      url: readString(license["url"]),
+      name: readString(license['name']),
+      url: readString(license['url']),
     };
   }
 
@@ -233,8 +233,8 @@ export function parseInfoFromOpenApiYaml(content: string): OpenApiInfoForm {
       value: serializeInfoExtensionValueForForm(value),
     }));
 
-  const serversRaw = canonical.document["servers"];
-  if (canonical.identity.family === "swagger") {
+  const serversRaw = canonical.document['servers'];
+  if (canonical.identity.family === 'swagger') {
     base.servers = Array.isArray(serversRaw)
       ? serversRaw
           .map((entry) => parseServerEntry(entry))
@@ -260,39 +260,31 @@ export function parseOpenApiSpecExtras(content: string): OpenApiSpecExtras {
     return { paths: {}, components: createEmptyOpenApiComponents() };
   }
 
-  const pathsRaw = canonical.document["paths"];
+  const pathsRaw = canonical.document['paths'];
   const paths =
-    pathsRaw && typeof pathsRaw === "object" && !Array.isArray(pathsRaw)
+    pathsRaw && typeof pathsRaw === 'object' && !Array.isArray(pathsRaw)
       ? (pathsRaw as Record<string, unknown>)
       : {};
 
-  const componentsRaw = canonical.document["components"];
+  const componentsRaw = canonical.document['components'];
   const components =
-    componentsRaw &&
-    typeof componentsRaw === "object" &&
-    !Array.isArray(componentsRaw)
+    componentsRaw && typeof componentsRaw === 'object' && !Array.isArray(componentsRaw)
       ? { ...(componentsRaw as Record<string, unknown>) }
       : createEmptyOpenApiComponents();
 
-  const schemasRaw = components["schemas"];
-  if (
-    !schemasRaw ||
-    typeof schemasRaw !== "object" ||
-    Array.isArray(schemasRaw)
-  ) {
-    components["schemas"] = {};
+  const schemasRaw = components['schemas'];
+  if (!schemasRaw || typeof schemasRaw !== 'object' || Array.isArray(schemasRaw)) {
+    components['schemas'] = {};
   }
 
-  const tagsRaw = canonical.document["tags"];
+  const tagsRaw = canonical.document['tags'];
   const tags = Array.isArray(tagsRaw)
     ? tagsRaw
         .map((entry) => parseTagEntry(entry))
-        .filter(
-          (tag): tag is { name: string; description?: string } => tag !== null,
-        )
+        .filter((tag): tag is { name: string; description?: string } => tag !== null)
     : undefined;
 
-  const securityRaw = canonical.document["security"];
+  const securityRaw = canonical.document['security'];
   const security = Array.isArray(securityRaw)
     ? (securityRaw as Record<string, string[]>[])
     : undefined;
@@ -350,13 +342,13 @@ export function buildOpenApiDocument(
   const title = info.title.trim();
   const version = info.version.trim();
   const infoBlock: Record<string, unknown> = {
-    title: options.preview ? title || "Untitled API" : title,
-    version: options.preview ? version || "1.0.0" : version,
+    title: options.preview ? title || 'Untitled API' : title,
+    version: options.preview ? version || '1.0.0' : version,
   };
 
   const description = info.description.trim();
   if (description) {
-    infoBlock["description"] = description;
+    infoBlock['description'] = description;
   }
 
   const contactName = info.contact.name.trim();
@@ -364,22 +356,22 @@ export function buildOpenApiDocument(
   if (contactName || contactEmail) {
     const contact: Record<string, string> = {};
     if (contactName) {
-      contact["name"] = contactName;
+      contact['name'] = contactName;
     }
     if (contactEmail) {
-      contact["email"] = contactEmail;
+      contact['email'] = contactEmail;
     }
-    infoBlock["contact"] = contact;
+    infoBlock['contact'] = contact;
   }
 
   const licenseName = info.license.name.trim();
   const licenseUrl = info.license.url.trim();
   if (licenseName) {
-    const license: Record<string, string> = { ["name"]: licenseName };
+    const license: Record<string, string> = { ['name']: licenseName };
     if (licenseUrl) {
-      license["url"] = licenseUrl;
+      license['url'] = licenseUrl;
     }
-    infoBlock["license"] = license;
+    infoBlock['license'] = license;
   }
 
   applyInfoExtensionsToInfoBlock(infoBlock, info.extensions);
@@ -404,18 +396,14 @@ export function buildOpenApiDocument(
   };
 
   if (extras.tags?.length) {
-    canonical["tags"] = extras.tags;
+    canonical['tags'] = extras.tags;
   }
 
   if (extras.security?.length) {
-    canonical["security"] = extras.security;
+    canonical['security'] = extras.security;
   }
 
-  const native = serializeCanonicalDocument(
-    canonical,
-    identity,
-    extras.passthrough ?? {},
-  );
+  const native = serializeCanonicalDocument(canonical, identity, extras.passthrough ?? {});
 
   const needsExtension = needs ? serializeNeedsForExtension(needs) : null;
   if (needsExtension) {
@@ -423,23 +411,25 @@ export function buildOpenApiDocument(
   }
 
   if (endpoints) {
-    native[APIORA_ENDPOINTS_EXTENSION_KEY] =
-      serializeEndpointsForExtension(endpoints);
+    native[APIORA_ENDPOINTS_EXTENSION_KEY] = serializeEndpointsForExtension(endpoints);
   }
 
   if (modeling?.requestBodies) {
-    native[APIORA_MODELING_REQUEST_BODIES_KEY] =
-      serializeModelingRequestBodiesForExtension(modeling.requestBodies);
+    native[APIORA_MODELING_REQUEST_BODIES_KEY] = serializeModelingRequestBodiesForExtension(
+      modeling.requestBodies,
+    );
   }
 
   if (modeling?.responses) {
-    native[APIORA_MODELING_RESPONSES_KEY] =
-      serializeModelingResponsesForExtension(modeling.responses);
+    native[APIORA_MODELING_RESPONSES_KEY] = serializeModelingResponsesForExtension(
+      modeling.responses,
+    );
   }
 
   if (modeling?.parameters) {
-    native[APIORA_MODELING_PARAMETERS_KEY] =
-      serializeModelingParametersForExtension(modeling.parameters);
+    native[APIORA_MODELING_PARAMETERS_KEY] = serializeModelingParametersForExtension(
+      modeling.parameters,
+    );
   }
 
   return native as OpenApiDocument;
@@ -458,16 +448,7 @@ export function buildOpenApiSpecYaml(
   specIdentity?: SpecIdentity,
 ): string {
   return dumpYaml(
-    buildOpenApiDocument(
-      info,
-      specVersion,
-      extras,
-      needs,
-      endpoints,
-      {},
-      modeling,
-      specIdentity,
-    ),
+    buildOpenApiDocument(info, specVersion, extras, needs, endpoints, {}, modeling, specIdentity),
   );
 }
 
@@ -497,18 +478,14 @@ export function buildOpenApiSpecYamlForExport(
   return dumpYaml(omitApioraStudioExtensions(document));
 }
 
-export function omitApioraNeedsFromOpenApiDocument(
-  document: OpenApiDocument,
-): OpenApiDocument {
+export function omitApioraNeedsFromOpenApiDocument(document: OpenApiDocument): OpenApiDocument {
   return omitApioraStudioExtensions(document);
 }
 
-export function omitApioraStudioExtensions(
-  document: OpenApiDocument,
-): OpenApiDocument {
+export function omitApioraStudioExtensions(document: OpenApiDocument): OpenApiDocument {
   const rest: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(document)) {
-    if (key.startsWith("x-apiora-")) {
+    if (key.startsWith('x-apiora-')) {
       continue;
     }
     rest[key] = value;
@@ -520,30 +497,30 @@ export function omitApioraStudioExtensions(
  * Strip root-level `x-apiora-*` YAML blocks without re-dumping the rest of the document.
  */
 export function stripApioraStudioExtensionsFromYaml(yaml: string): string {
-  const text = String(yaml ?? "");
-  if (!text.includes("x-apiora-")) {
+  const text = String(yaml ?? '');
+  if (!text.includes('x-apiora-')) {
     return text;
   }
 
-  const lines = text.split("\n");
+  const lines = text.split('\n');
   const kept: string[] = [];
   let index = 0;
   while (index < lines.length) {
-    const line = lines[index] ?? "";
+    const line = lines[index] ?? '';
     if (/^x-apiora-[A-Za-z0-9_-]+:(\s|$)/.test(line)) {
       index += 1;
       while (index < lines.length) {
-        const next = lines[index] ?? "";
-        if (next.trim() === "" || next.trimStart().startsWith("#")) {
+        const next = lines[index] ?? '';
+        if (next.trim() === '' || next.trimStart().startsWith('#')) {
           let peekIndex = index;
           while (peekIndex < lines.length) {
-            const candidate = lines[peekIndex] ?? "";
-            if (candidate.trim() !== "" && !candidate.trimStart().startsWith("#")) {
+            const candidate = lines[peekIndex] ?? '';
+            if (candidate.trim() !== '' && !candidate.trimStart().startsWith('#')) {
               break;
             }
             peekIndex += 1;
           }
-          const peek = lines[peekIndex] ?? "";
+          const peek = lines[peekIndex] ?? '';
           if (/^[A-Za-z0-9_-]+:/.test(peek)) {
             break;
           }
@@ -561,13 +538,13 @@ export function stripApioraStudioExtensionsFromYaml(yaml: string): string {
     index += 1;
   }
 
-  return kept.join("\n").replace(/\n{3,}/g, "\n\n");
+  return kept.join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
 function parseYamlDocument(content: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = loadYaml(content);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return null;
     }
     return parsed as Record<string, unknown>;
@@ -577,42 +554,38 @@ function parseYamlDocument(content: string): Record<string, unknown> | null {
 }
 
 function parseServerEntry(entry: unknown): OpenApiServerForm | null {
-  if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
     return null;
   }
 
   const record = entry as Record<string, unknown>;
-  const url = readString(record["url"]);
+  const url = readString(record['url']);
   if (!url) {
     return null;
   }
 
   return {
     url,
-    description: readString(record["description"]),
+    description: readString(record['description']),
   };
 }
 
-function parseTagEntry(
-  entry: unknown,
-): { name: string; description?: string } | null {
-  if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+function parseTagEntry(entry: unknown): { name: string; description?: string } | null {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
     return null;
   }
 
-  const name = readString((entry as Record<string, unknown>)["name"]);
+  const name = readString((entry as Record<string, unknown>)['name']);
   if (!name) {
     return null;
   }
 
-  const description = readString(
-    (entry as Record<string, unknown>)["description"],
-  );
+  const description = readString((entry as Record<string, unknown>)['description']);
   return description ? { name, description } : { name };
 }
 
 function readString(value: unknown): string {
-  return value == null ? "" : String(value).trim();
+  return value == null ? '' : String(value).trim();
 }
 
 function loadYaml(content: string): unknown {

@@ -13,6 +13,9 @@ Thanks for contributing to **Apiora Studio**.
 
 ## Branch and commits
 
+This project follows the [Contributor Covenant](./CODE_OF_CONDUCT.md).
+Security reports: [SECURITY.md](./SECURITY.md).
+
 Prefer focused conventional commits:
 
 - `feat(ui): add workspace tab variant`
@@ -37,6 +40,10 @@ Prefer focused conventional commits:
 - Signal stores per feature
 - Presentational components: inputs/outputs only
 - Reusable UI without business logic: `@apiora/angular-ui`
+
+### File size
+
+Keep TypeScript files under **800 lines**. Extract helpers, parsers, or controllers next to the feature instead of growing a page or codec. Prefer smaller modules (about 400–600 lines) when a split is obvious.
 
 ### Tokens
 
