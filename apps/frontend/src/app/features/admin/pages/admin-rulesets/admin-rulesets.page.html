@@ -1,342 +1,324 @@
-<section class="admin-rulesets__list">
-  <div class="admin-rulesets__list-glow" aria-hidden="true"></div>
-  <div class="admin-rulesets__list-inner">
-    <div class="admin-rulesets__section-heading admin-rulesets__section-heading--list">
-      <span class="admin-rulesets__section-heading-line" aria-hidden="true"></span>
-      <h2 class="admin-rulesets__section-title">Catalogue</h2>
-      <span
-        class="admin-rulesets__section-heading-line admin-rulesets__section-heading-line--grow"
-        aria-hidden="true"
-      ></span>
-      @if (rulesets().length > 0) {
-        <span class="admin-rulesets__count">{{ rulesets().length }} ruleset(s)</span>
-      }
+<section class="admin-page">
+  <header class="admin-page__hero">
+    <div>
+      <h1 class="admin-page__title">
+        <i class="ph ph-list-checks admin-page__title-icon" aria-hidden="true"></i>
+        <span>Rulesets</span>
+      </h1>
+      <p class="admin-page__lead">
+        Import Spectral rulesets from Git and keep them in sync for project quality gates.
+      </p>
+    </div>
+    <div class="admin-page__hero-actions">
       <button
         type="button"
-        class="apiora-btn apiora-btn-primary apiora-btn-xs admin-rulesets__add-btn"
+        class="apiora-btn apiora-btn-primary"
         (click)="openCreateDrawer()"
       >
-        <i class="ph ph-plus admin-rulesets__add-btn-icon" aria-hidden="true"></i>
+        <i class="ph ph-plus" aria-hidden="true"></i>
         <span>Add ruleset</span>
       </button>
     </div>
+  </header>
 
-    @if (loadError(); as error) {
-      <p class="admin-rulesets__feedback admin-rulesets__feedback--error" role="alert">
-        {{ error }}
-      </p>
-    } @else if (isLoading() && rulesets().length === 0) {
-      <div class="admin-rulesets__loading">
-        <apiora-spinner />
-        <span>Loading rulesets…</span>
+  <section class="admin-panel">
+    <div class="admin-panel__inner">
+      <div class="admin-panel__toolbar">
+        <h2 class="admin-panel__heading">Catalogue</h2>
+        @if (rulesets().length > 0) {
+          <span class="admin-panel__meta">{{ rulesets().length }} ruleset(s)</span>
+        }
       </div>
-    } @else if (rulesets().length === 0) {
-      <div class="admin-rulesets__empty">
-        <i class="ph ph-git-branch admin-rulesets__empty-icon" aria-hidden="true"></i>
-        <apiora-empty-state
-          title="No rulesets yet"
-          description="Paste a Git clone URL — we clone the repo and find the Spectral entry."
-        />
-        <button
-          type="button"
-          class="apiora-btn apiora-btn-primary admin-rulesets__empty-cta"
-          (click)="openCreateDrawer()"
-        >
-          <i class="ph ph-plus" aria-hidden="true"></i>
-          <span>Add first ruleset</span>
-        </button>
-      </div>
-    } @else {
-      <div class="admin-rulesets__table-wrap">
-        <table class="admin-rulesets__table">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Synced</th>
-              <th scope="col" class="admin-rulesets__actions-col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (ruleset of rulesets(); track ruleset.id) {
-              <tr
-                class="admin-rulesets__table-row"
-                [class.admin-rulesets__table-row--selected]="drawerRulesetId() === ruleset.id"
-                tabindex="0"
-                [attr.aria-selected]="drawerRulesetId() === ruleset.id"
-                (click)="openDrawer(ruleset)"
-                (keydown)="onRowKeydown($event, ruleset)"
-              >
-                <td class="admin-rulesets__name-cell">
-                  <span class="admin-rulesets__name">{{ ruleset.name }}</span>
-                  <span class="admin-rulesets__name-meta">
-                    @if (ruleset.isPlatformDefault) {
-                      <span class="admin-rulesets__default-badge">platform default</span>
-                    } @else {
-                      <span
-                        class="admin-rulesets__source-badge"
-                        [class.admin-rulesets__source-badge--uploaded]="ruleset.source === 'uploaded'"
-                        [class.admin-rulesets__source-badge--builtin]="ruleset.source === 'builtin'"
-                      >
-                        {{ sourceLabel(ruleset.source) }}
-                      </span>
-                    }
-                    @if (ruleset.description) {
-                      <span class="admin-rulesets__desc-preview">{{ ruleset.description }}</span>
-                    }
-                  </span>
-                </td>
-                <td class="admin-rulesets__updated-cell">{{ lastLabel(ruleset) }}</td>
-                <td class="admin-rulesets__actions-col">
-                  <div class="admin-rulesets__actions">
-                    <button
-                      type="button"
-                      class="apiora-btn apiora-btn-icon admin-rulesets__action-btn"
-                      (click)="openDrawer(ruleset); $event.stopPropagation()"
-                      aria-label="Edit {{ ruleset.name }}"
-                      title="Edit"
-                    >
-                      <i class="ph ph-pencil-simple-line admin-rulesets__action-icon" aria-hidden="true"></i>
-                    </button>
-                    <button
-                      type="button"
-                      class="apiora-btn apiora-btn-icon admin-rulesets__action-btn admin-rulesets__action-btn--danger"
-                      [disabled]="ruleset.isPlatformDefault"
-                      (click)="askDelete(ruleset); $event.stopPropagation()"
-                      aria-label="Delete {{ ruleset.name }}"
-                      title="Delete"
-                    >
-                      <i class="ph ph-trash admin-rulesets__action-icon" aria-hidden="true"></i>
-                    </button>
-                  </div>
-                </td>
+
+      @if (loadError(); as error) {
+        <p class="admin-rulesets__feedback admin-rulesets__feedback--error" role="alert">
+          {{ error }}
+        </p>
+      } @else if (isLoading() && rulesets().length === 0) {
+        <div class="admin-loading">
+          <apiora-spinner />
+          <span>Loading rulesets…</span>
+        </div>
+      } @else if (rulesets().length === 0) {
+        <div class="admin-empty">
+          <i class="ph ph-git-branch admin-empty__icon" aria-hidden="true"></i>
+          <apiora-empty-state
+            title="No rulesets yet"
+            description="Paste a Git clone URL — we clone the repo and find the Spectral entry."
+          />
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-primary"
+            (click)="openCreateDrawer()"
+          >
+            <i class="ph ph-plus" aria-hidden="true"></i>
+            <span>Add first ruleset</span>
+          </button>
+        </div>
+      } @else {
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Synced</th>
+                <th scope="col" class="admin-table__actions-col">Actions</th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
-  </div>
+            </thead>
+            <tbody>
+              @for (ruleset of rulesets(); track ruleset.id) {
+                <tr
+                  class="admin-table__row admin-table__row--interactive"
+                  [class.admin-table__row--selected]="drawerRulesetId() === ruleset.id"
+                  tabindex="0"
+                  [attr.aria-selected]="drawerRulesetId() === ruleset.id"
+                  (click)="openDrawer(ruleset)"
+                  (keydown)="onRowKeydown($event, ruleset)"
+                >
+                  <td>
+                    <span class="admin-rulesets__name">{{ ruleset.name }}</span>
+                    <span class="admin-rulesets__name-meta">
+                      @if (ruleset.isPlatformDefault) {
+                        <span class="admin-rulesets__default-badge">platform default</span>
+                      } @else {
+                        <span
+                          class="admin-rulesets__source-badge"
+                          [class.admin-rulesets__source-badge--uploaded]="ruleset.source === 'uploaded'"
+                          [class.admin-rulesets__source-badge--builtin]="ruleset.source === 'builtin'"
+                        >
+                          {{ sourceLabel(ruleset.source) }}
+                        </span>
+                      }
+                      @if (ruleset.description) {
+                        <span class="admin-rulesets__desc-preview">{{ ruleset.description }}</span>
+                      }
+                    </span>
+                  </td>
+                  <td class="admin-rulesets__updated-cell">{{ lastLabel(ruleset) }}</td>
+                  <td class="admin-table__actions-col">
+                    <div class="admin-table__actions">
+                      <button
+                        type="button"
+                        class="apiora-btn apiora-btn-icon"
+                        (click)="openDrawer(ruleset); $event.stopPropagation()"
+                        aria-label="Edit {{ ruleset.name }}"
+                        title="Edit"
+                      >
+                        <i class="ph ph-pencil-simple-line" aria-hidden="true"></i>
+                      </button>
+                      <button
+                        type="button"
+                        class="apiora-btn apiora-btn-icon admin-action-btn--danger"
+                        [disabled]="ruleset.isPlatformDefault"
+                        (click)="askDelete(ruleset); $event.stopPropagation()"
+                        aria-label="Delete {{ ruleset.name }}"
+                        title="Delete"
+                      >
+                        <i class="ph ph-trash" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  </section>
 </section>
 
-<div
-  class="admin-rulesets__drawer-overlay"
-  [class.admin-rulesets__drawer-overlay--open]="drawerOpen()"
-  [attr.aria-hidden]="!drawerOpen()"
-  [attr.tabindex]="drawerOpen() ? 0 : -1"
-  role="button"
-  aria-label="Close ruleset drawer"
-  (click)="closeDrawerOverlay($event)"
-  (keydown.enter)="closeDrawer()"
-  (keydown.space)="onOverlaySpace($event, 'drawer')"
+<apiora-modal
+  [open]="drawerOpen()"
+  size="lg"
+  [bodyScroll]="true"
+  labelledBy="ruleset-drawer-title"
+  [closeOnBackdrop]="!isDrawerBusy() && !deleteModalOpen()"
+  [closeOnEscape]="!isDrawerBusy() && !deleteModalOpen()"
+  (closed)="closeDrawer()"
 >
-  <aside
-    class="admin-rulesets__drawer"
-    [attr.role]="drawerOpen() ? 'dialog' : null"
-    [attr.aria-modal]="drawerOpen() ? 'true' : null"
-    [attr.aria-labelledby]="drawerOpen() ? 'ruleset-drawer-title' : null"
-  >
-    @if (drawerOpen()) {
-      <header class="admin-rulesets__drawer-header">
-        <div class="admin-rulesets__drawer-heading">
-          <p class="admin-rulesets__drawer-eyebrow">
-            {{ isCreateMode() ? 'New ruleset' : 'Ruleset' }}
+  @if (drawerOpen()) {
+    <apiora-modal-header
+      titleId="ruleset-drawer-title"
+      [showClose]="!isDrawerBusy()"
+      (close)="closeDrawer()"
+    >
+      {{ isCreateMode() ? 'Import from Git' : (drawerRuleset()?.name ?? 'Ruleset') }}
+      <i class="ph ph-x" apioraModalCloseIcon aria-hidden="true"></i>
+    </apiora-modal-header>
+
+    <apiora-modal-body>
+      @if (!isCreateMode()) {
+        @if (drawerRuleset(); as ruleset) {
+          <p class="admin-rulesets__modal-meta">
+            <code>{{ ruleset.slug }}</code>
+            @if (ruleset.git?.commitSha; as sha) {
+              · commit <code [title]="sha">{{ sha.slice(0, 7) }}</code>
+            }
+            · Synced {{ lastLabel(ruleset) }}
           </p>
-          <h3 id="ruleset-drawer-title" class="admin-rulesets__drawer-title">
-            @if (isCreateMode()) {
-              Import from Git
-            } @else if (drawerRuleset(); as ruleset) {
-              {{ ruleset.name }}
-            }
-          </h3>
-          @if (!isCreateMode()) {
-            @if (drawerRuleset(); as ruleset) {
-              <p class="admin-rulesets__drawer-meta">
-                <code>{{ ruleset.slug }}</code>
-                @if (ruleset.git?.commitSha; as sha) {
-                  · commit <code [title]="sha">{{ sha.slice(0, 7) }}</code>
-                }
-                · Synced {{ lastLabel(ruleset) }}
-              </p>
-            }
-          }
-        </div>
-        <button
-          type="button"
-          class="apiora-btn apiora-btn-icon"
-          [disabled]="isDrawerBusy()"
-          (click)="closeDrawer()"
-          aria-label="Close drawer"
-          title="Close"
-        >
-          <i class="ph ph-x" aria-hidden="true"></i>
-        </button>
-      </header>
+        }
+      }
 
-      <div class="admin-rulesets__drawer-body">
-        <form
-          id="ruleset-drawer-form"
-          class="admin-rulesets__drawer-form"
-          [formGroup]="drawerForm"
-          (ngSubmit)="submitDrawer()"
-        >
-          <p class="admin-rulesets__drawer-section-label">Git source</p>
+      <form
+        id="ruleset-drawer-form"
+        class="admin-rulesets__form"
+        [formGroup]="drawerForm"
+        (ngSubmit)="submitDrawer()"
+      >
+        <p class="admin-rulesets__section-label">Git source</p>
 
-          @if (isCreateMode()) {
-            <div class="admin-rulesets__visibility" role="group" aria-label="Repository visibility">
-              <span class="admin-rulesets__visibility-label">Repository</span>
-              <div class="admin-rulesets__visibility-toggle">
-                <button
-                  type="button"
-                  class="admin-rulesets__visibility-btn"
-                  [class.admin-rulesets__visibility-btn--active]="!isPrivateRepo()"
-                  [attr.aria-pressed]="!isPrivateRepo()"
-                  (click)="setVisibility('public')"
-                >
-                  Public
-                </button>
-                <button
-                  type="button"
-                  class="admin-rulesets__visibility-btn"
-                  [class.admin-rulesets__visibility-btn--active]="isPrivateRepo()"
-                  [attr.aria-pressed]="isPrivateRepo()"
-                  (click)="setVisibility('private')"
-                >
-                  Private
-                </button>
-              </div>
+        @if (isCreateMode()) {
+          <div class="admin-rulesets__visibility" role="group" aria-label="Repository visibility">
+            <span class="admin-rulesets__visibility-label">Repository</span>
+            <div class="admin-rulesets__visibility-toggle">
+              <button
+                type="button"
+                class="admin-rulesets__visibility-btn"
+                [class.admin-rulesets__visibility-btn--active]="!isPrivateRepo()"
+                [attr.aria-pressed]="!isPrivateRepo()"
+                (click)="setVisibility('public')"
+              >
+                Public
+              </button>
+              <button
+                type="button"
+                class="admin-rulesets__visibility-btn"
+                [class.admin-rulesets__visibility-btn--active]="isPrivateRepo()"
+                [attr.aria-pressed]="isPrivateRepo()"
+                (click)="setVisibility('private')"
+              >
+                Private
+              </button>
             </div>
-          }
+          </div>
+        }
 
+        <apiora-field
+          label="Repository URL"
+          controlId="drawer-ruleset-repo-url"
+          [required]="isCreateMode() || !!drawerRuleset()?.git?.repoUrl"
+          [error]="drawerRepoError()"
+          [hint]="
+            isPrivateRepo()
+              ? 'Clean HTTPS clone URL without credentials (e.g. …/scm/project/repo.git).'
+              : 'HTTPS clone URL (.git or Bitbucket /scm/).'
+          "
+        >
+          <apiora-input
+            id="drawer-ruleset-repo-url"
+            type="url"
+            formControlName="repoUrl"
+            placeholder="https://github.com/org/repo.git"
+            autocomplete="off"
+            [invalid]="showDrawerValidation() && drawerForm.controls.repoUrl.invalid"
+          />
+        </apiora-field>
+
+        @if (isPrivateRepo() || !isCreateMode()) {
           <apiora-field
-            class="admin-rulesets__field"
-            label="Repository URL"
-            controlId="drawer-ruleset-repo-url"
-            [required]="isCreateMode() || !!drawerRuleset()?.git?.repoUrl"
-            [error]="drawerRepoError()"
+            label="Git read token"
+            controlId="drawer-ruleset-git-token"
+            [required]="isCreateMode()"
+            [error]="drawerTokenError()"
             [hint]="
-              isPrivateRepo()
-                ? 'Clean HTTPS clone URL without credentials (e.g. …/scm/project/repo.git).'
-                : 'HTTPS clone URL (.git or Bitbucket /scm/).'
+              isCreateMode()
+                ? 'Used only for this clone. Injected into the HTTPS clone URL — never stored.'
+                : 'For private repositories, enter a read token before Sync or after changing the Git source. It is never stored.'
             "
           >
             <apiora-input
-              id="drawer-ruleset-repo-url"
-              type="url"
-              formControlName="repoUrl"
-              placeholder="https://github.com/org/repo.git"
-              autocomplete="off"
-              [invalid]="showDrawerValidation() && drawerForm.controls.repoUrl.invalid"
+              id="drawer-ruleset-git-token"
+              type="password"
+              formControlName="gitToken"
+              placeholder="Read access token"
+              autocomplete="new-password"
+              [invalid]="showDrawerValidation() && drawerForm.controls.gitToken.invalid"
             />
           </apiora-field>
+        }
 
-          @if (isPrivateRepo() || !isCreateMode()) {
-            <apiora-field
-              class="admin-rulesets__field"
-              label="Git read token"
-              controlId="drawer-ruleset-git-token"
-              [required]="isCreateMode()"
-              [error]="drawerTokenError()"
-              [hint]="
-                isCreateMode()
-                  ? 'Used only for this clone. Injected into the HTTPS clone URL — never stored.'
-                  : 'For private repositories, enter a read token before Sync or after changing the Git source. It is never stored.'
-              "
-            >
-              <apiora-input
-                id="drawer-ruleset-git-token"
-                type="password"
-                formControlName="gitToken"
-                placeholder="Read access token"
-                autocomplete="new-password"
-                [invalid]="showDrawerValidation() && drawerForm.controls.gitToken.invalid"
-              />
-            </apiora-field>
-          }
+        <apiora-field
+          label="Branch or tag"
+          controlId="drawer-ruleset-ref"
+          [required]="false"
+          [error]="drawerRefError()"
+        >
+          <apiora-input
+            id="drawer-ruleset-ref"
+            type="text"
+            formControlName="ref"
+            placeholder="main"
+            autocomplete="off"
+            [invalid]="showDrawerValidation() && drawerForm.controls.ref.invalid"
+          />
+        </apiora-field>
 
-          <apiora-field
-            class="admin-rulesets__field"
-            label="Branch or tag"
-            controlId="drawer-ruleset-ref"
-            [required]="false"
-            [error]="drawerRefError()"
+        <apiora-field
+          label="Entry path"
+          controlId="drawer-ruleset-entry-path"
+          [required]="false"
+          [error]="drawerEntryPathError()"
+          hint="Optional. Auto-detected (.spectral.yaml, spectral/ruleset.yml, rulesets/…)."
+        >
+          <apiora-input
+            id="drawer-ruleset-entry-path"
+            type="text"
+            formControlName="entryPath"
+            placeholder="Leave empty to auto-detect"
+            autocomplete="off"
+            [invalid]="showDrawerValidation() && drawerForm.controls.entryPath.invalid"
+          />
+        </apiora-field>
+
+        <p class="admin-rulesets__section-label">Catalogue</p>
+
+        <apiora-field
+          label="Name"
+          controlId="drawer-ruleset-name"
+          [required]="true"
+          [error]="drawerNameError()"
+        >
+          <apiora-input
+            id="drawer-ruleset-name"
+            type="text"
+            formControlName="name"
+            placeholder="Main universal ruleset"
+            autocomplete="off"
+            [invalid]="showDrawerValidation() && drawerForm.controls.name.invalid"
+          />
+        </apiora-field>
+
+        <apiora-field
+          label="Description"
+          controlId="drawer-ruleset-description"
+          [required]="false"
+        >
+          <apiora-input
+            id="drawer-ruleset-description"
+            type="text"
+            formControlName="description"
+            placeholder="Optional"
+            autocomplete="off"
+          />
+        </apiora-field>
+
+        @if (drawerFeedback(); as message) {
+          <p
+            class="admin-rulesets__feedback"
+            [class.admin-rulesets__feedback--ok]="message.ok"
+            [class.admin-rulesets__feedback--error]="!message.ok"
+            role="status"
           >
-            <apiora-input
-              id="drawer-ruleset-ref"
-              type="text"
-              formControlName="ref"
-              placeholder="main"
-              autocomplete="off"
-              [invalid]="showDrawerValidation() && drawerForm.controls.ref.invalid"
-            />
-          </apiora-field>
+            {{ message.text }}
+          </p>
+        }
+      </form>
+    </apiora-modal-body>
 
-          <apiora-field
-            class="admin-rulesets__field"
-            label="Entry path"
-            controlId="drawer-ruleset-entry-path"
-            [required]="false"
-            [error]="drawerEntryPathError()"
-            hint="Optional. Auto-detected (.spectral.yaml, spectral/ruleset.yml, rulesets/…)."
-          >
-            <apiora-input
-              id="drawer-ruleset-entry-path"
-              type="text"
-              formControlName="entryPath"
-              placeholder="Leave empty to auto-detect"
-              autocomplete="off"
-              [invalid]="showDrawerValidation() && drawerForm.controls.entryPath.invalid"
-            />
-          </apiora-field>
-
-          <p class="admin-rulesets__drawer-section-label">Catalogue</p>
-
-          <apiora-field
-            class="admin-rulesets__field"
-            label="Name"
-            controlId="drawer-ruleset-name"
-            [required]="true"
-            [error]="drawerNameError()"
-          >
-            <apiora-input
-              id="drawer-ruleset-name"
-              type="text"
-              formControlName="name"
-              placeholder="Main universal ruleset"
-              autocomplete="off"
-              [invalid]="showDrawerValidation() && drawerForm.controls.name.invalid"
-            />
-          </apiora-field>
-
-          <apiora-field
-            class="admin-rulesets__field"
-            label="Description"
-            controlId="drawer-ruleset-description"
-            [required]="false"
-          >
-            <apiora-input
-              id="drawer-ruleset-description"
-              type="text"
-              formControlName="description"
-              placeholder="Optional"
-              autocomplete="off"
-            />
-          </apiora-field>
-
-          @if (drawerFeedback(); as message) {
-            <p
-              class="admin-rulesets__feedback"
-              [class.admin-rulesets__feedback--ok]="message.ok"
-              [class.admin-rulesets__feedback--error]="!message.ok"
-              role="status"
-            >
-              {{ message.text }}
-            </p>
-          }
-        </form>
-      </div>
-
-      <footer class="admin-rulesets__drawer-footer">
-        <div class="admin-rulesets__drawer-actions-left">
+    <apiora-modal-footer>
+      <div class="admin-rulesets__modal-footer">
+        <div class="admin-rulesets__modal-footer-left">
           @if (!isCreateMode()) {
             @if (drawerRuleset(); as ruleset) {
               <button
@@ -365,7 +347,7 @@
             }
           }
         </div>
-        <div class="admin-rulesets__drawer-actions-right">
+        <div class="admin-rulesets__modal-footer-right">
           <button
             type="button"
             class="apiora-btn apiora-btn-secondary"
@@ -390,89 +372,27 @@
             }
           </button>
         </div>
-      </footer>
-    }
-  </aside>
-</div>
+      </div>
+    </apiora-modal-footer>
+  }
+</apiora-modal>
 
-<div
-  class="admin-rulesets__delete-overlay"
-  [class.admin-rulesets__delete-overlay--open]="deleteModalOpen()"
-  [attr.aria-hidden]="!deleteModalOpen()"
-  [attr.tabindex]="deleteModalOpen() ? 0 : -1"
-  role="button"
-  aria-label="Close delete confirmation"
-  (click)="closeDeleteOverlay($event)"
-  (keydown.enter)="closeDeleteModal()"
-  (keydown.space)="onOverlaySpace($event, 'delete')"
->
-  <div
-    class="admin-rulesets__delete-dialog"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="delete-ruleset-title"
-  >
-    <div class="admin-rulesets__delete-dialog-header">
-      <h3 id="delete-ruleset-title" class="admin-rulesets__delete-dialog-title">
-        Confirm ruleset deletion
-      </h3>
-      <button
-        type="button"
-        class="apiora-btn apiora-btn-icon"
-        (click)="closeDeleteModal()"
-        aria-label="Close modal"
-        title="Close"
-      >
-        <i class="ph ph-x" aria-hidden="true"></i>
-      </button>
-    </div>
-    @if (rulesetToDelete(); as ruleset) {
-      <p class="admin-rulesets__delete-lead">
-        This removes the ruleset from the catalogue and deletes its files on disk. Type the exact
-        name to confirm.
-      </p>
-      <div class="admin-rulesets__delete-target">
-        Ruleset to delete: <span>{{ ruleset.name }}</span>
-      </div>
-      <label for="delete-ruleset-confirm" class="apiora-label admin-rulesets__label">
-        Type exact ruleset name
-      </label>
-      <input
-        id="delete-ruleset-confirm"
-        type="text"
-        class="apiora-input admin-rulesets__input"
-        [formControl]="deleteConfirmControl"
-        placeholder="Ruleset name"
-        (input)="onDeleteConfirmInput()"
-      />
-      <p
-        class="admin-rulesets__delete-hint"
-        [class.admin-rulesets__delete-hint--ready]="canConfirmDelete()"
-      >
-        {{ deleteHint() }}
-      </p>
-      <div class="admin-rulesets__delete-dialog-footer">
-        <button
-          type="button"
-          class="apiora-btn apiora-btn-secondary apiora-btn-xs"
-          (click)="closeDeleteModal()"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="apiora-btn apiora-btn-xs admin-rulesets__delete-confirm-btn"
-          [class.admin-rulesets__delete-confirm-btn--ready]="canConfirmDelete()"
-          [disabled]="!canConfirmDelete() || deleting()"
-          (click)="confirmDelete()"
-        >
-          @if (deleting()) {
-            <span>Deleting…</span>
-          } @else {
-            <span>Delete ruleset</span>
-          }
-        </button>
-      </div>
-    }
-  </div>
-</div>
+<app-admin-confirm-delete
+  [open]="deleteModalOpen()"
+  title="Confirm ruleset deletion"
+  titleId="delete-ruleset-title"
+  lead="This removes the ruleset from the catalogue and deletes its files on disk. Type the exact name to confirm."
+  targetLabel="Ruleset to delete:"
+  [targetValue]="rulesetToDelete()?.name ?? ''"
+  confirmLabel="Type exact ruleset name"
+  confirmPlaceholder="Ruleset name"
+  confirmControlId="delete-ruleset-confirm"
+  [confirmControl]="deleteConfirmControl"
+  [hint]="deleteHint()"
+  [ready]="canConfirmDelete()"
+  [confirming]="deleting()"
+  confirmButtonLabel="Delete ruleset"
+  (closed)="closeDeleteModal()"
+  (confirmed)="confirmDelete()"
+  (confirmInput)="onDeleteConfirmInput()"
+/>

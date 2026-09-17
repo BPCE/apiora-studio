@@ -1,0 +1,63 @@
+<apiora-modal
+  [open]="open()"
+  size="sm"
+  [labelledBy]="titleId()"
+  [closeOnBackdrop]="!confirming()"
+  [closeOnEscape]="!confirming()"
+  (closed)="onClosed()"
+>
+  <apiora-modal-header [titleId]="titleId()" [showClose]="!confirming()" (close)="onClosed()">
+    {{ title() }}
+    <i class="ph ph-x" apioraModalCloseIcon aria-hidden="true"></i>
+  </apiora-modal-header>
+
+  <apiora-modal-body>
+    <p class="admin-confirm-delete__lead">{{ lead() }}</p>
+    <div class="admin-confirm-delete__target">
+      {{ targetLabel() }} <span>{{ targetValue() }}</span>
+    </div>
+    <apiora-field
+      class="admin-confirm-delete__field"
+      [label]="confirmLabel()"
+      [controlId]="confirmControlId()"
+      [required]="true"
+    >
+      <apiora-input
+        [id]="confirmControlId()"
+        type="text"
+        [formControl]="confirmControl()"
+        [placeholder]="confirmPlaceholder()"
+        autocomplete="off"
+        (input)="confirmInput.emit()"
+      />
+    </apiora-field>
+    <p
+      class="admin-confirm-delete__hint"
+      [class.admin-confirm-delete__hint--ready]="ready()"
+    >
+      {{ hint() }}
+    </p>
+  </apiora-modal-body>
+
+  <apiora-modal-footer>
+    <apiora-button
+      type="button"
+      variant="secondary"
+      size="sm"
+      [disabled]="confirming()"
+      (clicked)="onClosed()"
+    >
+      Cancel
+    </apiora-button>
+    <apiora-button
+      type="button"
+      variant="danger"
+      size="sm"
+      [disabled]="!ready() || confirming()"
+      [loading]="confirming()"
+      (clicked)="confirmed.emit()"
+    >
+      {{ confirmButtonLabel() }}
+    </apiora-button>
+  </apiora-modal-footer>
+</apiora-modal>

@@ -6,7 +6,7 @@ import {
   output,
 } from '@angular/core';
 
-export type ModalSize = 'sm' | 'md' | 'lg';
+export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
 
 @Component({
   selector: 'apiora-modal',
