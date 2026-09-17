@@ -43,23 +43,7 @@
             <span class="endpoints-list__method" [class]="methodClass(endpoint.method)">{{
               endpoint.method
             }}</span>
-            <input
-              type="text"
-              class="endpoints-list__path-input"
-              placeholder="/resource"
-              [ngModel]="endpoint.path"
-              (click)="$event.stopPropagation(); selectEndpoint.emit(endpoint.id)"
-              (ngModelChange)="pathChange.emit({ id: endpoint.id, path: $event })"
-            />
-            @if (missingOperationId(endpoint)) {
-              <span
-                class="endpoints-list__operation-id-badge"
-                title="Missing operationId"
-                aria-label="Missing operationId"
-              >
-                ID
-              </span>
-            }
+            <span class="endpoints-list__path" [title]="endpoint.path">{{ endpoint.path }}</span>
           </button>
           <button
             type="button"

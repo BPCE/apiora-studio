@@ -1,4 +1,5 @@
 import { NgClass } from '@angular/common';
+import { HorizontalUriScrollComponent } from '../horizontal-uri-scroll/horizontal-uri-scroll.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -61,6 +62,7 @@ type IoViewMode = 'no-route' | 'no-body-method' | 'empty' | 'table';
     ModalBodyComponent,
     ModalFooterComponent,
     ButtonComponent,
+    HorizontalUriScrollComponent,
   ],
   templateUrl: './endpoint-detail.component.html',
   styleUrl: './endpoint-detail.component.scss',

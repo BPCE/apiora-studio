@@ -30,6 +30,7 @@ import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
+import { HorizontalUriScrollComponent } from '../../components/horizontal-uri-scroll/horizontal-uri-scroll.component';
 import {
   ModelingExplorerComponent,
   type ModelingExplorerFolderKey,
@@ -231,6 +232,7 @@ const DEFAULT_FOLDER_OPEN: Record<ModelingExplorerFolderKey, boolean> = {
     SplitPanelComponent,
     ModelingExplorerComponent,
     ModelingFieldsTreeComponent,
+    HorizontalUriScrollComponent,
     ModelingTypeMenuComponent,
     ModelingSchemaRefPickerComponent,
     ModelingFieldDetailModalComponent,

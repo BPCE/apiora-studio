@@ -193,6 +193,11 @@ export class ModelingFieldRowComponent {
     this.nameBeforeEdit = this.field().name;
   }
 
+  protected onNameFocus(): void {
+    this.rememberNameBeforeEdit();
+    this.selectField.emit(this.fieldId());
+  }
+
   private focusNameInput(): void {
     const input = this.nameInput()?.nativeElement;
     if (!input) {

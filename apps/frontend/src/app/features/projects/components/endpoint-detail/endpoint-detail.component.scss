@@ -157,26 +157,6 @@
   border-color: rgb(71 85 105);
 }
 
-.endpoint-detail__uri-display {
-  display: inline-flex;
-  min-width: 0;
-  flex: 1;
-  align-items: center;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  padding: 0.25rem 0.5rem;
-  font-family: ui-monospace, monospace;
-  font-size: 0.6875rem;
-  line-height: 1;
-  white-space: nowrap;
-  background: rgb(241 245 249);
-  color: var(--apiora-color-text-secondary);
-}
-
-:host-context(.dark) .endpoint-detail__uri-display {
-  background: rgb(30 41 59);
-}
-
 .endpoint-detail__method {
   display: inline-flex;
   min-width: 4.75rem;

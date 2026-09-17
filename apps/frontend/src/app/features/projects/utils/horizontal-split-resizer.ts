@@ -9,6 +9,32 @@ export interface HorizontalSplitResizerConfig {
   defaultLeftRatio?: number;
 }
 
+const COMPACT_LEFT_WIDTH = 160;
+const COMPACT_RIGHT_WIDTH = 220;
+
+export function clampHorizontalSplitWidth(
+  requestedPx: number,
+  layoutWidth: number,
+  minLeftWidth: number,
+  minRightWidth: number,
+  splitterWidth = 4,
+): number {
+  const available = Math.max(0, layoutWidth - splitterWidth);
+  if (available <= 0) {
+    return 0;
+  }
+
+  if (available >= minLeftWidth + minRightWidth) {
+    const maxLeft = available - minRightWidth;
+    return Math.min(Math.max(requestedPx, minLeftWidth), maxLeft);
+  }
+
+  const minLeft = Math.min(COMPACT_LEFT_WIDTH, Math.max(0, Math.floor(available * 0.4)));
+  const minRight = Math.min(COMPACT_RIGHT_WIDTH, Math.max(0, available - minLeft));
+  const maxLeft = Math.max(minLeft, available - minRight);
+  return Math.min(Math.max(requestedPx, minLeft), maxLeft);
+}
+
 export function initHorizontalSplitResizer(config: HorizontalSplitResizerConfig): () => void {
   const {
     layout,
@@ -22,18 +48,48 @@ export function initHorizontalSplitResizer(config: HorizontalSplitResizerConfig)
   } = config;
 
   let isDragging = false;
+  let preferredWidth = Number.parseInt(localStorage.getItem(storageKey) ?? '', 10);
+  if (!Number.isFinite(preferredWidth)) {
+    preferredWidth = Number.NaN;
+  }
 
-  const applyWidth = (widthPx: number): void => {
-    const layoutWidth = layout.getBoundingClientRect().width;
-    const maxLeftWidth = Math.max(minLeftWidth, layoutWidth - minRightWidth);
-    const safeWidth = Math.min(Math.max(widthPx, minLeftWidth), maxLeftWidth);
+  const splitterWidth = (): number => {
+    const width = splitter.getBoundingClientRect().width;
+    return width > 0 ? width : 4;
+  };
+
+  const applyDisplayedWidth = (requestedPx: number, persist: boolean): number => {
+    const safeWidth = clampHorizontalSplitWidth(
+      requestedPx,
+      layout.getBoundingClientRect().width,
+      minLeftWidth,
+      minRightWidth,
+      splitterWidth(),
+    );
     layout.style.setProperty(cssVariableName, `${safeWidth}px`);
-    localStorage.setItem(storageKey, String(safeWidth));
+    if (persist) {
+      preferredWidth = requestedPx;
+      localStorage.setItem(storageKey, String(requestedPx));
+    }
+    return safeWidth;
+  };
+
+  const applyPreferred = (persist: boolean): void => {
+    if (Number.isFinite(preferredWidth)) {
+      applyDisplayedWidth(preferredWidth, persist);
+      return;
+    }
+
+    const raw = getComputedStyle(layout).getPropertyValue(cssVariableName).trim();
+    const currentWidth = Number.parseFloat(raw);
+    if (Number.isFinite(currentWidth)) {
+      applyDisplayedWidth(currentWidth, persist);
+    }
   };
 
   const applyWidthFromClientX = (clientX: number): void => {
     const rect = layout.getBoundingClientRect();
-    applyWidth(clientX - rect.left);
+    applyDisplayedWidth(clientX - rect.left, true);
   };
 
   const onPointerMove = (event: PointerEvent): void => {
@@ -69,20 +125,22 @@ export function initHorizontalSplitResizer(config: HorizontalSplitResizerConfig)
   };
 
   const onResize = (): void => {
-    const raw = getComputedStyle(layout).getPropertyValue(cssVariableName).trim();
-    const currentWidth = Number.parseFloat(raw);
-    if (!Number.isFinite(currentWidth)) {
-      return;
-    }
-    applyWidth(currentWidth);
+    applyPreferred(false);
   };
 
   splitter.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('resize', onResize);
 
-  const savedWidth = Number.parseInt(localStorage.getItem(storageKey) ?? '', 10);
-  if (Number.isFinite(savedWidth)) {
-    applyWidth(savedWidth);
+  const resizeObserver =
+    typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => {
+          applyPreferred(false);
+        })
+      : null;
+  resizeObserver?.observe(layout);
+
+  if (Number.isFinite(preferredWidth)) {
+    applyDisplayedWidth(preferredWidth, false);
   } else if (defaultLeftRatio != null && defaultLeftRatio > 0 && defaultLeftRatio < 1) {
     const runDefault = (): void => {
       const rect = layout.getBoundingClientRect();
@@ -90,7 +148,8 @@ export function initHorizontalSplitResizer(config: HorizontalSplitResizerConfig)
         requestAnimationFrame(runDefault);
         return;
       }
-      applyWidth(Math.round(rect.width * defaultLeftRatio));
+      preferredWidth = Math.round(rect.width * defaultLeftRatio);
+      applyDisplayedWidth(preferredWidth, true);
     };
     requestAnimationFrame(runDefault);
   }
@@ -99,5 +158,6 @@ export function initHorizontalSplitResizer(config: HorizontalSplitResizerConfig)
     stopDragging();
     splitter.removeEventListener('pointerdown', onPointerDown);
     window.removeEventListener('resize', onResize);
+    resizeObserver?.disconnect();
   };
 }

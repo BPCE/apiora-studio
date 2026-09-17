@@ -12,6 +12,10 @@ import {
   ModelingFieldNameEnterEvent,
   ModelingFieldRowComponent,
 } from './modeling-field-row.component';
+import {
+  canInsertModelingSibling,
+  insertModelingSiblingAfter,
+} from './modeling-fields-tree.insert';
 
 @Component({
   selector: 'app-modeling-fields-tree',
@@ -57,31 +61,21 @@ export class ModelingFieldsTreeComponent {
   }
 
   protected onNameEnter(event: ModelingFieldNameEnterEvent): void {
-    let fields = this.patchFieldTree(this.fields(), event.fieldId, { name: event.name });
+    const fields = this.patchFieldTree(this.fields(), event.fieldId, { name: event.name });
 
-    if (!event.isLast) {
+    if (!canInsertModelingSibling(fields, event.fieldId, this.modelType())) {
       this.fieldsChange.emit(fields);
       return;
     }
 
-    if (event.level === 0) {
-      const next = this.createRootField();
-      fields = [...fields, next];
-      this.commitFieldsAndFocus(fields, String(fields.length - 1), next.id);
-      return;
-    }
-
-    const parentFieldId = this.parentFieldId(event.fieldId);
-    if (!parentFieldId) {
+    const sibling = this.createSiblingFor(event.fieldId);
+    const inserted = insertModelingSiblingAfter(fields, event.fieldId, sibling);
+    if (!inserted) {
       this.fieldsChange.emit(fields);
       return;
     }
 
-    const parent = this.findFieldByFieldId(fields, parentFieldId);
-    const child = this.createFieldForParent(parent);
-    const childIndex = parent?.children?.length ?? 0;
-    fields = this.addChildTree(fields, parentFieldId, child);
-    this.commitFieldsAndFocus(fields, `${parentFieldId}-child-${childIndex}`, child.id);
+    this.commitFieldsAndFocus(inserted.fields, inserted.siblingFieldId, sibling.id);
   }
 
   protected onRemoveField(fieldId: string): void {
@@ -109,6 +103,15 @@ export class ModelingFieldsTreeComponent {
     this.fieldsChange.emit(fields);
     this.selectField.emit(treeFieldId);
     this.focusFieldName(fieldUuid);
+  }
+
+  private createSiblingFor(fieldId: string): ModelingField {
+    const parentFieldId = this.parentFieldId(fieldId);
+    if (!parentFieldId) {
+      return this.createRootField();
+    }
+
+    return this.createFieldForParent(this.findFieldByFieldId(this.fields(), parentFieldId));
   }
 
   private createRootField(): ModelingField {
