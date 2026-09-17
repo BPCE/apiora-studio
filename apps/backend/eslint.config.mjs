@@ -70,6 +70,14 @@ export default tseslint.config(
         },
       ],
       'simple-import-sort/exports': 'error',
+      'max-lines': [
+        'error',
+        {
+          max: 800,
+          skipBlankLines: true,
+          skipComments: true,
+        },
+      ],
       'no-restricted-syntax': [
         'error',
         {

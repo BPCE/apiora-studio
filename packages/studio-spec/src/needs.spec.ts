@@ -1,16 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest';
 
-import { buildOpenApiSpecYaml, createEmptyOpenApiInfoForm } from "./info";
+import { buildOpenApiSpecYaml, createEmptyOpenApiInfoForm } from './info';
 import {
   APIORA_NEEDS_EXTENSION_KEY,
   createEmptyOpenApiNeedsForm,
   needsHasContent,
   parseNeedsFromOpenApiYaml,
   serializeNeedsForExtension,
-} from "./needs";
+} from './needs';
 
-describe("openapi-spec-needs.util", () => {
-  it("returns an empty needs form when extension is missing", () => {
+describe('openapi-spec-needs.util', () => {
+  it('returns an empty needs form when extension is missing', () => {
     const yaml = `openapi: 3.0.3
 info:
   title: Demo
@@ -24,7 +24,7 @@ paths: {}
     expect(needs.whats[0]?.rows).toHaveLength(1);
   });
 
-  it("parses x-apiora-needs from yaml", () => {
+  it('parses x-apiora-needs from yaml', () => {
     const yaml = `openapi: 3.0.3
 info:
   title: Demo
@@ -44,17 +44,17 @@ paths: {}
 `;
 
     expect(parseNeedsFromOpenApiYaml(yaml)).toMatchObject({
-      whos: "ESG teams",
+      whos: 'ESG teams',
       whosUsers: true,
       whats: [
         {
-          what: "Read risk data",
+          what: 'Read risk data',
           rows: [
             {
-              how: "GET endpoint",
-              inputs: "counterparty id",
-              outputs: "risk score",
-              goal: "inform decisions",
+              how: 'GET endpoint',
+              inputs: 'counterparty id',
+              outputs: 'risk score',
+              goal: 'inform decisions',
             },
           ],
         },
@@ -96,24 +96,24 @@ paths: {}
     expect(parseNeedsFromOpenApiYaml(yaml).whats).toEqual([]);
   });
 
-  it("merges needs into exported OpenAPI yaml", () => {
+  it('merges needs into exported OpenAPI yaml', () => {
     const needs = createEmptyOpenApiNeedsForm();
-    needs.whos = "Partners";
-    needs.whats[0]!.what = "Share reports";
+    needs.whos = 'Partners';
+    needs.whats[0]!.what = 'Share reports';
 
     const yaml = buildOpenApiSpecYaml(
       {
         ...createEmptyOpenApiInfoForm(),
-        title: "Reports API",
-        version: "1.0.0",
+        title: 'Reports API',
+        version: '1.0.0',
       },
-      "3.0.3",
+      '3.0.3',
       { paths: {}, components: { schemas: {} } },
       needs,
     );
 
     expect(yaml).toContain(`${APIORA_NEEDS_EXTENSION_KEY}:`);
-    expect(yaml).toContain("whos: Partners");
-    expect(yaml).toContain("Share reports");
+    expect(yaml).toContain('whos: Partners');
+    expect(yaml).toContain('Share reports');
   });
 });

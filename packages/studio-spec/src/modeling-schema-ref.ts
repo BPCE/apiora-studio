@@ -1,15 +1,15 @@
-import type { ModelingEndpointSchemaDoc } from "./modeling-endpoint-schema";
-import { normalizeModelingEndpointSchemaDoc } from "./modeling-endpoint-schema";
-import type { ModelingEndpointSchemasDoc } from "./modeling-endpoint-schemas";
-import { type ModelingField, type ModelingModel, normalizeModelingField } from "./modeling";
+import type { ModelingEndpointSchemaDoc } from './modeling-endpoint-schema';
+import { normalizeModelingEndpointSchemaDoc } from './modeling-endpoint-schema';
+import type { ModelingEndpointSchemasDoc } from './modeling-endpoint-schemas';
+import { type ModelingField, type ModelingModel, normalizeModelingField } from './modeling';
 
 export function modelingSchemaRefForName(name: string): string {
   const trimmed = name.trim();
-  return trimmed ? `#/components/schemas/${trimmed}` : "";
+  return trimmed ? `#/components/schemas/${trimmed}` : '';
 }
 
 export function schemaRefSegment(ref: string): string {
-  return ref.trim().split("/").pop() ?? "";
+  return ref.trim().split('/').pop() ?? '';
 }
 
 export function schemaRefMatchesModelName(ref: string, modelName: string): boolean {
@@ -21,11 +21,7 @@ export function schemaRefMatchesModelName(ref: string, modelName: string): boole
   return segment === name || ref.trim() === modelingSchemaRefForName(name);
 }
 
-export function renameModelingSchemaRef(
-  ref: string,
-  oldName: string,
-  newName: string,
-): string {
+export function renameModelingSchemaRef(ref: string, oldName: string, newName: string): string {
   if (!schemaRefMatchesModelName(ref, oldName)) {
     return ref;
   }
@@ -39,7 +35,7 @@ export function renameModelingSchemaRefsInFields(
 ): ModelingField[] {
   return fields.map((field) => {
     const next: ModelingField = { ...field };
-    if (field.type === "model" && field.schemaRef) {
+    if (field.type === 'model' && field.schemaRef) {
       next.schemaRef = renameModelingSchemaRef(field.schemaRef, oldName, newName);
     }
     if (field.children?.length) {
@@ -54,7 +50,7 @@ export function renameModelingSchemaRefsInEndpointSchemaDoc(
   oldName: string,
   newName: string,
 ): ModelingEndpointSchemaDoc {
-  if (doc.sourceMode !== "ref" || !doc.schemaRef.trim()) {
+  if (doc.sourceMode !== 'ref' || !doc.schemaRef.trim()) {
     return doc;
   }
   return normalizeModelingEndpointSchemaDoc({
@@ -83,9 +79,9 @@ function resetEndpointSchemaFromBrokenRef(
 ): ModelingEndpointSchemaDoc {
   return normalizeModelingEndpointSchemaDoc({
     ...doc,
-    sourceMode: "inline",
-    type: "object",
-    schemaRef: "",
+    sourceMode: 'inline',
+    type: 'object',
+    schemaRef: '',
     fields: [],
   });
 }
@@ -97,11 +93,11 @@ export function clearModelingSchemaRefsInFields(
   return fields.map((field) => {
     const next: ModelingField = { ...field };
     if (
-      field.type === "model" &&
+      field.type === 'model' &&
       field.schemaRef &&
       schemaRefMatchesModelName(field.schemaRef, modelName)
     ) {
-      next.type = "string";
+      next.type = 'string';
       next.schemaRef = undefined;
     }
     if (field.children?.length) {
@@ -115,7 +111,7 @@ export function clearModelingSchemaRefsInEndpointSchemaDoc(
   doc: ModelingEndpointSchemaDoc,
   modelName: string,
 ): ModelingEndpointSchemaDoc {
-  if (doc.sourceMode !== "ref" || !schemaRefMatchesModelName(doc.schemaRef, modelName)) {
+  if (doc.sourceMode !== 'ref' || !schemaRefMatchesModelName(doc.schemaRef, modelName)) {
     return doc;
   }
   return resetEndpointSchemaFromBrokenRef(doc);
@@ -168,7 +164,7 @@ export function reconcileUnresolvedModelingSchemaRefs(
 
   for (const [key, value] of Object.entries(doc.schemas)) {
     if (
-      value.sourceMode === "ref" &&
+      value.sourceMode === 'ref' &&
       value.schemaRef.trim() &&
       !endpointSchemaRefResolves(value.schemaRef, models, passthroughSchemaNames)
     ) {
@@ -192,11 +188,11 @@ export function reconcileOrphanModelingSchemaRefsInFields(
   return fields.map((field) => {
     const next: ModelingField = { ...field };
     if (
-      field.type === "model" &&
+      field.type === 'model' &&
       field.schemaRef?.trim() &&
       !endpointSchemaRefResolves(field.schemaRef, models, passthroughSchemaNames)
     ) {
-      next.type = "string";
+      next.type = 'string';
       next.schemaRef = undefined;
     }
     if (field.children?.length) {

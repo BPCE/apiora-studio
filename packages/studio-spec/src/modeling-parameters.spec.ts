@@ -43,14 +43,11 @@ describe('modeling-parameters', () => {
   });
 
   it('adds missing path parameters from OpenAPI path templates', () => {
-    const doc = ensureModelingParametersFromPathTemplates(
-      createEmptyModelingParametersDoc(),
-      {
-        '/users/{userId}': {
-          get: { summary: 'Get user' },
-        },
+    const doc = ensureModelingParametersFromPathTemplates(createEmptyModelingParametersDoc(), {
+      '/users/{userId}': {
+        get: { summary: 'Get user' },
       },
-    );
+    });
 
     expect(doc.parameters).toEqual([
       expect.objectContaining({
@@ -63,14 +60,11 @@ describe('modeling-parameters', () => {
   });
 
   it('removes path parameters that are no longer in any template', () => {
-    const current = ensureModelingParametersFromPathTemplates(
-      createEmptyModelingParametersDoc(),
-      {
-        '/users/{userId}': {
-          get: { summary: 'Get user' },
-        },
+    const current = ensureModelingParametersFromPathTemplates(createEmptyModelingParametersDoc(), {
+      '/users/{userId}': {
+        get: { summary: 'Get user' },
       },
-    );
+    });
     const next = ensureModelingParametersFromPathTemplates(current, {
       '/users': {
         get: { summary: 'Get user' },

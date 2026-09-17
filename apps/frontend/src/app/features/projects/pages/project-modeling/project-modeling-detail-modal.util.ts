@@ -4,7 +4,10 @@ import {
   type ModelingEndpointSchemasDoc,
   type ModelingField,
   type ModelingModel,
+  type ModelingParameter,
 } from '@apiora/studio-spec';
+
+import type { ModelingDetailModalState } from '../../components/modeling-field-detail-modal/modeling-field-detail-modal.service';
 
 export type ModelingSchemaTreeContext = 'model' | 'requestBody' | 'response';
 
@@ -115,4 +118,50 @@ export function reconcileEndpointDocInlineFields(
   }
 
   return { ...doc, schemas };
+}
+
+export type ModelingDetailModalSyncResult =
+  | { action: 'noop' }
+  | { action: 'close' }
+  | { action: 'syncField'; field: ModelingField }
+  | { action: 'syncParameter'; parameter: ModelingParameter };
+
+export function resolveDetailModalSync(
+  modalState: ModelingDetailModalState,
+  models: ModelingModel[],
+  editorKind: ModelingEditorKind,
+  endpointSchema: ModelingEndpointSchemaDoc | null,
+  parameters: ModelingParameter[],
+  selectedParameterId: string | null,
+): ModelingDetailModalSyncResult {
+  if (!modalState.open) {
+    return { action: 'noop' };
+  }
+
+  if (modalState.mode === 'field') {
+    const field = findModelingFieldForDetailModal(
+      modalState.entityId,
+      models,
+      editorKind,
+      endpointSchema,
+    );
+    if (!field) {
+      return { action: 'close' };
+    }
+    return { action: 'syncField', field };
+  }
+
+  if (modalState.mode !== 'parameter') {
+    return { action: 'noop' };
+  }
+
+  const targetId = modalState.parameter?.id ?? modalState.entityId;
+  const parameter = parameters.find((param) => param.id === targetId);
+  if (!parameter) {
+    if (selectedParameterId !== targetId) {
+      return { action: 'close' };
+    }
+    return { action: 'noop' };
+  }
+  return { action: 'syncParameter', parameter };
 }

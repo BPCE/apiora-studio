@@ -1,0 +1,70 @@
+export const MODELING_FIELD_TYPES = [
+  'string',
+  'integer',
+  'number',
+  'boolean',
+  'object',
+  'array',
+  'model',
+  'allOf',
+  'oneOf',
+  'anyOf',
+] as const;
+
+export const MODELING_MODEL_TYPES = ['object', 'array', 'allOf', 'oneOf', 'anyOf'] as const;
+
+export type ModelingFieldType = (typeof MODELING_FIELD_TYPES)[number];
+export type ModelingModelType = (typeof MODELING_MODEL_TYPES)[number];
+
+export interface ModelingField {
+  id: string;
+  name: string;
+  type: ModelingFieldType;
+  required: boolean;
+  readOnly: boolean;
+  writeOnly: boolean;
+  nullable: boolean;
+  deprecated: boolean;
+  description: string;
+  format: string;
+  example: string;
+  fieldDefault: string;
+  enumText: string;
+  minimum: string;
+  maximum: string;
+  exclusiveMinimum: boolean;
+  exclusiveMaximum: boolean;
+  multipleOf: string;
+  minLength: string;
+  maxLength: string;
+  pattern: string;
+  schemaRef?: string;
+  children?: ModelingField[];
+  expanded?: boolean;
+  /** Composition slot (allOf/oneOf/anyOf child): object schema only, no property name. */
+  isSchema?: boolean;
+  /**
+   * Property-level keys the form does not edit (title, xml, x-*, minItems, …).
+   * Kept so Swagger / export stay aligned with the imported contract.
+   */
+  fieldExtras?: Record<string, unknown>;
+}
+
+export interface ModelingModel {
+  id: string;
+  name: string;
+  type: ModelingModelType;
+  shared: boolean;
+  fields: ModelingField[];
+  exemple: string;
+  /**
+   * Top-level schema keys the form does not edit (title, description, xml, x-*, …).
+   * Kept so Swagger / export stay aligned with the imported contract.
+   */
+  schemaExtras?: Record<string, unknown>;
+}
+
+export interface ModelingSchemasPartition {
+  models: ModelingModel[];
+  passthroughSchemas: Record<string, unknown>;
+}

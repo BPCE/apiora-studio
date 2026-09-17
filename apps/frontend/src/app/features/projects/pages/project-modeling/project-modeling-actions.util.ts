@@ -1,0 +1,292 @@
+import { type Signal, type WritableSignal } from '@angular/core';
+import {
+  clearModelingSchemaRefsInEndpointSchemasDoc,
+  createEmptyModelingParameter,
+  createNewModelingModel,
+  normalizeModelingParameter,
+  renameModelingSchemaRefsInEndpointSchemasDoc,
+  type ModelingEndpointSchemaDoc,
+  type ModelingField,
+  type ModelingModel,
+  type ModelingParameter,
+} from '@apiora/studio-spec';
+
+import type { ModelingSchemaRefPickerService } from '../../components/modeling-schema-ref-picker/modeling-schema-ref-picker.service';
+import {
+  MODELING_ENDPOINT_SCHEMA_TYPE_MENU_ITEMS,
+  MODELING_MODEL_TYPE_MENU_ITEMS,
+} from '../../components/modeling-type-menu/modeling-type-menu.data';
+import type { ModelingTypeMenuService } from '../../components/modeling-type-menu/modeling-type-menu.service';
+import { nextNumericModelName, nextNumericParameterName } from './project-modeling-display.util';
+import {
+  endpointSchemaPatchForMenuType,
+  normalizeEndpointSchemaFields,
+  patchEndpointSchemaDoc,
+  selectedEndpointSchemaKey,
+} from './project-modeling-endpoint-schemas.util';
+import {
+  type ModelingExplorerHost,
+} from './project-modeling-explorer.util';
+import {
+  applyDeletedModel,
+  applyModelExemple,
+  applyModelFields,
+  applyModelShared,
+  applyModelType,
+  applyRenamedModel,
+} from './project-modeling-models.util';
+
+export type ModelingActionsHost = ModelingExplorerHost & {
+  deleteModelTargetId: WritableSignal<string | null>;
+  deleteModelModalOpen: WritableSignal<boolean>;
+  selectedEndpointSchema: Signal<ModelingEndpointSchemaDoc | null>;
+  endpointSchemaResolvedModel: Signal<ModelingModel | null>;
+  typeMenu: ModelingTypeMenuService;
+  schemaRefPicker: ModelingSchemaRefPickerService;
+};
+
+export function addModelingParameter(host: ModelingActionsHost): void {
+  const param = createEmptyModelingParameter();
+  param.name = nextNumericParameterName(host.modelingParameters().parameters);
+  host.modelingParameters.update((doc) => ({
+    ...doc,
+    parameters: [...doc.parameters, param],
+  }));
+  host.selectParameter(param.id);
+  host.bumpSave();
+}
+
+export function removeModelingParameter(host: ModelingActionsHost, id: string): void {
+  host.modelingParameters.update((doc) => ({
+    ...doc,
+    parameters: doc.parameters.filter((param) => param.id !== id),
+  }));
+  if (host.selectedParameterId() === id) {
+    const next = host.modelingParameters().parameters[0];
+    if (next) {
+      host.selectParameter(next.id);
+    } else {
+      host.selectedParameterId.set(null);
+      host.editorKind.set('parameter');
+    }
+  }
+  host.bumpSave();
+}
+
+export function updateModelingParameter(
+  host: ModelingActionsHost,
+  id: string,
+  patch: Partial<ModelingParameter>,
+): void {
+  host.modelingParameters.update((doc) => ({
+    ...doc,
+    parameters: doc.parameters.map((param) =>
+      param.id === id ? normalizeModelingParameter({ ...param, ...patch }) : param,
+    ),
+  }));
+  host.bumpSave();
+}
+
+export function patchSelectedEndpointSchema(
+  host: ModelingActionsHost,
+  patch: Partial<ModelingEndpointSchemaDoc>,
+): void {
+  const kind = host.editorKind();
+  const key = selectedEndpointSchemaKey(
+    kind,
+    host.selectedRequestBodyKey(),
+    host.selectedResponseKey(),
+  );
+  if (!key) {
+    return;
+  }
+  if (kind === 'requestBody') {
+    host.modelingRequestBodies.update((doc) => patchEndpointSchemaDoc(doc, key, patch));
+  } else if (kind === 'response') {
+    host.modelingResponses.update((doc) => patchEndpointSchemaDoc(doc, key, patch));
+  }
+  host.bumpSave();
+}
+
+export function openEndpointSchemaRefPicker(host: ModelingActionsHost): void {
+  const schema = host.selectedEndpointSchema();
+  if (!schema) {
+    return;
+  }
+  host.schemaRefPicker.open('endpoint-schema-root', schema.schemaRef, (ref) => {
+    patchSelectedEndpointSchema(host, { sourceMode: 'ref', schemaRef: ref, fields: [] });
+  });
+}
+
+export function openEndpointSchemaTypeMenu(host: ModelingActionsHost, event: MouseEvent): void {
+  event.stopPropagation();
+  const anchor = event.currentTarget;
+  if (!(anchor instanceof HTMLElement)) {
+    return;
+  }
+  host.typeMenu.open(anchor, MODELING_ENDPOINT_SCHEMA_TYPE_MENU_ITEMS, 'model', (type) => {
+    const patch = endpointSchemaPatchForMenuType(
+      type,
+      host.selectedEndpointSchema()?.fields ?? [],
+    );
+    if (patch === 'open-ref-picker') {
+      openEndpointSchemaRefPicker(host);
+      return;
+    }
+    patchSelectedEndpointSchema(host, patch);
+  });
+}
+
+export function openEndpointReferencedModel(host: ModelingActionsHost): void {
+  const resolved = host.endpointSchemaResolvedModel();
+  if (!resolved) {
+    return;
+  }
+  host.selectModel(resolved.id);
+}
+
+export function addModelingModel(host: ModelingActionsHost): void {
+  const model = createNewModelingModel(nextNumericModelName(host.models()));
+  host.models.update((list) => [...list, model]);
+  host.selectModel(model.id);
+  host.bumpSave();
+}
+
+export function requestDeleteModelingModel(host: ModelingActionsHost, id: string): void {
+  host.deleteModelTargetId.set(id);
+  host.deleteModelModalOpen.set(true);
+}
+
+export function closeDeleteModelingModelModal(host: ModelingActionsHost): void {
+  host.deleteModelModalOpen.set(false);
+  host.deleteModelTargetId.set(null);
+}
+
+export function confirmDeleteModelingModel(host: ModelingActionsHost): void {
+  const id = host.deleteModelTargetId();
+  if (!id) {
+    return;
+  }
+
+  const deleted = host.models().find((model) => model.id === id);
+  const deletedName = deleted?.name.trim() ?? '';
+  host.models.update((list) => applyDeletedModel(list, id, deletedName));
+
+  if (deletedName) {
+    host.modelingRequestBodies.update((doc) =>
+      clearModelingSchemaRefsInEndpointSchemasDoc(doc, deletedName),
+    );
+    host.modelingResponses.update((doc) =>
+      clearModelingSchemaRefsInEndpointSchemasDoc(doc, deletedName),
+    );
+  }
+
+  if (host.selectedModelId() === id) {
+    const next = host.models()[0];
+    if (next) {
+      host.selectModel(next.id);
+    } else {
+      host.selectedModelId.set(null);
+      host.selectedFieldId.set(null);
+    }
+  }
+  closeDeleteModelingModelModal(host);
+  host.bumpSave();
+}
+
+export function updateModelingModelName(
+  host: ModelingActionsHost,
+  id: string,
+  name: string,
+): void {
+  const current = host.models().find((model) => model.id === id);
+  const oldName = current?.name.trim() ?? '';
+  const newName = name.trim();
+  host.models.update((list) => applyRenamedModel(list, id, oldName, newName));
+
+  if (oldName && newName && oldName !== newName) {
+    host.modelingRequestBodies.update((doc) =>
+      renameModelingSchemaRefsInEndpointSchemasDoc(doc, oldName, newName),
+    );
+    host.modelingResponses.update((doc) =>
+      renameModelingSchemaRefsInEndpointSchemasDoc(doc, oldName, newName),
+    );
+  }
+
+  host.bumpSave();
+}
+
+export function setModelingModelShared(host: ModelingActionsHost, shared: boolean): void {
+  const id = host.selectedModelId();
+  if (!id) {
+    return;
+  }
+  host.models.update((list) => applyModelShared(list, id, shared));
+  host.bumpSave();
+}
+
+export function updateModelingModelType(host: ModelingActionsHost, type: string): void {
+  const id = host.selectedModelId();
+  if (!id) {
+    return;
+  }
+  host.models.update((list) => applyModelType(list, id, type));
+  host.bumpSave();
+}
+
+export function updateModelingModelExemple(host: ModelingActionsHost, exemple: string): void {
+  const id = host.selectedModelId();
+  if (!id) {
+    return;
+  }
+  host.models.update((list) => applyModelExemple(list, id, exemple));
+  host.bumpSave();
+}
+
+export function updateSelectedModelingModelFields(
+  host: ModelingActionsHost,
+  fields: ModelingField[],
+): void {
+  const id = host.selectedModelId();
+  if (!id) {
+    return;
+  }
+  host.models.update((list) => applyModelFields(list, id, fields));
+  host.bumpSave();
+}
+
+export function setEndpointSchemaSourceMode(
+  host: ModelingActionsHost,
+  mode: 'inline' | 'ref',
+): void {
+  patchSelectedEndpointSchema(host, { sourceMode: mode });
+}
+
+export function updateEndpointSchemaFields(
+  host: ModelingActionsHost,
+  fields: ModelingField[],
+): void {
+  patchSelectedEndpointSchema(host, {
+    fields: normalizeEndpointSchemaFields(fields),
+    sourceMode: 'inline',
+  });
+}
+
+export function updateEndpointSchemaExemple(host: ModelingActionsHost, exemple: string): void {
+  patchSelectedEndpointSchema(host, { exemple });
+}
+
+export function updateEndpointSchemaRef(host: ModelingActionsHost, schemaRef: string): void {
+  patchSelectedEndpointSchema(host, { sourceMode: 'ref', schemaRef });
+}
+
+export function openModelingModelTypeMenu(host: ModelingActionsHost, event: MouseEvent): void {
+  event.stopPropagation();
+  const anchor = event.currentTarget;
+  if (!(anchor instanceof HTMLElement)) {
+    return;
+  }
+  host.typeMenu.open(anchor, MODELING_MODEL_TYPE_MENU_ITEMS, 'model', (type) =>
+    updateModelingModelType(host, type),
+  );
+}

@@ -1,14 +1,11 @@
-import {
-  checkProblemsToWorkbenchSeverity,
-  type CheckProblem,
-} from "@apiora/oas-diagnostics";
-import { checkOpenApi } from "@apiora/oas-parser";
+import { checkProblemsToWorkbenchSeverity, type CheckProblem } from '@apiora/oas-diagnostics';
+import { checkOpenApi } from '@apiora/oas-parser';
 
 export type YamlParseProblem = {
   message: string;
   line?: number;
   column?: number;
-  severity: "error" | "warning" | "info";
+  severity: 'error' | 'warning' | 'info';
   code?: string;
 };
 
@@ -25,7 +22,7 @@ const toWorkbenchProblem = (problem: CheckProblem): YamlParseProblem => ({
 });
 
 export function parseYamlText(text: string): YamlParseResult {
-  const result = checkOpenApi(text, { level: "structural" });
+  const result = checkOpenApi(text, { level: 'structural' });
   if (result.ok) {
     return { ok: true, doc: result.document ?? {} };
   }
@@ -37,11 +34,11 @@ export function parseYamlText(text: string): YamlParseResult {
 }
 
 export function checkOpenApiForEditor(text: string): YamlParseProblem[] {
-  const trimmed = String(text ?? "").trim();
+  const trimmed = String(text ?? '').trim();
   if (!trimmed) {
     return [];
   }
 
-  const result = checkOpenApi(text, { level: "structural" });
+  const result = checkOpenApi(text, { level: 'structural' });
   return result.problems.map(toWorkbenchProblem);
 }

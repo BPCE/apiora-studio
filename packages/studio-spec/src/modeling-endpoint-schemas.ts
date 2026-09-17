@@ -7,8 +7,8 @@ import {
   normalizeModelingEndpointSchemaDoc,
   parseModelingEndpointSchemaDoc,
   type ModelingEndpointSchemaDoc,
-} from "./modeling-endpoint-schema";
-import { OPENAPI_HTTP_METHODS } from "./paths";
+} from './modeling-endpoint-schema';
+import { OPENAPI_HTTP_METHODS } from './paths';
 
 export const APIORA_MODELING_ENDPOINT_SCHEMAS_VERSION = 1;
 
@@ -24,25 +24,17 @@ export function createEmptyModelingEndpointSchemasDoc(): ModelingEndpointSchemas
   };
 }
 
-export function parseModelingEndpointSchemasPayload(
-  raw: unknown,
-): ModelingEndpointSchemasDoc {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+export function parseModelingEndpointSchemasPayload(raw: unknown): ModelingEndpointSchemasDoc {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return createEmptyModelingEndpointSchemasDoc();
   }
 
   const record = raw as Record<string, unknown>;
-  const schemasRaw = record["schemas"];
+  const schemasRaw = record['schemas'];
   const schemas: Record<string, ModelingEndpointSchemaDoc> = {};
 
-  if (
-    schemasRaw &&
-    typeof schemasRaw === "object" &&
-    !Array.isArray(schemasRaw)
-  ) {
-    for (const [key, value] of Object.entries(
-      schemasRaw as Record<string, unknown>,
-    )) {
+  if (schemasRaw && typeof schemasRaw === 'object' && !Array.isArray(schemasRaw)) {
+    for (const [key, value] of Object.entries(schemasRaw as Record<string, unknown>)) {
       const parsed = parseModelingEndpointSchemaDoc(value);
       if (parsed) {
         schemas[key] = parsed;
@@ -91,7 +83,7 @@ export function ensureModelingEndpointSchema(
   return doc.schemas[key];
 }
 
-export type ModelingEndpointSchemaKind = "requestBody" | "response";
+export type ModelingEndpointSchemaKind = 'requestBody' | 'response';
 
 /**
  * Fill empty modeling request/response schemas from OpenAPI `paths`.
@@ -103,17 +95,15 @@ export function hydrateModelingEndpointSchemasFromOpenApiPaths(
   pathsRaw: unknown,
   kind: ModelingEndpointSchemaKind,
 ): ModelingEndpointSchemasDoc {
-  if (!pathsRaw || typeof pathsRaw !== "object" || Array.isArray(pathsRaw)) {
+  if (!pathsRaw || typeof pathsRaw !== 'object' || Array.isArray(pathsRaw)) {
     return doc;
   }
 
   const schemas = { ...doc.schemas };
   let changed = false;
 
-  for (const [rawPath, pathItem] of Object.entries(
-    pathsRaw as Record<string, unknown>,
-  )) {
-    if (!pathItem || typeof pathItem !== "object" || Array.isArray(pathItem)) {
+  for (const [rawPath, pathItem] of Object.entries(pathsRaw as Record<string, unknown>)) {
+    if (!pathItem || typeof pathItem !== 'object' || Array.isArray(pathItem)) {
       continue;
     }
     const path = normalizePathKey(rawPath);
@@ -123,17 +113,17 @@ export function hydrateModelingEndpointSchemasFromOpenApiPaths(
 
     const item = pathItem as Record<string, unknown>;
     for (const method of OPENAPI_HTTP_METHODS) {
-      if (kind === "requestBody" && !methodUsesRequestBody(method)) {
+      if (kind === 'requestBody' && !methodUsesRequestBody(method)) {
         continue;
       }
 
       const operation = item[method.toLowerCase()];
-      if (!operation || typeof operation !== "object" || Array.isArray(operation)) {
+      if (!operation || typeof operation !== 'object' || Array.isArray(operation)) {
         continue;
       }
 
       const schema =
-        kind === "requestBody"
+        kind === 'requestBody'
           ? pickRequestBodySchema(operation as Record<string, unknown>)
           : pickSuccessResponseSchema(operation as Record<string, unknown>);
       const converted = modelingEndpointSchemaFromOpenApiSchema(schema);
@@ -157,25 +147,25 @@ export function hydrateModelingEndpointSchemasFromOpenApiPaths(
 function normalizePathKey(path: string): string {
   const trimmed = path.trim();
   if (!trimmed) {
-    return "";
+    return '';
   }
-  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
 }
 
 function schemaFromMedia(media: unknown): unknown {
-  if (!media || typeof media !== "object" || Array.isArray(media)) {
+  if (!media || typeof media !== 'object' || Array.isArray(media)) {
     return null;
   }
-  return (media as Record<string, unknown>)["schema"] ?? null;
+  return (media as Record<string, unknown>)['schema'] ?? null;
 }
 
 function pickSchemaFromContent(content: unknown): unknown {
-  if (!content || typeof content !== "object" || Array.isArray(content)) {
+  if (!content || typeof content !== 'object' || Array.isArray(content)) {
     return null;
   }
 
   const record = content as Record<string, unknown>;
-  const preferred = ["application/json", "application/vnd.api+json"];
+  const preferred = ['application/json', 'application/vnd.api+json'];
   for (const type of preferred) {
     const schema = schemaFromMedia(record[type]);
     if (schema) {
@@ -184,7 +174,7 @@ function pickSchemaFromContent(content: unknown): unknown {
   }
 
   for (const [type, media] of Object.entries(record)) {
-    if (!type.toLowerCase().includes("json")) {
+    if (!type.toLowerCase().includes('json')) {
       continue;
     }
     const schema = schemaFromMedia(media);
@@ -204,21 +194,21 @@ function pickSchemaFromContent(content: unknown): unknown {
 }
 
 function pickRequestBodySchema(operation: Record<string, unknown>): unknown {
-  const requestBody = operation["requestBody"];
-  if (!requestBody || typeof requestBody !== "object" || Array.isArray(requestBody)) {
+  const requestBody = operation['requestBody'];
+  if (!requestBody || typeof requestBody !== 'object' || Array.isArray(requestBody)) {
     return null;
   }
-  return pickSchemaFromContent((requestBody as Record<string, unknown>)["content"]);
+  return pickSchemaFromContent((requestBody as Record<string, unknown>)['content']);
 }
 
 function pickSuccessResponseSchema(operation: Record<string, unknown>): unknown {
-  const responses = operation["responses"];
-  if (!responses || typeof responses !== "object" || Array.isArray(responses)) {
+  const responses = operation['responses'];
+  if (!responses || typeof responses !== 'object' || Array.isArray(responses)) {
     return null;
   }
 
   const record = responses as Record<string, unknown>;
-  const preferred = ["200", "201", "202"];
+  const preferred = ['200', '201', '202'];
 
   for (const code of preferred) {
     const schema = schemaFromResponse(record[code]);
@@ -242,8 +232,8 @@ function pickSuccessResponseSchema(operation: Record<string, unknown>): unknown 
 }
 
 function schemaFromResponse(response: unknown): unknown {
-  if (!response || typeof response !== "object" || Array.isArray(response)) {
+  if (!response || typeof response !== 'object' || Array.isArray(response)) {
     return null;
   }
-  return pickSchemaFromContent((response as Record<string, unknown>)["content"]);
+  return pickSchemaFromContent((response as Record<string, unknown>)['content']);
 }
