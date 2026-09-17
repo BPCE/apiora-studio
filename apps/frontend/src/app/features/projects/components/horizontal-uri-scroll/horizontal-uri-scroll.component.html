@@ -1,0 +1,20 @@
+<div #root class="uri-scroll">
+  <div
+    #viewport
+    class="uri-scroll__viewport"
+    [title]="value()"
+    (scroll)="onViewportScroll()"
+  >
+    <span class="uri-scroll__text">{{ value() }}</span>
+  </div>
+  @if (overflowing()) {
+    <div
+      #track
+      class="uri-scroll__track"
+      aria-hidden="true"
+      (scroll)="onTrackScroll()"
+    >
+      <span class="uri-scroll__ghost">{{ value() }}</span>
+    </div>
+  }
+</div>

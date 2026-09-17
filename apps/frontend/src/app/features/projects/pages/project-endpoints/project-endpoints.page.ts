@@ -411,10 +411,6 @@ export class ProjectEndpointsPage implements OnInit {
     }
   }
 
-  protected onListPathChange(event: { id: string; path: string }): void {
-    this.updateEndpoint(event.id, { path: normalizeEndpointPath(event.path) });
-  }
-
   protected hasEndpoints(): boolean {
     return this.endpointsDoc().endpoints.length > 0;
   }
@@ -447,26 +443,6 @@ export class ProjectEndpointsPage implements OnInit {
     anchor.download = 'openapi-spec.yaml';
     anchor.click();
     URL.revokeObjectURL(url);
-  }
-
-  private updateEndpoint(id: string, patch: Partial<ApiEndpointForm>): void {
-    const normalized = { ...patch };
-    if (patch.path != null) {
-      normalized.path = normalizeEndpointPath(patch.path);
-    }
-    this.patchEndpointsDoc((doc) => ({
-      ...doc,
-      endpoints: doc.endpoints.map((ep) => {
-        if (ep.id !== id) {
-          return ep;
-        }
-        const next = { ...ep, ...normalized, params: { ...ep.params } };
-        if (normalized.path != null) {
-          syncEndpointPathParamsFromTemplate(next);
-        }
-        return next;
-      }),
-    }));
   }
 
   private resolveEndpointsDoc(

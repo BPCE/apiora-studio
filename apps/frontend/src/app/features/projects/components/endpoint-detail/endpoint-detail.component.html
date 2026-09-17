@@ -65,7 +65,7 @@
       <span class="sr-only">Endpoint URL</span>
       <div class="endpoint-detail__uri-readonly" aria-readonly="true">
         <span class="endpoint-detail__method" [class]="methodClass(ep.method)">{{ ep.method }}</span>
-        <span class="endpoint-detail__uri-display">{{ uriPreview() }}</span>
+        <app-horizontal-uri-scroll [value]="uriPreview()" />
       </div>
     </div>
 

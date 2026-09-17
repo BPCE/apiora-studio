@@ -21,7 +21,6 @@ export class EndpointsListComponent {
   readonly addEndpoint = output<void>();
   readonly selectEndpoint = output<string>();
   readonly removeEndpoint = output<string>();
-  readonly pathChange = output<{ id: string; path: string }>();
 
   protected methodClass(method: string): string {
     return methodBadgeClass(method);
@@ -29,9 +28,5 @@ export class EndpointsListComponent {
 
   protected trackById(_index: number, endpoint: ApiEndpointForm): string {
     return endpoint.id;
-  }
-
-  protected missingOperationId(endpoint: ApiEndpointForm): boolean {
-    return !endpoint.operationId.trim();
   }
 }

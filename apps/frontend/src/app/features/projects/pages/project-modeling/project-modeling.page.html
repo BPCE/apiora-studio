@@ -15,7 +15,7 @@
     <apiora-split-panel
       class="project-modeling"
       [ratio]="50"
-      [min]="30"
+      [min]="42"
       [max]="70"
       stackPrimary="start"
     >
@@ -145,13 +145,13 @@
                           }}</span>
                           <span class="project-modeling__structure-suffix">structure</span>
                         </div>
-                        <label class="project-modeling__share">
+                        <label class="project-modeling__share" title="Share this model">
                           <input
                             type="checkbox"
                             [checked]="selectedModel()?.shared"
                             (change)="setModelShared($any($event.target).checked)"
                           />
-                          <span>Share this model</span>
+                          <span class="project-modeling__share-label">Share this model</span>
                         </label>
                       </div>
 
@@ -241,11 +241,9 @@
                             [ngClass]="endpointMethodClass(route.method)"
                             >{{ route.method }}</span
                           >
-                          <span
-                            class="project-modeling__endpoint-uri"
-                            [title]="httpBaseLabel() + normalizedEndpointPath(route.path)"
-                            >{{ httpBaseLabel() }}{{ normalizedEndpointPath(route.path) }}</span
-                          >
+                          <app-horizontal-uri-scroll
+                            [value]="httpBaseLabel() + normalizedEndpointPath(route.path)"
+                          />
                         </div>
                       }
 
@@ -303,11 +301,12 @@
                             <button
                               type="button"
                               class="project-modeling__model-ref-link"
+                              [attr.aria-label]="'View ' + refModel.name + ' in Models'"
                               title="Open {{ refModel.name }} in Models"
                               (click)="openEndpointReferencedModel()"
                             >
                               <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
-                              <span>View in Models</span>
+                              <span class="project-modeling__model-ref-link-text">View in Models</span>
                             </button>
                           }
                         </div>
