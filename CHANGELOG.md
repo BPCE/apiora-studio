@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.1](https://github.com/BPCE/apiora-studio/compare/v0.16.0...v0.16.1) (2026-09-18)
+
+
+### Bug Fixes
+
+* **projects:** show OAS plus the exact YAML spec version on cards ([#79](https://github.com/BPCE/apiora-studio/issues/79)) ([9fbe515](https://github.com/BPCE/apiora-studio/commit/9fbe5153097fd7a47b5070d12764cddcb4bf0d27))
+
 ## [0.16.0](https://github.com/BPCE/apiora-studio/compare/v0.15.7...v0.16.0) (2026-09-17)
 
 
