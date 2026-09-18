@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 import {
   formatProjectStep,
   formatProjectSpecLabel,
@@ -27,9 +29,11 @@ describe('project-format', () => {
     expect(formatProjectTypeLabel('asyncapi')).toBe('AsyncAPI');
   });
 
-  it('formats spec dialect labels', () => {
-    expect(formatProjectSpecLabel('3.0.3')).toBe('OpenAPI 3.0.3');
-    expect(formatProjectSpecLabel('2.0')).toBe('Swagger 2.0');
+  it('formats spec dialect labels as OAS plus the exact YAML version', () => {
+    expect(formatProjectSpecLabel('3.0.3')).toBe('OAS 3.0.3');
+    expect(formatProjectSpecLabel('3.0.4')).toBe('OAS 3.0.4');
+    expect(formatProjectSpecLabel('3.1.0')).toBe('OAS 3.1.0');
+    expect(formatProjectSpecLabel('2.0')).toBe('OAS 2.0');
   });
 
   it('matches version filters by document major version', () => {

@@ -42,10 +42,7 @@ export function formatProjectTypeLabel(type: ProjectType): string {
 
 export function formatProjectSpecLabel(specVersion: string): string {
   const identity = specIdentityFromVersion(specVersion);
-  if (identity.family === 'swagger') {
-    return `Swagger ${identity.version}`;
-  }
-  return `OpenAPI ${identity.version}`;
+  return `OAS ${identity.version}`;
 }
 
 export function formatProjectUpdatedDate(iso: string): string {
