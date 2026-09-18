@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/BPCE/apiora-studio/compare/v0.15.7...v0.16.0) (2026-09-17)
+
+
+### Features
+
+* **admin:** rework console UI with workspace nav and modals ([#74](https://github.com/BPCE/apiora-studio/issues/74)) ([4437e77](https://github.com/BPCE/apiora-studio/commit/4437e773c5585d0221ee6ed24e1f97118e6b4866))
+
 ## [0.15.7](https://github.com/BPCE/apiora-studio/compare/v0.15.6...v0.15.7) (2026-09-17)
 
 
