@@ -33,29 +33,44 @@ allowBuilds:
 # Do not fail install when other packages' scripts are skipped (pnpm 9 onlyBuiltDependencies parity).
 strictDepBuilds: false
 
-# Same-major security pins from `pnpm audit`. Angular 21.2.14 High CVEs need a
-# coordinated @angular/* bump (do not override individual Angular packages).
+# Same-major security pins from `pnpm audit`. Do not override individual
+# @angular/* packages — bump the 21.2 lockfile together instead.
 overrides:
+  '@babel/core@7': 7.29.7
+  '@hono/node-server@1': 1.19.17
+  '@sigstore/core@3': 3.2.1
+  '@vitest/mocker@4': 4.1.11
+  'body-parser@1': 1.20.8
   'body-parser@2': 2.3.0
   'brace-expansion@1': 1.1.18
   'brace-expansion@2': 2.1.7
   'brace-expansion@5': 5.0.12
   browserslist: 4.29.0
+  'colord@2': 2.9.7
+  'dompurify@3': 3.4.15
+  'esbuild@0.28': 0.28.2
   'fast-uri@3': 3.1.8
   form-data: 4.0.6
   hono: 4.13.8
+  'http-proxy-middleware@2': 2.0.10
   'http-proxy-middleware@3': 3.0.7
   'image-size@2': 2.0.4
   immutable: 5.1.9
   ip-address: 10.7.2
+  'joi@17': 17.13.8
   'js-yaml@3': 3.15.2
   'js-yaml@4': 4.3.2
+  'launch-editor@2': 2.14.1
+  'markdown-it@14': 14.3.2
+  'mermaid@11': 11.17.2
   'multer@2': 2.4.0
   'nanoid@3': 3.3.19
   'pacote@21': 21.5.1
   'piscina@5': 5.3.2
   'postcss@8': 8.5.28
+  'postcss-selector-parser@7': 7.1.6
   'protobufjs@7': 7.6.5
+  'qs@6': 6.16.0
   shell-quote: 1.10.0
   'sigstore@4': 4.1.1
   'svgo@3': 3.3.5
@@ -64,5 +79,7 @@ overrides:
   'undici@6': 6.28.1
   'undici@7': 7.29.1
   'vite@7': 7.3.6
+  'vitest@4': 4.1.11
   websocket-driver: 0.7.5
+  'webpack-dev-server@5': 5.2.6
   'ws@8': 8.21.3
