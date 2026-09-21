@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.2](https://github.com/BPCE/apiora-studio/compare/v0.16.1...v0.16.2) (2026-09-21)
+
+
+### Bug Fixes
+
+* **studio:** persist form clears, last-row deletes, and empty Info fields ([#81](https://github.com/BPCE/apiora-studio/issues/81)) ([7f22654](https://github.com/BPCE/apiora-studio/commit/7f22654d3e2c75ba8c6dee9ea420f09533297e12))
+
 ## [0.16.1](https://github.com/BPCE/apiora-studio/compare/v0.16.0...v0.16.1) (2026-09-18)
 
 
