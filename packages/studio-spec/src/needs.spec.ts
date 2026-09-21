@@ -116,4 +116,23 @@ paths: {}
     expect(yaml).toContain('whos: Partners');
     expect(yaml).toContain('Share reports');
   });
+
+  it('roundtrips a deleted last use case as an empty whats list', () => {
+    const needs = createEmptyOpenApiNeedsForm();
+    needs.whats = [];
+
+    const yaml = buildOpenApiSpecYaml(
+      {
+        ...createEmptyOpenApiInfoForm(),
+        title: 'Reports API',
+        version: '1.0.0',
+      },
+      '3.0.3',
+      { paths: {}, components: { schemas: {} } },
+      needs,
+    );
+
+    expect(parseNeedsFromOpenApiYaml(yaml).whats).toEqual([]);
+    expect(yaml).toContain('whats: []');
+  });
 });

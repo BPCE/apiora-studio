@@ -61,7 +61,6 @@ import {
   createProjectSpecPersistHost,
   pickStudioExtensionSnapshots,
   resolveEditorYaml,
-  resolveOpenApiInfoTitle,
   resolveSwaggerDoc,
   type ProjectSpecPersistSaved,
   type StudioExtensionSnapshots,
@@ -80,6 +79,7 @@ import {
   optionalExtensionValueValidator,
   optionalOpenApiServerUrlValidator,
   projectInfoFieldError,
+  requiredTrimmedValidator,
 } from '../../utils/project-info-form.validators';
 import { scheduleSyncProjectCurrentStep } from '../../utils/project-current-step.util';
 import {
@@ -207,8 +207,8 @@ export class ProjectInfoPage implements OnInit {
   });
 
   protected readonly infoForm = this.fb.nonNullable.group({
-    title: ['', Validators.required],
-    version: ['1.0.0', Validators.required],
+    title: ['', requiredTrimmedValidator],
+    version: ['1.0.0', requiredTrimmedValidator],
     description: [''],
     contact: this.fb.nonNullable.group({
       name: [''],
@@ -270,7 +270,6 @@ export class ProjectInfoPage implements OnInit {
           this.codeEditor.notifyFormRevision();
         }),
       ),
-      { extraFilter: () => this.infoForm.valid },
     );
 
     this.loadProject(projectId);
@@ -342,6 +341,40 @@ export class ProjectInfoPage implements OnInit {
     }
 
     return `project-info__control--lint-${highlight.severity}`;
+  }
+
+  protected titleError(): string {
+    this.formRevision();
+    return projectInfoFieldError(this.infoForm.controls.title, {
+      required: 'Missing required "info.title".',
+    });
+  }
+
+  protected titleInvalid(): boolean {
+    return Boolean(this.titleError());
+  }
+
+  protected onTitleBlur(): void {
+    this.markControlTouched(this.infoForm.controls.title);
+  }
+
+  protected versionRequiredError(): string {
+    this.formRevision();
+    return projectInfoFieldError(this.infoForm.controls.version, {
+      required: 'Missing required "info.version".',
+    });
+  }
+
+  protected versionFieldError(): string {
+    return this.versionConflict() || this.versionRequiredError();
+  }
+
+  protected versionInvalid(): boolean {
+    return Boolean(this.versionFieldError());
+  }
+
+  protected onVersionBlur(): void {
+    this.markControlTouched(this.infoForm.controls.version);
   }
 
   protected contactEmailError(): string {
@@ -432,6 +465,19 @@ export class ProjectInfoPage implements OnInit {
   private markControlTouched(control: { markAsTouched(): void } | null | undefined): void {
     control?.markAsTouched();
     this.formRevision.update((revision) => revision + 1);
+  }
+
+  private revealRequiredInfoErrors(): void {
+    for (const control of [
+      this.infoForm.controls.title,
+      this.infoForm.controls.version,
+    ]) {
+      if (String(control.value ?? '').trim()) {
+        continue;
+      }
+      control.markAsDirty();
+      control.markAsTouched();
+    }
   }
 
   private createServerGroup(url = '', description = ''): FormGroup {
@@ -526,14 +572,15 @@ export class ProjectInfoPage implements OnInit {
           this.setExtensions(info.extensions);
           this.infoForm.patchValue(
             {
-              title: resolveOpenApiInfoTitle(project.title, info.title),
-              version: info.version || project.documentVersion,
+              title: info.title,
+              version: info.version,
               description: info.description,
               contact: info.contact,
               license: info.license,
             },
             { emitEvent: false },
           );
+          this.revealRequiredInfoErrors();
           this.formRevision.update((revision) => revision + 1);
           bootstrapSessionAfterPageHydrate(
             this.specSession,
@@ -662,6 +709,7 @@ export class ProjectInfoPage implements OnInit {
       },
       { emitEvent: false },
     );
+    this.revealRequiredInfoErrors();
     const nextTitle = applied.info.title.trim();
     if (nextTitle) {
       this.project.update((current) => (current ? { ...current, title: nextTitle } : current));

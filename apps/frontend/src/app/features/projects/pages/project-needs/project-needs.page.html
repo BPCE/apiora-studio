@@ -111,7 +111,7 @@
             </div>
 
             <div class="project-needs__whats" formArrayName="whats">
-              @for (whatGroup of whatGroups(); track $index; let whatIndex = $index) {
+              @for (whatGroup of whatGroups(); track whatGroup; let whatIndex = $index) {
                 <div class="project-needs__card" [formGroupName]="whatIndex">
                   <div class="project-needs__what-head">
                     <span class="apiora-label project-needs__label">
@@ -121,7 +121,6 @@
                     <button
                       type="button"
                       class="apiora-btn apiora-btn-ghost-icon project-needs__delete-what"
-                      [disabled]="whats.length <= 1"
                       (click)="removeWhatBlock(whatIndex)"
                       aria-label="Delete use case"
                     >
@@ -163,7 +162,7 @@
                         <tbody formArrayName="rows">
                           @for (
                             rowGroup of rowGroups(whatIndex);
-                            track $index;
+                            track rowGroup;
                             let rowIndex = $index
                           ) {
                             <tr [formGroupName]="rowIndex">
@@ -227,7 +226,6 @@
                                 <button
                                   type="button"
                                   class="apiora-btn apiora-btn-ghost-icon project-needs__remove-btn"
-                                  [disabled]="rowGroups(whatIndex).length <= 1"
                                   (click)="removeNeedRow(whatIndex, rowIndex)"
                                   aria-label="Remove row"
                                 >

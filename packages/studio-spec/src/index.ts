@@ -1,4 +1,5 @@
 export * from './spec-adapter';
+export * from './openapi-key-order';
 export * from './modeling-endpoint-schema';
 export * from './modeling-endpoint-schemas';
 export * from './modeling-parameters';

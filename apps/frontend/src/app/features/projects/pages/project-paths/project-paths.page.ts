@@ -305,9 +305,6 @@ export class ProjectPathsPage implements OnInit {
   }
 
   protected removePathRow(index: number): void {
-    if (this.endpoints.length <= 1) {
-      return;
-    }
     this.endpoints.removeAt(index);
   }
 
@@ -579,6 +576,7 @@ export class ProjectPathsPage implements OnInit {
       this.projectId,
       this.buildExportYaml(),
       this.buildCurrentYaml(),
+      { pathsAuthority: true },
     );
   }
 

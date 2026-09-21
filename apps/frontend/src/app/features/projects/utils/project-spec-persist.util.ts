@@ -41,16 +41,12 @@ export function resolveOpenApiInfoTitle(projectTitle: string, yamlInfoTitle: str
   return yamlTitle || dbTitle;
 }
 
-/** Resolve info fields for forms when loading a step page. */
+/** Resolve info fields for forms when loading a step page. YAML is the contract. */
 export function mergeInfoWithLatestProjectState(
-  project: Project,
+  _project: Project,
   specContent: string,
 ): OpenApiInfoForm {
-  const parsed = parseInfoFromOpenApiYaml(specContent);
-  return {
-    ...parsed,
-    title: resolveOpenApiInfoTitle(project.title, parsed.title),
-  };
+  return parseInfoFromOpenApiYaml(specContent);
 }
 
 export interface ServerSpecState {

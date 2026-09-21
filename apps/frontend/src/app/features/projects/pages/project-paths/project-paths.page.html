@@ -83,7 +83,7 @@
                   </tr>
                 </thead>
                 <tbody formArrayName="endpoints">
-                  @for (row of endpointGroups(); track $index; let rowIndex = $index) {
+                  @for (row of endpointGroups(); track row; let rowIndex = $index) {
                     <tr [formGroupName]="rowIndex">
                       <td>
                         <input
@@ -121,7 +121,6 @@
                         <button
                           type="button"
                           class="apiora-btn apiora-btn-ghost-icon project-paths__remove-btn"
-                          [disabled]="endpoints.length <= 1"
                           (click)="removePathRow(rowIndex)"
                           aria-label="Remove path row"
                         >

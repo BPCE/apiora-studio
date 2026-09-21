@@ -72,6 +72,36 @@ paths: {}
     expect(merged.version).toBe('2.0.0');
     expect(merged.description).toBe('From file');
   });
+
+  it('keeps an empty yaml title instead of filling the project name', () => {
+    const yaml = `openapi: 3.0.3
+info:
+  title: ""
+  version: ""
+paths: {}
+`;
+    const merged = mergeInfoWithLatestProjectState(
+      {
+        id: 'p1',
+        workspaceId: 'w1',
+        title: 'test',
+        slug: 'test',
+        description: '',
+        projectType: 'rest',
+        specFamily: 'openapi',
+        specVersion: '3.0.3',
+        documentVersion: '1.0.0',
+        currentStep: 'info',
+        activeRulesetId: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      yaml,
+    );
+
+    expect(merged.title).toBe('');
+    expect(merged.version).toBe('');
+  });
 });
 
 describe('parseServerSpecState', () => {

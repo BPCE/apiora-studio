@@ -7,11 +7,34 @@ import {
   ensureOpenApiPathParametersFromTemplates,
   extractPathTemplateParamNames,
   type OpenApiPathRowForm,
+  parsePathsFromOpenApiPathsObject,
   parsePathsFromOpenApiYaml,
   resolvePathRowsFromOpenApiPaths,
   resolvePathRowsFromOpenApiYaml,
 } from './paths';
 import { createEmptyOpenApiNeedsForm } from './needs';
+
+function samplePathRows(count: number): OpenApiPathRowForm[] {
+  const shared: OpenApiPathRowForm[] = [
+    { action: 'Update an existing pet', method: 'POST', path: '/users/{userId}', tag: '' },
+    { action: 'GET /users/{userId}', method: 'GET', path: '/users/{userId}', tag: '' },
+    { action: 'Replace user', method: 'PUT', path: '/users/{userId}', tag: '' },
+  ];
+  const rows = shared.slice(0, Math.min(count, shared.length));
+  for (let i = rows.length; i < count; i += 1) {
+    rows.push({
+      action: `List items ${i}`,
+      method: 'GET',
+      path: `/items/${i}`,
+      tag: '',
+    });
+  }
+  return rows;
+}
+
+function pathRowKeys(rows: OpenApiPathRowForm[]): string[] {
+  return rows.map((row) => `${row.method.toUpperCase()} ${row.path}`);
+}
 
 describe('openapi-spec-paths.util', () => {
   it('returns one empty row when paths are missing', () => {
@@ -306,6 +329,46 @@ paths:
       { path: '/reports', method: 'GET', action: 'List reports', tag: '' },
       { path: '', method: 'GET', action: 'Export report', tag: '' },
     ]);
+  });
+
+  it.each([
+    { count: 1, removeAt: [0] },
+    { count: 2, removeAt: [0] },
+    { count: 2, removeAt: [1] },
+    { count: 2, removeAt: [0, 1] },
+    { count: 3, removeAt: [1] },
+    { count: 10, removeAt: [0, 4, 9] },
+  ])(
+    'drops only removed operations from a $count-row form (indexes $removeAt)',
+    ({ count, removeAt }) => {
+      const rows = samplePathRows(count);
+      const remaining = rows.filter((_, index) => !removeAt.includes(index));
+      const previous = buildOpenApiPathsFromRows(rows);
+      const next = buildOpenApiPathsFromRows(remaining, previous);
+      const parsed = parsePathsFromOpenApiPathsObject(next).filter((row) => row.path.length > 0);
+
+      expect(pathRowKeys(parsed).sort()).toEqual(pathRowKeys(remaining).sort());
+      for (const index of removeAt) {
+        const dropped = rows[index]!;
+        const item = next[dropped.path] as Record<string, unknown> | undefined;
+        expect(item?.[dropped.method.toLowerCase()]).toBeUndefined();
+      }
+      for (const row of remaining) {
+        expect(next[row.path]).toMatchObject({
+          [row.method.toLowerCase()]: { summary: row.action },
+        });
+      }
+    },
+  );
+
+  it('does not keep a sibling method on the same path after that row is removed', () => {
+    const rows = samplePathRows(2);
+    const remaining = rows.filter((_, index) => index !== 0);
+    const next = buildOpenApiPathsFromRows(remaining, buildOpenApiPathsFromRows(rows));
+    const item = next['/users/{userId}'] as Record<string, unknown>;
+
+    expect(item['post']).toBeUndefined();
+    expect(item['get']).toMatchObject({ summary: 'GET /users/{userId}' });
   });
 
   it('tolerates path rows missing tag when building OpenAPI paths', () => {

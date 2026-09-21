@@ -1,6 +1,7 @@
 import {
   ensureOpenApiPathParametersFromTemplates,
   omitApioraStudioExtensions,
+  prepareOpenApiDocumentForDump,
   stripApioraStudioExtensionsFromYaml,
   type OpenApiDocument,
 } from '@apiora/studio-spec';
@@ -15,6 +16,13 @@ import {
   stableJson,
   tryParseOpenApiPreviewDocument,
 } from './project-spec-session.parse';
+
+/** Form merge hints: the step that owns a slice may clear it, including an empty mapping. */
+export type FormExportMergeOptions = {
+  pathsAuthority?: boolean;
+  schemasAuthority?: boolean;
+  schemesAuthority?: boolean;
+};
 
 /** True when next components are empty-ish (Info/Paths hydrate), not a Modeling/Security edit. */
 function isStubbyComponentsOverlay(locked: unknown, next: unknown): boolean {
@@ -360,10 +368,96 @@ export function mergePathsRich(lockedPaths: unknown, nextPaths: unknown): Record
   return result;
 }
 
-export function mergeComponentsRich(locked: unknown, next: unknown): unknown {
+function isEmptyMapping(value: unknown): boolean {
+  const record = asRecord(value);
+  return !record || Object.keys(record).length === 0;
+}
+
+function isSwagger2Document(doc: Record<string, unknown>): boolean {
+  return String(doc['swagger'] ?? '').length > 0;
+}
+
+function readNativeSchemaCatalog(doc: Record<string, unknown>): unknown {
+  if (isSwagger2Document(doc)) {
+    return doc['definitions'] ?? {};
+  }
+  return asRecord(doc['components'])?.['schemas'] ?? {};
+}
+
+function readNativeSchemeCatalog(doc: Record<string, unknown>): unknown {
+  if (isSwagger2Document(doc)) {
+    return doc['securityDefinitions'] ?? {};
+  }
+  return asRecord(doc['components'])?.['securitySchemes'] ?? {};
+}
+
+function ownerSchemaCatalogChanged(
+  locked: Record<string, unknown>,
+  next: Record<string, unknown>,
+  options?: FormExportMergeOptions,
+): boolean {
+  return (
+    !!options?.schemasAuthority &&
+    stableJson(readNativeSchemaCatalog(locked)) !== stableJson(readNativeSchemaCatalog(next))
+  );
+}
+
+function ownerSchemeCatalogChanged(
+  locked: Record<string, unknown>,
+  next: Record<string, unknown>,
+  options?: FormExportMergeOptions,
+): boolean {
+  return (
+    !!options?.schemesAuthority &&
+    stableJson(readNativeSchemeCatalog(locked)) !== stableJson(readNativeSchemeCatalog(next))
+  );
+}
+
+/** Swagger 2 stores models/schemes at the root, not under `components`. */
+function applySwagger2OwnerCatalogs(
+  merged: Record<string, unknown>,
+  locked: Record<string, unknown>,
+  next: Record<string, unknown>,
+  options?: FormExportMergeOptions,
+): void {
+  if (!isSwagger2Document(locked) && !isSwagger2Document(next)) {
+    return;
+  }
+  if (!asRecord(locked['components']) && !asRecord(next['components'])) {
+    delete merged['components'];
+  }
+  if (options?.schemasAuthority) {
+    const nextDefs = asRecord(next['definitions']);
+    if (isEmptyMapping(nextDefs)) {
+      delete merged['definitions'];
+    } else {
+      merged['definitions'] = nextDefs;
+    }
+  }
+  if (options?.schemesAuthority) {
+    const nextSchemes = asRecord(next['securityDefinitions']);
+    if (isEmptyMapping(nextSchemes)) {
+      delete merged['securityDefinitions'];
+    } else {
+      merged['securityDefinitions'] = mergeSecuritySchemesRich(
+        locked['securityDefinitions'],
+        nextSchemes,
+      );
+    }
+  }
+}
+
+export function mergeComponentsRich(
+  locked: unknown,
+  next: unknown,
+  options?: FormExportMergeOptions,
+): unknown {
   const lockedRec = asRecord(locked);
   const nextRec = asRecord(next);
   if (!nextRec) {
+    if (options?.schemasAuthority || options?.schemesAuthority) {
+      return next ?? {};
+    }
     return locked;
   }
   if (!lockedRec) {
@@ -374,8 +468,14 @@ export function mergeComponentsRich(locked: unknown, next: unknown): unknown {
     if (key === 'schemas') {
       const nextSchemas = asRecord(value);
       const lockedSchemas = asRecord(lockedRec['schemas']);
-      if (!nextSchemas || Object.keys(nextSchemas).length === 0) {
-        if (lockedSchemas) {
+      if (isEmptyMapping(nextSchemas)) {
+        if (options?.schemasAuthority) {
+          if (nextSchemas) {
+            result['schemas'] = nextSchemas;
+          } else {
+            delete result['schemas'];
+          }
+        } else if (lockedSchemas) {
           result['schemas'] = lockedSchemas;
         }
         continue;
@@ -385,10 +485,23 @@ export function mergeComponentsRich(locked: unknown, next: unknown): unknown {
       continue;
     }
     if (key === 'securitySchemes') {
+      const nextSchemes = asRecord(value);
+      if (isEmptyMapping(nextSchemes)) {
+        if (options?.schemesAuthority) {
+          delete result['securitySchemes'];
+        }
+        continue;
+      }
       result['securitySchemes'] = mergeSecuritySchemesRich(lockedRec['securitySchemes'], value);
       continue;
     }
     result[key] = value;
+  }
+  if (options?.schemasAuthority && !('schemas' in nextRec)) {
+    delete result['schemas'];
+  }
+  if (options?.schemesAuthority && !('securitySchemes' in nextRec)) {
+    delete result['securitySchemes'];
   }
   return result;
 }
@@ -460,6 +573,7 @@ function mergeSecuritySchemesRich(locked: unknown, next: unknown): unknown {
 export function mergeFormExportIntoLockedDocument(
   lockedYaml: string,
   nextExportYaml: string,
+  options?: FormExportMergeOptions,
 ): string {
   const lockedDoc = tryParseOpenApiPreviewDocument(lockedYaml);
   const nextDoc = tryParseOpenApiPreviewDocument(nextExportYaml);
@@ -472,10 +586,15 @@ export function mergeFormExportIntoLockedDocument(
 
   const previousOps = countOpenApiPathOperations(lockedYaml);
   const nextOps = countOpenApiPathOperations(nextExportYaml);
+  const lockedRec = asRecord(lockedDoc) ?? {};
+  const nextRec = asRecord(nextDoc) ?? {};
   const pathsUnchanged =
     previousOps === nextOps && stableJson(lockedDoc.paths) === stableJson(nextDoc.paths);
   const componentsUnchanged =
     stableJson(lockedDoc.components) === stableJson(nextDoc.components);
+  const ownerSliceChanged =
+    ownerSchemaCatalogChanged(lockedRec, nextRec, options) ||
+    ownerSchemeCatalogChanged(lockedRec, nextRec, options);
 
   const lockedInfo = asRecord(lockedDoc.info) ?? {};
   const nextInfo = asRecord(nextDoc.info) ?? {};
@@ -493,7 +612,13 @@ export function mergeFormExportIntoLockedDocument(
   const serversUnchanged =
     nextServersMissing || stableJson(lockedDoc.servers) === stableJson(nextDoc.servers);
 
-  if (pathsUnchanged && componentsUnchanged && infoRestUnchanged && serversUnchanged) {
+  if (
+    pathsUnchanged &&
+    componentsUnchanged &&
+    infoRestUnchanged &&
+    serversUnchanged &&
+    !ownerSliceChanged
+  ) {
     if (lockedTitle === nextTitle && lockedVersion === nextVersion) {
       return lockedYaml;
     }
@@ -525,9 +650,14 @@ export function mergeFormExportIntoLockedDocument(
   /**
    * Info (and similar) form rebuilds often emit `paths: {}` while a locked import still has
    * operations. Never wipe locked path richness for that overlay; patch info/servers only.
-   * Intentional path clears must re-lock via Code Editor (`applyCodeEditorYaml`).
+   * The Paths form passes `pathsAuthority` so an empty `paths: {}` is an intentional clear.
    */
-  if (previousOps > 0 && nextOps === 0 && isEmptyObject(nextDoc.paths)) {
+  if (
+    !options?.pathsAuthority &&
+    previousOps > 0 &&
+    nextOps === 0 &&
+    isEmptyObject(nextDoc.paths)
+  ) {
     const mergedInfo = mergeInfoPreserveUnknown(lockedInfo, nextInfo);
     let updated = replaceYamlRootMapping(lockedYaml, 'info', mergedInfo);
     if (updated && !serversUnchanged && !nextServersMissing) {
@@ -541,11 +671,15 @@ export function mergeFormExportIntoLockedDocument(
     }
   }
 
+  const skipInfoOnlyOverlay = ownerSliceChanged;
+
   /**
    * Info-only overlay must not run when components/schemas actually changed (Modeling).
    * Empty stubby components from Paths/Info hydrate still count as overlay-safe.
+   * Owner-step clears (empty schemas / omitted schemes) skip this overlay.
    */
   const infoOnlyOverlay =
+    !skipInfoOnlyOverlay &&
     previousOps === nextOps &&
     previousOps > 0 &&
     (componentsUnchanged ||
@@ -578,21 +712,36 @@ export function mergeFormExportIntoLockedDocument(
     }
   }
 
-  const merged: OpenApiDocument = {
-    ...lockedDoc,
+  const merged: Record<string, unknown> = {
+    ...lockedRec,
     info: mergeInfoPreserveUnknown(lockedInfo, nextInfo),
     servers: nextServersMissing ? lockedDoc.servers : nextDoc.servers,
     paths: ensureOpenApiPathParametersFromTemplates(
       mergePathsRich(lockedDoc.paths, nextDoc.paths),
     ),
-    components: mergeComponentsRich(lockedDoc.components, nextDoc.components) as OpenApiDocument['components'],
   };
+  if (asRecord(lockedDoc.components) || asRecord(nextDoc.components)) {
+    merged['components'] = mergeComponentsRich(
+      lockedDoc.components,
+      nextDoc.components,
+      options,
+    );
+  }
   if (nextDoc.tags !== undefined) {
-    merged.tags = nextDoc.tags;
+    merged['tags'] = nextDoc.tags;
   }
   if (nextDoc['security'] !== undefined) {
     merged['security'] = nextDoc['security'];
+  } else if (options?.schemesAuthority) {
+    delete merged['security'];
   }
+  applySwagger2OwnerCatalogs(merged, lockedRec, nextRec, options);
 
-  return dumpYaml(omitApioraStudioExtensions(merged), { lineWidth: -1, noRefs: true });
+  return dumpYaml(
+    prepareOpenApiDocumentForDump(omitApioraStudioExtensions(merged as OpenApiDocument)),
+    {
+      lineWidth: -1,
+      noRefs: true,
+    },
+  );
 }
