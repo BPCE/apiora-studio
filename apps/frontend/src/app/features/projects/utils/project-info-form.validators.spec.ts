@@ -6,12 +6,41 @@ import {
   optionalExtensionKeyValidator,
   optionalExtensionValueValidator,
   optionalOpenApiServerUrlValidator,
+  projectInfoFieldError,
+  requiredTrimmedValidator,
 } from './project-info-form.validators';
 
 const mockControl = (
   value: unknown,
   parent?: Pick<FormGroup, 'get'>,
 ): AbstractControl => ({ value, parent }) as AbstractControl;
+
+describe('requiredTrimmedValidator', () => {
+  it('rejects empty and whitespace-only values', () => {
+    expect(requiredTrimmedValidator(mockControl(''))).toEqual({ required: true });
+    expect(requiredTrimmedValidator(mockControl('   '))).toEqual({ required: true });
+  });
+
+  it('accepts a non-empty title or version', () => {
+    expect(requiredTrimmedValidator(mockControl('Customer Management'))).toBeNull();
+    expect(requiredTrimmedValidator(mockControl('1.0.0'))).toBeNull();
+  });
+});
+
+describe('projectInfoFieldError', () => {
+  it('shows the OAS required message once the control is dirty', () => {
+    const control = {
+      value: '',
+      dirty: true,
+      touched: false,
+      hasError: (key: string) => key === 'required',
+    } as AbstractControl;
+
+    expect(
+      projectInfoFieldError(control, { required: 'Missing required "info.title".' }),
+    ).toBe('Missing required "info.title".');
+  });
+});
 
 describe('optionalOpenApiServerUrlValidator', () => {
   it('accepts empty, absolute, and relative URLs', () => {

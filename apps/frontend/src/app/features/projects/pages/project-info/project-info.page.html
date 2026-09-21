@@ -81,9 +81,15 @@
                 type="text"
                 class="apiora-input project-info__input"
                 [ngClass]="lintControlClass('api-title')"
+                [class.project-info__input--invalid]="titleInvalid()"
+                [attr.aria-invalid]="titleInvalid() ? true : null"
                 formControlName="title"
                 placeholder="e.g. Customer Management"
+                (blur)="onTitleBlur()"
               />
+              @if (titleError(); as error) {
+                <p class="project-info__field-error">{{ error }}</p>
+              }
             </div>
 
             <div class="project-info__field">
@@ -96,12 +102,13 @@
                 type="text"
                 class="apiora-input apiora-input-mono project-info__input"
                 [ngClass]="lintControlClass('api-version')"
-                [class.project-info__input--invalid]="versionConflict()"
-                [attr.aria-invalid]="versionConflict() ? true : null"
+                [class.project-info__input--invalid]="versionInvalid()"
+                [attr.aria-invalid]="versionInvalid() ? true : null"
                 formControlName="version"
                 placeholder="e.g. 1.0.0"
+                (blur)="onVersionBlur()"
               />
-              @if (versionConflict(); as error) {
+              @if (versionFieldError(); as error) {
                 <p class="project-info__field-error">{{ error }}</p>
               }
             </div>
@@ -139,7 +146,7 @@
                     </tr>
                   </thead>
                   <tbody formArrayName="servers">
-                    @for (server of serverGroups(); track $index) {
+                    @for (server of serverGroups(); track server) {
                       <tr [formGroupName]="$index">
                         <td>
                           <input
@@ -280,7 +287,7 @@
                     </tr>
                   </thead>
                   <tbody formArrayName="extensions">
-                    @for (extension of extensionGroups(); track $index) {
+                    @for (extension of extensionGroups(); track extension) {
                       <tr [formGroupName]="$index">
                         <td>
                           <input

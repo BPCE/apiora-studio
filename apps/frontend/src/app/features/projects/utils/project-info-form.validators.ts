@@ -4,6 +4,16 @@ const EXTENSION_KEY_BODY = /^[a-zA-Z][a-zA-Z0-9._-]*$/;
 const JSON_LIKE_EXTENSION_VALUE =
   /^[[{]|^(true|false|null|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)$/;
 
+/** Required OpenAPI string: empty or whitespace-only fails. */
+export const requiredTrimmedValidator: ValidatorFn = (
+  control: AbstractControl,
+): ValidationErrors | null => {
+  if (String(control.value ?? '').trim()) {
+    return null;
+  }
+  return { required: true };
+};
+
 /** Optional OpenAPI server URL: absolute URL or root-relative path. */
 export const optionalOpenApiServerUrlValidator: ValidatorFn = (
   control: AbstractControl,
