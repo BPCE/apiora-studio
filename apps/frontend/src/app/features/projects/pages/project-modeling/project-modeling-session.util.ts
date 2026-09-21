@@ -269,6 +269,7 @@ export function syncModelingSessionFromForm(host: ModelingSessionHost): void {
     host.getProjectId(),
     host.buildExportYaml(),
     host.buildCurrentYaml(),
+    { schemasAuthority: true },
   );
 }
 

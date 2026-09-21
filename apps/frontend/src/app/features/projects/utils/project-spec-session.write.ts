@@ -9,7 +9,10 @@ import type {
   ProjectSpecSessionEntry,
   ProjectSpecSessionService,
 } from '../services/project-spec-session.service';
-import { mergeFormExportIntoLockedDocument } from './project-spec-session.merge';
+import {
+  mergeFormExportIntoLockedDocument,
+  type FormExportMergeOptions,
+} from './project-spec-session.merge';
 import {
   countOpenApiPathOperations,
   createEmptyOpenApiPreviewDocument,
@@ -90,6 +93,7 @@ export function applyFormExport(
   projectId: string,
   exportYaml: string,
   persistedYaml: string,
+  options?: FormExportMergeOptions,
 ): void {
   const previous = session.get(projectId);
   const nextPersisted = persistedYaml.trim() || exportYaml;
@@ -98,7 +102,7 @@ export function applyFormExport(
   if (previous?.exportLocked && !previousExport) {
     writeSession(session, projectId, previous, {
       exportYaml: stripApioraStudioExtensionsFromYaml(
-        mergeFormExportIntoLockedDocument(EMPTY_OPENAPI_YAML, exportYaml),
+        mergeFormExportIntoLockedDocument(EMPTY_OPENAPI_YAML, exportYaml, options),
       ),
       persistedYaml: nextPersisted,
       exportLocked: true,
@@ -110,7 +114,7 @@ export function applyFormExport(
   if (previousExport && previous) {
     writeSession(session, projectId, previous, {
       exportYaml: stripApioraStudioExtensionsFromYaml(
-        mergeFormExportIntoLockedDocument(previous.exportYaml, exportYaml),
+        mergeFormExportIntoLockedDocument(previous.exportYaml, exportYaml, options),
       ),
       persistedYaml: nextPersisted,
       exportLocked: true,

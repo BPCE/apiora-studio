@@ -734,6 +734,7 @@ export class ProjectEndpointsPage implements OnInit {
       this.projectId,
       this.buildExportYaml(),
       this.buildCurrentYaml(),
+      { pathsAuthority: true },
     );
   }
 

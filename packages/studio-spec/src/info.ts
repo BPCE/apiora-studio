@@ -6,6 +6,7 @@ import {
   resolveSnapshotsIdentity,
   serializeCanonicalDocument,
 } from './spec-adapter';
+import { prepareOpenApiDocumentForDump } from './openapi-key-order';
 
 import {
   APIORA_ENDPOINTS_EXTENSION_KEY,
@@ -199,7 +200,7 @@ export function parseInfoFromOpenApiYaml(content: string): OpenApiInfoForm {
       : {};
 
   base.title = readString(info['title']);
-  base.version = readString(info['version']) || base.version;
+  base.version = readString(info['version']);
   base.description = readString(info['description']);
 
   const contactRaw = info['contact'];
@@ -593,5 +594,5 @@ function loadYaml(content: string): unknown {
 }
 
 function dumpYaml(document: OpenApiDocument): string {
-  return dump(document, { lineWidth: -1, noRefs: true });
+  return dump(prepareOpenApiDocumentForDump(document), { lineWidth: -1, noRefs: true });
 }

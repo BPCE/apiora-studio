@@ -1,5 +1,6 @@
 import { detectSpecIdentity, type SpecIdentity } from '@apiora/oas-parser';
 
+import { prepareOpenApiDocumentForDump } from '../openapi-key-order';
 import { cloneSpecValue, isSpecRecord, readSpecString } from '../spec-record';
 
 const OAS3_MANAGED_ROOT_KEYS = new Set([
@@ -107,7 +108,7 @@ export function oas3FromCanonical(
     native[key] = value;
   }
 
-  return native;
+  return prepareOpenApiDocumentForDump(native);
 }
 
 export function parseOas3ServerUrl(entry: unknown): {

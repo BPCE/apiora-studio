@@ -168,6 +168,8 @@ paths: {}
     expect(yaml).toContain('description: Handles payments');
     expect(yaml).toContain('url: https://api.example.com/v1');
     expect(yaml).toContain('paths: {}');
+    expect(yaml).not.toContain('schemas: {}');
+    expect(yaml).not.toContain('components:');
   });
 
   it('persists an empty title so lint can report a missing info.title', () => {
@@ -192,6 +194,20 @@ paths: {}
         { preview: true },
       ).info['title'],
     ).toBe('Untitled API');
+  });
+
+  it('parses an explicit empty title and version', () => {
+    const yaml = `openapi: 3.0.3
+info:
+  title: ""
+  version: ""
+paths: {}
+`;
+
+    expect(parseInfoFromOpenApiYaml(yaml)).toMatchObject({
+      title: '',
+      version: '',
+    });
   });
 
   it('builds an OpenAPI document for Swagger UI preview', () => {

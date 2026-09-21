@@ -103,6 +103,17 @@ describe('openapi-spec-endpoints', () => {
     const paths = buildPathsFromEndpoints([endpoint], createEmptySecurityForm());
     const get = (paths['/orders'] as Record<string, unknown>)['get'] as Record<string, unknown>;
     expect(get['tags']).toEqual(['Orders']);
+    expect(Object.keys(get)[0]).toBe('tags');
+    expect(get['deprecated']).toBeUndefined();
+  });
+
+  it('writes deprecated only when the endpoint is deprecated', () => {
+    const endpoint = createEmptyEndpoint('List orders');
+    endpoint.path = '/orders';
+    endpoint.deprecated = true;
+    const paths = buildPathsFromEndpoints([endpoint], createEmptySecurityForm());
+    const get = (paths['/orders'] as Record<string, unknown>)['get'] as Record<string, unknown>;
+    expect(get['deprecated']).toBe(true);
   });
 
   it('builds document tags from endpoint tags', () => {

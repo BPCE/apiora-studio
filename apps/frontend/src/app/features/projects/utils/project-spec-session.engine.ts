@@ -13,6 +13,7 @@ export {
   mergePathsRich,
   mergeComponentsRich,
   mergeFormExportIntoLockedDocument,
+  type FormExportMergeOptions,
 } from './project-spec-session.merge';
 
 export {

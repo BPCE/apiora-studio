@@ -105,18 +105,18 @@ function buildOperationFromEndpoint(
     })
     .filter(Boolean);
 
-  const operation: Record<string, unknown> = {
-    summary: endpoint.action.trim() || `${endpoint.method} ${endpoint.path}`,
-    deprecated: !!endpoint.deprecated,
-    responses,
-    'x-error-style': endpoint.errors.style,
-    'x-error-mapping': errorMapping,
-  };
-
   const tag = endpoint.tag.trim();
+  const operation: Record<string, unknown> = {};
   if (tag) {
     operation['tags'] = [tag];
   }
+  operation['summary'] = endpoint.action.trim() || `${endpoint.method} ${endpoint.path}`;
+  if (endpoint.deprecated) {
+    operation['deprecated'] = true;
+  }
+  operation['responses'] = responses;
+  operation['x-error-style'] = endpoint.errors.style;
+  operation['x-error-mapping'] = errorMapping;
 
   const description = endpoint.description.trim();
   if (description) {

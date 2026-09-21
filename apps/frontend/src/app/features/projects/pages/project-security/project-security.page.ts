@@ -634,6 +634,7 @@ export class ProjectSecurityPage implements OnInit {
       this.projectId,
       this.buildExportYaml(),
       this.buildCurrentYaml(),
+      { schemesAuthority: true },
     );
   }
 

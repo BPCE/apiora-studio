@@ -1,6 +1,7 @@
 import {
   ensureOpenApiPathParametersFromTemplates,
   omitApioraStudioExtensions,
+  prepareOpenApiDocumentForDump,
   stripApioraStudioExtensionsFromYaml,
   type OpenApiDocument,
 } from '@apiora/studio-spec';
@@ -15,6 +16,13 @@ import {
   stableJson,
   tryParseOpenApiPreviewDocument,
 } from './project-spec-session.parse';
+
+/** Form merge hints: the step that owns a slice may clear it, including an empty mapping. */
+export type FormExportMergeOptions = {
+  pathsAuthority?: boolean;
+  schemasAuthority?: boolean;
+  schemesAuthority?: boolean;
+};
 
 /** True when next components are empty-ish (Info/Paths hydrate), not a Modeling/Security edit. */
 function isStubbyComponentsOverlay(locked: unknown, next: unknown): boolean {
@@ -360,10 +368,22 @@ export function mergePathsRich(lockedPaths: unknown, nextPaths: unknown): Record
   return result;
 }
 
-export function mergeComponentsRich(locked: unknown, next: unknown): unknown {
+function isEmptyMapping(value: unknown): boolean {
+  const record = asRecord(value);
+  return !record || Object.keys(record).length === 0;
+}
+
+export function mergeComponentsRich(
+  locked: unknown,
+  next: unknown,
+  options?: FormExportMergeOptions,
+): unknown {
   const lockedRec = asRecord(locked);
   const nextRec = asRecord(next);
   if (!nextRec) {
+    if (options?.schemasAuthority || options?.schemesAuthority) {
+      return next ?? {};
+    }
     return locked;
   }
   if (!lockedRec) {
@@ -374,8 +394,14 @@ export function mergeComponentsRich(locked: unknown, next: unknown): unknown {
     if (key === 'schemas') {
       const nextSchemas = asRecord(value);
       const lockedSchemas = asRecord(lockedRec['schemas']);
-      if (!nextSchemas || Object.keys(nextSchemas).length === 0) {
-        if (lockedSchemas) {
+      if (isEmptyMapping(nextSchemas)) {
+        if (options?.schemasAuthority) {
+          if (nextSchemas) {
+            result['schemas'] = nextSchemas;
+          } else {
+            delete result['schemas'];
+          }
+        } else if (lockedSchemas) {
           result['schemas'] = lockedSchemas;
         }
         continue;
@@ -385,10 +411,23 @@ export function mergeComponentsRich(locked: unknown, next: unknown): unknown {
       continue;
     }
     if (key === 'securitySchemes') {
+      const nextSchemes = asRecord(value);
+      if (isEmptyMapping(nextSchemes)) {
+        if (options?.schemesAuthority) {
+          delete result['securitySchemes'];
+        }
+        continue;
+      }
       result['securitySchemes'] = mergeSecuritySchemesRich(lockedRec['securitySchemes'], value);
       continue;
     }
     result[key] = value;
+  }
+  if (options?.schemasAuthority && !('schemas' in nextRec)) {
+    delete result['schemas'];
+  }
+  if (options?.schemesAuthority && !('securitySchemes' in nextRec)) {
+    delete result['securitySchemes'];
   }
   return result;
 }
@@ -460,6 +499,7 @@ function mergeSecuritySchemesRich(locked: unknown, next: unknown): unknown {
 export function mergeFormExportIntoLockedDocument(
   lockedYaml: string,
   nextExportYaml: string,
+  options?: FormExportMergeOptions,
 ): string {
   const lockedDoc = tryParseOpenApiPreviewDocument(lockedYaml);
   const nextDoc = tryParseOpenApiPreviewDocument(nextExportYaml);
@@ -525,9 +565,14 @@ export function mergeFormExportIntoLockedDocument(
   /**
    * Info (and similar) form rebuilds often emit `paths: {}` while a locked import still has
    * operations. Never wipe locked path richness for that overlay; patch info/servers only.
-   * Intentional path clears must re-lock via Code Editor (`applyCodeEditorYaml`).
+   * The Paths form passes `pathsAuthority` so an empty `paths: {}` is an intentional clear.
    */
-  if (previousOps > 0 && nextOps === 0 && isEmptyObject(nextDoc.paths)) {
+  if (
+    !options?.pathsAuthority &&
+    previousOps > 0 &&
+    nextOps === 0 &&
+    isEmptyObject(nextDoc.paths)
+  ) {
     const mergedInfo = mergeInfoPreserveUnknown(lockedInfo, nextInfo);
     let updated = replaceYamlRootMapping(lockedYaml, 'info', mergedInfo);
     if (updated && !serversUnchanged && !nextServersMissing) {
@@ -541,11 +586,20 @@ export function mergeFormExportIntoLockedDocument(
     }
   }
 
+  const nextComponents = asRecord(nextDoc.components) ?? {};
+  const skipInfoOnlyOverlay =
+    (options?.schemasAuthority && isEmptyMapping(nextComponents['schemas'])) ||
+    (options?.schemesAuthority &&
+      (!('securitySchemes' in nextComponents) ||
+        isEmptyMapping(nextComponents['securitySchemes'])));
+
   /**
    * Info-only overlay must not run when components/schemas actually changed (Modeling).
    * Empty stubby components from Paths/Info hydrate still count as overlay-safe.
+   * Owner-step clears (empty schemas / omitted schemes) skip this overlay.
    */
   const infoOnlyOverlay =
+    !skipInfoOnlyOverlay &&
     previousOps === nextOps &&
     previousOps > 0 &&
     (componentsUnchanged ||
@@ -585,14 +639,23 @@ export function mergeFormExportIntoLockedDocument(
     paths: ensureOpenApiPathParametersFromTemplates(
       mergePathsRich(lockedDoc.paths, nextDoc.paths),
     ),
-    components: mergeComponentsRich(lockedDoc.components, nextDoc.components) as OpenApiDocument['components'],
+    components: mergeComponentsRich(
+      lockedDoc.components,
+      nextDoc.components,
+      options,
+    ) as OpenApiDocument['components'],
   };
   if (nextDoc.tags !== undefined) {
     merged.tags = nextDoc.tags;
   }
   if (nextDoc['security'] !== undefined) {
     merged['security'] = nextDoc['security'];
+  } else if (options?.schemesAuthority) {
+    delete merged['security'];
   }
 
-  return dumpYaml(omitApioraStudioExtensions(merged), { lineWidth: -1, noRefs: true });
+  return dumpYaml(prepareOpenApiDocumentForDump(omitApioraStudioExtensions(merged)), {
+    lineWidth: -1,
+    noRefs: true,
+  });
 }
