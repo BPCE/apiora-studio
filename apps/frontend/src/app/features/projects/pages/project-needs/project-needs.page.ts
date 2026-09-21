@@ -285,9 +285,6 @@ export class ProjectNeedsPage implements OnInit {
   }
 
   protected removeWhatBlock(index: number): void {
-    if (this.whats.length <= 1) {
-      return;
-    }
     this.whats.removeAt(index);
   }
 
@@ -296,11 +293,7 @@ export class ProjectNeedsPage implements OnInit {
   }
 
   protected removeNeedRow(whatIndex: number, rowIndex: number): void {
-    const rows = this.rows(whatIndex);
-    if (rows.length <= 1) {
-      return;
-    }
-    rows.removeAt(rowIndex);
+    this.rows(whatIndex).removeAt(rowIndex);
   }
 
   protected switchTab(tab: 'form' | 'code' | 'assistant'): void {
@@ -492,9 +485,6 @@ export class ProjectNeedsPage implements OnInit {
     this.whats.clear({ emitEvent: false });
     for (const block of needs.whats) {
       this.addWhatBlock(block);
-    }
-    if (this.whats.length === 0) {
-      this.addWhatBlock();
     }
   }
 
