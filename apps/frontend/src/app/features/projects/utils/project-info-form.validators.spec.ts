@@ -13,7 +13,7 @@ import {
 const mockControl = (
   value: unknown,
   parent?: Pick<FormGroup, 'get'>,
-): AbstractControl => ({ value, parent }) as AbstractControl;
+): AbstractControl => ({ value, parent }) as unknown as AbstractControl;
 
 describe('requiredTrimmedValidator', () => {
   it('rejects empty and whitespace-only values', () => {
@@ -34,7 +34,7 @@ describe('projectInfoFieldError', () => {
       dirty: true,
       touched: false,
       hasError: (key: string) => key === 'required',
-    } as AbstractControl;
+    } as unknown as AbstractControl;
 
     expect(
       projectInfoFieldError(control, { required: 'Missing required "info.title".' }),
