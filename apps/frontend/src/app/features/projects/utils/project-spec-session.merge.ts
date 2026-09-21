@@ -373,6 +373,80 @@ function isEmptyMapping(value: unknown): boolean {
   return !record || Object.keys(record).length === 0;
 }
 
+function isSwagger2Document(doc: Record<string, unknown>): boolean {
+  return String(doc['swagger'] ?? '').length > 0;
+}
+
+function readNativeSchemaCatalog(doc: Record<string, unknown>): unknown {
+  if (isSwagger2Document(doc)) {
+    return doc['definitions'] ?? {};
+  }
+  return asRecord(doc['components'])?.['schemas'] ?? {};
+}
+
+function readNativeSchemeCatalog(doc: Record<string, unknown>): unknown {
+  if (isSwagger2Document(doc)) {
+    return doc['securityDefinitions'] ?? {};
+  }
+  return asRecord(doc['components'])?.['securitySchemes'] ?? {};
+}
+
+function ownerSchemaCatalogChanged(
+  locked: Record<string, unknown>,
+  next: Record<string, unknown>,
+  options?: FormExportMergeOptions,
+): boolean {
+  return (
+    !!options?.schemasAuthority &&
+    stableJson(readNativeSchemaCatalog(locked)) !== stableJson(readNativeSchemaCatalog(next))
+  );
+}
+
+function ownerSchemeCatalogChanged(
+  locked: Record<string, unknown>,
+  next: Record<string, unknown>,
+  options?: FormExportMergeOptions,
+): boolean {
+  return (
+    !!options?.schemesAuthority &&
+    stableJson(readNativeSchemeCatalog(locked)) !== stableJson(readNativeSchemeCatalog(next))
+  );
+}
+
+/** Swagger 2 stores models/schemes at the root, not under `components`. */
+function applySwagger2OwnerCatalogs(
+  merged: Record<string, unknown>,
+  locked: Record<string, unknown>,
+  next: Record<string, unknown>,
+  options?: FormExportMergeOptions,
+): void {
+  if (!isSwagger2Document(locked) && !isSwagger2Document(next)) {
+    return;
+  }
+  if (!asRecord(locked['components']) && !asRecord(next['components'])) {
+    delete merged['components'];
+  }
+  if (options?.schemasAuthority) {
+    const nextDefs = asRecord(next['definitions']);
+    if (isEmptyMapping(nextDefs)) {
+      delete merged['definitions'];
+    } else {
+      merged['definitions'] = nextDefs;
+    }
+  }
+  if (options?.schemesAuthority) {
+    const nextSchemes = asRecord(next['securityDefinitions']);
+    if (isEmptyMapping(nextSchemes)) {
+      delete merged['securityDefinitions'];
+    } else {
+      merged['securityDefinitions'] = mergeSecuritySchemesRich(
+        locked['securityDefinitions'],
+        nextSchemes,
+      );
+    }
+  }
+}
+
 export function mergeComponentsRich(
   locked: unknown,
   next: unknown,
@@ -512,10 +586,15 @@ export function mergeFormExportIntoLockedDocument(
 
   const previousOps = countOpenApiPathOperations(lockedYaml);
   const nextOps = countOpenApiPathOperations(nextExportYaml);
+  const lockedRec = asRecord(lockedDoc) ?? {};
+  const nextRec = asRecord(nextDoc) ?? {};
   const pathsUnchanged =
     previousOps === nextOps && stableJson(lockedDoc.paths) === stableJson(nextDoc.paths);
   const componentsUnchanged =
     stableJson(lockedDoc.components) === stableJson(nextDoc.components);
+  const ownerSliceChanged =
+    ownerSchemaCatalogChanged(lockedRec, nextRec, options) ||
+    ownerSchemeCatalogChanged(lockedRec, nextRec, options);
 
   const lockedInfo = asRecord(lockedDoc.info) ?? {};
   const nextInfo = asRecord(nextDoc.info) ?? {};
@@ -533,7 +612,13 @@ export function mergeFormExportIntoLockedDocument(
   const serversUnchanged =
     nextServersMissing || stableJson(lockedDoc.servers) === stableJson(nextDoc.servers);
 
-  if (pathsUnchanged && componentsUnchanged && infoRestUnchanged && serversUnchanged) {
+  if (
+    pathsUnchanged &&
+    componentsUnchanged &&
+    infoRestUnchanged &&
+    serversUnchanged &&
+    !ownerSliceChanged
+  ) {
     if (lockedTitle === nextTitle && lockedVersion === nextVersion) {
       return lockedYaml;
     }
@@ -586,12 +671,7 @@ export function mergeFormExportIntoLockedDocument(
     }
   }
 
-  const nextComponents = asRecord(nextDoc.components) ?? {};
-  const skipInfoOnlyOverlay =
-    (options?.schemasAuthority && isEmptyMapping(nextComponents['schemas'])) ||
-    (options?.schemesAuthority &&
-      (!('securitySchemes' in nextComponents) ||
-        isEmptyMapping(nextComponents['securitySchemes'])));
+  const skipInfoOnlyOverlay = ownerSliceChanged;
 
   /**
    * Info-only overlay must not run when components/schemas actually changed (Modeling).
@@ -632,30 +712,36 @@ export function mergeFormExportIntoLockedDocument(
     }
   }
 
-  const merged: OpenApiDocument = {
-    ...lockedDoc,
+  const merged: Record<string, unknown> = {
+    ...lockedRec,
     info: mergeInfoPreserveUnknown(lockedInfo, nextInfo),
     servers: nextServersMissing ? lockedDoc.servers : nextDoc.servers,
     paths: ensureOpenApiPathParametersFromTemplates(
       mergePathsRich(lockedDoc.paths, nextDoc.paths),
     ),
-    components: mergeComponentsRich(
+  };
+  if (asRecord(lockedDoc.components) || asRecord(nextDoc.components)) {
+    merged['components'] = mergeComponentsRich(
       lockedDoc.components,
       nextDoc.components,
       options,
-    ) as OpenApiDocument['components'],
-  };
+    );
+  }
   if (nextDoc.tags !== undefined) {
-    merged.tags = nextDoc.tags;
+    merged['tags'] = nextDoc.tags;
   }
   if (nextDoc['security'] !== undefined) {
     merged['security'] = nextDoc['security'];
   } else if (options?.schemesAuthority) {
     delete merged['security'];
   }
+  applySwagger2OwnerCatalogs(merged, lockedRec, nextRec, options);
 
-  return dumpYaml(prepareOpenApiDocumentForDump(omitApioraStudioExtensions(merged)), {
-    lineWidth: -1,
-    noRefs: true,
-  });
+  return dumpYaml(
+    prepareOpenApiDocumentForDump(omitApioraStudioExtensions(merged as OpenApiDocument)),
+    {
+      lineWidth: -1,
+      noRefs: true,
+    },
+  );
 }

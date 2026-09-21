@@ -101,4 +101,18 @@ describe('orderOpenApiDocumentKeys', () => {
     ]!['get']!;
     expect(get['deprecated']).toBe(true);
   });
+
+  it('drops empty swagger 2 definitions and securityDefinitions', () => {
+    const prepared = prepareOpenApiDocumentForDump({
+      swagger: '2.0',
+      info: { title: 'test', version: '1.0.0' },
+      paths: {},
+      definitions: {},
+      securityDefinitions: {},
+    });
+
+    expect(prepared['definitions']).toBeUndefined();
+    expect(prepared['securityDefinitions']).toBeUndefined();
+    expect(prepared['swagger']).toBe('2.0');
+  });
 });

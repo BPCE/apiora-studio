@@ -232,6 +232,254 @@ components:
   });
 });
 
+describe('project-spec-session swagger 2 owner-clear merge', () => {
+  it('clears locked definitions when Modeling form omits them', () => {
+    const session = createSession();
+    const locked = `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      summary: GET /users
+      responses:
+        '200':
+          description: Success
+definitions:
+  User:
+    type: object
+`;
+    applyFormExport(session as never, 'p1', locked, locked);
+    applyFormExport(
+      session as never,
+      'p1',
+      `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      summary: GET /users
+      responses:
+        '200':
+          description: Success
+`,
+      `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      summary: GET /users
+      responses:
+        '200':
+          description: Success
+`,
+      { schemasAuthority: true },
+    );
+    const next = session.get('p1')?.exportYaml ?? '';
+    expect(next).toContain('swagger:');
+    expect(next).not.toMatch(/^openapi:/m);
+    expect(next).not.toContain('User:');
+    expect(next).not.toContain('definitions:');
+    expect(next).not.toContain('components:');
+    expect(next).toContain('/users');
+  });
+
+  it('keeps locked definitions when a non-Modeling swagger 2 form omits them', () => {
+    const session = createSession();
+    const locked = `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      summary: GET /users
+      responses:
+        '200':
+          description: Success
+definitions:
+  User:
+    type: object
+`;
+    applyFormExport(session as never, 'p1', locked, locked);
+    applyFormExport(
+      session as never,
+      'p1',
+      `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      summary: GET /users
+      responses:
+        '200':
+          description: Success
+`,
+      `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      summary: GET /users
+      responses:
+        '200':
+          description: Success
+`,
+    );
+    const next = session.get('p1')?.exportYaml ?? '';
+    expect(next).toMatch(/^\s*User:/m);
+    expect(next).toContain('definitions:');
+  });
+
+  it('replaces swagger 2 definitions instead of resurrecting deleted models', () => {
+    const session = createSession();
+    const locked = `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+paths: {}
+definitions:
+  User:
+    type: object
+  Order:
+    type: object
+`;
+    applyFormExport(session as never, 'p1', locked, locked);
+    applyFormExport(
+      session as never,
+      'p1',
+      `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+paths: {}
+definitions:
+  Order:
+    type: object
+`,
+      `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+paths: {}
+definitions:
+  Order:
+    type: object
+`,
+      { schemasAuthority: true },
+    );
+    const next = session.get('p1')?.exportYaml ?? '';
+    expect(next).toContain('Order:');
+    expect(next).not.toMatch(/^\s*User:/m);
+  });
+
+  it('clears locked securityDefinitions when Security form omits them', () => {
+    const session = createSession();
+    const locked = `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+host: api.example.com
+paths:
+  /users:
+    get:
+      summary: GET /users
+      responses:
+        '200':
+          description: Success
+securityDefinitions:
+  apiKey:
+    type: apiKey
+    name: X-API-Key
+    in: header
+`;
+    applyFormExport(session as never, 'p1', locked, locked);
+    applyFormExport(
+      session as never,
+      'p1',
+      `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+host: api.example.com
+paths:
+  /users:
+    get:
+      summary: GET /users
+      responses:
+        '200':
+          description: Success
+`,
+      `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+host: api.example.com
+paths:
+  /users:
+    get:
+      summary: GET /users
+      responses:
+        '200':
+          description: Success
+`,
+      { schemesAuthority: true },
+    );
+    const next = session.get('p1')?.exportYaml ?? '';
+    expect(next).toContain('swagger:');
+    expect(next).not.toContain('apiKey:');
+    expect(next).not.toContain('securityDefinitions:');
+    expect(next).toContain('host: api.example.com');
+    expect(next).toContain('/users');
+  });
+
+  it('clears locked swagger 2 paths when Paths form export has empty paths', () => {
+    const session = createSession();
+    const locked = `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+paths:
+  /users/{userId}:
+    get:
+      summary: GET /users/{userId}
+      responses:
+        '200':
+          description: Success
+`;
+    applyFormExport(session as never, 'p1', locked, locked);
+    applyFormExport(
+      session as never,
+      'p1',
+      `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+paths: {}
+`,
+      `swagger: "2.0"
+info:
+  title: test
+  version: 1.0.0
+paths: {}
+`,
+      { pathsAuthority: true },
+    );
+    const next = session.get('p1')?.exportYaml ?? '';
+    expect(next).toContain('swagger:');
+    expect(next).not.toContain('/users/{userId}');
+  });
+});
+
 describe('project-spec-session path row deletes stay aligned with swagger', () => {
   it.each([
     { count: 1, removeAt: [0] },

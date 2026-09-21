@@ -92,19 +92,26 @@ function omitFalseDeprecated(value: unknown): unknown {
   return next;
 }
 
+function pruneEmptyMappingKey(doc: Record<string, unknown>, key: string): void {
+  const value = doc[key];
+  if (isSpecRecord(value) && Object.keys(value).length === 0) {
+    delete doc[key];
+  }
+}
+
 function pruneEmptyComponents(doc: Record<string, unknown>): Record<string, unknown> {
-  const components = doc['components'];
+  const next = { ...doc };
+  pruneEmptyMappingKey(next, 'definitions');
+  pruneEmptyMappingKey(next, 'securityDefinitions');
+
+  const components = next['components'];
   if (!isSpecRecord(components)) {
-    return doc;
+    return next;
   }
 
   const nextComponents = { ...components };
-  const schemas = nextComponents['schemas'];
-  if (isSpecRecord(schemas) && Object.keys(schemas).length === 0) {
-    delete nextComponents['schemas'];
-  }
+  pruneEmptyMappingKey(nextComponents, 'schemas');
 
-  const next = { ...doc };
   if (Object.keys(nextComponents).length === 0) {
     delete next['components'];
   } else {
