@@ -377,7 +377,20 @@
                     </thead>
                     <tbody>
                       <tr>
-                        <td class="endpoint-detail__http-code">{{ outputView.httpCode }}</td>
+                        <td>
+                          <select
+                            class="apiora-select apiora-input-sm endpoint-detail__http-code-select"
+                            [ngModel]="outputView.httpCode"
+                            (ngModelChange)="patchSuccessHttpCode($event)"
+                            aria-label="HTTP status code"
+                          >
+                            @for (option of successStatusOptions(outputView.httpCode ?? ''); track option.code) {
+                              <option [value]="option.code">
+                                {{ option.code }} {{ option.label }}
+                              </option>
+                            }
+                          </select>
+                        </td>
                         <td>
                           <a
                             class="endpoint-detail__modeling-link"
@@ -438,209 +451,84 @@
 
     @if (activeTab() === 'errors') {
       <div class="endpoint-detail__panel endpoint-detail__panel--stack">
-        <p class="endpoint-detail__hint">
-          Set error format, HTTP codes, and business-to-HTTP mappings for this endpoint.
-        </p>
-
-        <div class="endpoint-detail__accordion">
-          <button
-            type="button"
-            class="endpoint-detail__accordion-trigger"
-            (click)="toggleErrorsAccordion('format')"
-          >
-            <span>Error format</span>
-            <i
-              class="ph ph-caret-down endpoint-detail__caret"
-              [class.endpoint-detail__caret--open]="isErrorsOpen('format')"
-            ></i>
-          </button>
-          @if (isErrorsOpen('format')) {
-            <div class="endpoint-detail__accordion-body endpoint-detail__accordion-body--grid">
-              <div>
-                <label class="apiora-label endpoint-detail__label" for="errors-style">Style</label>
-                <select
-                  id="errors-style"
-                  class="apiora-select apiora-input-sm w-full"
-                  [ngModel]="ep.errors.style"
-                  (ngModelChange)="patchErrorsStyle($event)"
-                >
-                  <option value="rfc7807">RFC 7807 Problem Details</option>
-                  <option value="custom">Custom JSON envelope</option>
-                </select>
-              </div>
-              <div>
-                <label class="apiora-label endpoint-detail__label" for="errors-schema-ref"
-                  >Schema $ref</label
-                >
-                <input
-                  id="errors-schema-ref"
-                  type="text"
-                  class="apiora-input apiora-input-sm w-full"
-                  placeholder="#/components/schemas/Problem"
-                  [ngModel]="ep.errors.schemaRef"
-                  (ngModelChange)="patchErrors({ schemaRef: $event })"
-                />
-              </div>
-              <div class="endpoint-detail__full-width">
-                <label class="apiora-label endpoint-detail__label" for="errors-content-type"
-                  >Default Content-Type</label
-                >
-                <input
-                  id="errors-content-type"
-                  type="text"
-                  class="apiora-input apiora-input-sm w-full"
-                  [ngModel]="ep.errors.contentType"
-                  (ngModelChange)="patchErrors({ contentType: $event })"
-                />
-              </div>
-            </div>
-          }
-        </div>
-
-        <div class="endpoint-detail__accordion">
-          <button
-            type="button"
-            class="endpoint-detail__accordion-trigger"
-            (click)="toggleErrorsAccordion('http')"
-          >
-            <span>HTTP codes</span>
-            <i
-              class="ph ph-caret-down endpoint-detail__caret"
-              [class.endpoint-detail__caret--open]="isErrorsOpen('http')"
-            ></i>
-          </button>
-          @if (isErrorsOpen('http')) {
-            <div class="endpoint-detail__accordion-body">
-              <div class="endpoint-detail__table-wrap">
-                <table class="endpoint-detail__table">
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Meaning</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (row of ep.errors.http; track $index) {
-                      <tr>
-                        <td>
-                          <input
-                            type="text"
-                            class="apiora-input apiora-input-sm w-full"
-                            [ngModel]="row.code"
-                            (ngModelChange)="updateErrorsHttpRow($index, { code: $event })"
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="text"
-                            class="apiora-input apiora-input-sm w-full"
-                            [ngModel]="row.meaning"
-                            (ngModelChange)="updateErrorsHttpRow($index, { meaning: $event })"
-                          />
-                        </td>
-                        <td class="endpoint-detail__table-action">
-                          <button
-                            type="button"
-                            class="endpoint-detail__row-remove"
-                            (click)="removeErrorsHttpRow($index)"
-                          >
-                            ✕
-                          </button>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-              <button
-                type="button"
-                class="apiora-btn apiora-btn-secondary apiora-btn-xs"
-                (click)="addErrorsHttpRow()"
+        @if (ioErrorView().mode === 'table') {
+          @let errorView = ioErrorView();
+          <div class="endpoint-detail__table-wrap">
+            <table class="endpoint-detail__table">
+              <thead>
+                <tr>
+                  <th>HTTP code</th>
+                  <th>Model</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <select
+                      class="apiora-select apiora-input-sm endpoint-detail__http-code-select"
+                      [ngModel]="errorView.httpCode"
+                      (ngModelChange)="patchErrorHttpCode($event)"
+                      aria-label="HTTP status code"
+                    >
+                      @for (option of errorStatusOptions(errorView.httpCode ?? ''); track option.code) {
+                        <option [value]="option.code">
+                          {{ option.code }} {{ option.label }}
+                        </option>
+                      }
+                    </select>
+                  </td>
+                  <td>
+                    <a
+                      class="endpoint-detail__modeling-link"
+                      [routerLink]="modelingStepLink()"
+                      [queryParams]="
+                        ioModelingQuery('response', errorView.epKey!, errorView.doc!)
+                      "
+                    >
+                      <span class="endpoint-detail__modeling-link-label">{{
+                        errorView.label
+                      }}</span>
+                      <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
+                    </a>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="endpoint-detail__io-empty">
+            @if (ioErrorView().mode === 'no-route') {
+              <i class="ph ph-path endpoint-detail__io-empty-icon" aria-hidden="true"></i>
+              <p>
+                No route yet. Add a path in the
+                <span class="endpoint-detail__io-empty-emphasis">Paths</span> step, then model
+                the response for this endpoint.
+              </p>
+              <a
+                class="apiora-btn apiora-btn-primary apiora-btn-xs endpoint-detail__io-empty-action"
+                [routerLink]="pathsStepLink()"
               >
-                <i class="ph ph-plus"></i><span>Add code</span>
-              </button>
-            </div>
-          }
-        </div>
-
-        <div class="endpoint-detail__accordion">
-          <button
-            type="button"
-            class="endpoint-detail__accordion-trigger"
-            (click)="toggleErrorsAccordion('mapping')"
-          >
-            <span>Business error mapping</span>
-            <i
-              class="ph ph-caret-down endpoint-detail__caret"
-              [class.endpoint-detail__caret--open]="isErrorsOpen('mapping')"
-            ></i>
-          </button>
-          @if (isErrorsOpen('mapping')) {
-            <div class="endpoint-detail__accordion-body">
-              <div class="endpoint-detail__table-wrap">
-                <table class="endpoint-detail__table">
-                  <thead>
-                    <tr>
-                      <th>Business code</th>
-                      <th>HTTP</th>
-                      <th>Message</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (row of ep.errors.mapping; track $index) {
-                      <tr>
-                        <td>
-                          <input
-                            type="text"
-                            class="apiora-input apiora-input-sm w-full"
-                            [ngModel]="row.businessCode"
-                            (ngModelChange)="
-                              updateErrorsMappingRow($index, { businessCode: $event })
-                            "
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="text"
-                            class="apiora-input apiora-input-sm w-full"
-                            [ngModel]="row.http"
-                            (ngModelChange)="updateErrorsMappingRow($index, { http: $event })"
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="text"
-                            class="apiora-input apiora-input-sm w-full"
-                            [ngModel]="row.message"
-                            (ngModelChange)="updateErrorsMappingRow($index, { message: $event })"
-                          />
-                        </td>
-                        <td class="endpoint-detail__table-action">
-                          <button
-                            type="button"
-                            class="endpoint-detail__row-remove"
-                            (click)="removeErrorsMappingRow($index)"
-                          >
-                            ✕
-                          </button>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-              <button
-                type="button"
-                class="apiora-btn apiora-btn-secondary apiora-btn-xs"
-                (click)="addErrorsMappingRow()"
+                <i class="ph ph-path" aria-hidden="true"></i><span>Open Paths</span>
+              </a>
+            } @else {
+              <i class="ph ph-package endpoint-detail__io-empty-icon" aria-hidden="true"></i>
+              <p>
+                No response modeled for this route yet. Open
+                <span class="endpoint-detail__io-empty-emphasis">Modeling</span> and define the
+                response for this endpoint.
+              </p>
+              <a
+                class="apiora-btn apiora-btn-primary apiora-btn-xs endpoint-detail__io-empty-action"
+                [routerLink]="modelingStepLink()"
+                [queryParams]="
+                  modelingLinkQuery('response', ioErrorView().epKey)
+                "
               >
-                <i class="ph ph-plus"></i><span>Add mapping</span>
-              </button>
-            </div>
-          }
-        </div>
+                <i class="ph ph-cube" aria-hidden="true"></i><span>Model in Modeling</span>
+              </a>
+            }
+          </div>
+        }
       </div>
     }
   }

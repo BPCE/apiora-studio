@@ -20,13 +20,9 @@ import {
 
 import {
   type ApiEndpointForm,
-  type EndpointErrorHttpRow,
-  type EndpointErrorMappingRow,
-  type EndpointErrorStyle,
   type EndpointParamKind,
   type EndpointParamRow,
   type EndpointParamType,
-  defaultResponseCodeForMethod,
   endpointKeyFromParts,
   extractPathTemplateParamNames,
   getModelingRequestBodySchema,
@@ -35,6 +31,12 @@ import {
   methodBadgeClass,
   methodUsesRequestBody,
   modelingEndpointSchemaLabel,
+  resolveEndpointErrorHttpCode,
+  resolveEndpointSuccessHttpCode,
+  setEndpointErrorHttpCode,
+  setEndpointSuccessHttpCode,
+  httpErrorStatusOptionsForCode,
+  httpStatusOptionsForCode,
   type ModelingEndpointSchemaDoc,
   type ModelingEndpointSchemasDoc,
   type ModelingParameter,
@@ -44,7 +46,6 @@ import { buildLintControlClass } from '../../utils/lint/core/project-lint-contro
 import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
 
 export type EndpointDetailTab = 'infos' | 'params' | 'io' | 'errors';
-type ErrorsAccordion = 'format' | 'http' | 'mapping';
 type ParamsAccordion = EndpointParamKind;
 type IoAccordion = 'inputs' | 'outputs';
 
@@ -95,11 +96,6 @@ export class EndpointDetailComponent {
     inputs: false,
     outputs: false,
   });
-  protected readonly errorsAccordion = signal<Record<ErrorsAccordion, boolean>>({
-    format: false,
-    http: false,
-    mapping: false,
-  });
   protected readonly paramPickerOpen = signal(false);
   protected readonly paramPickerKind = signal<EndpointParamKind | null>(null);
   protected readonly paramPickerSearch = signal('');
@@ -145,12 +141,25 @@ export class EndpointDetailComponent {
     if (!doc || isModelingEndpointSchemaDocEmpty(doc)) {
       return { mode: 'empty' as IoViewMode, epKey };
     }
+    const httpCode = resolveEndpointSuccessHttpCode(ep);
     return {
       mode: 'table' as IoViewMode,
       epKey,
       doc,
       label: modelingEndpointSchemaLabel(doc),
-      httpCode: defaultResponseCodeForMethod(ep.method),
+      httpCode,
+    };
+  });
+
+  protected readonly ioErrorView = computed(() => {
+    const output = this.ioOutputView();
+    const ep = this.endpoint();
+    if (output.mode !== 'table' || !ep) {
+      return output;
+    }
+    return {
+      ...output,
+      httpCode: resolveEndpointErrorHttpCode(ep),
     };
   });
 
@@ -262,23 +271,12 @@ export class EndpointDetailComponent {
     }));
   }
 
-  protected toggleErrorsAccordion(kind: ErrorsAccordion): void {
-    this.errorsAccordion.update((state) => ({
-      ...state,
-      [kind]: !state[kind],
-    }));
-  }
-
   protected isParamsOpen(kind: ParamsAccordion): boolean {
     return this.paramsAccordion()[kind];
   }
 
   protected isIoOpen(kind: IoAccordion): boolean {
     return this.ioAccordion()[kind];
-  }
-
-  protected isErrorsOpen(kind: ErrorsAccordion): boolean {
-    return this.errorsAccordion()[kind];
   }
 
   protected isLinkedParamRow(row: EndpointParamRow): boolean {
@@ -321,12 +319,28 @@ export class EndpointDetailComponent {
     this.emitChange({ ...ep, ...patch });
   }
 
-  protected patchErrors(patch: Partial<ApiEndpointForm['errors']>): void {
+  protected patchSuccessHttpCode(httpCode: string): void {
     const ep = this.endpoint();
     if (!ep) {
       return;
     }
-    this.emitChange({ ...ep, errors: { ...ep.errors, ...patch } });
+    this.emitChange(setEndpointSuccessHttpCode(ep, httpCode));
+  }
+
+  protected successStatusOptions(httpCode: string) {
+    return httpStatusOptionsForCode(httpCode);
+  }
+
+  protected errorStatusOptions(httpCode: string) {
+    return httpErrorStatusOptionsForCode(httpCode);
+  }
+
+  protected patchErrorHttpCode(httpCode: string): void {
+    const ep = this.endpoint();
+    if (!ep) {
+      return;
+    }
+    this.emitChange(setEndpointErrorHttpCode(ep, httpCode));
   }
 
   protected openParamPicker(kind: EndpointParamKind): void {
@@ -434,71 +448,6 @@ export class EndpointDetailComponent {
         ...ep.params,
         [kind]: ep.params[kind].filter((_, i) => i !== index),
       },
-    });
-  }
-
-  protected patchErrorsStyle(value: string): void {
-    const style: EndpointErrorStyle = value === 'custom' ? 'custom' : 'rfc7807';
-    this.patchErrors({ style });
-  }
-
-  protected addErrorsHttpRow(): void {
-    const ep = this.endpoint();
-    if (!ep) {
-      return;
-    }
-    const row: EndpointErrorHttpRow = { code: '', meaning: '' };
-    this.patchErrors({ http: [...ep.errors.http, row] });
-  }
-
-  protected updateErrorsHttpRow(index: number, patch: Partial<EndpointErrorHttpRow>): void {
-    const ep = this.endpoint();
-    if (!ep) {
-      return;
-    }
-    const http = ep.errors.http.map((row, i) => (i === index ? { ...row, ...patch } : row));
-    this.patchErrors({ http });
-  }
-
-  protected removeErrorsHttpRow(index: number): void {
-    const ep = this.endpoint();
-    if (!ep) {
-      return;
-    }
-    this.patchErrors({
-      http: ep.errors.http.filter((_, i) => i !== index),
-    });
-  }
-
-  protected addErrorsMappingRow(): void {
-    const ep = this.endpoint();
-    if (!ep) {
-      return;
-    }
-    const row: EndpointErrorMappingRow = {
-      businessCode: '',
-      http: '',
-      message: '',
-    };
-    this.patchErrors({ mapping: [...ep.errors.mapping, row] });
-  }
-
-  protected updateErrorsMappingRow(index: number, patch: Partial<EndpointErrorMappingRow>): void {
-    const ep = this.endpoint();
-    if (!ep) {
-      return;
-    }
-    const mapping = ep.errors.mapping.map((row, i) => (i === index ? { ...row, ...patch } : row));
-    this.patchErrors({ mapping });
-  }
-
-  protected removeErrorsMappingRow(index: number): void {
-    const ep = this.endpoint();
-    if (!ep) {
-      return;
-    }
-    this.patchErrors({
-      mapping: ep.errors.mapping.filter((_, i) => i !== index),
     });
   }
 

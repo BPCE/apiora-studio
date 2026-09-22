@@ -6,6 +6,7 @@ export * from './modeling-parameters';
 export * from './modeling-request-bodies';
 export * from './modeling-responses';
 export * from './endpoints';
+export * from './http-status';
 export * from './import-openapi';
 export * from './info';
 export * from './info-title';
