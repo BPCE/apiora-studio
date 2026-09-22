@@ -123,6 +123,13 @@ export const WORKSPACE_QUICK_ACTIONS: WorkspaceQuickAction[] = [
     action: 'new-rest-api',
   },
   {
+    icon: 'ph-upload',
+    title: 'Import OpenAPI',
+    subtitle: 'Import spec',
+    tone: 'purple',
+    action: 'import-openapi',
+  },
+  {
     icon: 'ph-plus',
     title: 'New AsyncAPI',
     subtitle: 'Event APIs',
@@ -145,13 +152,6 @@ export const WORKSPACE_QUICK_ACTIONS: WorkspaceQuickAction[] = [
     tone: 'blue',
     action: 'coming-soon',
     comingSoonKey: 'shared-model',
-  },
-  {
-    icon: 'ph-upload',
-    title: 'Import OpenAPI',
-    subtitle: 'Import spec',
-    tone: 'purple',
-    action: 'import-openapi',
   },
 ];
 
