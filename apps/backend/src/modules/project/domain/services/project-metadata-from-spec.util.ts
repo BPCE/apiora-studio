@@ -4,12 +4,14 @@ import {
 } from '@apiora/oas-parser';
 import { parse } from 'yaml';
 
+import { slugify } from '@common/utils/slugify.util';
+
 import type { ProjectModel } from '../models/project.model';
 import type { UpdateProjectPatchModel } from '../models/update-project-patch.model';
 
 type ProjectMetadataSnapshot = Pick<
   ProjectModel,
-  'description' | 'documentVersion' | 'specVersion'
+  'title' | 'slug' | 'description' | 'documentVersion' | 'specVersion'
 >;
 
 export function buildProjectMetadataPatchFromSpec(
@@ -36,8 +38,21 @@ export function buildProjectMetadataPatchFromSpec(
   if (info.description !== project.description) {
     patch.description = info.description;
   }
-  if (info.version && info.version !== project.documentVersion) {
-    patch.documentVersion = info.version;
+
+  const nextVersion = info.version ?? '';
+  if (nextVersion !== project.documentVersion) {
+    patch.documentVersion = nextVersion;
+  }
+
+  const nextTitle = info.title ?? '';
+  if (nextTitle !== project.title) {
+    patch.title = nextTitle;
+    if (nextTitle) {
+      const slug = slugify(nextTitle);
+      if (slug && slug !== project.slug) {
+        patch.slug = slug;
+      }
+    }
   }
 
   return patch;

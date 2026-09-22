@@ -22,8 +22,33 @@ paths: {}
 `,
       ),
     ).toEqual({
+      title: 'Demo',
+      slug: 'demo',
       description: 'Manages customer payment orders.',
       documentVersion: '2.1.0',
+    });
+  });
+
+  it('clears title and document version when info fields are empty', () => {
+    const project = buildProjectModel({
+      title: 'test',
+      slug: 'test',
+      documentVersion: '1.0.0',
+    });
+
+    expect(
+      buildProjectMetadataPatchFromSpec(
+        project,
+        `openapi: 3.0.3
+info:
+  title: ""
+  version: ""
+paths: {}
+`,
+      ),
+    ).toEqual({
+      title: '',
+      documentVersion: '',
     });
   });
 
@@ -38,7 +63,7 @@ paths: {}
         project,
         `openapi: 3.0.3
 info:
-  title: Demo
+  title: Customer Management API
   version: 1.0.0
   description: Already synced
 paths: {}

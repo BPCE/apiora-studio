@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  formatProjectCardTitle,
+  formatProjectCardVersion,
   formatProjectStep,
   formatProjectSpecLabel,
   formatProjectTypeLabel,
@@ -34,6 +36,17 @@ describe('project-format', () => {
     expect(formatProjectSpecLabel('3.0.4')).toBe('OAS 3.0.4');
     expect(formatProjectSpecLabel('3.1.0')).toBe('OAS 3.1.0');
     expect(formatProjectSpecLabel('2.0')).toBe('OAS 2.0');
+  });
+
+  it('shows Untitled when the project name is empty', () => {
+    expect(formatProjectCardTitle('test')).toBe('test');
+    expect(formatProjectCardTitle('   ')).toBe('Untitled');
+    expect(formatProjectCardTitle('')).toBe('Untitled');
+  });
+
+  it('omits the card version when document version is empty', () => {
+    expect(formatProjectCardVersion('1.0.0')).toBe('v1.0.0');
+    expect(formatProjectCardVersion('')).toBe('');
   });
 
   it('matches version filters by document major version', () => {

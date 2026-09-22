@@ -45,6 +45,15 @@ export function formatProjectSpecLabel(specVersion: string): string {
   return `OAS ${identity.version}`;
 }
 
+export function formatProjectCardTitle(title: string): string {
+  return title.trim() || 'Untitled';
+}
+
+export function formatProjectCardVersion(documentVersion: string): string {
+  const trimmed = documentVersion.trim();
+  return trimmed ? `v${trimmed}` : '';
+}
+
 export function formatProjectUpdatedDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', {
     month: 'short',
@@ -88,5 +97,12 @@ export function projectTypeBadgeClass(type: ProjectType): string {
 }
 
 export function projectSearchHaystack(project: Project): string {
-  return [project.title, project.description, project.slug].join(' ').toLowerCase();
+  return [
+    formatProjectCardTitle(project.title),
+    project.title,
+    project.description,
+    project.slug,
+  ]
+    .join(' ')
+    .toLowerCase();
 }

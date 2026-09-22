@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SplitPanelComponent, ToastService } from '@apiora/angular-ui';
-import { catchError, EMPTY, map, of, tap } from 'rxjs';
+import { catchError, EMPTY, of, tap } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
@@ -147,7 +147,6 @@ export class ProjectInfoPage implements OnInit {
     buildFallbackYaml: () => this.buildCurrentYaml(),
     applySaved: (saved) => this.applyPersistedSpec(saved),
     lintRefreshToken: this.lintRefreshToken,
-    afterPersist: (saved) => this.patchProjectTitleAfterPersist(saved),
     onError: (error) => {
       if (isProjectIdentityConflictError(error)) {
         this.versionConflict.set(PROJECT_VERSION_ALREADY_EXISTS_MESSAGE);
@@ -710,10 +709,15 @@ export class ProjectInfoPage implements OnInit {
       { emitEvent: false },
     );
     this.revealRequiredInfoErrors();
-    const nextTitle = applied.info.title.trim();
-    if (nextTitle) {
-      this.project.update((current) => (current ? { ...current, title: nextTitle } : current));
-    }
+    this.project.update((current) =>
+      current
+        ? {
+            ...current,
+            title: applied.info.title.trim(),
+            documentVersion: applied.info.version.trim(),
+          }
+        : current,
+    );
     this.formRevision.update((revision) => revision + 1);
 
     const yaml = this.buildCurrentYaml();
@@ -753,25 +757,15 @@ export class ProjectInfoPage implements OnInit {
     );
   }
 
-  private patchProjectTitleAfterPersist(saved: ProjectSpecPersistSaved) {
-    const trimmedTitle = this.readInfoForm().title.trim();
-    if (!trimmedTitle || trimmedTitle === saved.project.title) {
-      return of(saved);
-    }
-    return this.projectsService.update(saved.project.id, { title: trimmedTitle }).pipe(
-      map((patched) => ({ ...saved, project: patched })),
-    );
-  }
-
   private applyPersistedSpec(saved: ProjectSpecPersistSaved): void {
-    const trimmedTitle = this.readInfoForm().title.trim();
     this.specExtras.set(saved.snapshots.specExtras);
     this.needsSnapshot.set(saved.snapshots.needs);
     this.endpointsSnapshot.set(saved.snapshots.endpoints);
     this.studioExtensions.set(pickStudioExtensionSnapshots(saved.snapshots));
     this.project.set({
       ...saved.project,
-      title: trimmedTitle || saved.project.title,
+      title: this.readInfoForm().title.trim(),
+      documentVersion: this.readInfoForm().version.trim(),
     });
   }
 }

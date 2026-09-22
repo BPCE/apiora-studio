@@ -124,7 +124,7 @@
                       {{ formatProjectTypeLabel(project.projectType) }}
                     </span>
                   </div>
-                  <h2 class="projects-list__card-title">{{ project.title }}</h2>
+                  <h2 class="projects-list__card-title">{{ formatProjectCardTitle(project.title) }}</h2>
                 </div>
 
                 <button
@@ -147,10 +147,12 @@
               </p>
 
               <div class="projects-list__card-meta">
-                <span class="projects-list__meta-item">
-                  <i class="ph ph-tag" aria-hidden="true"></i>
-                  v{{ project.documentVersion }}
-                </span>
+                @if (formatProjectCardVersion(project.documentVersion); as versionLabel) {
+                  <span class="projects-list__meta-item">
+                    <i class="ph ph-tag" aria-hidden="true"></i>
+                    {{ versionLabel }}
+                  </span>
+                }
                 <span class="projects-list__meta-item">
                   <i class="ph ph-map-trifold" aria-hidden="true"></i>
                   {{ formatProjectStep(project.currentStep) }}
@@ -264,7 +266,7 @@
     @if (projectToDelete(); as project) {
       <p class="projects-list__delete-copy">
         Are you sure you want to delete
-        <strong class="projects-list__delete-name">{{ project.title }}</strong
+        <strong class="projects-list__delete-name">{{ formatProjectCardTitle(project.title) }}</strong
         >? This action cannot be undone.
       </p>
     }
