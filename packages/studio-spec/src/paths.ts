@@ -17,6 +17,15 @@ export function createEmptyPathRow(): OpenApiPathRowForm {
   return { action: '', method: 'GET', path: '', tag: '' };
 }
 
+/** OpenAPI path keys must start with `/`. Empty stays empty. */
+export function normalizeOpenApiPath(path: string): string {
+  const trimmed = path.trim();
+  if (!trimmed) {
+    return '';
+  }
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+}
+
 /** `{userId}` tokens in an OpenAPI path template, in order, without duplicates. */
 export function extractPathTemplateParamNames(path: string): string[] {
   const names: string[] = [];
@@ -309,7 +318,7 @@ export function parsePathsFromOpenApiPathsObject(pathsRaw: unknown): OpenApiPath
       const tagsRaw = op['tags'];
       const tag = Array.isArray(tagsRaw) && tagsRaw.length > 0 ? readString(tagsRaw[0]) : '';
       rows.push({
-        path,
+        path: normalizeOpenApiPath(path),
         method,
         action: summary,
         tag,
@@ -332,7 +341,7 @@ export function buildOpenApiPathsFromRows(
   const paths: Record<string, unknown> = {};
 
   for (const row of rows) {
-    const path = (row.path ?? '').trim();
+    const path = normalizeOpenApiPath(row.path ?? '');
     const method = (row.method ?? '').trim().toLowerCase();
     if (!path || !method) {
       continue;

@@ -6,6 +6,7 @@ import {
   createEmptyPathRow,
   ensureOpenApiPathParametersFromTemplates,
   extractPathTemplateParamNames,
+  normalizeOpenApiPath,
   type OpenApiPathRowForm,
   parsePathsFromOpenApiPathsObject,
   parsePathsFromOpenApiYaml,
@@ -72,6 +73,35 @@ paths: {}
       },
     });
     expect((paths['/items/{id}'] as { get: Record<string, unknown> }).get['tags']).toBeUndefined();
+  });
+
+  it('normalizeOpenApiPath prefixes a slash unless already present or empty', () => {
+    expect(normalizeOpenApiPath('orders')).toBe('/orders');
+    expect(normalizeOpenApiPath('/orders')).toBe('/orders');
+    expect(normalizeOpenApiPath('  tete  ')).toBe('/tete');
+    expect(normalizeOpenApiPath('')).toBe('');
+    expect(normalizeOpenApiPath('   ')).toBe('');
+  });
+
+  it('prefixes a leading slash on path keys that omit it', () => {
+    const paths = buildOpenApiPathsFromRows([
+      { action: 'List orders', method: 'GET', path: 'orders', tag: '' },
+      { action: 'Get order', method: 'GET', path: '/orders/{id}', tag: '' },
+      { action: 'Skip empty', method: 'GET', path: '  ', tag: '' },
+    ]);
+
+    expect(Object.keys(paths).sort()).toEqual(['/orders', '/orders/{id}']);
+    expect(paths['orders']).toBeUndefined();
+  });
+
+  it('normalizes parsed path keys that omit a leading slash', () => {
+    const rows = parsePathsFromOpenApiPathsObject({
+      tete: {
+        get: { summary: 'tete', responses: { '200': { description: 'OK' } } },
+      },
+    });
+
+    expect(rows).toEqual([{ path: '/tete', method: 'GET', action: 'tete', tag: '' }]);
   });
 
   it('extracts unique path template param names in order', () => {

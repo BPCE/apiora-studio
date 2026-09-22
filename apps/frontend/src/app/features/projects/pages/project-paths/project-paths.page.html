@@ -115,6 +115,7 @@
                           [ngClass]="lintControlClass('paths-row-' + rowIndex + '-path')"
                           formControlName="path"
                           placeholder="e.g. /thirdparty/{id}/analysis"
+                          (blur)="normalizePathRow(rowIndex)"
                         />
                       </td>
                       <td class="project-paths__table-action-col">
