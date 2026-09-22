@@ -269,8 +269,9 @@ export function setEndpointSuccessHttpCode(
   const outputs = [...endpoint.io.outputs];
   const index = primaryOutputRowIndex(outputs);
   const responseType = isErrorHttpStatusCode(code) ? 'error' : 'success';
-  if (index >= 0) {
-    outputs[index] = { ...outputs[index], httpCode: code, responseType };
+  const current = index >= 0 ? outputs[index] : undefined;
+  if (current) {
+    outputs[index] = { ...current, httpCode: code, responseType };
   } else if (code) {
     const row: EndpointIoOutputRow = {
       httpCode: code,
