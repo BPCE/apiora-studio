@@ -203,4 +203,29 @@ describe('WorkspacePage', () => {
     expect(navigateByUrl).toHaveBeenCalledWith('/workspace/linter');
     expect(toastShow).not.toHaveBeenCalled();
   });
+
+  it('marks undeveloped hub and quick-action cards as coming soon', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const hubSoon = host.querySelectorAll('.workspace-dashboard__hub-card--coming-soon');
+    const quickSoon = host.querySelectorAll('.workspace-dashboard__quick-card--coming-soon');
+
+    expect(hubSoon.length).toBe(4);
+    expect(quickSoon.length).toBe(3);
+    hubSoon.forEach((card) => {
+      expect(card.getAttribute('aria-disabled')).toBe('true');
+    });
+    quickSoon.forEach((card) => {
+      expect(card.getAttribute('aria-disabled')).toBe('true');
+    });
+  });
+
+  it('still toasts when a coming-soon hub card is clicked', () => {
+    const page = fixture.componentInstance as unknown as {
+      onHubCard(card: { action: string; comingSoonKey?: string }): void;
+    };
+
+    page.onHubCard({ action: 'coming-soon', comingSoonKey: 'trainings' });
+
+    expect(toastShow).toHaveBeenCalledWith('"trainings" is coming soon.', { variant: 'info' });
+  });
 });
