@@ -383,6 +383,10 @@
   color: rgb(203 213 225);
 }
 
+.workspace-dashboard__hub-card--coming-soon {
+  opacity: 0.5;
+}
+
 .workspace-dashboard__quick-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -520,6 +524,10 @@
 
 :host-context(.dark) .workspace-dashboard__quick-subtitle {
   color: rgb(203 213 225);
+}
+
+.workspace-dashboard__quick-card--coming-soon {
+  opacity: 0.5;
 }
 
 .workspace-dashboard__tools-grid {

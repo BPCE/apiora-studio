@@ -51,13 +51,19 @@ export class SaveProjectSpecUseCase {
       project,
       model.content,
     );
-    if (metadataPatch.specVersion || metadataPatch.documentVersion) {
+    if (
+      metadataPatch.specVersion !== undefined ||
+      metadataPatch.documentVersion !== undefined ||
+      metadataPatch.slug !== undefined
+    ) {
       await ensureProjectIdentityAvailable(this.projectPort, {
         workspaceId: project.workspaceId,
-        slug: project.slug,
+        slug: metadataPatch.slug ?? project.slug,
         specVersion: metadataPatch.specVersion ?? project.specVersion,
         documentVersion:
-          metadataPatch.documentVersion ?? project.documentVersion,
+          metadataPatch.documentVersion !== undefined
+            ? metadataPatch.documentVersion
+            : project.documentVersion,
         excludeProjectId: project.id,
       });
     }

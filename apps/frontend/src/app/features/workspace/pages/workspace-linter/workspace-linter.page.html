@@ -69,7 +69,7 @@
                 <i class="ph {{ itemIcon(row) }}"></i>
               </span>
               <span class="workspace-linter__item-body">
-                <span class="workspace-linter__item-title">{{ row.project.title }}</span>
+                <span class="workspace-linter__item-title">{{ formatProjectCardTitle(row.project.title) }}</span>
                 @if (lintCounts(row); as counts) {
                   <span class="workspace-linter__item-counts">
                     <span class="workspace-linter__count">

@@ -20,6 +20,7 @@ import { ProjectLintNavigationService } from '../../../projects/services/project
 import { ProjectsService } from '../../../projects/services/projects.service';
 import { WorkspaceShellComponent } from '../../layout/workspace-shell.component';
 import { formatWorkspaceLintSummary } from './format-workspace-lint-summary.util';
+import { formatProjectCardTitle } from '../../../projects/utils/project-format';
 
 export type WorkspaceLinterProjectRow = {
   project: Project;
@@ -58,6 +59,8 @@ export class WorkspaceLinterPage implements OnInit {
     const name = this.rulesets().find((item) => item.isPlatformDefault)?.name;
     return name ? `Platform default (${name})` : 'Platform default';
   });
+
+  protected formatProjectCardTitle = formatProjectCardTitle;
 
   ngOnInit(): void {
     this.loadRows();

@@ -11,7 +11,11 @@ import {
   listModelingExplorerRoutes,
   parseEndpointsFromOpenApiYaml,
   reconcileEndpointsWithPathRows,
+  resolveEndpointErrorHttpCode,
+  resolveEndpointSuccessHttpCode,
   serializeEndpointsForExtension,
+  setEndpointErrorHttpCode,
+  setEndpointSuccessHttpCode,
 } from './endpoints';
 import {
   createEmptyModelingEndpointSchemaDoc,
@@ -190,6 +194,129 @@ describe('openapi-spec-endpoints', () => {
     const paths = buildPathsFromEndpoints([endpoint], createEmptySecurityForm());
     const get = (paths['/ping'] as Record<string, unknown>)['get'] as Record<string, unknown>;
     expect(get['responses']).toEqual({});
+  });
+
+  it('uses the selected success HTTP code for modeling responses', () => {
+    const endpoint = setEndpointSuccessHttpCode(createEmptyEndpoint('List orders'), '204');
+    endpoint.path = '/orders';
+    expect(resolveEndpointSuccessHttpCode(endpoint)).toBe('204');
+
+    const responseSchemas = createEmptyModelingEndpointSchemasDoc();
+    const key = endpointKeyFromParts(endpoint.method, endpoint.path);
+    responseSchemas.schemas[key] = {
+      ...createEmptyModelingEndpointSchemaDoc(),
+      sourceMode: 'inline',
+      type: 'object',
+      fields: [
+        normalizeModelingField({
+          ...createEmptyModelingField(),
+          name: 'id',
+          type: 'string',
+        }),
+      ],
+    };
+
+    const paths = buildPathsFromEndpoints([endpoint], createEmptySecurityForm(), {
+      responseSchemas,
+    });
+    const get = (paths['/orders'] as Record<string, unknown>)['get'] as Record<string, unknown>;
+    const responses = get['responses'] as Record<string, unknown>;
+    expect(Object.keys(responses).sort()).toEqual(['204', '400']);
+    expect((responses['204'] as Record<string, unknown>)['description']).toBe('No Content');
+    expect((responses['400'] as Record<string, unknown>)['description']).toBe('Bad Request');
+  });
+
+  it('keeps a 4xx output code as the modeled response', () => {
+    const endpoint = setEndpointSuccessHttpCode(createEmptyEndpoint('Get order'), '404');
+    endpoint.path = '/orders/{id}';
+    expect(resolveEndpointSuccessHttpCode(endpoint)).toBe('404');
+
+    const responseSchemas = createEmptyModelingEndpointSchemasDoc();
+    const key = endpointKeyFromParts(endpoint.method, endpoint.path);
+    responseSchemas.schemas[key] = {
+      ...createEmptyModelingEndpointSchemaDoc(),
+      sourceMode: 'inline',
+      type: 'object',
+      fields: [
+        normalizeModelingField({
+          ...createEmptyModelingField(),
+          name: 'message',
+          type: 'string',
+        }),
+      ],
+    };
+
+    const paths = buildPathsFromEndpoints([endpoint], createEmptySecurityForm(), {
+      responseSchemas,
+    });
+    const get = (paths['/orders/{id}'] as Record<string, unknown>)['get'] as Record<
+      string,
+      unknown
+    >;
+    const responses = get['responses'] as Record<string, unknown>;
+    expect(Object.keys(responses).sort()).toEqual(['400', '404']);
+    expect((responses['404'] as Record<string, unknown>)['description']).toBe('Not Found');
+  });
+
+  it('defaults POST modeling responses to 201 Created', () => {
+    const endpoint = createEmptyEndpoint('Create order');
+    endpoint.method = 'POST';
+    endpoint.path = '/orders';
+
+    const responseSchemas = createEmptyModelingEndpointSchemasDoc();
+    const key = endpointKeyFromParts(endpoint.method, endpoint.path);
+    responseSchemas.schemas[key] = {
+      ...createEmptyModelingEndpointSchemaDoc(),
+      sourceMode: 'inline',
+      type: 'object',
+      fields: [
+        normalizeModelingField({
+          ...createEmptyModelingField(),
+          name: 'id',
+          type: 'string',
+        }),
+      ],
+    };
+
+    const paths = buildPathsFromEndpoints([endpoint], createEmptySecurityForm(), {
+      responseSchemas,
+    });
+    const post = (paths['/orders'] as Record<string, unknown>)['post'] as Record<string, unknown>;
+    const responses = post['responses'] as Record<string, unknown>;
+    expect(Object.keys(responses).sort()).toEqual(['201', '400']);
+    expect((responses['201'] as Record<string, unknown>)['description']).toBe('Created');
+    expect((responses['400'] as Record<string, unknown>)['description']).toBe('Bad Request');
+  });
+
+  it('writes the selected error HTTP code next to the modeled success response', () => {
+    const endpoint = setEndpointErrorHttpCode(createEmptyEndpoint('List orders'), '500');
+    endpoint.path = '/orders';
+    expect(resolveEndpointErrorHttpCode(endpoint)).toBe('500');
+
+    const responseSchemas = createEmptyModelingEndpointSchemasDoc();
+    const key = endpointKeyFromParts(endpoint.method, endpoint.path);
+    responseSchemas.schemas[key] = {
+      ...createEmptyModelingEndpointSchemaDoc(),
+      sourceMode: 'inline',
+      type: 'object',
+      fields: [
+        normalizeModelingField({
+          ...createEmptyModelingField(),
+          name: 'id',
+          type: 'string',
+        }),
+      ],
+    };
+
+    const paths = buildPathsFromEndpoints([endpoint], createEmptySecurityForm(), {
+      responseSchemas,
+    });
+    const get = (paths['/orders'] as Record<string, unknown>)['get'] as Record<string, unknown>;
+    const responses = get['responses'] as Record<string, unknown>;
+    expect(Object.keys(responses).sort()).toEqual(['200', '500']);
+    expect((responses['500'] as Record<string, unknown>)['description']).toBe(
+      'Internal Server Error',
+    );
   });
 
   it('migrates from path rows when extension is absent', () => {

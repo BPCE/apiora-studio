@@ -44,7 +44,9 @@
           <button
             type="button"
             class="workspace-dashboard__hub-card workspace-dashboard__hub-card--{{ card.tone }}"
-            [title]="card.subtitle"
+            [class.workspace-dashboard__hub-card--coming-soon]="card.action === 'coming-soon'"
+            [attr.aria-disabled]="card.action === 'coming-soon' ? true : null"
+            [title]="card.action === 'coming-soon' ? card.title + ' is coming soon' : card.subtitle"
             (click)="onHubCard(card)"
           >
             <div class="workspace-dashboard__hub-card-inner">
@@ -80,6 +82,11 @@
             class="workspace-dashboard__quick-card workspace-dashboard__quick-card--{{
               action.tone
             }}"
+            [class.workspace-dashboard__quick-card--coming-soon]="action.action === 'coming-soon'"
+            [attr.aria-disabled]="action.action === 'coming-soon' ? true : null"
+            [title]="
+              action.action === 'coming-soon' ? action.title + ' is coming soon' : action.subtitle
+            "
             (click)="onQuickAction(action)"
           >
             <div class="workspace-dashboard__quick-icon">

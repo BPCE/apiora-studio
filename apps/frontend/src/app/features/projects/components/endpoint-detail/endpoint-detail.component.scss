@@ -410,8 +410,9 @@
   white-space: nowrap;
 }
 
-.endpoint-detail__http-code {
-  font-family: ui-monospace, monospace;
+.endpoint-detail__http-code-select {
+  width: 100%;
+  min-width: 10rem;
   font-variant-numeric: tabular-nums;
 }
 

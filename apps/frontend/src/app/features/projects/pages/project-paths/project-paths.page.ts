@@ -60,6 +60,7 @@ import { type OpenApiNeedsForm } from '@apiora/studio-spec';
 import {
   buildOpenApiPathsFromRows,
   createEmptyPathRow,
+  normalizeOpenApiPath,
   OPENAPI_HTTP_METHODS,
   type OpenApiHttpMethod,
   type OpenApiPathRowForm,
@@ -280,7 +281,7 @@ export class ProjectPathsPage implements OnInit {
       this.fb.nonNullable.group({
         action: [source.action],
         method: [source.method],
-        path: [source.path],
+        path: [normalizeOpenApiPath(source.path)],
         tag: [source.tag ?? ''],
       }),
     );
@@ -306,6 +307,17 @@ export class ProjectPathsPage implements OnInit {
 
   protected removePathRow(index: number): void {
     this.endpoints.removeAt(index);
+  }
+
+  protected normalizePathRow(index: number): void {
+    const control = this.endpoints.at(index)?.get('path');
+    if (!control) {
+      return;
+    }
+    const next = normalizeOpenApiPath(String(control.value ?? ''));
+    if (next !== control.value) {
+      control.setValue(next);
+    }
   }
 
   protected switchTab(tab: 'form' | 'code' | 'assistant'): void {
@@ -510,7 +522,7 @@ export class ProjectPathsPage implements OnInit {
     return raw.endpoints.map((row) => ({
       action: row.action,
       method: (row.method || 'GET') as OpenApiHttpMethod,
-      path: row.path,
+      path: normalizeOpenApiPath(row.path),
       tag: row.tag ?? '',
     }));
   }

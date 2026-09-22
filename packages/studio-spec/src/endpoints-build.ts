@@ -1,11 +1,15 @@
 import {
   buildOpenApiSchemaFromModelingEndpointDoc,
-  defaultResponseCodeForMethod,
   endpointKeyFromParts,
   methodUsesRequestBody,
 } from './modeling-endpoint-schema';
 import { applySecurityToPaths, type OpenApiSecurityForm } from './security';
-import { normalizeEndpointPath } from './endpoints-form';
+import {
+  normalizeEndpointPath,
+  resolveEndpointErrorHttpCode,
+  resolveEndpointSuccessHttpCode,
+} from './endpoints-form';
+import { httpStatusLabel } from './http-status';
 import type {
   ApiEndpointForm,
   EndpointOpenApiBuildContext,
@@ -214,20 +218,35 @@ function collectResponsesForOpenApi(
   const key = endpointKeyFromParts(endpoint.method, endpoint.path);
   const modelingDoc = modelingContext.responseSchemas?.schemas[key] ?? null;
   const modelingSchema = buildOpenApiSchemaFromModelingEndpointDoc(modelingDoc);
+  const successHttpCode = resolveEndpointSuccessHttpCode(endpoint);
+  const errorHttpCode = resolveEndpointErrorHttpCode(endpoint);
   if (modelingSchema) {
-    const httpCode = defaultResponseCodeForMethod(endpoint.method);
-    responses[httpCode] = {
-      description: 'Response payload',
+    responses[successHttpCode] = {
+      description: httpStatusLabel(successHttpCode) || 'Response payload',
       content: {
         'application/json': { schema: modelingSchema },
       },
     };
+    if (errorHttpCode && errorHttpCode !== successHttpCode) {
+      responses[errorHttpCode] = {
+        description: httpStatusLabel(errorHttpCode) || 'Error response',
+        content: {
+          'application/json': { schema: modelingSchema },
+        },
+      };
+    }
   }
 
   for (const row of endpoint.io.outputs) {
     const httpCode = row.httpCode.trim();
     const modelRef = row.modelRef.trim();
     if (!httpCode) {
+      continue;
+    }
+    if (httpCode === successHttpCode && modelingSchema && !modelRef) {
+      continue;
+    }
+    if (httpCode === errorHttpCode && modelingSchema && !modelRef) {
       continue;
     }
 
@@ -254,7 +273,7 @@ function collectResponsesForOpenApi(
     }
 
     const existing = (responses[code] as Record<string, unknown> | undefined) ?? {
-      description: meaning || 'Error response',
+      description: meaning || httpStatusLabel(code) || 'Error response',
     };
 
     if (errorsSchemaRef) {

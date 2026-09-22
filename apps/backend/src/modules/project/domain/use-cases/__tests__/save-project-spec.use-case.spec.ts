@@ -17,7 +17,7 @@ import type { ProjectLintScheduler } from '@modules/project/domain/services/proj
 
 const VALID_SPEC = `openapi: 3.0.3
 info:
-  title: Payments API
+  title: Customer Management API
   version: 1.0.0
 paths: {}
 `;
@@ -91,7 +91,11 @@ paths: {}
     });
 
     expect(projectPort.update.mock.calls).toEqual([
-      [project.workspaceId, project.id, { specVersion: '2.0' }],
+      [
+        project.workspaceId,
+        project.id,
+        { specVersion: '2.0', title: 'Legacy', slug: 'legacy' },
+      ],
     ]);
   });
 
@@ -125,6 +129,8 @@ paths: {}
         project.workspaceId,
         project.id,
         {
+          title: 'Payments API',
+          slug: 'payments-api',
           description: 'Manages customer payment orders.',
           documentVersion: '2.1.0',
         },
@@ -132,22 +138,41 @@ paths: {}
     ]);
   });
 
-  it('does not sync project title from info.title on save', async () => {
+  it('syncs empty info.title and info.version to project metadata on save', async () => {
     const project = buildProjectModel({
-      title: 'Old API',
-      slug: 'old-api',
+      title: 'test',
+      slug: 'test',
+      documentVersion: '1.0.0',
     });
-
     projectPort.findById.mockResolvedValue(project);
+    projectPort.update.mockResolvedValue({
+      ...project,
+      title: '',
+      documentVersion: '',
+    });
     storagePort.writeText.mockResolvedValue(undefined);
 
     await useCase.execute({
       workspaceId: project.workspaceId,
       projectId: project.id,
-      content: VALID_SPEC,
+      content: `openapi: 3.0.3
+info:
+  title: ""
+  version: ""
+paths: {}
+`,
     });
 
-    expect(projectPort.update.mock.calls).toHaveLength(0);
+    expect(projectPort.update.mock.calls).toEqual([
+      [
+        project.workspaceId,
+        project.id,
+        {
+          title: '',
+          documentVersion: '',
+        },
+      ],
+    ]);
   });
 
   it('rejects a spec whose identity collides with another project', async () => {

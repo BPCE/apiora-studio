@@ -139,7 +139,11 @@
             role="dialog"
             aria-label="Switch workspace"
           >
-            <form class="workspace-shell__switch-form" [formGroup]="switchForm" (ngSubmit)="submitSwitchWorkspace()">
+            <form
+              class="workspace-shell__switch-form"
+              [formGroup]="switchForm"
+              (ngSubmit)="submitSwitchWorkspace()"
+            >
               <apiora-field
                 label="Workspace"
                 controlId="switch-workspace-name"

@@ -32,6 +32,8 @@ import {
   formatProjectSpecLabel,
   formatProjectTypeLabel,
   formatProjectUpdatedDate,
+  formatProjectCardTitle,
+  formatProjectCardVersion,
   matchesProjectVersionFilter,
   projectCardHoverClass,
   projectSearchHaystack,
@@ -144,6 +146,8 @@ export class ProjectsListPage implements OnInit {
   protected formatProjectSpecLabel = formatProjectSpecLabel;
   protected formatProjectTypeLabel = formatProjectTypeLabel;
   protected formatProjectUpdatedDate = formatProjectUpdatedDate;
+  protected formatProjectCardTitle = formatProjectCardTitle;
+  protected formatProjectCardVersion = formatProjectCardVersion;
   protected projectCardHoverClass = projectCardHoverClass;
   protected projectTypeBadgeClass = projectTypeBadgeClass;
 
@@ -250,7 +254,7 @@ export class ProjectsListPage implements OnInit {
           this.deleteProjectModalOpen.set(false);
           this.projectToDelete.set(null);
           this.clientState.clear(project.id);
-          this.toast.show(`Project "${project.title}" deleted.`, {
+          this.toast.show(`Project "${formatProjectCardTitle(project.title)}" deleted.`, {
             variant: 'success',
           });
           this.loadProjects();

@@ -1,5 +1,6 @@
 import {
   extractPathTemplateParamNames,
+  normalizeOpenApiPath,
   type OpenApiHttpMethod,
   type OpenApiPathRowForm,
 } from './paths';
@@ -7,8 +8,11 @@ import {
   APIORA_ENDPOINTS_VERSION,
   type ApiEndpointForm,
   type EndpointErrorsForm,
+  type EndpointIoOutputRow,
   type OpenApiEndpointsDoc,
 } from './endpoints-types';
+import { httpStatusLabel, isErrorHttpStatusCode } from './http-status';
+import { defaultResponseCodeForMethod } from './modeling-endpoint-schema';
 
 let endpointIdCounter = 0;
 
@@ -236,11 +240,81 @@ export function serializeEndpointsForExtension(doc: OpenApiEndpointsDoc): Record
 
 /** OpenAPI path keys must start with `/`. */
 export function normalizeEndpointPath(path: string): string {
-  const trimmed = path.trim();
-  if (!trimmed) {
-    return '';
+  return normalizeOpenApiPath(path);
+}
+
+function primaryOutputRowIndex(outputs: EndpointIoOutputRow[]): number {
+  const success = outputs.findIndex((row) => row.responseType !== 'error' && row.httpCode.trim());
+  if (success >= 0) {
+    return success;
   }
-  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return outputs.findIndex((row) => row.httpCode.trim());
+}
+
+export function resolveEndpointSuccessHttpCode(endpoint: ApiEndpointForm): string {
+  const index = primaryOutputRowIndex(endpoint.io.outputs);
+  if (index >= 0) {
+    return (
+      endpoint.io.outputs[index]?.httpCode.trim() || defaultResponseCodeForMethod(endpoint.method)
+    );
+  }
+  return defaultResponseCodeForMethod(endpoint.method);
+}
+
+export function setEndpointSuccessHttpCode(
+  endpoint: ApiEndpointForm,
+  httpCode: string,
+): ApiEndpointForm {
+  const code = httpCode.trim();
+  const outputs = [...endpoint.io.outputs];
+  const index = primaryOutputRowIndex(outputs);
+  const responseType = isErrorHttpStatusCode(code) ? 'error' : 'success';
+  const current = index >= 0 ? outputs[index] : undefined;
+  if (current) {
+    outputs[index] = { ...current, httpCode: code, responseType };
+  } else if (code) {
+    const row: EndpointIoOutputRow = {
+      httpCode: code,
+      responseType,
+      modelRef: '',
+    };
+    outputs.unshift(row);
+  }
+
+  return {
+    ...endpoint,
+    io: {
+      ...endpoint.io,
+      outputs,
+    },
+  };
+}
+
+export function resolveEndpointErrorHttpCode(endpoint: ApiEndpointForm): string {
+  const row = endpoint.errors.http.find((entry) => entry.code.trim());
+  if (row) {
+    return row.code.trim();
+  }
+  return '400';
+}
+
+export function setEndpointErrorHttpCode(
+  endpoint: ApiEndpointForm,
+  httpCode: string,
+): ApiEndpointForm {
+  const code = httpCode.trim() || '400';
+  return {
+    ...endpoint,
+    errors: {
+      ...endpoint.errors,
+      http: [
+        {
+          code,
+          meaning: httpStatusLabel(code),
+        },
+      ],
+    },
+  };
 }
 
 function cloneEndpointForSerialization(endpoint: ApiEndpointForm): Record<string, unknown> {
