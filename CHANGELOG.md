@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.3](https://github.com/BPCE/apiora-studio/compare/v0.16.2...v0.16.3) (2026-09-22)
+
+
+### Bug Fixes
+
+* **studio:** empty Info sync, Paths slash, endpoint HTTP codes, and hub polish ([#83](https://github.com/BPCE/apiora-studio/issues/83)) ([654a028](https://github.com/BPCE/apiora-studio/commit/654a028e08be8477a87e7ecda24ee6bfecce2517))
+
 ## [0.16.2](https://github.com/BPCE/apiora-studio/compare/v0.16.1...v0.16.2) (2026-09-21)
 
 
