@@ -31,10 +31,10 @@ describe('project-format', () => {
     expect(formatProjectTypeLabel('asyncapi')).toBe('AsyncAPI');
   });
 
-  it('formats spec dialect labels as OAS plus the exact YAML version', () => {
-    expect(formatProjectSpecLabel('3.0.3')).toBe('OAS 3.0.3');
-    expect(formatProjectSpecLabel('3.0.4')).toBe('OAS 3.0.4');
-    expect(formatProjectSpecLabel('3.1.0')).toBe('OAS 3.1.0');
+  it('formats spec dialect labels as OAS plus major.minor, without the patch', () => {
+    expect(formatProjectSpecLabel('3.0.3')).toBe('OAS 3.0');
+    expect(formatProjectSpecLabel('3.0.4')).toBe('OAS 3.0');
+    expect(formatProjectSpecLabel('3.1.0')).toBe('OAS 3.1');
     expect(formatProjectSpecLabel('2.0')).toBe('OAS 2.0');
   });
 
