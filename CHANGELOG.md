@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/BPCE/apiora-studio/compare/v0.16.3...v0.17.0) (2026-09-23)
+
+
+### Features
+
+* **studio:** docs runtime URL, landing Admin, and projects list UX ([#86](https://github.com/BPCE/apiora-studio/issues/86)) ([5d16c44](https://github.com/BPCE/apiora-studio/commit/5d16c443b6a4d3371d73b82a3eec4db1f29487cd))
+
 ## [0.16.3](https://github.com/BPCE/apiora-studio/compare/v0.16.2...v0.16.3) (2026-09-22)
 
 
