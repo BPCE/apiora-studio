@@ -16,6 +16,7 @@ describe('ProjectsListPage', () => {
   const list = vi.fn();
   const create = vi.fn();
   const deleteProject = vi.fn();
+  const importProject = vi.fn();
   let toastShow: ReturnType<typeof vi.fn>;
 
   const sampleProject: Project = {
@@ -45,6 +46,7 @@ describe('ProjectsListPage', () => {
     );
     create.mockReturnValue(of(sampleProject));
     deleteProject.mockReturnValue(of(undefined));
+    importProject.mockReturnValue(of(sampleProject));
     toastShow = vi.fn();
 
     await TestBed.configureTestingModule({
@@ -62,7 +64,7 @@ describe('ProjectsListPage', () => {
         },
         {
           provide: ProjectsService,
-          useValue: { list, create, delete: deleteProject },
+          useValue: { list, create, delete: deleteProject, importProject },
         },
         { provide: ToastService, useValue: { show: toastShow } },
       ],
@@ -129,5 +131,26 @@ describe('ProjectsListPage', () => {
     expect(deleteProject).toHaveBeenCalledWith('p1');
     expect(clientState.resumeProject()).toBeNull();
     expect(compiled.textContent).not.toContain('Return to current project');
+  });
+
+  it('opens the import modal from New project', () => {
+    const page = fixture.componentInstance as unknown as {
+      openNewProjectModal(): void;
+      openImportFromNewProject(): void;
+      newProjectModalOpen(): boolean;
+      importModalOpen(): boolean;
+    };
+
+    page.openNewProjectModal();
+    fixture.detectChanges();
+    expect(page.newProjectModalOpen()).toBe(true);
+
+    page.openImportFromNewProject();
+    fixture.detectChanges();
+
+    expect(page.newProjectModalOpen()).toBe(false);
+    expect(page.importModalOpen()).toBe(true);
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Import OpenAPI');
   });
 });
