@@ -28,9 +28,9 @@
         <app-version-footer />
         <a
           class="apiora-btn apiora-btn-secondary landing-header__nav-btn landing-header__docs"
-          [href]="docsUrl"
-          target="_blank"
-          rel="noopener noreferrer"
+          [href]="docsHref()"
+          [attr.target]="docsTarget"
+          [attr.rel]="docsRel"
           title="Open product and technical documentation."
         >
           <i class="ph ph-book-open-text landing-icon-lg" aria-hidden="true"></i>
@@ -170,9 +170,9 @@
         <div class="landing-open__badges">
           <a
             class="landing-open__badge landing-open__badge--link"
-            [href]="docsUrl"
-            target="_blank"
-            rel="noopener noreferrer"
+            [href]="docsHref()"
+            [attr.target]="docsTarget"
+            [attr.rel]="docsRel"
           >
             Read the docs
           </a>
@@ -322,9 +322,9 @@
       <p class="landing-footer__copy">
         © {{ currentYear }} BPCE. API Design Studio.
         <a
-          [href]="docsUrl"
-          target="_blank"
-          rel="noopener noreferrer"
+          [href]="docsHref()"
+          [attr.target]="docsTarget"
+          [attr.rel]="docsRel"
           class="landing-footer__link"
         >Documentation</a>
       </p>

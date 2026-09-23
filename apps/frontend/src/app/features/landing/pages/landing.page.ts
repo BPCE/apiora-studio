@@ -26,7 +26,7 @@ import {
 } from '@apiora/angular-ui';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
-import { DOCS_URL } from '../../../core/config/docs-url';
+import { RuntimeConfigService } from '../../../core/config/runtime-config.service';
 import { VersionFooterComponent } from '../../../core/version/version-footer.component';
 
 @Component({
@@ -55,7 +55,9 @@ export class LandingPage implements AfterViewInit {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly theme = inject(ThemeService);
-  protected readonly docsUrl = DOCS_URL;
+  protected readonly docsHref = inject(RuntimeConfigService).docsHref;
+  protected readonly docsTarget = '_blank';
+  protected readonly docsRel = 'noopener noreferrer';
 
   private readonly demoVideo = viewChild<ElementRef<HTMLVideoElement>>('demoVideo');
 

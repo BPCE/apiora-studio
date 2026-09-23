@@ -191,6 +191,7 @@ describe('LandingPage', () => {
     expect(headerAdmin).not.toBeNull();
     expect(headerAdmin.textContent).toContain('Admin');
     expect(headerDocs.textContent).toContain('Documentation');
+    expect(headerDocs.getAttribute('href')).toBe('/docs');
     expect(footer.querySelector('a[href="/admin/login"]')).toBeNull();
     expect(footer.textContent).not.toContain('Admin sign-in');
   });

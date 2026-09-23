@@ -5,5 +5,6 @@ export const environment = {
   // so the production image is environment-agnostic.
   apiOrigin: '',
   apiPrefix: '/v1',
+  // Fallback when /config.json is missing (Docker sets DOCS_URL at runtime).
   docsUrl: 'https://docs.apiora.studio',
 };
