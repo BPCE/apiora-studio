@@ -19,7 +19,7 @@ pnpm install
 pnpm docs:dev
 ```
 
-Opens [http://localhost:3001](http://localhost:3001) with hot reload. The product landing links here via `environment.docsUrl` in dev.
+Opens [http://localhost:3001](http://localhost:3001) with hot reload. In local, the product landing uses that URL (or the in-app helper if Docusaurus is down).
 
 | Command | Hot reload | Search |
 |---------|------------|--------|
@@ -33,12 +33,18 @@ Output: `apps/docs/build/`.
 
 ## Landing integration
 
-`@apiora/frontend` reads `environment.docsUrl`:
+The product landing reads the docs URL at **runtime** from `/config.json` (`docsUrl`).
 
-| File | Value |
-|------|--------|
-| `environment.ts` | `http://localhost:3001` |
-| `environment.prod.ts` | `https://docs.apiora.studio` (update when the public URL is known) |
+| Environment | Source |
+|-------------|--------|
+| `ng serve` | `environment.ts` → `http://localhost:3001` (`/config.json` is absent) |
+| Docker / nginx | `DOCS_URL` (default `https://docs.apiora.studio`) |
+
+Per-company preprod (no frontend rebuild):
+
+```bash
+DOCS_URL=https://api.xxx.intrabpce.fr
+```
 
 Links appear in the landing header, open-source section, and footer.
 
@@ -72,5 +78,5 @@ Docusaurus strips numeric prefixes from URLs (`01-getting-started.md` → `/guid
 
 1. `pnpm docs:build` in CI.
 2. Publish `apps/docs/build/` to static hosting (GitHub Pages, Netlify, S3, etc.).
-3. Set `environment.prod.ts` `docsUrl` to the public origin.
-4. Optional: serve under a subpath by setting Docusaurus `baseUrl` and rebuilding the frontend link.
+3. Set the container env `DOCS_URL` to that public origin (unset → `https://docs.apiora.studio`).
+4. Optional: serve under a subpath by setting Docusaurus `baseUrl` and pointing `DOCS_URL` at the full public URL.

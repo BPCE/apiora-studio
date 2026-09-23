@@ -55,7 +55,8 @@ RUN pnpm --filter @apiora/oas-diagnostics build \
 FROM nginxinc/nginx-unprivileged:1.30.4-alpine-slim@sha256:e88d990b349df8cf4aa82f16642d7a23375016638c9ace4e5c6ca25028e62e65 AS runtime
 
 ENV API_UPSTREAM=backend:3000
-ENV NGINX_ENVSUBST_FILTER=^API_UPSTREAM$
+ENV DOCS_URL=https://docs.apiora.studio
+ENV NGINX_ENVSUBST_FILTER=^(API_UPSTREAM|DOCS_URL)$
 
 COPY apps/frontend/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /workspace/apps/frontend/dist/frontend/browser /usr/share/nginx/html

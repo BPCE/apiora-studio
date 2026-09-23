@@ -26,4 +26,4 @@ The site reads **`docs/`** directly (`docusaurus.config.ts` → `path: '../../do
 
 ## Landing link
 
-`@apiora/frontend` exposes `environment.docsUrl` (default dev: `http://localhost:3001`). Update `environment.prod.ts` when the public docs URL is known.
+`@apiora/frontend` loads `/config.json` at runtime. Local `ng serve` falls back to `http://localhost:3001`. Docker sets `DOCS_URL` (default `https://docs.apiora.studio`).
