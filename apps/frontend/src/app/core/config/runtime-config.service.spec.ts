@@ -37,11 +37,11 @@ describe('RuntimeConfigService', () => {
     const loaded = config.load();
     httpMock
       .expectOne('/config.json')
-      .flush({ docsUrl: 'https://api.xxx.intrabpce.fr' });
+      .flush({ docsUrl: 'https://docs.preprod.example.com' });
     await loaded;
 
-    expect(config.docsUrl()).toBe('https://api.xxx.intrabpce.fr');
-    expect(config.docsHref()).toBe('https://api.xxx.intrabpce.fr');
+    expect(config.docsUrl()).toBe('https://docs.preprod.example.com');
+    expect(config.docsHref()).toBe('https://docs.preprod.example.com');
   });
 
   it('keeps the compile-time fallback when config.json is missing', async () => {

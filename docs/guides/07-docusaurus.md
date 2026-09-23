@@ -40,10 +40,10 @@ The product landing reads the docs URL at **runtime** from `/config.json` (`docs
 | `ng serve` | `environment.ts` → `http://localhost:3001` (`/config.json` is absent) |
 | Docker / nginx | `DOCS_URL` (default `https://docs.apiora.studio`) |
 
-Per-company preprod (no frontend rebuild):
+Per-environment preprod (no frontend rebuild):
 
 ```bash
-DOCS_URL=https://api.xxx.intrabpce.fr
+DOCS_URL=https://docs.preprod.example.com
 ```
 
 Links appear in the landing header, open-source section, and footer.

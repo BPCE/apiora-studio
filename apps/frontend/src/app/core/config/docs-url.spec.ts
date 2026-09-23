@@ -12,7 +12,7 @@ describe('docs-url', () => {
     expect(isLocalDocsUrl('http://localhost:3001')).toBe(true);
     expect(isLocalDocsUrl('http://127.0.0.1:3001')).toBe(true);
     expect(isLocalDocsUrl('https://docs.apiora.studio')).toBe(false);
-    expect(isLocalDocsUrl('https://api.xxx.intrabpce.fr')).toBe(false);
+    expect(isLocalDocsUrl('https://docs.preprod.example.com')).toBe(false);
   });
 
   it('falls back when the configured URL is missing', () => {
@@ -22,8 +22,8 @@ describe('docs-url', () => {
     expect(resolveDocsUrl('  ', DEFAULT_PUBLIC_DOCS_URL)).toBe(
       DEFAULT_PUBLIC_DOCS_URL,
     );
-    expect(resolveDocsUrl('https://api.xxx.intrabpce.fr')).toBe(
-      'https://api.xxx.intrabpce.fr',
+    expect(resolveDocsUrl('https://docs.preprod.example.com')).toBe(
+      'https://docs.preprod.example.com',
     );
   });
 
