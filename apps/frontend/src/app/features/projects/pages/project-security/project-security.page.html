@@ -238,7 +238,10 @@
                 @for (block of endpointBlocks(); track block.key) {
                   <div class="project-security__endpoint-block">
                     <h3 class="project-security__endpoint-title">
-                      {{ block.method }}
+                      <span
+                        class="project-security__endpoint-method"
+                        [class]="methodClass(block.method)"
+                      >{{ block.method }}</span>
                       <span class="project-security__endpoint-path">{{ block.path }}</span>
                     </h3>
                     <div class="project-security__endpoint-lines">
