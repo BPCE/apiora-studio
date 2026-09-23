@@ -18,31 +18,14 @@ Monorepo docs: [`../../docs/README.md`](../../docs/README.md).
 | OpenAPI spec on disk (`spec.yaml`) + `GET` / `PUT` spec | Done |
 | Spectral lint (async) + `GET /projects/:id/lint` | Done |
 | Yjs / WebSocket collaboration | Not yet |
-| Import OpenAPI upload | Not yet |
+| Import OpenAPI upload | Done |
 | Global rulesets catalogue (admin) | Not yet |
 
 Details: [`docs/08-projects-and-spec.md`](./docs/08-projects-and-spec.md).
 
 ## Quick start
 
-**Prerequisites:** Node.js 24+, `pnpm`, Docker (PostgreSQL + e2e Testcontainers).
-
-From the repository root, see [../../INSTALL.md](../../INSTALL.md).
-
-Quick path:
-
-```bash
-pnpm install
-cp apps/backend/.env.example apps/backend/.env
-cp apps/backend/.env.secrets.example apps/backend/.env.secrets
-pnpm --filter @apiora/backend admin:hash-password 'your-password'
-# Complete POSTGRES_PASSWORD, JWT_SECRET, ADMIN_EMAIL, and ADMIN_PASSWORD_HASH
-# Use the same Postgres password in DATABASE_URL inside apps/backend/.env
-pnpm db:setup
-pnpm dev:back
-```
-
-API base: `http://localhost:3000/v1`.
+Install from the repository root **[README](../../README.md)**. Solo API: `pnpm dev:back` → http://localhost:3000/v1.
 
 ### Environment essentials
 
@@ -53,7 +36,7 @@ API base: `http://localhost:3000/v1`.
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD_HASH` | Single admin in `.env.secrets` (`pnpm admin:hash-password`) |
 | `APIORA_STORAGE_ROOT` | Root folder for project `spec.yaml` files (default `./.storage`) |
 
-No default admin password is shipped. After copying `.env.secrets.example`, run `pnpm --filter @apiora/backend admin:hash-password 'your-password'` from the repository root and complete `POSTGRES_PASSWORD`, `ADMIN_PASSWORD_HASH`, `ADMIN_EMAIL`, and `JWT_SECRET`.
+Secrets live in `.env.secrets`. Generate the admin hash from the root [README](../../README.md).
 
 ### File storage (project specs)
 

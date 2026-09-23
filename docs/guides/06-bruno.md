@@ -10,18 +10,7 @@ Contains `bruno.json` and `.bru` requests.
 
 ## Prerequisites
 
-From the repository root:
-
-```bash
-pnpm install
-cp apps/backend/.env.example apps/backend/.env
-cp apps/backend/.env.secrets.example apps/backend/.env.secrets
-pnpm --filter @apiora/backend admin:hash-password 'your-password'
-# Complete POSTGRES_PASSWORD, JWT_SECRET, ADMIN_EMAIL, and ADMIN_PASSWORD_HASH
-# Use the same Postgres password in DATABASE_URL inside apps/backend/.env
-pnpm db:setup
-pnpm dev:back
-```
+Install from the root **[README](../../README.md)**, then keep the API running (`pnpm dev` or `pnpm dev:back`).
 
 ## Open the collection
 
@@ -43,7 +32,7 @@ Use **Open Collection** and pick `apps/backend/bruno`.
 |---------|-----|
 | Collection not found | Open `apps/backend/bruno`, not the monorepo root |
 | Connection refused | Run `pnpm dev:back` |
-| 401 / admin login fails | Check `apps/backend/.env` (`ADMIN_PASSWORD_HASH`, `JWT_SECRET`) |
+| 401 / admin login fails | Check `apps/backend/.env.secrets` (`ADMIN_PASSWORD_HASH`, `JWT_SECRET`) |
 
 ## CLI
 

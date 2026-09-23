@@ -1,10 +1,8 @@
 # Frontend setup
 
-`@apiora/frontend` already exists under `apps/frontend/` (landing, admin, workspace, project journey). Use this guide only when **recreating** the app from scratch.
+The Angular app already lives in `apps/frontend`. Install from the root **[README](../../README.md)**. This page is only how to **recreate** the app from scratch.
 
-For day-to-day work prefer `pnpm dev` from the repository root. Solo frontend: `pnpm dev:front` (builds workspace packages first, then serves).
-
-See [Frontend Application](../architecture/09-frontend-application.md) for conventions (tokens, API base URL, feature layout).
+See [Frontend Application](../architecture/09-frontend-application.md) for conventions.
 
 ## Recreate from scratch (reference)
 

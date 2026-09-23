@@ -1,5 +1,14 @@
 # Development workflow
 
+Install first: root **[README](../../README.md)**. Then:
+
+```bash
+pnpm db:setup   # once
+pnpm dev
+```
+
+`pnpm dev` builds packages, then watches contracts, OpenAPI packages, studio-spec, and angular-ui while running the API and frontend.
+
 ## Design system catalog (Storybook)
 
 From the repository root:
@@ -23,17 +32,6 @@ pnpm test:ui
 ```
 
 Smoke tests for host CSS classes, workspace tabs, and input `ControlValueAccessor`. Tests assert class names and behavior; apps must still load `@apiora/design-tokens/index.css` for visual parity.
-
-## Recommended daily loop
-
-From the repository root:
-
-```bash
-pnpm db:setup   # once
-pnpm dev
-```
-
-`pnpm dev` builds all packages, then watches contracts, OpenAPI packages, studio-spec, and angular-ui while running the API and frontend.
 
 ## Solo frontend
 
@@ -122,4 +120,4 @@ If `ng serve` cannot resolve `@apiora/contracts` or OpenAPI packages, run `pnpm 
 | Docker Compose reports a missing variable | Complete every required value in `apps/backend/.env` and `.env.secrets` |
 | Storybook looks unstyled | Ensure `@apiora/design-tokens/index.css` is in Storybook `angular.json` styles |
 
-For install / proxy issues, see the [Apiora Studio INSTALL](../../INSTALL.md#troubleshooting-pnpm-install).
+For install / proxy issues, see [INSTALL.md](../../INSTALL.md#corporate-proxy).
