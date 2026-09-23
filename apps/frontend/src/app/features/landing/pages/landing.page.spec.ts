@@ -173,4 +173,26 @@ describe('LandingPage', () => {
     expect(submit).not.toBeNull();
     expect(submit.textContent).toContain('Join workspace');
   });
+
+  it('puts admin access in the header next to documentation, not in the footer', () => {
+    const header = fixture.nativeElement.querySelector(
+      '.landing-header',
+    ) as HTMLElement;
+    const footer = fixture.nativeElement.querySelector(
+      '.landing-footer',
+    ) as HTMLElement;
+    const headerAdmin = header.querySelector(
+      'a[href="/admin/login"]',
+    ) as HTMLAnchorElement;
+    const headerDocs = header.querySelector(
+      '.landing-header__docs',
+    ) as HTMLAnchorElement;
+
+    expect(headerAdmin).not.toBeNull();
+    expect(headerAdmin.textContent).toContain('Admin');
+    expect(headerDocs.textContent).toContain('Documentation');
+    expect(headerDocs.getAttribute('href')).toBe('/docs');
+    expect(footer.querySelector('a[href="/admin/login"]')).toBeNull();
+    expect(footer.textContent).not.toContain('Admin sign-in');
+  });
 });

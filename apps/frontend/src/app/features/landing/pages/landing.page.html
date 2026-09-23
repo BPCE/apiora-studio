@@ -27,14 +27,22 @@
       <div class="landing-header__actions">
         <app-version-footer />
         <a
-          class="apiora-btn apiora-btn-secondary landing-header__docs"
-          [href]="docsUrl"
-          target="_blank"
-          rel="noopener noreferrer"
+          class="apiora-btn apiora-btn-secondary landing-header__nav-btn landing-header__docs"
+          [href]="docsHref()"
+          [attr.target]="docsTarget"
+          [attr.rel]="docsRel"
           title="Open product and technical documentation."
         >
           <i class="ph ph-book-open-text landing-icon-lg" aria-hidden="true"></i>
           Documentation
+        </a>
+        <a
+          class="apiora-btn apiora-btn-secondary landing-header__nav-btn"
+          routerLink="/admin/login"
+          title="Sign in to the admin console."
+        >
+          <i class="ph ph-shield-check landing-icon-lg" aria-hidden="true"></i>
+          Admin
         </a>
         <button
           type="button"
@@ -162,9 +170,9 @@
         <div class="landing-open__badges">
           <a
             class="landing-open__badge landing-open__badge--link"
-            [href]="docsUrl"
-            target="_blank"
-            rel="noopener noreferrer"
+            [href]="docsHref()"
+            [attr.target]="docsTarget"
+            [attr.rel]="docsRel"
           >
             Read the docs
           </a>
@@ -313,9 +321,12 @@
       </div>
       <p class="landing-footer__copy">
         © {{ currentYear }} BPCE. API Design Studio.
-        <a [href]="docsUrl" target="_blank" rel="noopener noreferrer" class="landing-footer__link">Documentation</a>
-        ·
-        <a routerLink="/admin/login" class="landing-footer__link">Admin sign-in</a>
+        <a
+          [href]="docsHref()"
+          [attr.target]="docsTarget"
+          [attr.rel]="docsRel"
+          class="landing-footer__link"
+        >Documentation</a>
       </p>
     </div>
   </footer>

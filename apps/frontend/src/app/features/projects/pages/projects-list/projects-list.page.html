@@ -1,4 +1,4 @@
-<app-workspace-shell [workspaceLabel]="workspaceLabel()">
+<app-workspace-shell [workspaceLabel]="workspaceLabel()" [interactionLocked]="importing()">
   <section class="projects-list">
     <div class="projects-list__header">
       <div class="projects-list__intro">
@@ -124,7 +124,9 @@
                       {{ formatProjectTypeLabel(project.projectType) }}
                     </span>
                   </div>
-                  <h2 class="projects-list__card-title">{{ formatProjectCardTitle(project.title) }}</h2>
+                  <h2 class="projects-list__card-title">
+                    {{ formatProjectCardTitle(project.title) }}
+                  </h2>
                 </div>
 
                 <button
@@ -241,8 +243,14 @@
     </apiora-modal-body>
 
     <apiora-modal-footer>
-      <apiora-button type="button" variant="secondary" size="sm" (clicked)="closeNewProjectModal()">
-        Cancel
+      <apiora-button
+        type="button"
+        variant="secondary"
+        size="sm"
+        (clicked)="openImportFromNewProject()"
+      >
+        <i class="ph ph-upload" aria-hidden="true"></i>
+        <span>Import</span>
       </apiora-button>
       <apiora-button type="submit" variant="primary" size="sm" [disabled]="creating()">
         Create
@@ -250,6 +258,22 @@
     </apiora-modal-footer>
   </form>
 </apiora-modal>
+
+<app-openapi-import-modal
+  [open]="importModalOpen()"
+  [submitting]="importing()"
+  submitLabel="Open in OAS Edit"
+  (closed)="closeImportModal()"
+  (imported)="submitOpenApiImport($event)"
+/>
+
+<app-busy-progress-overlay
+  [open]="importing()"
+  [title]="importProgressTitle()"
+  lead="Please wait — navigation is disabled until the import finishes."
+  [detail]="importFileName()"
+  [messages]="importProgressMessages()"
+/>
 
 <apiora-modal
   [open]="deleteProjectModalOpen()"
@@ -266,7 +290,9 @@
     @if (projectToDelete(); as project) {
       <p class="projects-list__delete-copy">
         Are you sure you want to delete
-        <strong class="projects-list__delete-name">{{ formatProjectCardTitle(project.title) }}</strong
+        <strong class="projects-list__delete-name">{{
+          formatProjectCardTitle(project.title)
+        }}</strong
         >? This action cannot be undone.
       </p>
     }

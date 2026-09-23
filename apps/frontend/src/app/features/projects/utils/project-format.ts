@@ -42,7 +42,12 @@ export function formatProjectTypeLabel(type: ProjectType): string {
 
 export function formatProjectSpecLabel(specVersion: string): string {
   const identity = specIdentityFromVersion(specVersion);
-  return `OAS ${identity.version}`;
+  const [major, minor] = identity.version.split('.');
+  if (!major) {
+    return `OAS ${identity.version}`;
+  }
+
+  return minor ? `OAS ${major}.${minor}` : `OAS ${major}`;
 }
 
 export function formatProjectCardTitle(title: string): string {

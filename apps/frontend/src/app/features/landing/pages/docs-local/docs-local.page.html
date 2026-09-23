@@ -1,0 +1,85 @@
+<main class="docs-local">
+  <section class="docs-local__card">
+    <header class="docs-local__header">
+      <div class="docs-local__top">
+        <a routerLink="/" class="apiora-btn apiora-btn-secondary docs-local__back">
+          <i class="ph ph-arrow-left" aria-hidden="true"></i>
+          <span>Back to product home</span>
+        </a>
+        <div class="docs-local__header-actions">
+          <app-version-footer />
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-icon"
+            (click)="toggleTheme()"
+            aria-label="Toggle light or dark theme"
+          >
+            <i
+              class="ph ph-sun"
+              [class.docs-local__theme-icon--hidden]="theme.isDark()"
+              aria-hidden="true"
+            ></i>
+            <i
+              class="ph ph-moon"
+              [class.docs-local__theme-icon--hidden]="!theme.isDark()"
+              aria-hidden="true"
+            ></i>
+          </button>
+        </div>
+      </div>
+      <div class="docs-local__brand">
+        <div class="docs-local__brand-logo-wrap">
+          <img
+            class="docs-local__brand-logo"
+            src="/img/logo.png"
+            alt=""
+            width="36"
+            height="36"
+          />
+        </div>
+        <div class="docs-local__brand-text">
+          <span class="logo-wordmark docs-local__wordmark">Apiora</span>
+          <span class="logo-tagline docs-local__tagline">Local documentation</span>
+        </div>
+      </div>
+      <h1 class="docs-local__title">
+        @if (checking()) {
+          Opening documentation…
+        } @else {
+          Documentation is not running
+        }
+      </h1>
+      <p class="docs-local__lead">
+        @if (checking()) {
+          Looking for the local docs site at {{ docsUrl() }}.
+        } @else {
+          The Docusaurus server is not reachable at {{ docsUrl() }}. Start it from the
+          repository root, then retry — this page also checks automatically.
+        }
+      </p>
+    </header>
+
+    @if (!checking()) {
+      <div class="docs-local__command-wrap">
+        <span class="docs-local__command-label">From the repo root</span>
+        <div class="docs-local__command">
+          <code>{{ command }}</code>
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-icon docs-local__copy"
+            (click)="copyCommand()"
+            aria-label="Copy command"
+            title="Copy command"
+          >
+            <i class="ph ph-copy" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+
+      <apiora-button type="button" variant="primary" [fullWidth]="true" (clicked)="retry()">
+        <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>
+        <span>Retry</span>
+      </apiora-button>
+    }
+  </section>
+</main>

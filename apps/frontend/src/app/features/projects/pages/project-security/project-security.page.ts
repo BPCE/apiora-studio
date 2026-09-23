@@ -50,7 +50,7 @@ import {
   completeProjectSpecSnapshots,
   createEmptyProjectSpecSnapshots,
 } from '@apiora/studio-spec';
-import { type OpenApiEndpointsDoc } from '@apiora/studio-spec';
+import { methodBadgeClass, type OpenApiEndpointsDoc } from '@apiora/studio-spec';
 import {
   buildOpenApiDocument,
   createEmptyOpenApiComponents,
@@ -307,6 +307,10 @@ export class ProjectSecurityPage implements OnInit {
       this.securityRouteRows(),
       this.securityForm().endpointOverrides,
     );
+  }
+
+  protected methodClass(method: string): string {
+    return methodBadgeClass(method);
   }
 
   protected scopesForScheme(schemeName: string): string[] {

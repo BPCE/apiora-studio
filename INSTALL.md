@@ -21,6 +21,8 @@ Compose starts PostgreSQL, one-shot migration, the API, and the frontend behind 
 | API | http://localhost:3000/v1 |
 | PostgreSQL | `127.0.0.1:5432` |
 
+Optional frontend env: `DOCS_URL` (documentation site; default `https://docs.apiora.studio`).
+
 ```bash
 pnpm docker:ps
 pnpm docker:logs
