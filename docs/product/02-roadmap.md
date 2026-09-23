@@ -107,7 +107,7 @@ Publish the monorepo markdown (`docs/`) as a **public Docusaurus site** for cont
 | **Landing entry point** | Clickable link on the **product landing** (`@apiora/frontend`): header, footer, or open-source section → docs site |
 | **Deployment** | CI build + host on a public URL (subpath or `docs.apiora.*` subdomain, TBD) |
 | **Scope** | Read-only documentation; not a substitute for in-app help |
-| **App** | `@apiora/docs` in `apps/docs/` (shipped); see [Docusaurus](../guides/08-docusaurus.md) |
+| **App** | `@apiora/docs` in `apps/docs/` (shipped); see [Docusaurus](../guides/07-docusaurus.md) |
 
 **Out of scope for this milestone:** in-app contextual help, versioned docs per API release (can follow later).
 

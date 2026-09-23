@@ -1,44 +1,25 @@
 # Getting started
 
-Entry point: [Apiora Studio INSTALL](../../INSTALL.md).
+Install and run the stack from the root **[README](../../README.md)**. This page is only what to do after `pnpm dev`.
 
-## Prerequisites
+## Open the studio
 
-- Node.js 24+
-- pnpm 11 (`npm install -g pnpm@11.24.0`; do not use corepack)
-- Docker (PostgreSQL for dev, Testcontainers for backend e2e)
+| | URL |
+|--|-----|
+| App | http://localhost:4200 |
+| Admin | http://localhost:4200/admin/login |
+| API | http://localhost:3000/v1 |
 
-## Develop
+## Create a workspace
 
-```bash
-pnpm install
-cp apps/backend/.env.example apps/backend/.env
-cp apps/backend/.env.secrets.example apps/backend/.env.secrets
-pnpm --filter @apiora/backend admin:hash-password 'your-password'
-# Paste the bcrypt hash into apps/backend/.env.secrets as ADMIN_PASSWORD_HASH
-# Set ADMIN_EMAIL, JWT_SECRET, and POSTGRES_PASSWORD
-# Use the same Postgres password in DATABASE_URL inside apps/backend/.env
-pnpm db:setup
-pnpm dev
-```
+1. Sign in to admin with `ADMIN_EMAIL` and the password you hashed during install.
+2. Create a workspace: name, team email, team password.
+3. Go back to http://localhost:4200 and **Join workspace** with those team credentials.
 
-API: http://localhost:3000/v1. Frontend: http://localhost:4200.
+You land on the studio hub. Create a REST API or import an OpenAPI file to start the journey (Info → Needs → Paths → Modeling → Security → Endpoints).
 
-No default admin password is shipped — generate your own hash before the first login.
+## Useful next steps
 
-## Run the container stack
-
-As an alternative to the source-based development loop, use the same prepared environment files to run the production-style stack:
-
-```bash
-pnpm docker:check
-pnpm docker:up
-```
-
-Frontend: http://localhost:8080. API: http://localhost:3000/v1. Stop the stack with `pnpm docker:down`.
-
-## Next steps
-
-1. [Development workflow](./02-development.md)
-2. [Backend integration](./03-backend-integration.md)
-3. [Frontend setup](./05-frontend-setup.md)
+- Daily commands: [Development workflow](./02-development.md)
+- API collection: [Bruno](./06-bruno.md)
+- Docker / proxy: [INSTALL.md](../../INSTALL.md)

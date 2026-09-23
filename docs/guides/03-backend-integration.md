@@ -1,29 +1,8 @@
 # Backend integration
 
-## Location
+Install the stack from the root **[README](../../README.md)**. The API lives in `apps/backend` (`@apiora/backend`).
 
-The NestJS API lives in the monorepo:
-
-```text
-apps/backend/     package name: @apiora/backend
-```
-
-## Quick start
-
-From monorepo root:
-
-```bash
-pnpm install
-cp apps/backend/.env.example apps/backend/.env
-cp apps/backend/.env.secrets.example apps/backend/.env.secrets
-pnpm --filter @apiora/backend admin:hash-password 'your-password'
-# Complete POSTGRES_PASSWORD, JWT_SECRET, ADMIN_EMAIL, and ADMIN_PASSWORD_HASH
-# Use the same Postgres password in DATABASE_URL inside apps/backend/.env
-pnpm db:setup
-pnpm dev:back
-```
-
-API base: `http://localhost:3000/v1`.
+API base: `http://localhost:3000/v1`. Solo API: `pnpm dev:back`.
 
 ## Scripts (monorepo root)
 

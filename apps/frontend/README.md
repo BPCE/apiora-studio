@@ -1,13 +1,13 @@
 # @apiora/frontend
 
-Official Angular application for the Apiora platform.
+Official Angular application for the Apiora platform. Install the full stack from the root **[README](../../README.md)**.
 
 ## Documentation
 
+- [Getting started](../../docs/guides/01-getting-started.md)
+- [Development workflow](../../docs/guides/02-development.md)
 - [Frontend application](../../docs/architecture/09-frontend-application.md)
 - [Studio spec session](../../docs/architecture/11-studio-spec-session.md)
-- [Development workflow](../../docs/guides/02-development.md)
-- [Getting started](../../docs/guides/01-getting-started.md)
 
 ## Dependencies (workspace)
 

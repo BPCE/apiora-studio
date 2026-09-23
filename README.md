@@ -8,42 +8,13 @@
 [![License](https://img.shields.io/github/license/BPCE/apiora-studio)](./LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/BPCE/apiora-studio/ci.yml?branch=main&label=CI)](https://github.com/BPCE/apiora-studio/actions/workflows/ci.yml)
 
-**Apiora** is an open-source **API Design Studio** built by [BPCE](https://github.com/BPCE): from business needs to standards-compliant OpenAPI description.
-
-✏️ Organize work in **workspaces**, **design** each API through a modular API journey (info, needs, paths, modeling, security, endpoints), and follow a **live Swagger UI preview** as you go.  
-
-🛡️ **Check** API compliance on the fly against your company's **governance rules** using the linter.  
-
-
-🚀 **Export** the OpenAPI document to your registry and **publish** it on your portal.
+Open-source **API Design Studio** by [BPCE](https://github.com/BPCE): design OpenAPI contracts in a workspace, lint them against your rules, preview them in Swagger UI, and export them.
 
 ![apiora_journey](./apps/frontend/public/img/api-journey.png)
 
-## About
+## Install
 
-Apiora Studio is part of the BPCE Group’s Open Source approach: contribute to projects that matter for the ecosystem, unite a community around differentiating tools, and enhance our internal expertise.
-
-## Our Values
-
-- 🤝 **Contribute** — a reusable, transparent OpenAPI studio open to contributions
-- 👫 **Unite** — a shared API journey for business, design, and engineering teams
-- 🥇 **Enhance** — Spectral rules, shared contracts, and a design system ready for production
-
-## Stack
-
-pnpm workspace: **NestJS** API, **Angular** frontend, design system, and OpenAPI tooling.
-
-| Area | Path |
-|------|------|
-| API | `apps/backend` |
-| Frontend | `apps/frontend` |
-| Docs site | `apps/docs` |
-| Shared packages | `packages/*` |
-| Documentation | [`docs/`](./docs/README.md) |
-
-## Quick start
-
-**Prerequisites:** Node.js 24+, pnpm 11 (`npm install -g pnpm@11.24.0`; do not use corepack), Docker (`package.json` `engines`).
+You need **Node.js 24+**, **pnpm 11** (`npm install -g pnpm@11.24.0`, do not use Corepack), and **Docker**.
 
 ```bash
 git clone https://github.com/BPCE/apiora-studio.git
@@ -53,54 +24,57 @@ cp apps/backend/.env.example apps/backend/.env
 cp apps/backend/.env.secrets.example apps/backend/.env.secrets
 ```
 
-`pnpm install` also installs **Husky** git hooks (`prepare`). On commit, **lint-staged** runs ESLint (`--fix`) on staged backend/frontend files so formatting/lint issues are caught before push/CI.
+Fill `apps/backend/.env.secrets`:
 
-Generate your admin password hash (no default credentials are shipped):
+| Variable | What to put |
+|----------|-------------|
+| `POSTGRES_PASSWORD` | `apiora` (matches the example `DATABASE_URL` in `.env`) |
+| `JWT_SECRET` | Any string, at least 32 characters |
+| `ADMIN_EMAIL` | The admin login, e.g. `admin@example.com` |
+| `ADMIN_PASSWORD_HASH` | Output of the command below |
 
 ```bash
 pnpm --filter @apiora/backend admin:hash-password 'your-password'
 ```
 
-Paste the printed bcrypt hash into `apps/backend/.env.secrets` as `ADMIN_PASSWORD_HASH`. Set `ADMIN_EMAIL`, a strong `JWT_SECRET`, and `POSTGRES_PASSWORD`; for host-based development, use the same database password in `DATABASE_URL` inside `apps/backend/.env`. Then:
+Paste the printed hash into `ADMIN_PASSWORD_HASH` (keep the single quotes). Then:
 
 ```bash
 pnpm db:setup
 pnpm dev
 ```
 
-| Service | URL |
-|---------|-----|
+| | URL |
+|--|-----|
+| App | http://localhost:4200 |
 | API | http://localhost:3000/v1 |
-| Angular | http://localhost:4200 |
 
-Admin sign-in: use the email and password you configured (never commit `.env.secrets`).
+### First login
 
-Full install and commands: **[INSTALL.md](./INSTALL.md)**.
+1. Open [http://localhost:4200/admin/login](http://localhost:4200/admin/login) with `ADMIN_EMAIL` and the password you hashed.
+2. Create a workspace (name, team email, team password).
+3. Open [http://localhost:4200](http://localhost:4200) and join that workspace.
 
-## Documentation
+Never commit `.env.secrets`.
 
-| Section | Topic |
-|---------|--------|
-| [Guides](./docs/guides/) | Getting started, development, Bruno |
-| [Architecture](./docs/architecture/) | Workspace layout, backend, security |
-| [Product](./docs/product/) | Scope, roadmap, features |
-| [Tracking](./docs/tracking/) | Backend V1 checklist |
+### Docker (optional)
 
-Browse as a site: `pnpm docs:dev` (port 3001).
+Same env files, then:
 
-## License
+```bash
+pnpm docker:up
+```
 
-Licensed under the [Apache License 2.0](./LICENSE).
+App: http://localhost:8080 · API: http://localhost:3000/v1. Stop with `pnpm docker:down`. Extra commands and corporate proxy: **[INSTALL.md](./INSTALL.md)**.
 
-## Contributing
+## Next
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) and the [Code of Conduct](./CODE_OF_CONDUCT.md).
-Feedback and pull requests are welcome.
+| | |
+|--|--|
+| Commands, Docker, proxy | [INSTALL.md](./INSTALL.md) |
+| First-use walkthrough | [Getting started](./docs/guides/01-getting-started.md) |
+| Contribute | [CONTRIBUTING.md](./CONTRIBUTING.md) |
+| Product and architecture | [docs/](./docs/README.md) |
+| Security reports | [SECURITY.md](./SECURITY.md) |
 
-## Security
-
-See [SECURITY.md](./SECURITY.md) to report a vulnerability privately.
-
----
-
-**Apiora Studio** · Built by [BPCE](https://github.com/BPCE) · Open source
+Licensed under [Apache 2.0](./LICENSE).

@@ -1,6 +1,6 @@
 # Technical architecture
 
-Structural documentation: monorepo, stack, persistence, realtime, studio spec session, security, design system.
+How the monorepo is built. To run it, use the root **[README](../../README.md)**.
 
 ## Index
 

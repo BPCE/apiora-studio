@@ -2,14 +2,7 @@
 
 Thanks for contributing to **Apiora Studio**.
 
-## Scope of this repository
-
-- Design tokens and Angular UI kit (`packages/`)
-- Angular platform app (`apps/frontend`)
-- Nest API (`apps/backend`)
-- Storybook UI catalog (`apps/storybook`)
-- Docusaurus docs site (`apps/docs`)
-- Product and architecture documentation (`docs/`)
+Install: root **[README](./README.md)**. Daily commands: [guides/02-development.md](./docs/guides/02-development.md).
 
 ## Branch and commits
 
@@ -66,10 +59,9 @@ pnpm build:back
 
 ## Documentation
 
-- Product changes → `docs/product/`
-- Technical design → `docs/architecture/`
 - How-to → `docs/guides/`
-- Install / quick start → `INSTALL.md` and root `README.md`
+- Technical design → `docs/architecture/`
+- Product → `docs/product/`
 
 ## Questions
 
