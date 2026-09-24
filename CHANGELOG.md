@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/BPCE/apiora-studio/compare/v0.17.0...v0.18.0) (2026-09-24)
+
+
+### Features
+
+* **studio:** publish internal info x-extensions from admin ([4256863](https://github.com/BPCE/apiora-studio/commit/42568631b34063f440c63816ecd5e7aaa5df5ba6))
+
 ## [0.17.0](https://github.com/BPCE/apiora-studio/compare/v0.16.3...v0.17.0) (2026-09-23)
 
 
