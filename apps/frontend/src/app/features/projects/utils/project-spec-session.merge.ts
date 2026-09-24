@@ -120,10 +120,38 @@ function isStubbyPathsOverlay(lockedPaths: unknown, nextPaths: unknown): boolean
         if (lockedTags !== nextTags) {
           return false;
         }
+        if (responseStatusSet(lockedOp) !== responseStatusSet(nextOp)) {
+          return false;
+        }
+        if (Boolean(lockedOp['deprecated']) !== Boolean(nextOp['deprecated'])) {
+          return false;
+        }
       }
     }
   }
   return Object.keys(next).length > 0;
+}
+
+function nextOperationsAreStubby(nextPaths: unknown): boolean {
+  const next = asRecord(nextPaths) ?? {};
+  let sawOperation = false;
+  for (const nextItem of Object.values(next)) {
+    const nextPathItem = asRecord(nextItem);
+    if (!nextPathItem) {
+      continue;
+    }
+    for (const [method, nextOpValue] of Object.entries(nextPathItem)) {
+      if (!HTTP_METHODS.has(method.toLowerCase())) {
+        continue;
+      }
+      const nextOp = asRecord(nextOpValue);
+      if (!nextOp || !isStubbyFormOperation(nextOp)) {
+        return false;
+      }
+      sawOperation = true;
+    }
+  }
+  return sawOperation;
 }
 
 function pathSummariesMatch(lockedPaths: unknown, nextPaths: unknown): boolean {
@@ -254,6 +282,9 @@ function mergeOperationRich(
   }
 
   const merged: Record<string, unknown> = { ...locked, ...next };
+  if (next['x-error-style'] != null && next['deprecated'] !== true) {
+    delete merged['deprecated'];
+  }
   for (const field of ['responses', 'parameters', 'requestBody', 'callbacks'] as const) {
     const lockedValue = locked[field];
     const nextValue = next[field];
@@ -267,7 +298,16 @@ function mergeOperationRich(
     if (field === 'responses') {
       const lockedResponses = asRecord(lockedValue) ?? {};
       const nextResponses = asRecord(nextValue) ?? {};
-      const responses: Record<string, unknown> = { ...lockedResponses };
+      const nextOwnsErrors =
+        next['x-error-style'] != null &&
+        Object.keys(nextResponses).some((status) => Number(status) >= 400);
+      const responses: Record<string, unknown> = {};
+      for (const [status, body] of Object.entries(lockedResponses)) {
+        if (nextOwnsErrors && Number(status) >= 400 && !(status in nextResponses)) {
+          continue;
+        }
+        responses[status] = body;
+      }
       for (const [status, body] of Object.entries(nextResponses)) {
         const lockedBody = asRecord(lockedResponses[status]);
         const nextBody = asRecord(body);
@@ -285,9 +325,15 @@ function mergeOperationRich(
     }
   }
 
-  // Apply form tag edits even when other fields stay locked.
+  // Endpoints form owns operation tags (same as deprecated): omitting tags clears them.
   const nextTags = next['tags'];
-  if (Array.isArray(nextTags)) {
+  if (next['x-error-style'] != null) {
+    if (Array.isArray(nextTags) && nextTags.length > 0) {
+      merged['tags'] = nextTags;
+    } else {
+      delete merged['tags'];
+    }
+  } else if (Array.isArray(nextTags)) {
     if (nextTags.length === 0) {
       delete merged['tags'];
     } else {
@@ -296,6 +342,14 @@ function mergeOperationRich(
   }
 
   return merged;
+}
+
+function responseStatusSet(operation: Record<string, unknown>): string {
+  const responses = asRecord(operation['responses']);
+  if (!responses) {
+    return '';
+  }
+  return Object.keys(responses).sort().join(',');
 }
 
 function isStubbyResponseBody(body: Record<string, unknown>): boolean {
@@ -611,13 +665,17 @@ export function mergeFormExportIntoLockedDocument(
   const nextServersMissing = nextDoc.servers == null;
   const serversUnchanged =
     nextServersMissing || stableJson(lockedDoc.servers) === stableJson(nextDoc.servers);
+  const documentTagsChanged =
+    JSON.stringify(lockedDoc.tags ?? []) !== JSON.stringify(nextDoc.tags ?? []) &&
+    !nextOperationsAreStubby(nextDoc.paths);
 
   if (
     pathsUnchanged &&
     componentsUnchanged &&
     infoRestUnchanged &&
     serversUnchanged &&
-    !ownerSliceChanged
+    !ownerSliceChanged &&
+    !documentTagsChanged
   ) {
     if (lockedTitle === nextTitle && lockedVersion === nextVersion) {
       return lockedYaml;
@@ -680,6 +738,7 @@ export function mergeFormExportIntoLockedDocument(
    */
   const infoOnlyOverlay =
     !skipInfoOnlyOverlay &&
+    !documentTagsChanged &&
     previousOps === nextOps &&
     previousOps > 0 &&
     (componentsUnchanged ||
@@ -729,6 +788,8 @@ export function mergeFormExportIntoLockedDocument(
   }
   if (nextDoc.tags !== undefined) {
     merged['tags'] = nextDoc.tags;
+  } else if (options?.pathsAuthority) {
+    delete merged['tags'];
   }
   if (nextDoc['security'] !== undefined) {
     merged['security'] = nextDoc['security'];

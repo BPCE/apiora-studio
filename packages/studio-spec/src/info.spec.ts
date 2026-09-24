@@ -3,16 +3,44 @@ import { describe, expect, it } from 'vitest';
 import { APIORA_ENDPOINTS_EXTENSION_KEY, createEmptyEndpointsDoc } from './endpoints';
 import { APIORA_NEEDS_EXTENSION_KEY, createEmptyOpenApiNeedsForm } from './needs';
 import {
+  applyDocumentTagName,
   buildOpenApiDocument,
   buildOpenApiSpecYaml,
   buildOpenApiSpecYamlForExport,
   omitApioraNeedsFromOpenApiDocument,
   parseInfoFromOpenApiYaml,
   parseOpenApiSpecVersion,
+  readDocumentTagName,
 } from './info';
 import { createEmptyOpenApiInfoForm } from './info';
 
 describe('openapi-spec-info.util', () => {
+  it('writes the global API tag after servers and before paths', () => {
+    const info = createEmptyOpenApiInfoForm();
+    info.title = 'Orders with lists';
+    info.version = '1.0.0';
+    const yaml = buildOpenApiSpecYaml(info, '2.0', {
+      paths: { '/orders': {} },
+      components: { schemas: {} },
+      tags: applyDocumentTagName(undefined, 'orders'),
+    });
+    const tagsAt = yaml.indexOf('\ntags:');
+    const pathsAt = yaml.indexOf('\npaths:');
+    expect(tagsAt).toBeGreaterThan(yaml.indexOf('\ninfo:'));
+    expect(pathsAt).toBeGreaterThan(tagsAt);
+    expect(yaml).toContain('name: orders');
+  });
+
+  it('keeps the global API tag separate from operation tags', () => {
+    const tags = applyDocumentTagName([{ name: 'orders' }, { name: 'users' }], 'platform', [
+      'orders',
+      'users',
+    ]);
+    expect(tags).toEqual([{ name: 'platform' }, { name: 'orders' }, { name: 'users' }]);
+    expect(readDocumentTagName(tags, ['orders', 'users'], 'platform')).toBe('platform');
+    expect(readDocumentTagName([{ name: 'orders' }], ['orders'])).toBe('');
+  });
+
   it('keeps default servers when the yaml omits servers', () => {
     const yaml = `openapi: 3.0.3
 info:

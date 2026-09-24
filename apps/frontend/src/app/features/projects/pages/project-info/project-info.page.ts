@@ -48,6 +48,8 @@ import {
   buildProjectPersistedYaml,
   completeProjectSpecSnapshots,
   createEmptyProjectSpecSnapshots,
+  buildDocumentTags,
+  readDocumentTagName,
   parseInfoFromOpenApiYaml,
   type OpenApiEndpointsDoc,
   type OpenApiInfoForm,
@@ -194,7 +196,7 @@ export class ProjectInfoPage implements OnInit {
         buildOpenApiDocument(
           this.readInfoForm(),
           this.specVersion(),
-          this.specExtras(),
+          this.specExtrasWithDocumentTag(),
           this.needsSnapshot(),
           null,
           { preview: true },
@@ -213,6 +215,7 @@ export class ProjectInfoPage implements OnInit {
   protected readonly infoForm = this.fb.nonNullable.group({
     title: ['', requiredTrimmedValidator],
     version: ['1.0.0', requiredTrimmedValidator],
+    tag: [''],
     description: [''],
     contact: this.fb.nonNullable.group({
       name: [''],
@@ -630,6 +633,11 @@ export class ProjectInfoPage implements OnInit {
             {
               title: info.title,
               version: info.version,
+              tag: readDocumentTagName(
+                loaded.specExtras.tags,
+                (loaded.endpoints?.endpoints ?? []).map((endpoint) => endpoint.tag),
+                loaded.specExtras.documentTag,
+              ),
               description: info.description,
               contact: info.contact,
               license: info.license,
@@ -729,10 +737,24 @@ export class ProjectInfoPage implements OnInit {
     };
   }
 
+  private specExtrasWithDocumentTag(): OpenApiSpecExtras {
+    const extras = this.specExtras();
+    const documentTag = this.infoForm.controls.tag.value.trim();
+    return {
+      ...extras,
+      documentTag: documentTag || undefined,
+      tags: buildDocumentTags(
+        documentTag,
+        this.endpointsSnapshot()?.endpoints ?? [],
+        extras.tags,
+      ),
+    };
+  }
+
   private readSpecSnapshots() {
     return completeProjectSpecSnapshots({
       specVersion: this.specVersion(),
-      specExtras: this.specExtras(),
+      specExtras: this.specExtrasWithDocumentTag(),
       ...this.studioExtensions(),
     });
   }
@@ -759,6 +781,11 @@ export class ProjectInfoPage implements OnInit {
       {
         title: applied.info.title,
         version: applied.info.version,
+        tag: readDocumentTagName(
+          applied.snapshots.specExtras.tags,
+          (this.endpointsSnapshot()?.endpoints ?? []).map((endpoint) => endpoint.tag),
+          applied.snapshots.specExtras.documentTag,
+        ),
         description: applied.info.description,
         contact: applied.info.contact,
         license: applied.info.license,

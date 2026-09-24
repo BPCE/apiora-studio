@@ -217,6 +217,30 @@ paths: {}
     expect(projectPort.create.mock.calls[0][0].documentVersion).toBe('2.0.0');
   });
 
+  it('stores Swagger 2 as spec version 2.0', async () => {
+    const model = buildImportModel({
+      content: `swagger: "2.0"
+info:
+  title: Orders with lists
+  version: 1.0.0
+paths: {}
+`,
+    });
+    const created = buildProjectModel({
+      workspaceId: model.workspaceId,
+      title: 'Orders with lists',
+      slug: slugify('Orders with lists'),
+      specVersion: '2.0',
+    });
+    projectPort.findByIdentity.mockResolvedValue(null);
+    projectPort.create.mockResolvedValue(created);
+    storagePort.writeText.mockResolvedValue(undefined);
+
+    await useCase.execute(model);
+
+    expect(projectPort.create.mock.calls[0][0].specVersion).toBe('2.0');
+  });
+
   it('rejects invalid OpenAPI content', async () => {
     const model = buildImportModel({ content: 'not: valid: openapi: [[' });
 

@@ -96,7 +96,7 @@ export function buildExplorerSectionMeta(
       title: base.title,
       desc:
         'No routes yet. Define paths in the Paths step first, then come back here to model ' +
-        (section === 'requestBodies' ? 'request bodies' : 'responses') +
+        (section === 'requestBodies' ? 'requests' : 'responses') +
         '.',
     };
   }

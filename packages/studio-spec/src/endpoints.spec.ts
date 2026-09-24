@@ -11,10 +11,14 @@ import {
   listModelingExplorerRoutes,
   parseEndpointsFromOpenApiYaml,
   reconcileEndpointsWithPathRows,
+  addEndpointErrorHttpRow,
+  listEndpointErrorHttpRows,
+  removeEndpointErrorHttpRow,
   resolveEndpointErrorHttpCode,
   resolveEndpointSuccessHttpCode,
   serializeEndpointsForExtension,
   setEndpointErrorHttpCode,
+  updateEndpointErrorHttpRow,
   setEndpointSuccessHttpCode,
 } from './endpoints';
 import {
@@ -129,6 +133,30 @@ describe('openapi-spec-endpoints', () => {
       documentTagsFromEndpoints([orders, users], [{ name: 'Orders', description: 'Shop' }]),
     ).toEqual([{ name: 'Orders', description: 'Shop' }, { name: 'Users' }]);
     expect(documentTagsFromEndpoints([createEmptyEndpoint('Ping')])).toBeUndefined();
+  });
+
+  it('does not stack previous endpoint tag names into document tags', () => {
+    const orders = createEmptyEndpoint('List orders');
+    orders.tag = 'okioiririririri';
+    expect(
+      documentTagsFromEndpoints(
+        [orders],
+        [{ name: 'global' }, { name: 'ok' }, { name: 'okioirir' }, { name: 'orders' }],
+        'global',
+      ),
+    ).toEqual([{ name: 'global' }, { name: 'okioiririririri' }]);
+  });
+
+  it('preserves an Info-only document tag when rebuilding from endpoints', () => {
+    const orders = createEmptyEndpoint('List orders');
+    orders.tag = 'Orders';
+    expect(
+      documentTagsFromEndpoints(
+        [orders],
+        [{ name: 'platform' }, { name: 'Orders', description: 'Shop' }],
+        'platform',
+      ),
+    ).toEqual([{ name: 'platform' }, { name: 'Orders', description: 'Shop' }]);
   });
 
   it('includes modeling request body field constraints in paths', () => {
@@ -286,6 +314,43 @@ describe('openapi-spec-endpoints', () => {
     expect(Object.keys(responses).sort()).toEqual(['201', '400']);
     expect((responses['201'] as Record<string, unknown>)['description']).toBe('Created');
     expect((responses['400'] as Record<string, unknown>)['description']).toBe('Bad Request');
+  });
+
+  it('keeps error HTTP codes as a list', () => {
+    const empty = createEmptyEndpoint('List orders');
+    expect(listEndpointErrorHttpRows(empty).map((row) => row.code)).toEqual(['400']);
+
+    const added = addEndpointErrorHttpRow(empty);
+    expect(added.errors.http.map((row) => row.code)).toEqual(['400', '401']);
+
+    const updated = updateEndpointErrorHttpRow(added, 1, '404');
+    expect(updated.errors.http.map((row) => row.code)).toEqual(['400', '404']);
+
+    const removed = removeEndpointErrorHttpRow(updated, 0);
+    expect(removed.errors.http.map((row) => row.code)).toEqual(['404']);
+    expect(removeEndpointErrorHttpRow(removed, 0)).toBe(removed);
+
+    removed.path = '/orders';
+    const responseSchemas = createEmptyModelingEndpointSchemasDoc();
+    responseSchemas.schemas[endpointKeyFromParts(removed.method, removed.path)] = {
+      ...createEmptyModelingEndpointSchemaDoc(),
+      sourceMode: 'inline',
+      type: 'object',
+      fields: [
+        normalizeModelingField({
+          ...createEmptyModelingField(),
+          name: 'id',
+          type: 'string',
+        }),
+      ],
+    };
+    const withSecond = addEndpointErrorHttpRow(removed);
+    const paths = buildPathsFromEndpoints([withSecond], createEmptySecurityForm(), {
+      responseSchemas,
+    });
+    const get = (paths['/orders'] as Record<string, unknown>)['get'] as Record<string, unknown>;
+    const responses = get['responses'] as Record<string, unknown>;
+    expect(Object.keys(responses).sort()).toEqual(['200', '400', '404']);
   });
 
   it('writes the selected error HTTP code next to the modeled success response', () => {

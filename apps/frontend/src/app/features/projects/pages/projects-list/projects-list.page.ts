@@ -261,13 +261,11 @@ export class ProjectsListPage implements OnInit {
           this.importModalOpen.set(false);
           this.importFileName.set('');
           this.importIsLarge.set(false);
-          this.toast.show(`Imported "${project.title}" into the editor.`, {
+          this.toast.show(`Imported "${project.title}".`, {
             variant: 'success',
           });
           this.clientState.rememberResume(project);
-          void this.router.navigate(['/workspace/projects', project.id, 'info'], {
-            queryParams: { tab: 'code' },
-          });
+          void this.router.navigate(['/workspace/projects', project.id, 'info']);
         },
         error: (error: unknown) => {
           this.importing.set(false);

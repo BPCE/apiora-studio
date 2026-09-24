@@ -4,9 +4,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -30,11 +32,13 @@ import {
   isModelingEndpointSchemaDocEmpty,
   methodBadgeClass,
   methodUsesRequestBody,
+  addEndpointErrorHttpRow,
+  listEndpointErrorHttpRows,
   modelingEndpointSchemaLabel,
-  resolveEndpointErrorHttpCode,
+  removeEndpointErrorHttpRow,
   resolveEndpointSuccessHttpCode,
-  setEndpointErrorHttpCode,
   setEndpointSuccessHttpCode,
+  updateEndpointErrorHttpRow,
   httpErrorStatusOptionsForCode,
   httpStatusOptionsForCode,
   type ModelingEndpointSchemaDoc,
@@ -100,6 +104,8 @@ export class EndpointDetailComponent {
   protected readonly paramPickerKind = signal<EndpointParamKind | null>(null);
   protected readonly paramPickerSearch = signal('');
 
+  private readonly errorsTableScrollRef = viewChild<ElementRef<HTMLElement>>('errorsTableScroll');
+
   protected readonly uriPreview = computed(() => {
     const ep = this.endpoint();
     if (!ep) {
@@ -151,17 +157,7 @@ export class EndpointDetailComponent {
     };
   });
 
-  protected readonly ioErrorView = computed(() => {
-    const output = this.ioOutputView();
-    const ep = this.endpoint();
-    if (output.mode !== 'table' || !ep) {
-      return output;
-    }
-    return {
-      ...output,
-      httpCode: resolveEndpointErrorHttpCode(ep),
-    };
-  });
+  protected readonly ioErrorView = computed(() => this.ioOutputView());
 
   protected readonly filteredPickerParameters = computed(() => {
     const kind = this.paramPickerKind();
@@ -331,16 +327,68 @@ export class EndpointDetailComponent {
     return httpStatusOptionsForCode(httpCode);
   }
 
-  protected errorStatusOptions(httpCode: string) {
-    return httpErrorStatusOptionsForCode(httpCode);
+  protected errorHttpRows() {
+    const ep = this.endpoint();
+    if (!ep) {
+      return [];
+    }
+    return listEndpointErrorHttpRows(ep);
   }
 
-  protected patchErrorHttpCode(httpCode: string): void {
+  protected errorStatusOptions(httpCode: string, index: number) {
+    const used = new Set(
+      this.errorHttpRows()
+        .filter((_, rowIndex) => rowIndex !== index)
+        .map((row) => row.code),
+    );
+    return httpErrorStatusOptionsForCode(httpCode).filter(
+      (option) => option.code === httpCode || !used.has(option.code),
+    );
+  }
+
+  protected addErrorRow(): void {
     const ep = this.endpoint();
     if (!ep) {
       return;
     }
-    this.emitChange(setEndpointErrorHttpCode(ep, httpCode));
+    const next = addEndpointErrorHttpRow(ep);
+    if (next === ep) {
+      return;
+    }
+    this.emitChange(next);
+    this.scrollLastErrorRowIntoView(next.errors.http.length - 1);
+  }
+
+  private scrollLastErrorRowIntoView(index: number): void {
+    if (index < 0) {
+      return;
+    }
+    queueMicrotask(() => {
+      requestAnimationFrame(() => {
+        const scroller = this.errorsTableScrollRef()?.nativeElement;
+        scroller?.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
+        const select = document.getElementById(`endpoint-error-row-${index}-code`);
+        if (select instanceof HTMLSelectElement) {
+          select.focus();
+        }
+      });
+    });
+  }
+
+  protected patchErrorHttpCode(index: number, httpCode: string): void {
+    const ep = this.endpoint();
+    if (!ep) {
+      return;
+    }
+    this.emitChange(updateEndpointErrorHttpRow(ep, index, httpCode));
+  }
+
+  protected removeErrorRow(index: number): void {
+    const ep = this.endpoint();
+    if (!ep) {
+      return;
+    }
+    this.emitChange(removeEndpointErrorHttpRow(ep, index));
   }
 
   protected openParamPicker(kind: EndpointParamKind): void {

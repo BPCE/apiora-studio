@@ -7,12 +7,12 @@ export const EXPLORER_SPLIT_CSS_VAR = '--modeling-explorer-width';
 
 export const EXPLORER_IDLE_COPY = {
   title: 'Explorer',
-  desc: 'Open a folder on the left to work on models, parameters, request bodies, responses, examples, or errors.',
+  desc: 'Open a folder on the left to work on models, parameters, requests, responses, examples, or errors.',
 };
 
 export const EXPLORER_FOLDER_LABELS: Record<ModelingExplorerFolderKey, string> = {
   models: 'Models',
-  requestBodies: 'Request bodies',
+  requestBodies: 'Requests',
   responses: 'Responses',
   parameters: 'Parameters',
   examples: 'Examples',
@@ -29,7 +29,7 @@ export const EXPLORER_SECTION_COPY: Record<string, { title: string; desc: string
     desc: 'Example payloads and sample requests will be managed here. This section is coming soon.',
   },
   requestBodies: {
-    title: 'Request bodies',
+    title: 'Requests',
     desc: 'Pick a POST, PUT, or PATCH endpoint to model its JSON request payload.',
   },
   responses: {

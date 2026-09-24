@@ -48,7 +48,7 @@ export function buildModelingSpecExtras(input: {
   const globalSecurity = buildGlobalSecurityArray(input.security.globalRequirements);
   const tags =
     endpoints.length > 0
-      ? documentTagsFromEndpoints(endpoints, input.base.tags)
+      ? documentTagsFromEndpoints(endpoints, input.base.tags, input.base.documentTag ?? '')
       : input.base.tags && input.base.tags.length > 0
         ? input.base.tags
         : undefined;
@@ -62,6 +62,7 @@ export function buildModelingSpecExtras(input: {
     paths,
     components,
     tags,
+    documentTag: input.base.documentTag,
     security: globalSecurity.length > 0 ? globalSecurity : undefined,
   };
 }

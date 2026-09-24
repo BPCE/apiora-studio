@@ -412,6 +412,7 @@ export class ProjectPathsPage implements OnInit {
           paths: {},
           components: loaded.specExtras.components,
           tags: loaded.specExtras.tags,
+          documentTag: loaded.specExtras.documentTag,
         });
         this.infoSnapshot.set(mergeInfoWithLatestProjectState(project, content));
         this.needsSnapshot.set(loaded.needs);
@@ -533,6 +534,7 @@ export class ProjectPathsPage implements OnInit {
       paths: buildOpenApiPathsFromRows(this.readPathRows(), base.paths),
       components: base.components,
       tags: base.tags,
+      documentTag: base.documentTag,
     };
   }
 
@@ -563,6 +565,7 @@ export class ProjectPathsPage implements OnInit {
       paths: {},
       components: applied.snapshots.specExtras.components,
       tags: applied.snapshots.specExtras.tags,
+      documentTag: applied.snapshots.specExtras.documentTag,
     });
     this.infoSnapshot.set(applied.info);
     this.needsSnapshot.set(applied.snapshots.needs);
@@ -601,6 +604,7 @@ export class ProjectPathsPage implements OnInit {
       paths: saved.snapshots.specExtras.paths,
       components: saved.snapshots.specExtras.components,
       tags: saved.snapshots.specExtras.tags,
+      documentTag: saved.snapshots.specExtras.documentTag,
     });
     this.project.set({
       ...saved.project,

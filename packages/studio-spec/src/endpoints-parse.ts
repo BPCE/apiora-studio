@@ -484,14 +484,24 @@ function applyOperationTagsFromOpenApiPaths(endpoints: ApiEndpointForm[], pathsR
   }
 }
 
-export function documentTagsFromEndpoints(
-  endpoints: ApiEndpointForm[],
+/** Root OpenAPI `tags`: Info global tag (optional) + current operation tags only. */
+export function buildDocumentTags(
+  documentTag: string,
+  endpoints: { tag?: string }[],
   existing?: { name: string; description?: string }[],
 ): { name: string; description?: string }[] | undefined {
+  const existingByName = new Map((existing ?? []).map((tag) => [tag.name, tag] as const));
   const names: string[] = [];
   const seen = new Set<string>();
+
+  const globalName = documentTag.trim();
+  if (globalName) {
+    names.push(globalName);
+    seen.add(globalName);
+  }
+
   for (const endpoint of endpoints) {
-    const name = endpoint.tag.trim();
+    const name = String(endpoint.tag ?? '').trim();
     if (!name || seen.has(name)) {
       continue;
     }
@@ -503,8 +513,15 @@ export function documentTagsFromEndpoints(
     return undefined;
   }
 
-  const existingByName = new Map((existing ?? []).map((tag) => [tag.name, tag] as const));
   return names.map((name) => existingByName.get(name) ?? { name });
+}
+
+export function documentTagsFromEndpoints(
+  endpoints: ApiEndpointForm[],
+  existing?: { name: string; description?: string }[],
+  documentTag = '',
+): { name: string; description?: string }[] | undefined {
+  return buildDocumentTags(documentTag, endpoints, existing);
 }
 
 function parseParamType(value: unknown): EndpointParamType {

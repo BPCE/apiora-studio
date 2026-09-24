@@ -179,7 +179,7 @@ describe('WorkspacePage', () => {
       title: 'Payments API',
     });
     expect(page.importing()).toBe(false);
-    expect(toastShow).toHaveBeenCalledWith('Imported "Payments API" into the editor.', {
+    expect(toastShow).toHaveBeenCalledWith('Imported "Payments API".', {
       variant: 'success',
     });
   });

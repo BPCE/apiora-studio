@@ -27,7 +27,7 @@
         [class.endpoint-detail__subtab--active]="activeTab() === 'io'"
         (click)="tabChange.emit('io')"
       >
-        Input/Output
+        Request/Response
       </button>
       <button
         type="button"
@@ -268,7 +268,7 @@
             class="endpoint-detail__accordion-trigger"
             (click)="toggleIoAccordion('inputs')"
           >
-            <span>Inputs</span>
+            <span>Request</span>
             <i
               class="ph ph-caret-down endpoint-detail__caret"
               [class.endpoint-detail__caret--open]="isIoOpen('inputs')"
@@ -326,7 +326,7 @@
                     <i class="ph ph-info endpoint-detail__io-empty-icon" aria-hidden="true"></i>
                     <p>
                       {{ ioInputView().method }} requests do not use a request body. Select a POST,
-                      PUT, or PATCH route to see an input schema.
+                      PUT, or PATCH route to see a request schema.
                     </p>
                   } @else {
                     <i class="ph ph-package endpoint-detail__io-empty-icon" aria-hidden="true"></i>
@@ -357,7 +357,7 @@
             class="endpoint-detail__accordion-trigger"
             (click)="toggleIoAccordion('outputs')"
           >
-            <span>Output</span>
+            <span>Response</span>
             <i
               class="ph ph-caret-down endpoint-detail__caret"
               [class.endpoint-detail__caret--open]="isIoOpen('outputs')"
@@ -450,83 +450,107 @@
     }
 
     @if (activeTab() === 'errors') {
-      <div class="endpoint-detail__panel endpoint-detail__panel--stack">
-        @if (ioErrorView().mode === 'table') {
-          @let errorView = ioErrorView();
-          <div class="endpoint-detail__table-wrap">
-            <table class="endpoint-detail__table">
-              <thead>
-                <tr>
-                  <th>HTTP code</th>
-                  <th>Model</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>
-                    <select
-                      class="apiora-select apiora-input-sm endpoint-detail__http-code-select"
-                      [ngModel]="errorView.httpCode"
-                      (ngModelChange)="patchErrorHttpCode($event)"
-                      aria-label="HTTP status code"
-                    >
-                      @for (option of errorStatusOptions(errorView.httpCode ?? ''); track option.code) {
-                        <option [value]="option.code">
-                          {{ option.code }} {{ option.label }}
-                        </option>
-                      }
-                    </select>
-                  </td>
-                  <td>
-                    <a
-                      class="endpoint-detail__modeling-link"
-                      [routerLink]="modelingStepLink()"
-                      [queryParams]="
-                        ioModelingQuery('response', errorView.epKey!, errorView.doc!)
-                      "
-                    >
-                      <span class="endpoint-detail__modeling-link-label">{{
-                        errorView.label
-                      }}</span>
-                      <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
-                    </a>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+      <div
+        class="endpoint-detail__panel"
+        [class.endpoint-detail__panel--errors]="!!endpoint()!.path.trim()"
+      >
+        @if (!endpoint()!.path.trim()) {
+          <div class="endpoint-detail__io-empty">
+            <i class="ph ph-path endpoint-detail__io-empty-icon" aria-hidden="true"></i>
+            <p>
+              No route yet. Add a path in the
+              <span class="endpoint-detail__io-empty-emphasis">Paths</span> step, then model
+              the response for this endpoint.
+            </p>
+            <a
+              class="apiora-btn apiora-btn-primary apiora-btn-xs endpoint-detail__io-empty-action"
+              [routerLink]="pathsStepLink()"
+            >
+              <i class="ph ph-path" aria-hidden="true"></i><span>Open Paths</span>
+            </a>
           </div>
         } @else {
-          <div class="endpoint-detail__io-empty">
-            @if (ioErrorView().mode === 'no-route') {
-              <i class="ph ph-path endpoint-detail__io-empty-icon" aria-hidden="true"></i>
-              <p>
-                No route yet. Add a path in the
-                <span class="endpoint-detail__io-empty-emphasis">Paths</span> step, then model
-                the response for this endpoint.
-              </p>
-              <a
-                class="apiora-btn apiora-btn-primary apiora-btn-xs endpoint-detail__io-empty-action"
-                [routerLink]="pathsStepLink()"
+          <div class="endpoint-detail__error-table">
+            <div #errorsTableScroll class="endpoint-detail__error-table-scroll">
+              <table class="endpoint-detail__table">
+                <thead>
+                  <tr>
+                    <th>HTTP code</th>
+                    <th>Model</th>
+                    <th class="endpoint-detail__table-action" aria-hidden="true"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of errorHttpRows(); track $index) {
+                    <tr>
+                      <td>
+                        <select
+                          class="apiora-select endpoint-detail__http-code-select"
+                          [id]="'endpoint-error-row-' + $index + '-code'"
+                          [ngModel]="row.code"
+                          (ngModelChange)="patchErrorHttpCode($index, $event)"
+                          aria-label="HTTP status code"
+                        >
+                          @for (option of errorStatusOptions(row.code, $index); track option.code) {
+                            <option [value]="option.code">
+                              {{ option.code }} {{ option.label }}
+                            </option>
+                          }
+                        </select>
+                      </td>
+                      <td>
+                        @if (ioErrorView().mode === 'table') {
+                          @let errorView = ioErrorView();
+                          <a
+                            class="endpoint-detail__modeling-link"
+                            [routerLink]="modelingStepLink()"
+                            [queryParams]="
+                              ioModelingQuery('response', errorView.epKey!, errorView.doc!)
+                            "
+                          >
+                            <span class="endpoint-detail__modeling-link-label">{{
+                              errorView.label
+                            }}</span>
+                            <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
+                          </a>
+                        } @else {
+                          <a
+                            class="endpoint-detail__modeling-link"
+                            [routerLink]="modelingStepLink()"
+                            [queryParams]="modelingLinkQuery('response', ioErrorView().epKey)"
+                          >
+                            <span class="endpoint-detail__modeling-link-label">Model in Modeling</span>
+                            <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
+                          </a>
+                        }
+                      </td>
+                      <td class="endpoint-detail__table-action">
+                        @if (errorHttpRows().length > 1) {
+                          <button
+                            type="button"
+                            class="apiora-btn apiora-btn-ghost-icon endpoint-detail__error-remove"
+                            aria-label="Remove error"
+                            (click)="removeErrorRow($index)"
+                          >
+                            ✕
+                          </button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="endpoint-detail__error-table-actions">
+              <button
+                type="button"
+                class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                (click)="addErrorRow()"
               >
-                <i class="ph ph-path" aria-hidden="true"></i><span>Open Paths</span>
-              </a>
-            } @else {
-              <i class="ph ph-package endpoint-detail__io-empty-icon" aria-hidden="true"></i>
-              <p>
-                No response modeled for this route yet. Open
-                <span class="endpoint-detail__io-empty-emphasis">Modeling</span> and define the
-                response for this endpoint.
-              </p>
-              <a
-                class="apiora-btn apiora-btn-primary apiora-btn-xs endpoint-detail__io-empty-action"
-                [routerLink]="modelingStepLink()"
-                [queryParams]="
-                  modelingLinkQuery('response', ioErrorView().epKey)
-                "
-              >
-                <i class="ph ph-cube" aria-hidden="true"></i><span>Model in Modeling</span>
-              </a>
-            }
+                <i class="ph ph-plus" aria-hidden="true"></i>
+                <span>Add error</span>
+              </button>
+            </div>
           </div>
         }
       </div>
