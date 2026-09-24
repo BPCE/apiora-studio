@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/BPCE/apiora-studio/compare/v0.18.0...v0.19.0) (2026-09-24)
+
+
+### Features
+
+* **studio:** endpoint errors list, API/route tags, and Swagger 2 import ([#89](https://github.com/BPCE/apiora-studio/issues/89)) ([60988ff](https://github.com/BPCE/apiora-studio/commit/60988ff41427ef21dceb0c78b384f7db9742b97d))
+
 ## [0.18.0](https://github.com/BPCE/apiora-studio/compare/v0.17.0...v0.18.0) (2026-09-24)
 
 
