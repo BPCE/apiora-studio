@@ -514,6 +514,7 @@ export class ProjectEndpointsPage implements OnInit {
           paths: loaded.specExtras.paths,
           components: loaded.specExtras.components,
           tags: loaded.specExtras.tags,
+          documentTag: loaded.specExtras.documentTag,
         });
         this.infoSnapshot.set(mergeInfoWithLatestProjectState(project, content));
         this.needsSnapshot.set(loaded.needs);
@@ -671,7 +672,12 @@ export class ProjectEndpointsPage implements OnInit {
         this.modelingBuildContext(),
       ),
       components,
-      tags: documentTagsFromEndpoints(this.endpointsDoc().endpoints, base.tags),
+      tags: documentTagsFromEndpoints(
+        this.endpointsDoc().endpoints,
+        base.tags,
+        base.documentTag ?? '',
+      ),
+      documentTag: base.documentTag,
       security: globalSecurity.length > 0 ? globalSecurity : undefined,
     };
   }
@@ -711,6 +717,7 @@ export class ProjectEndpointsPage implements OnInit {
       paths: applied.snapshots.specExtras.paths,
       components: applied.snapshots.specExtras.components,
       tags: applied.snapshots.specExtras.tags,
+      documentTag: applied.snapshots.specExtras.documentTag,
     });
     this.infoSnapshot.set(applied.info);
     // Paste locks the contract; keep form→session gated until a real endpoints edit.
@@ -749,6 +756,7 @@ export class ProjectEndpointsPage implements OnInit {
       paths: saved.snapshots.specExtras.paths,
       components: saved.snapshots.specExtras.components,
       tags: saved.snapshots.specExtras.tags,
+      documentTag: saved.snapshots.specExtras.documentTag,
     });
     this.project.set({
       ...saved.project,

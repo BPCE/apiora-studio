@@ -7,11 +7,16 @@ import {
 import {
   APIORA_ENDPOINTS_VERSION,
   type ApiEndpointForm,
+  type EndpointErrorHttpRow,
   type EndpointErrorsForm,
   type EndpointIoOutputRow,
   type OpenApiEndpointsDoc,
 } from './endpoints-types';
-import { httpStatusLabel, isErrorHttpStatusCode } from './http-status';
+import {
+  httpStatusLabel,
+  isErrorHttpStatusCode,
+  OPENAPI_ERROR_STATUS_OPTIONS,
+} from './http-status';
 import { defaultResponseCodeForMethod } from './modeling-endpoint-schema';
 
 let endpointIdCounter = 0;
@@ -286,6 +291,66 @@ export function setEndpointSuccessHttpCode(
     io: {
       ...endpoint.io,
       outputs,
+    },
+  };
+}
+
+export function listEndpointErrorHttpRows(endpoint: ApiEndpointForm): EndpointErrorHttpRow[] {
+  const rows = endpoint.errors.http.filter((entry) => entry.code.trim());
+  if (rows.length > 0) {
+    return rows;
+  }
+  return [{ code: '400', meaning: httpStatusLabel('400') }];
+}
+
+export function addEndpointErrorHttpRow(endpoint: ApiEndpointForm): ApiEndpointForm {
+  const rows = listEndpointErrorHttpRows(endpoint).map((entry) => ({ ...entry }));
+  const used = new Set(rows.map((entry) => entry.code));
+  const next = OPENAPI_ERROR_STATUS_OPTIONS.find((option) => !used.has(option.code));
+  if (!next) {
+    return endpoint;
+  }
+  rows.push({ code: next.code, meaning: next.label });
+  return writeEndpointErrorHttpRows(endpoint, rows);
+}
+
+export function updateEndpointErrorHttpRow(
+  endpoint: ApiEndpointForm,
+  index: number,
+  httpCode: string,
+): ApiEndpointForm {
+  const code = httpCode.trim();
+  const rows = listEndpointErrorHttpRows(endpoint).map((entry) => ({ ...entry }));
+  if (!code || !rows[index]) {
+    return endpoint;
+  }
+  rows[index] = { code, meaning: httpStatusLabel(code) };
+  return writeEndpointErrorHttpRows(endpoint, rows);
+}
+
+export function removeEndpointErrorHttpRow(
+  endpoint: ApiEndpointForm,
+  index: number,
+): ApiEndpointForm {
+  const rows = listEndpointErrorHttpRows(endpoint);
+  if (rows.length <= 1 || !rows[index]) {
+    return endpoint;
+  }
+  return writeEndpointErrorHttpRows(
+    endpoint,
+    rows.filter((_, rowIndex) => rowIndex !== index),
+  );
+}
+
+function writeEndpointErrorHttpRows(
+  endpoint: ApiEndpointForm,
+  http: EndpointErrorHttpRow[],
+): ApiEndpointForm {
+  return {
+    ...endpoint,
+    errors: {
+      ...endpoint.errors,
+      http,
     },
   };
 }

@@ -34,7 +34,7 @@ export const MODELING_EXPLORER_FOLDERS: {
   key: ModelingExplorerFolderKey;
   label: string;
 }[] = [
-  { key: 'requestBodies', label: 'Request bodies' },
+  { key: 'requestBodies', label: 'Requests' },
   { key: 'responses', label: 'Responses' },
   { key: 'parameters', label: 'Parameters' },
   { key: 'examples', label: 'Examples' },

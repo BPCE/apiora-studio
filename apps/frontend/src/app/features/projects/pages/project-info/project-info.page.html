@@ -92,25 +92,40 @@
               }
             </div>
 
-            <div class="project-info__field">
-              <label class="apiora-label project-info__label" for="api-version">
-                <i class="ph ph-git-branch" aria-hidden="true"></i>
-                Version
-              </label>
-              <input
-                id="api-version"
-                type="text"
-                class="apiora-input apiora-input-mono project-info__input"
-                [ngClass]="lintControlClass('api-version')"
-                [class.project-info__input--invalid]="versionInvalid()"
-                [attr.aria-invalid]="versionInvalid() ? true : null"
-                formControlName="version"
-                placeholder="e.g. 1.0.0"
-                (blur)="onVersionBlur()"
-              />
-              @if (versionFieldError(); as error) {
-                <p class="project-info__field-error">{{ error }}</p>
-              }
+            <div class="project-info__field project-info__grid-2">
+              <div class="project-info__grid-cell">
+                <label class="apiora-label project-info__label" for="api-version">
+                  <i class="ph ph-git-branch" aria-hidden="true"></i>
+                  Version
+                </label>
+                <input
+                  id="api-version"
+                  type="text"
+                  class="apiora-input apiora-input-mono project-info__input"
+                  [ngClass]="lintControlClass('api-version')"
+                  [class.project-info__input--invalid]="versionInvalid()"
+                  [attr.aria-invalid]="versionInvalid() ? true : null"
+                  formControlName="version"
+                  placeholder="e.g. 1.0.0"
+                  (blur)="onVersionBlur()"
+                />
+                @if (versionFieldError(); as error) {
+                  <p class="project-info__field-error">{{ error }}</p>
+                }
+              </div>
+              <div class="project-info__grid-cell">
+                <label class="apiora-label project-info__label" for="api-tag">
+                  <i class="ph ph-tag" aria-hidden="true"></i>
+                  API tag
+                </label>
+                <input
+                  id="api-tag"
+                  type="text"
+                  class="apiora-input project-info__input"
+                  formControlName="tag"
+                  placeholder="e.g. platform"
+                />
+              </div>
             </div>
 
             <div class="project-info__field">

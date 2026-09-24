@@ -298,6 +298,7 @@ export class ProjectModelingPage implements OnInit {
   protected readonly tagsSnapshot = signal<{ name: string; description?: string }[] | undefined>(
     undefined,
   );
+  protected readonly documentTagSnapshot = signal<string | undefined>(undefined);
   protected readonly componentsSnapshot = signal<Record<string, unknown>>({ schemas: {} });
   protected readonly infoSnapshot = signal<OpenApiInfoForm>(createEmptyOpenApiInfoForm());
   protected readonly needsSnapshot = signal<OpenApiNeedsForm | null>(null);
@@ -695,6 +696,7 @@ export class ProjectModelingPage implements OnInit {
         paths: this.pathsSnapshot(),
         components: this.componentsSnapshot(),
         tags: this.tagsSnapshot(),
+        documentTag: this.documentTagSnapshot(),
       },
       models: this.models(),
       passthroughSchemas: this.passthroughSchemas(),

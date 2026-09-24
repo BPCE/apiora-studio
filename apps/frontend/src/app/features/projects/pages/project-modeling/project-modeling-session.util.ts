@@ -59,6 +59,7 @@ export type ModelingSessionHost = {
   specVersion: WritableSignal<string>;
   pathsSnapshot: WritableSignal<Record<string, unknown>>;
   tagsSnapshot: WritableSignal<{ name: string; description?: string }[] | undefined>;
+  documentTagSnapshot: WritableSignal<string | undefined>;
   componentsSnapshot: WritableSignal<Record<string, unknown>>;
   infoSnapshot: WritableSignal<OpenApiInfoForm>;
   needsSnapshot: WritableSignal<OpenApiNeedsForm | null>;
@@ -156,6 +157,7 @@ export function applyModelingWorkspaceBundle(
   host.specVersion.set(loaded.specVersion);
   host.pathsSnapshot.set(loaded.specExtras.paths);
   host.tagsSnapshot.set(loaded.specExtras.tags);
+  host.documentTagSnapshot.set(loaded.specExtras.documentTag);
   host.componentsSnapshot.set(loaded.specExtras.components);
   host.infoSnapshot.set(mergeInfoWithLatestProjectState(project, content));
   host.needsSnapshot.set(loaded.needs);
@@ -223,6 +225,7 @@ export function applyModelingYamlEditorText(host: ModelingSessionHost, text: str
   host.specVersion.set(applied.snapshots.specVersion);
   host.pathsSnapshot.set(applied.snapshots.specExtras.paths);
   host.tagsSnapshot.set(applied.snapshots.specExtras.tags);
+  host.documentTagSnapshot.set(applied.snapshots.specExtras.documentTag);
   host.componentsSnapshot.set(applied.snapshots.specExtras.components);
   host.infoSnapshot.set(applied.info);
 
@@ -286,6 +289,7 @@ export function applyPersistedModelingSpec(
   host.studioExtensions.set(pickStudioExtensionSnapshots(saved.snapshots));
   host.pathsSnapshot.set(saved.snapshots.specExtras.paths);
   host.tagsSnapshot.set(saved.snapshots.specExtras.tags);
+  host.documentTagSnapshot.set(saved.snapshots.specExtras.documentTag);
   host.componentsSnapshot.set(saved.snapshots.specExtras.components);
   host.project.set({
     ...saved.project,

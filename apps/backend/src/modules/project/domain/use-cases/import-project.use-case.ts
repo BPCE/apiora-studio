@@ -267,8 +267,10 @@ export class ImportProjectUseCase {
           return version;
         }
       }
-    } catch {
-      // fall through
+    } catch (error) {
+      if (error instanceof ProjectValidationError) {
+        throw error;
+      }
     }
 
     this.validateSpecVersion(projectType, DEFAULT_PROJECT_SPEC_VERSION);

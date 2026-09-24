@@ -25,7 +25,7 @@ export type SupportedCreateProjectType = z.infer<
   typeof supportedCreateProjectType
 >;
 
-export const SUPPORTED_OPENAPI_VERSIONS = ['3.0.3'] as const;
+export const SUPPORTED_OPENAPI_VERSIONS = ['3.0.3', '2.0'] as const;
 export const supportedOpenApiVersion = z.enum(SUPPORTED_OPENAPI_VERSIONS);
 export type SupportedOpenApiVersion = z.infer<typeof supportedOpenApiVersion>;
 

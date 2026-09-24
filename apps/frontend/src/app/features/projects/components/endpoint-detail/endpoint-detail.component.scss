@@ -416,6 +416,71 @@
   font-variant-numeric: tabular-nums;
 }
 
+.endpoint-detail__panel--errors {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.endpoint-detail__error-table {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--apiora-color-panel-border);
+  border-radius: 0.5rem;
+  background: var(--apiora-color-panel-bg);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+}
+
+:host-context(.dark) .endpoint-detail__error-table {
+  background: rgb(2 6 23 / 0.6);
+}
+
+.endpoint-detail__error-table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.endpoint-detail__error-table .endpoint-detail__table thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.endpoint-detail__error-table .endpoint-detail__table th,
+.endpoint-detail__error-table .endpoint-detail__table td {
+  vertical-align: middle;
+}
+
+.endpoint-detail__error-table .endpoint-detail__table-action {
+  width: 2.5rem;
+  text-align: center;
+}
+
+.endpoint-detail__error-table .endpoint-detail__http-code-select {
+  padding: 0.375rem 0.5rem;
+  font-size: 0.6875rem;
+}
+
+.endpoint-detail__error-table-actions {
+  flex-shrink: 0;
+  padding: 0.375rem 0.5rem 0.5rem;
+  border-top: 1px solid var(--apiora-color-panel-border);
+  background: var(--apiora-color-panel-bg);
+}
+
+.endpoint-detail__error-remove {
+  color: var(--apiora-color-text-muted);
+}
+
+.endpoint-detail__error-remove:hover {
+  color: rgb(220 38 38);
+}
+
 .endpoint-detail__io-empty {
   display: flex;
   flex-direction: column;

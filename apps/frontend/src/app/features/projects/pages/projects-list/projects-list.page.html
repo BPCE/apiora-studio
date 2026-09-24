@@ -213,31 +213,45 @@
         <span class="apiora-label projects-list__modal-label">Project type</span>
         <div class="projects-list__segments">
           <button type="button" class="apiora-segment apiora-segment-active">REST</button>
-          <button
-            type="button"
-            class="apiora-segment apiora-segment-disabled"
-            disabled
-            title="New AsyncAPI projects from this dialog are not available yet."
-          >
-            AsyncAPI
-          </button>
-          <button
-            type="button"
-            class="apiora-segment apiora-segment-disabled"
-            disabled
-            title="New Arazzo projects from this dialog are not available yet."
-          >
-            Arazzo
-          </button>
+          <span class="projects-list__segment-tip">
+            <button type="button" class="apiora-segment apiora-segment-disabled" disabled>
+              AsyncAPI
+            </button>
+            <span class="projects-list__segment-tip-bubble" role="tooltip">
+              Not available yet. Coming soon.
+            </span>
+          </span>
+          <span class="projects-list__segment-tip projects-list__segment-tip--end">
+            <button type="button" class="apiora-segment apiora-segment-disabled" disabled>
+              Arazzo
+            </button>
+            <span class="projects-list__segment-tip-bubble" role="tooltip">
+              Not available yet. Coming soon.
+            </span>
+          </span>
         </div>
       </div>
 
       <div class="projects-list__modal-field">
         <span class="apiora-label projects-list__modal-label">OAS version</span>
         <div class="projects-list__segments">
-          <button type="button" class="apiora-segment apiora-segment-disabled" disabled>3.1</button>
+          <span class="projects-list__segment-tip">
+            <button type="button" class="apiora-segment apiora-segment-disabled" disabled>
+              3.1
+            </button>
+            <span class="projects-list__segment-tip-bubble" role="tooltip">
+              Not available yet. Coming soon.
+            </span>
+          </span>
           <button type="button" class="apiora-segment apiora-segment-active">3.0</button>
-          <button type="button" class="apiora-segment apiora-segment-disabled" disabled>2.0</button>
+          <span class="projects-list__segment-tip projects-list__segment-tip--end">
+            <button type="button" class="apiora-segment apiora-segment-disabled" disabled>
+              2.0
+            </button>
+            <span class="projects-list__segment-tip-bubble" role="tooltip">
+              Swagger 2 is legacy and cannot be created. Import an existing file instead.
+            </span>
+          </span>
         </div>
       </div>
     </apiora-modal-body>

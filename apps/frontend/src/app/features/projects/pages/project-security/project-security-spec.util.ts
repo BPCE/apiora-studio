@@ -56,6 +56,7 @@ export function buildSecuritySpecExtras(
     paths,
     components,
     tags: base.tags,
+    documentTag: base.documentTag,
     security: globalSecurity.length > 0 ? globalSecurity : undefined,
   };
 }

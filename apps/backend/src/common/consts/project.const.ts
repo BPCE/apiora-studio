@@ -8,7 +8,7 @@ export const SUPPORTED_CREATE_PROJECT_TYPES = ['rest'] as const;
 export type SupportedCreateProjectType =
   (typeof SUPPORTED_CREATE_PROJECT_TYPES)[number];
 
-export const SUPPORTED_OPENAPI_VERSIONS = ['3.0.3'] as const;
+export const SUPPORTED_OPENAPI_VERSIONS = ['3.0.3', '2.0'] as const;
 export type SupportedOpenApiVersion =
   (typeof SUPPORTED_OPENAPI_VERSIONS)[number];
 

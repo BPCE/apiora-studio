@@ -81,6 +81,11 @@ export interface OpenApiSpecExtras {
   /** Full `components` object from the spec (schemas plus parameters, etc.). */
   components: Record<string, unknown>;
   tags?: { name: string; description?: string }[];
+  /**
+   * Info-owned global API tag name (root `tags` entry). Independent from
+   * per-operation tags written on Endpoints.
+   */
+  documentTag?: string;
   /** Root-level OpenAPI `security` requirements. */
   security?: Record<string, string[]>[];
   /** Root keys the studio does not model; restored on serialize. */
@@ -295,6 +300,11 @@ export function parseOpenApiSpecExtras(content: string): OpenApiSpecExtras {
     components,
     tags,
   };
+
+  const documentTag = readDocumentTagName(tags, collectOperationTagNamesFromPaths(paths));
+  if (documentTag) {
+    extras.documentTag = documentTag;
+  }
 
   if (security?.length) {
     extras.security = security;
@@ -569,6 +579,94 @@ function parseServerEntry(entry: unknown): OpenApiServerForm | null {
     url,
     description: readString(record['description']),
   };
+}
+
+/**
+ * Info-page helper: rebuild root tags from a global name + operation tag names.
+ * Prefer `buildDocumentTags` when endpoints forms are available.
+ */
+export function applyDocumentTagName(
+  tags: { name: string; description?: string }[] | undefined,
+  name: string,
+  operationTagNames: string[] = [],
+): { name: string; description?: string }[] | undefined {
+  const endpoints =
+    operationTagNames.length > 0
+      ? operationTagNames.map((tag) => ({ tag }))
+      : (tags ?? [])
+          .map((tag) => tag.name.trim())
+          .filter((tagName) => tagName && tagName !== name.trim())
+          .map((tag) => ({ tag }));
+
+  const existingByName = new Map((tags ?? []).map((tag) => [tag.name, tag] as const));
+  const names: string[] = [];
+  const seen = new Set<string>();
+  const globalName = name.trim();
+  if (globalName) {
+    names.push(globalName);
+    seen.add(globalName);
+  }
+  for (const endpoint of endpoints) {
+    const tagName = String(endpoint.tag ?? '').trim();
+    if (!tagName || seen.has(tagName)) {
+      continue;
+    }
+    seen.add(tagName);
+    names.push(tagName);
+  }
+  if (names.length === 0) {
+    return undefined;
+  }
+  return names.map((tagName) => existingByName.get(tagName) ?? { name: tagName });
+}
+
+/** Info Tag field: explicit `documentTag`, else first root tag that is not an operation tag. */
+export function readDocumentTagName(
+  tags: { name: string; description?: string }[] | undefined,
+  operationTagNames: string[] = [],
+  documentTag?: string,
+): string {
+  const explicit = documentTag?.trim() ?? '';
+  if (explicit) {
+    return explicit;
+  }
+  const opSet = new Set(operationTagNames.map((entry) => entry.trim()).filter(Boolean));
+  for (const tag of tags ?? []) {
+    const name = tag.name.trim();
+    if (name && !opSet.has(name)) {
+      return name;
+    }
+  }
+  return '';
+}
+
+function collectOperationTagNamesFromPaths(paths: Record<string, unknown>): string[] {
+  const names: string[] = [];
+  const seen = new Set<string>();
+  const methods = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']);
+  for (const item of Object.values(paths)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      continue;
+    }
+    for (const [method, operation] of Object.entries(item as Record<string, unknown>)) {
+      if (!methods.has(method.toLowerCase()) || !operation || typeof operation !== 'object') {
+        continue;
+      }
+      const tags = (operation as Record<string, unknown>)['tags'];
+      if (!Array.isArray(tags)) {
+        continue;
+      }
+      for (const entry of tags) {
+        const name = String(entry ?? '').trim();
+        if (!name || seen.has(name)) {
+          continue;
+        }
+        seen.add(name);
+        names.push(name);
+      }
+    }
+  }
+  return names;
 }
 
 function parseTagEntry(entry: unknown): { name: string; description?: string } | null {

@@ -6,7 +6,7 @@
           No routes yet. Add paths in the
           <span class="modeling-route-list__empty-emphasis">Paths</span>
           step before modeling
-          {{ kind() === 'requestBody' ? 'request bodies' : 'responses' }}.
+          {{ kind() === 'requestBody' ? 'requests' : 'responses' }}.
         </p>
         @if (projectId()) {
           <a class="modeling-route-list__paths-link" [routerLink]="pathsLink()">
