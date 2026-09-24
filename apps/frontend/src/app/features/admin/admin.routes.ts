@@ -41,6 +41,13 @@ export const adminRoutes: Routes = [
           ),
       },
       {
+        path: 'extensions',
+        loadComponent: () =>
+          import('./pages/admin-info-extensions/admin-info-extensions.page').then(
+            (m) => m.AdminInfoExtensionsPage,
+          ),
+      },
+      {
         path: 'rulesets',
         loadComponent: () =>
           import('./pages/admin-rulesets/admin-rulesets.page').then(

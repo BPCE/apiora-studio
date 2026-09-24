@@ -1,0 +1,22 @@
+meta {
+  name: create info extension
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/admin/info-extensions
+  body: json
+  auth: inherit
+}
+
+headers {
+  Authorization: Bearer {{adminToken}}
+}
+
+body:json {
+  {
+    "key": "x-vendor-tag",
+    "value": "billing"
+  }
+}

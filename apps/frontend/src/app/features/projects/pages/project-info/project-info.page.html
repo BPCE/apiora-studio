@@ -176,11 +176,11 @@
                         <td class="project-info__table-action-col">
                           <button
                             type="button"
-                            class="apiora-btn apiora-btn-icon project-info__remove-btn"
+                            class="apiora-btn apiora-btn-ghost-icon project-info__remove-btn"
                             aria-label="Remove server"
                             (click)="removeServer($index)"
                           >
-                            <i class="ph ph-trash" aria-hidden="true"></i>
+                            ✕
                           </button>
                         </td>
                       </tr>
@@ -277,7 +277,10 @@
                 Add <code>x-</code> fields on the <code>info</code> object. Value can be plain text or JSON (object,
                 array, number, boolean, <code>null</code>).
               </p>
-              <div class="project-info__table-wrap project-info__table-wrap--extensions">
+              <div
+                #extensionsTableScroll
+                class="project-info__table-wrap project-info__table-wrap--extensions"
+              >
                 <table class="project-info__table">
                   <thead>
                     <tr>
@@ -290,14 +293,40 @@
                     @for (extension of extensionGroups(); track extension) {
                       <tr [formGroupName]="$index">
                         <td>
-                          <input
-                            type="text"
-                            class="apiora-input apiora-input-mono project-info__table-input"
-                            [class.project-info__input--invalid]="extensionKeyInvalid($index)"
-                            formControlName="key"
-                            placeholder="x-vendor-tag"
-                            (blur)="onExtensionKeyBlur($index)"
-                          />
+                          @if (isInternalExtensionRow(extension)) {
+                            <select
+                              class="apiora-input apiora-select project-info__table-input"
+                              [id]="'info-extension-row-' + $index + '-key'"
+                              [class.project-info__input--invalid]="extensionKeyInvalid($index)"
+                              formControlName="key"
+                              (change)="onInternalExtensionKeyChange($index)"
+                            >
+                              <option value="">
+                                @if (internalExtensionsLoading()) {
+                                  Loading extensions…
+                                } @else if (internalExtensionsError()) {
+                                  Could not load extensions
+                                } @else if (internalExtensionOptions().length === 0) {
+                                  No internal extension available
+                                } @else {
+                                  Choose an extension
+                                }
+                              </option>
+                              @for (item of internalExtensionOptions(); track item.id) {
+                                <option [value]="item.key">{{ item.key }}</option>
+                              }
+                            </select>
+                          } @else {
+                            <input
+                              type="text"
+                              class="apiora-input apiora-input-mono project-info__table-input"
+                              [id]="'info-extension-row-' + $index + '-key'"
+                              [class.project-info__input--invalid]="extensionKeyInvalid($index)"
+                              formControlName="key"
+                              placeholder="x-vendor-tag"
+                              (blur)="onExtensionKeyBlur($index)"
+                            />
+                          }
                           @if (extensionKeyError($index); as error) {
                             <p class="project-info__field-error project-info__field-error--table">{{ error }}</p>
                           }
@@ -318,11 +347,11 @@
                         <td class="project-info__table-action-col">
                           <button
                             type="button"
-                            class="apiora-btn apiora-btn-icon project-info__remove-btn"
+                            class="apiora-btn apiora-btn-ghost-icon project-info__remove-btn"
                             aria-label="Remove extension"
                             (click)="removeExtensionRow($index)"
                           >
-                            <i class="ph ph-trash" aria-hidden="true"></i>
+                            ✕
                           </button>
                         </td>
                       </tr>
@@ -330,14 +359,22 @@
                   </tbody>
                 </table>
               </div>
-              <div class="project-info__table-actions">
+              <div class="project-info__table-actions project-info__table-actions--split">
                 <button
                   type="button"
                   class="apiora-btn apiora-btn-secondary apiora-btn-xs"
-                  (click)="addExtensionRow()"
+                  (click)="toggleInternalExtensionInput()"
                 >
                   <i class="ph ph-plus" aria-hidden="true"></i>
-                  <span>Add extension</span>
+                  <span>Add internal extension</span>
+                </button>
+                <button
+                  type="button"
+                  class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                  (click)="toggleCustomExtensionInput()"
+                >
+                  <i class="ph ph-plus" aria-hidden="true"></i>
+                  <span>Add custom extension</span>
                 </button>
               </div>
             </div>

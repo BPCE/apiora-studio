@@ -1,0 +1,103 @@
+<section class="admin-page">
+  <header class="admin-page__hero">
+    <div>
+      <h1 class="admin-page__title">
+        <i class="ph ph-puzzle-piece admin-page__title-icon" aria-hidden="true"></i>
+        <span>Extensions</span>
+      </h1>
+      <p class="admin-page__lead">
+        Internal <code>x-</code> fields teams can attach on the Info step. Value can be plain text
+        or JSON.
+      </p>
+    </div>
+  </header>
+
+  <section class="admin-panel">
+    <div class="admin-panel__inner">
+      <div class="admin-panel__toolbar">
+        <h2 class="admin-panel__heading">Catalogue</h2>
+        @if (extensionGroups().length > 0) {
+          <span class="admin-panel__meta">{{ extensionGroups().length }} extension(s)</span>
+        }
+      </div>
+
+      @if (loadError(); as error) {
+        <p class="admin-extensions__feedback admin-extensions__feedback--error" role="alert">
+          {{ error }}
+        </p>
+      } @else if (isLoading() && extensionGroups().length === 0) {
+        <div class="admin-loading">
+          <apiora-spinner />
+          <span>Loading extensions…</span>
+        </div>
+      } @else {
+        <form [formGroup]="form">
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Key</th>
+                <th scope="col">Value</th>
+                <th scope="col" class="admin-table__actions-col"></th>
+              </tr>
+            </thead>
+            <tbody formArrayName="extensions">
+              @for (extension of extensionGroups(); track extension) {
+                <tr [formGroupName]="$index">
+                  <td>
+                    <input
+                      type="text"
+                      class="apiora-input apiora-input-mono admin-extensions__input"
+                      [class.admin-extensions__input--invalid]="keyInvalid($index)"
+                      formControlName="key"
+                      placeholder="x-vendor-tag"
+                      (blur)="onRowBlur($index)"
+                    />
+                    @if (keyError($index); as error) {
+                      <p class="admin-extensions__field-error">{{ error }}</p>
+                    }
+                  </td>
+                  <td>
+                    <input
+                      type="text"
+                      class="apiora-input apiora-input-mono admin-extensions__input"
+                      [class.admin-extensions__input--invalid]="valueInvalid($index)"
+                      formControlName="value"
+                      placeholder="billing or {&quot;url&quot;:&quot;...&quot;}"
+                      (blur)="onRowBlur($index)"
+                    />
+                    @if (valueError($index); as error) {
+                      <p class="admin-extensions__field-error">{{ error }}</p>
+                    }
+                  </td>
+                  <td class="admin-table__actions-col">
+                    <button
+                      type="button"
+                      class="apiora-btn apiora-btn-ghost-icon admin-extensions__remove-btn"
+                      aria-label="Remove extension"
+                      [disabled]="savingIndex() === $index"
+                      (click)="removeRow($index)"
+                    >
+                      ✕
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="admin-extensions__actions">
+          <button
+            type="button"
+            class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+            (click)="addRow()"
+          >
+            <i class="ph ph-plus" aria-hidden="true"></i>
+            <span>Add extension</span>
+          </button>
+        </div>
+        </form>
+      }
+    </div>
+  </section>
+</section>

@@ -12,7 +12,7 @@ import { ThemeService } from '@apiora/angular-ui';
 import { AdminAuthService } from '../../../core/admin-auth/services/admin-auth.service';
 import { VersionFooterComponent } from '../../../core/version/version-footer.component';
 
-type AdminNavId = 'overview' | 'workspaces' | 'guidelines' | 'rulesets';
+type AdminNavId = 'overview' | 'workspaces' | 'guidelines' | 'extensions' | 'rulesets';
 
 @Component({
   selector: 'app-admin-layout',
@@ -51,6 +51,12 @@ export class AdminLayoutComponent {
       icon: 'ph-notebook',
     },
     {
+      id: 'extensions',
+      label: 'Extensions',
+      href: '/admin/extensions',
+      icon: 'ph-puzzle-piece',
+    },
+    {
       id: 'rulesets',
       label: 'Rulesets',
       href: '/admin/rulesets',
@@ -74,6 +80,9 @@ export class AdminLayoutComponent {
     }
     if (url.startsWith('/admin/guidelines')) {
       return 'guidelines';
+    }
+    if (url.startsWith('/admin/extensions')) {
+      return 'extensions';
     }
     if (url.startsWith('/admin/rulesets')) {
       return 'rulesets';

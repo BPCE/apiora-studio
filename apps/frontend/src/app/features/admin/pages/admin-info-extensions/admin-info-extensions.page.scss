@@ -1,0 +1,41 @@
+@use '../../styles/admin-catalog';
+
+.admin-page__title-icon {
+  color: #d97706;
+}
+
+:host-context(.admin-layout-host--dark) .admin-page__title-icon {
+  color: #fbbf24;
+}
+
+.admin-extensions__input {
+  width: 100%;
+  min-width: 10rem;
+}
+
+.admin-extensions__input--invalid {
+  border-color: rgb(220 38 38);
+}
+
+.admin-extensions__field-error,
+.admin-extensions__feedback--error {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  color: rgb(220 38 38);
+}
+
+.admin-extensions__actions {
+  margin-top: 0.75rem;
+}
+
+.admin-extensions__remove-btn {
+  color: var(--apiora-color-text-muted);
+}
+
+.admin-extensions__remove-btn:hover:not(:disabled) {
+  color: rgb(220 38 38);
+}
+
+.admin-table td {
+  vertical-align: top;
+}

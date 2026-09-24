@@ -134,6 +134,10 @@
   border-color: #a78bfa;
 }
 
+.admin-dashboard__card--amber:hover {
+  border-color: #fbbf24;
+}
+
 .admin-dashboard__card--teal:hover {
   border-color: #2dd4bf;
 }
@@ -156,6 +160,10 @@
 
 .admin-dashboard__card--violet .admin-dashboard__card-icon {
   background: #7c3aed;
+}
+
+.admin-dashboard__card--amber .admin-dashboard__card-icon {
+  background: #d97706;
 }
 
 .admin-dashboard__card--teal .admin-dashboard__card-icon {
@@ -197,6 +205,10 @@
 
 .admin-dashboard__card--violet:hover .admin-dashboard__card-chevron {
   color: #7c3aed;
+}
+
+.admin-dashboard__card--amber:hover .admin-dashboard__card-chevron {
+  color: #d97706;
 }
 
 .admin-dashboard__card--teal:hover .admin-dashboard__card-chevron {

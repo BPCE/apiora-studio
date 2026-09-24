@@ -16,6 +16,7 @@ import { SplitPanelComponent, ToastService } from '@apiora/angular-ui';
 import { catchError, EMPTY, of, tap } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../../core/auth/services/auth.service';
+import { InfoExtensionsCatalogService } from '../../../../core/info-extensions/info-extensions-catalog.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
 import { OpenApiYamlEditorComponent } from '../../components/openapi-yaml-editor/openapi-yaml-editor.component';
@@ -113,6 +114,7 @@ export class ProjectInfoPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly projectsService = inject(ProjectsService);
   private readonly toast = inject(ToastService);
+  private readonly infoExtensions = inject(InfoExtensionsCatalogService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
   private readonly lintNavigation = inject(ProjectLintNavigationService);
@@ -120,6 +122,8 @@ export class ProjectInfoPage implements OnInit {
   private readonly workspaceStore = inject(ProjectWorkspaceStore);
   protected readonly lintBadge = inject(ProjectLintBadgeService);
 
+  protected readonly internalExtensionsLoading = this.infoExtensions.isLoading;
+  protected readonly internalExtensionsError = this.infoExtensions.error;
   protected readonly loading = signal(true);
   protected readonly loadIsLarge = signal(false);
   protected readonly loadProgressTitle = computed(() =>
@@ -173,6 +177,7 @@ export class ProjectInfoPage implements OnInit {
   protected readonly codeConsoleStorageKey = PROJECT_STEP_CODE_CONSOLE_HEIGHT_KEY.info;
 
   private readonly formPanelRef = viewChild<ElementRef<HTMLElement>>('formPanel');
+  private readonly extensionsTableScrollRef = viewChild<ElementRef<HTMLElement>>('extensionsTableScroll');
   private readonly yamlEditorRef = viewChild(OpenApiYamlEditorComponent);
   /** Bumped on form edits so `previewSpec` recomputes (forms are not signals). */
   private readonly formRevision = signal(0);
@@ -235,6 +240,7 @@ export class ProjectInfoPage implements OnInit {
 
     this.projectId = projectId;
     this.specPersist.bindUnloadGuard();
+    this.infoExtensions.ensureLoaded();
 
     this.codeEditor = new ProjectStepCodeEditorBridge({
       destroyRef: this.destroyRef,
@@ -298,8 +304,54 @@ export class ProjectInfoPage implements OnInit {
     this.servers.removeAt(index);
   }
 
-  protected addExtensionRow(key = '', value = ''): void {
-    this.extensions.push(this.createExtensionGroup(key, value));
+  protected addExtensionRow(key = '', value = '', kind: 'internal' | 'custom' = 'custom'): void {
+    this.extensions.push(this.createExtensionGroup(key, value, kind));
+    this.scrollLastExtensionRowIntoView();
+  }
+
+  private scrollLastExtensionRowIntoView(): void {
+    const index = this.extensions.length - 1;
+    if (index < 0) {
+      return;
+    }
+
+    queueMicrotask(() => {
+      requestAnimationFrame(() => {
+        const scroller = this.extensionsTableScrollRef()?.nativeElement;
+        scroller?.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
+        const field = document.getElementById(`info-extension-row-${index}-key`);
+        if (field instanceof HTMLElement) {
+          field.focus();
+        }
+      });
+    });
+  }
+
+  protected isInternalExtensionRow(extension: FormGroup): boolean {
+    return extension.get('kind')?.value === 'internal';
+  }
+
+  protected internalExtensionOptions() {
+    return this.infoExtensions.extensions();
+  }
+
+  protected onInternalExtensionKeyChange(index: number): void {
+    const group = this.extensions.at(index);
+    const key = String(group?.get('key')?.value ?? '').trim();
+    const item = this.infoExtensions.extensions().find((entry) => entry.key === key);
+    if (!group || !item) {
+      return;
+    }
+    group.patchValue({ value: item.value });
+    this.markControlTouched(group.get('value'));
+  }
+
+  protected toggleInternalExtensionInput(): void {
+    this.addExtensionRow('', '', 'internal');
+  }
+
+  protected toggleCustomExtensionInput(): void {
+    this.addExtensionRow('', '', 'custom');
   }
 
   protected removeExtensionRow(index: number): void {
@@ -486,8 +538,13 @@ export class ProjectInfoPage implements OnInit {
     });
   }
 
-  private createExtensionGroup(key = '', value = ''): FormGroup {
+  private createExtensionGroup(
+    key = '',
+    value = '',
+    kind: 'internal' | 'custom' = 'custom',
+  ): FormGroup {
     const group = this.fb.nonNullable.group({
+      kind: [kind],
       key: [key, optionalExtensionKeyValidator],
       value: [value, optionalExtensionValueValidator],
     });

@@ -302,6 +302,14 @@
   margin-top: 0.5rem;
 }
 
+.project-info__table-actions--split {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .project-info__remove-btn {
   color: var(--apiora-color-text-muted);
 }
