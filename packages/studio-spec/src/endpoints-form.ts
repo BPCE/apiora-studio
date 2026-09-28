@@ -346,8 +346,24 @@ function writeEndpointErrorHttpRows(
   endpoint: ApiEndpointForm,
   http: EndpointErrorHttpRow[],
 ): ApiEndpointForm {
+  const errorCodes = new Set(http.map((row) => row.code.trim()).filter(Boolean));
+  const outputs = endpoint.io.outputs.filter((row) => {
+    const code = row.httpCode.trim();
+    if (!code) {
+      return true;
+    }
+    if (row.responseType === 'error' || isErrorHttpStatusCode(code)) {
+      return errorCodes.has(code);
+    }
+    return true;
+  });
+
   return {
     ...endpoint,
+    io: {
+      ...endpoint.io,
+      outputs,
+    },
     errors: {
       ...endpoint.errors,
       http,

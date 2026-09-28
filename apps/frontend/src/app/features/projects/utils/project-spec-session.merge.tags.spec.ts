@@ -358,4 +358,46 @@ paths:
     expect(merged).toContain("description: Unauthorized");
   });
 
+  it('drops locked error statuses removed in the Endpoints form', () => {
+    const locked = dump({
+      openapi: '3.0.3',
+      info: { title: 'Orders with lists', version: '1.0.0' },
+      paths: {
+        '/orders': {
+          get: {
+            summary: 'List orders',
+            responses: {
+              '200': { description: 'OK' },
+              '400': { description: 'Bad Request' },
+              '401': { description: 'Unauthorized' },
+              '404': { description: 'Not Found' },
+            },
+          },
+        },
+      },
+    });
+    const next = dump({
+      openapi: '3.0.3',
+      info: { title: 'Orders with lists', version: '1.0.0' },
+      paths: {
+        '/orders': {
+          get: {
+            summary: 'List orders',
+            responses: {
+              '200': { description: 'OK' },
+              '400': { description: 'Bad Request' },
+            },
+            'x-error-style': 'rfc7807',
+            'x-error-mapping': [],
+          },
+        },
+      },
+    });
+
+    const merged = mergeFormExportIntoLockedDocument(locked, next, { pathsAuthority: true });
+    expect(merged).toContain('Bad Request');
+    expect(merged).not.toContain('Unauthorized');
+    expect(merged).not.toContain('Not Found');
+  });
+
 });

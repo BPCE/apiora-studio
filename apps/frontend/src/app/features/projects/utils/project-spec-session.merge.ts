@@ -298,9 +298,7 @@ function mergeOperationRich(
     if (field === 'responses') {
       const lockedResponses = asRecord(lockedValue) ?? {};
       const nextResponses = asRecord(nextValue) ?? {};
-      const nextOwnsErrors =
-        next['x-error-style'] != null &&
-        Object.keys(nextResponses).some((status) => Number(status) >= 400);
+      const nextOwnsErrors = next['x-error-style'] != null;
       const responses: Record<string, unknown> = {};
       for (const [status, body] of Object.entries(lockedResponses)) {
         if (nextOwnsErrors && Number(status) >= 400 && !(status in nextResponses)) {
