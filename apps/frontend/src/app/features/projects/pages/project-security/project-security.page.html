@@ -236,7 +236,10 @@
               }
               <div class="project-security__endpoint-blocks">
                 @for (block of endpointBlocks(); track block.key) {
-                  <div class="project-security__endpoint-block">
+                  <div
+                    class="project-security__endpoint-block"
+                    [ngClass]="endpointBlockClass(block.method)"
+                  >
                     <h3 class="project-security__endpoint-title">
                       <span
                         class="project-security__endpoint-method"
@@ -244,6 +247,7 @@
                       >{{ block.method }}</span>
                       <span class="project-security__endpoint-path">{{ block.path }}</span>
                     </h3>
+                    <div class="project-security__endpoint-body">
                     <div class="project-security__endpoint-lines">
                       @for (line of block.lines; track $index) {
                         <div class="project-security__endpoint-line">
@@ -305,6 +309,7 @@
                     <p class="project-security__hint project-security__hint--tight">
                       No line means this endpoint uses global security.
                     </p>
+                    </div>
                   </div>
                 }
               </div>

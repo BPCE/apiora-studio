@@ -29,6 +29,7 @@ import {
 } from './project-modeling-explorer.util';
 import {
   applyDeletedModel,
+  applyModelDescription,
   applyModelExemple,
   applyModelFields,
   applyModelShared,
@@ -240,6 +241,18 @@ export function updateModelingModelExemple(host: ModelingActionsHost, exemple: s
     return;
   }
   host.models.update((list) => applyModelExemple(list, id, exemple));
+  host.bumpSave();
+}
+
+export function updateModelingModelDescription(
+  host: ModelingActionsHost,
+  description: string,
+): void {
+  const id = host.selectedModelId();
+  if (!id) {
+    return;
+  }
+  host.models.update((list) => applyModelDescription(list, id, description));
   host.bumpSave();
 }
 

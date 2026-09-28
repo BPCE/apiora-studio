@@ -71,14 +71,18 @@ export class ModelingFieldDetailModalService {
 
   private fieldPatchHandler: ((patch: Partial<ModelingField>) => void) | null = null;
   private parameterPatchHandler: ((patch: Partial<ModelingParameter>) => void) | null = null;
+  private fieldBaseline: ModelingField | null = null;
+  private parameterBaseline: ModelingParameter | null = null;
 
   openField(
     field: ModelingField,
     onPatch: (patch: Partial<ModelingField>) => void,
   ): void {
     this.parameterPatchHandler = null;
+    this.parameterBaseline = null;
     this.fieldPatchHandler = onPatch;
     const normalized = normalizeModelingField(field);
+    this.fieldBaseline = structuredClone(normalized);
     this.state.set({
       open: true,
       mode: 'field',
@@ -93,8 +97,10 @@ export class ModelingFieldDetailModalService {
     onPatch: (patch: Partial<ModelingParameter>) => void,
   ): void {
     this.fieldPatchHandler = null;
+    this.fieldBaseline = null;
     this.parameterPatchHandler = onPatch;
     const normalized = normalizeModelingParameter(parameter);
+    this.parameterBaseline = structuredClone(normalized);
     this.state.set({
       open: true,
       mode: 'parameter',
@@ -104,6 +110,7 @@ export class ModelingFieldDetailModalService {
     });
   }
 
+  /** Draft-only: does not persist until `save()`. */
   patchField(patch: Partial<ModelingField>): void {
     const current = this.state();
     if (!current.open || current.mode !== 'field' || !current.field) {
@@ -114,9 +121,9 @@ export class ModelingFieldDetailModalService {
       ...current,
       field: normalizeModelingField({ ...current.field, ...patch }),
     });
-    this.fieldPatchHandler?.(patch);
   }
 
+  /** Draft-only: does not persist until `save()`. */
   patchParameter(patch: Partial<ModelingParameter>): void {
     const current = this.state();
     if (!current.open || current.mode !== 'parameter' || !current.parameter) {
@@ -127,7 +134,27 @@ export class ModelingFieldDetailModalService {
       ...current,
       parameter: normalizeModelingParameter({ ...current.parameter, ...patch }),
     });
-    this.parameterPatchHandler?.(patch);
+  }
+
+  save(): void {
+    const current = this.state();
+    if (!current.open) {
+      return;
+    }
+
+    if (current.mode === 'field' && current.field) {
+      const patch = diffModelingField(this.fieldBaseline, current.field);
+      if (Object.keys(patch).length > 0) {
+        this.fieldPatchHandler?.(patch);
+      }
+    } else if (current.mode === 'parameter' && current.parameter) {
+      const patch = diffModelingParameter(this.parameterBaseline, current.parameter);
+      if (Object.keys(patch).length > 0) {
+        this.parameterPatchHandler?.(patch);
+      }
+    }
+
+    this.close();
   }
 
   syncField(field: ModelingField): void {
@@ -141,6 +168,12 @@ export class ModelingFieldDetailModalService {
       return;
     }
 
+    // Keep local draft while the user is editing; do not overwrite from the tree.
+    if (this.fieldBaseline && current.field && !modelingFieldsEqual(this.fieldBaseline, current.field)) {
+      return;
+    }
+
+    this.fieldBaseline = structuredClone(normalized);
     this.state.set({
       ...current,
       field: normalized,
@@ -158,6 +191,15 @@ export class ModelingFieldDetailModalService {
       return;
     }
 
+    if (
+      this.parameterBaseline &&
+      current.parameter &&
+      !modelingParametersEqual(this.parameterBaseline, current.parameter)
+    ) {
+      return;
+    }
+
+    this.parameterBaseline = structuredClone(normalized);
     this.state.set({
       ...current,
       parameter: normalized,
@@ -167,6 +209,59 @@ export class ModelingFieldDetailModalService {
   close(): void {
     this.fieldPatchHandler = null;
     this.parameterPatchHandler = null;
+    this.fieldBaseline = null;
+    this.parameterBaseline = null;
     this.state.set(CLOSED);
   }
+}
+
+function diffModelingField(
+  baseline: ModelingField | null,
+  draft: ModelingField,
+): Partial<ModelingField> {
+  if (!baseline) {
+    const { id: _id, ...rest } = draft;
+    return rest;
+  }
+
+  const patch: Partial<ModelingField> = {};
+  const keys = new Set([...Object.keys(baseline), ...Object.keys(draft)]) as Set<
+    keyof ModelingField
+  >;
+  for (const key of keys) {
+    if (key === 'id') {
+      continue;
+    }
+    if (JSON.stringify(baseline[key]) !== JSON.stringify(draft[key])) {
+      (patch as Record<string, unknown>)[key] = draft[key];
+    }
+  }
+  return patch;
+}
+
+function diffModelingParameter(
+  baseline: ModelingParameter | null,
+  draft: ModelingParameter,
+): Partial<ModelingParameter> {
+  if (!baseline) {
+    const { id: _id, ...rest } = draft;
+    return rest;
+  }
+
+  const patch: Partial<ModelingParameter> = {};
+  const keys: (keyof ModelingParameter)[] = [
+    'name',
+    'type',
+    'required',
+    'in',
+    'description',
+    'format',
+    'example',
+  ];
+  for (const key of keys) {
+    if (baseline[key] !== draft[key]) {
+      (patch as Record<string, unknown>)[key] = draft[key];
+    }
+  }
+  return patch;
 }

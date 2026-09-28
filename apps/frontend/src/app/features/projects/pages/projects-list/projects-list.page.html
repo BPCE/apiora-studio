@@ -235,15 +235,22 @@
       <div class="projects-list__modal-field">
         <span class="apiora-label projects-list__modal-label">OAS version</span>
         <div class="projects-list__segments">
-          <span class="projects-list__segment-tip">
-            <button type="button" class="apiora-segment apiora-segment-disabled" disabled>
-              3.1
-            </button>
-            <span class="projects-list__segment-tip-bubble" role="tooltip">
-              Not available yet. Coming soon.
-            </span>
-          </span>
-          <button type="button" class="apiora-segment apiora-segment-active">3.0</button>
+          <button
+            type="button"
+            class="apiora-segment"
+            [class.apiora-segment-active]="selectedSpecVersion() === '3.0.3'"
+            (click)="selectSpecVersion('3.0.3')"
+          >
+            3.0
+          </button>
+          <button
+            type="button"
+            class="apiora-segment"
+            [class.apiora-segment-active]="selectedSpecVersion() === '3.1.0'"
+            (click)="selectSpecVersion('3.1.0')"
+          >
+            3.1
+          </button>
           <span class="projects-list__segment-tip projects-list__segment-tip--end">
             <button type="button" class="apiora-segment apiora-segment-disabled" disabled>
               2.0

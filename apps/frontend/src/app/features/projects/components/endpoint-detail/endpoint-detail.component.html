@@ -110,15 +110,45 @@
         <label class="apiora-label endpoint-detail__label" [attr.for]="fieldDomId('tag')"
           >Tag</label
         >
-        <input
-          [id]="fieldDomId('tag')"
-          type="text"
-          class="apiora-input apiora-input-sm w-full"
-          [ngClass]="lintControlClass('tag')"
-          placeholder="e.g. Orders"
-          [ngModel]="ep.tag"
-          (ngModelChange)="patchInfo({ tag: $event })"
-        />
+        <div class="endpoint-detail__tag-combo">
+          <input
+            [id]="fieldDomId('tag')"
+            type="text"
+            role="combobox"
+            class="apiora-input apiora-input-sm w-full"
+            [ngClass]="lintControlClass('tag')"
+            placeholder="e.g. Orders"
+            autocomplete="off"
+            aria-autocomplete="list"
+            [attr.aria-expanded]="tagSuggestionsOpen()"
+            [attr.aria-controls]="tagSuggestionsListId()"
+            [ngModel]="ep.tag"
+            (ngModelChange)="onTagInput($event)"
+            (focus)="openTagSuggestions()"
+            (blur)="onTagBlur()"
+            (keydown)="onTagKeydown($event)"
+          />
+          @if (tagSuggestionsOpen() && filteredTagSuggestions().length > 0) {
+            <ul
+              [id]="tagSuggestionsListId()"
+              class="endpoint-detail__tag-suggestions"
+              role="listbox"
+            >
+              @for (tag of filteredTagSuggestions(); track tag; let index = $index) {
+                <li role="option" [attr.aria-selected]="index === tagHighlightIndex()">
+                  <button
+                    type="button"
+                    class="endpoint-detail__tag-suggestion"
+                    [class.endpoint-detail__tag-suggestion--active]="index === tagHighlightIndex()"
+                    (mousedown)="selectTagSuggestion(tag, $event)"
+                  >
+                    {{ tag }}
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
       </div>
     }
 

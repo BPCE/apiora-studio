@@ -143,7 +143,6 @@
                           <span class="project-modeling__structure-name">{{
                             selectedModel()?.name || 'Untitled'
                           }}</span>
-                          <span class="project-modeling__structure-suffix">structure</span>
                         </div>
                         <label class="project-modeling__share" title="Share this model">
                           <input
@@ -154,6 +153,16 @@
                           <span class="project-modeling__share-label">Share this model</span>
                         </label>
                       </div>
+
+                      <textarea
+                        id="modeling-model-description"
+                        class="apiora-textarea project-modeling__model-description"
+                        rows="2"
+                        placeholder="Model description..."
+                        aria-label="Model description"
+                        [value]="modelDescription()"
+                        (input)="updateModelDescription($any($event.target).value)"
+                      ></textarea>
 
                       <div class="project-modeling__middle-tabs project-modeling__middle-tabs--inset">
                         <button

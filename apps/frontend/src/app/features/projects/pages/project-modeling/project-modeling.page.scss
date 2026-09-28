@@ -423,6 +423,20 @@
   color: rgb(232 121 249);
 }
 
+.project-modeling__model-description {
+  display: block;
+  width: 100%;
+  margin-top: 0.5rem;
+  min-height: 2.5rem;
+  resize: vertical;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+:host-context(.dark) .project-modeling__model-description {
+  background: rgb(15 23 42 / 0.85);
+}
+
 .project-modeling__middle-tabs {
   display: flex;
   gap: 1.5rem;
@@ -1250,7 +1264,6 @@
 }
 
 @container modeling-editor (max-width: 22rem) {
-  .project-modeling__structure-suffix,
   .project-modeling__share-label,
   .project-modeling__model-ref-link-text,
   .project-modeling__field-count {

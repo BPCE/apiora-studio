@@ -168,6 +168,10 @@ export class ModelingFieldDetailModalComponent {
     this.modal.close();
   }
 
+  protected save(): void {
+    this.modal.save();
+  }
+
   protected updateFieldText(key: FieldTextKey, value: string): void {
     this.modal.patchField({ [key]: value });
   }

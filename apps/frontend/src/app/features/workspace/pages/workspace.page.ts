@@ -20,6 +20,7 @@ import {
   ToastService,
 } from '@apiora/angular-ui';
 import { resolveImportedOpenApiProjectTitle } from '@apiora/studio-spec';
+import { DEFAULT_PROJECT_SPEC_VERSION } from '@apiora/contracts';
 
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../core/auth/utils/jwt-workspace';
@@ -86,6 +87,7 @@ export class WorkspacePage implements OnInit {
   protected readonly importModalOpen = signal(false);
   protected readonly showRestApiValidation = signal(false);
   protected readonly createError = signal('');
+  protected readonly selectedSpecVersion = signal<'3.0.3' | '3.1.0'>(DEFAULT_PROJECT_SPEC_VERSION);
 
   protected readonly importProgressTitle = computed(() =>
     this.importIsLarge()
@@ -157,6 +159,7 @@ export class WorkspacePage implements OnInit {
   protected openNewRestApiModal(): void {
     this.showRestApiValidation.set(false);
     this.createError.set('');
+    this.selectedSpecVersion.set(DEFAULT_PROJECT_SPEC_VERSION);
     this.restApiForm.reset();
     this.newRestApiModalOpen.set(true);
   }
@@ -168,7 +171,12 @@ export class WorkspacePage implements OnInit {
     this.newRestApiModalOpen.set(false);
     this.showRestApiValidation.set(false);
     this.createError.set('');
+    this.selectedSpecVersion.set(DEFAULT_PROJECT_SPEC_VERSION);
     this.restApiForm.reset();
+  }
+
+  protected selectSpecVersion(version: '3.0.3' | '3.1.0'): void {
+    this.selectedSpecVersion.set(version);
   }
 
   protected openImportModal(): void {
@@ -226,15 +234,17 @@ export class WorkspacePage implements OnInit {
 
     this.creating.set(true);
     const { title } = this.restApiForm.getRawValue();
+    const specVersion = this.selectedSpecVersion();
 
     this.projectsService
-      .create({ title })
+      .create({ title, specVersion })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (project) => {
           this.creating.set(false);
           this.newRestApiModalOpen.set(false);
           this.showRestApiValidation.set(false);
+          this.selectedSpecVersion.set(DEFAULT_PROJECT_SPEC_VERSION);
           this.restApiForm.reset();
           this.toast.show(`Project "${title}" created.`, { variant: 'success' });
           void this.router.navigate(['/workspace/projects', project.id, 'info']);

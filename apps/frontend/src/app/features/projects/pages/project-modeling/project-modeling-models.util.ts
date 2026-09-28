@@ -80,6 +80,26 @@ export function applyModelExemple(
   return models.map((model) => (model.id === id ? { ...model, exemple } : model));
 }
 
+export function applyModelDescription(
+  models: ModelingModel[],
+  id: string,
+  description: string,
+): ModelingModel[] {
+  return models.map((model) => {
+    if (model.id !== id) {
+      return model;
+    }
+    const extras = { ...(model.schemaExtras ?? {}) };
+    if (description) {
+      extras['description'] = description;
+    } else {
+      delete extras['description'];
+    }
+    const schemaExtras = Object.keys(extras).length > 0 ? extras : undefined;
+    return { ...model, schemaExtras };
+  });
+}
+
 export function applyModelFields(
   models: ModelingModel[],
   id: string,

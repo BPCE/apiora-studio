@@ -10,10 +10,10 @@ import {
   DEFAULT_PROJECT_DOCUMENT_VERSION,
   DEFAULT_PROJECT_SPEC_VERSION,
   DEFAULT_PROJECT_STEP,
+  isSupportedOpenApiVersion,
   PROJECT_TYPES,
   SPEC_FAMILIES,
   SUPPORTED_CREATE_PROJECT_TYPES,
-  SUPPORTED_OPENAPI_VERSIONS,
 } from '@common/consts/project.const';
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 import { slugify } from '@common/utils/slugify.util';
@@ -299,10 +299,7 @@ export class ImportProjectUseCase {
     projectType: ProjectType,
     specVersion: string,
   ): void {
-    if (
-      projectType === 'rest' &&
-      !(SUPPORTED_OPENAPI_VERSIONS as readonly string[]).includes(specVersion)
-    ) {
+    if (projectType === 'rest' && !isSupportedOpenApiVersion(specVersion)) {
       throw new ProjectValidationError(
         `Unsupported OpenAPI version: ${specVersion}`,
       );

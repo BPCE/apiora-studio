@@ -9,7 +9,7 @@ import {
 import { ModelingFieldDetailModalService } from './modeling-field-detail-modal.service';
 
 describe('ModelingFieldDetailModalService', () => {
-  it('patches parameter using the id captured at open time', () => {
+  it('keeps parameter edits as draft until save', () => {
     const service = new ModelingFieldDetailModalService();
     const parameter = createEmptyModelingParameter();
     parameter.id = 'param-1';
@@ -24,8 +24,35 @@ describe('ModelingFieldDetailModalService', () => {
     });
 
     service.patchParameter({ description: 'Page size' });
+    expect(patches).toEqual([]);
+    expect(service.state()).toMatchObject({
+      open: true,
+      parameter: { description: 'Page size' },
+    });
 
+    service.save();
     expect(patches).toEqual([{ id: 'param-1', patch: { description: 'Page size' } }]);
+    expect(service.state().open).toBe(false);
+  });
+
+  it('discards draft field edits when closed without save', () => {
+    const service = new ModelingFieldDetailModalService();
+    const field = normalizeModelingField({
+      ...createEmptyModelingField(),
+      id: 'field-1',
+      name: 'email',
+      description: 'Primary email',
+    });
+    const fieldPatches: Partial<typeof field>[] = [];
+    service.openField(field, (patch) => {
+      fieldPatches.push(patch);
+    });
+
+    service.patchField({ description: 'Work email' });
+    service.close();
+
+    expect(fieldPatches).toEqual([]);
+    expect(service.state().open).toBe(false);
   });
 
   it('syncs open field and parameter snapshots without emitting patches', () => {
@@ -132,7 +159,7 @@ describe('ModelingFieldDetailModalService', () => {
     expect(service.state()).toBe(before);
   });
 
-  it('closes and clears handlers', () => {
+  it('closes and clears handlers without saving', () => {
     const service = new ModelingFieldDetailModalService();
     const parameter = createEmptyModelingParameter();
     let patchCount = 0;
@@ -140,6 +167,7 @@ describe('ModelingFieldDetailModalService', () => {
       patchCount += 1;
     });
 
+    service.patchParameter({ description: 'draft' });
     service.close();
     service.patchParameter({ description: 'ignored' });
 

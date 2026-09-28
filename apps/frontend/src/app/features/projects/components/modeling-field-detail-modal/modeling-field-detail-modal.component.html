@@ -133,22 +133,22 @@
               </label>
             }
             @if (isScalarField()) {
-              <label class="field-detail-modal__inline-toggle">
+              <div class="field-detail-modal__inline-toggle">
                 <span>Nullable</span>
                 <apiora-switch
                   ariaLabel="Nullable"
                   [ngModel]="current.nullable"
                   (ngModelChange)="updateFieldBoolean('nullable', $event)"
                 />
-              </label>
-              <label class="field-detail-modal__inline-toggle">
+              </div>
+              <div class="field-detail-modal__inline-toggle">
                 <span>deprecated</span>
                 <apiora-switch
                   ariaLabel="deprecated"
                   [ngModel]="current.deprecated"
                   (ngModelChange)="updateFieldBoolean('deprecated', $event)"
                 />
-              </label>
+              </div>
             }
           </div>
           }
@@ -321,22 +321,22 @@
             </div>
 
             <div class="field-detail-modal__controls field-detail-modal__controls--row">
-              <label class="field-detail-modal__inline-toggle">
+              <div class="field-detail-modal__inline-toggle">
                 <span>exclusiveMin</span>
                 <apiora-switch
                   ariaLabel="exclusiveMin"
                   [ngModel]="current.exclusiveMinimum"
                   (ngModelChange)="updateFieldBoolean('exclusiveMinimum', $event)"
                 />
-              </label>
-              <label class="field-detail-modal__inline-toggle">
+              </div>
+              <div class="field-detail-modal__inline-toggle">
                 <span>exclusiveMax</span>
                 <apiora-switch
                   ariaLabel="exclusiveMax"
                   [ngModel]="current.exclusiveMaximum"
                   (ngModelChange)="updateFieldBoolean('exclusiveMaximum', $event)"
                 />
-              </label>
+              </div>
             </div>
           }
 
@@ -386,8 +386,8 @@
   }
 
   <apiora-modal-footer>
-    <apiora-button type="button" variant="secondary" size="sm" (clicked)="close()">
-      Close
+    <apiora-button type="button" variant="primary" size="sm" (clicked)="save()">
+      Save
     </apiora-button>
   </apiora-modal-footer>
 </apiora-modal>

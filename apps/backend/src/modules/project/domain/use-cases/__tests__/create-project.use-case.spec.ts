@@ -116,4 +116,28 @@ describe('[UNIT] CreateProjectUseCase - create project', () => {
     expect(projectPort.findByIdentity.mock.calls).toHaveLength(0);
     expect(projectPort.create.mock.calls).toHaveLength(0);
   });
+
+  it('creates an OpenAPI 3.1 project', async () => {
+    const model = buildCreateProjectModel({
+      title: 'Orders 3.1',
+      specVersion: '3.1.0',
+    });
+    const slug = slugify(model.title);
+    const createdProject = buildProjectModel({
+      workspaceId: model.workspaceId,
+      title: model.title,
+      slug,
+      specVersion: '3.1.0',
+    });
+
+    projectPort.findByIdentity.mockResolvedValue(null);
+    projectPort.create.mockResolvedValue(createdProject);
+    storagePort.writeText.mockResolvedValue(undefined);
+
+    const result = await useCase.execute(model);
+
+    expect(result).toEqual(createdProject);
+    const [, yamlContent] = storagePort.writeText.mock.calls[0];
+    expect(yamlContent).toContain('openapi: 3.1.0');
+  });
 });

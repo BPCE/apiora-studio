@@ -80,6 +80,8 @@ export class EndpointDetailComponent {
   readonly modelingRequestBodies = input<ModelingEndpointSchemasDoc | null>(null);
   readonly modelingResponses = input<ModelingEndpointSchemasDoc | null>(null);
   readonly modelingParameters = input<ModelingParameter[]>([]);
+  /** Existing operation tags offered as suggestions in the Tag field. */
+  readonly availableTags = input<string[]>([]);
   readonly activeTab = input<EndpointDetailTab>('infos');
   readonly lintHighlight = input<{
     fieldId: string;
@@ -195,6 +197,18 @@ export class EndpointDetailComponent {
     return 'Query params';
   }
 
+  protected readonly tagSuggestionsOpen = signal(false);
+  protected readonly tagHighlightIndex = signal(0);
+
+  protected readonly filteredTagSuggestions = computed(() => {
+    const query = (this.endpoint()?.tag ?? '').trim().toLowerCase();
+    const tags = this.availableTags();
+    if (!query) {
+      return tags;
+    }
+    return tags.filter((tag) => tag.toLowerCase().includes(query));
+  });
+
   protected methodClass(method: string): string {
     return methodBadgeClass(method);
   }
@@ -208,6 +222,76 @@ export class EndpointDetailComponent {
     }
 
     return `endpoint-${endpointId}-${suffix}`;
+  }
+
+  protected tagSuggestionsListId(): string {
+    return `${this.fieldDomId('tag')}-suggestions`;
+  }
+
+  protected openTagSuggestions(): void {
+    if (this.availableTags().length === 0) {
+      return;
+    }
+    this.tagSuggestionsOpen.set(true);
+    this.tagHighlightIndex.set(0);
+  }
+
+  protected onTagInput(value: string): void {
+    this.patchInfo({ tag: value });
+    this.tagSuggestionsOpen.set(this.availableTags().length > 0);
+    this.tagHighlightIndex.set(0);
+  }
+
+  protected onTagBlur(): void {
+    // Delay so a suggestion click (mousedown) can apply before the panel closes.
+    window.setTimeout(() => this.tagSuggestionsOpen.set(false), 120);
+  }
+
+  protected onTagKeydown(event: KeyboardEvent): void {
+    if (!this.tagSuggestionsOpen()) {
+      if (event.key === 'ArrowDown' && this.availableTags().length > 0) {
+        event.preventDefault();
+        this.openTagSuggestions();
+      }
+      return;
+    }
+
+    const options = this.filteredTagSuggestions();
+    if (options.length === 0) {
+      return;
+    }
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.tagHighlightIndex.update((index) => (index + 1) % options.length);
+      return;
+    }
+
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.tagHighlightIndex.update((index) => (index - 1 + options.length) % options.length);
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      const selected = options[this.tagHighlightIndex()];
+      if (selected) {
+        event.preventDefault();
+        this.selectTagSuggestion(selected);
+      }
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.tagSuggestionsOpen.set(false);
+    }
+  }
+
+  protected selectTagSuggestion(tag: string, event?: MouseEvent): void {
+    event?.preventDefault();
+    this.patchInfo({ tag });
+    this.tagSuggestionsOpen.set(false);
   }
 
   protected lintControlClass(

@@ -27,6 +27,26 @@ This writes `scripts/orders-with-lists.yaml`.
 1. Generate the YAML with the command above.
 2. In Apiora Studio, open **Import OpenAPI** and select `scripts/orders-with-lists.yaml`.
 
+## Small OpenAPI 3.0.1 lists fixture
+
+`generate-orders-with-lists-oas301.py` is the same Orders contract with `openapi: 3.0.1` (a 3.0 patch line). Use it to check import of non-`3.0.3` OpenAPI 3.0 files.
+
+### Generate
+
+Requires Python 3:
+
+```bash
+python3 scripts/generate-orders-with-lists-oas301.py
+```
+
+This writes `scripts/orders-with-lists-oas301.yaml`.
+
+### Use
+
+1. Generate the YAML with the command above.
+2. In Apiora Studio, open **Import OpenAPI** and select `scripts/orders-with-lists-oas301.yaml`.
+3. Confirm the project shows **OAS 3.0** (spec version `3.0.1`).
+
 ## Small Swagger 2.0 lists fixture
 
 `generate-orders-with-lists-swagger2.py` is the same Orders contract as Swagger 2.0 (`definitions`, `in: body`, `host` / `basePath`). Use it to check import → journey → export stays `swagger: "2.0"`.
@@ -46,6 +66,26 @@ This writes `scripts/orders-with-lists-swagger2.yaml`.
 1. Generate the YAML with the command above.
 2. In Apiora Studio, open **Import OpenAPI** and select `scripts/orders-with-lists-swagger2.yaml`.
 3. Walk Info / Paths / Modeling / Security / Endpoints, then export: the file must still be Swagger 2.0 (`definitions`, not `components`).
+
+## Small OpenAPI 3.1 lists fixture
+
+`generate-orders-with-lists-oas31.py` is the same Orders contract as OpenAPI **3.1.0** (`openapi: 3.1.0`, `examples` instead of `example` where relevant). Use it to check create/import of OAS 3.1 with the existing journey inputs.
+
+### Generate
+
+Requires Python 3:
+
+```bash
+python3 scripts/generate-orders-with-lists-oas31.py
+```
+
+This writes `scripts/orders-with-lists-oas31.yaml`.
+
+### Use
+
+1. Generate the YAML with the command above.
+2. In Apiora Studio, open **Import OpenAPI** and select `scripts/orders-with-lists-oas31.yaml`.
+3. Confirm the project shows **OAS 3.1** and the journey still uses the same Info / Modeling / Endpoints fields as 3.0.
 
 ## Large Petstore OpenAPI fixture
 
