@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.1](https://github.com/BPCE/apiora-studio/compare/v0.21.0...v0.21.1) (2026-09-28)
+
+
+### Bug Fixes
+
+* **ui:** clear apiora-textarea when the form resets ([#96](https://github.com/BPCE/apiora-studio/issues/96)) ([c4d5a76](https://github.com/BPCE/apiora-studio/commit/c4d5a764a349eb89b776a5c8a49966e49a28c647))
+
 ## [0.21.0](https://github.com/BPCE/apiora-studio/compare/v0.20.0...v0.21.0) (2026-09-28)
 
 
