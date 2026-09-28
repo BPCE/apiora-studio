@@ -10,6 +10,7 @@
   [readonly]="readonly()"
   [attr.aria-invalid]="invalid() ? 'true' : null"
   [attr.aria-required]="required() ? 'true' : null"
+  [value]="value()"
   (input)="onInput($event)"
   (blur)="onBlur()"
->{{ value() }}</textarea>
+></textarea>
