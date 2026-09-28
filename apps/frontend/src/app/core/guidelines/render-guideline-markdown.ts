@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify';
 import MarkdownIt from 'markdown-it';
 import multimdTable from 'markdown-it-multimd-table';
 
@@ -16,7 +17,7 @@ const fenceInfoName = (info: string): string => info.trim().split(/\s+/)[0]?.toL
 
 /**
  * Drops HTML comments (e.g. markdownlint directives) outside fenced code.
- * With `html: false`, markdown-it would otherwise show them as literal text.
+ * Raw HTML is allowed later; comments would still clutter the rendered page.
  */
 const stripHtmlCommentsOutsideFences = (markdown: string): string =>
   markdown
@@ -29,8 +30,15 @@ const stripHtmlCommentsOutsideFences = (markdown: string): string =>
     })
     .join('');
 
+/** Sanitize markdown HTML with DOMPurify (author tags like `pre` / `br` kept; XSS stripped). */
+export const sanitizeGuidelineHtml = (html: string): string =>
+  DOMPurify.sanitize(html, {
+    USE_PROFILES: { html: true },
+    ADD_ATTR: ['target', 'aria-busy', 'aria-hidden'],
+  });
+
 const md = new MarkdownIt({
-  html: false,
+  html: true,
   linkify: true,
   typographer: false,
   breaks: false,
@@ -71,11 +79,11 @@ md.renderer.rules['fence'] = (tokens, idx, options, env, self) => {
   return defaultFence(tokens, idx, options, env, self);
 };
 
-/** Renders guideline markdown to safe HTML (no raw HTML; links validated by markdown-it). */
+/** Renders guideline markdown (incl. safe HTML tags like `pre` / `br`) to sanitized HTML. */
 export const renderGuidelineMarkdown = (markdown: string): string => {
   const trimmed = stripHtmlCommentsOutsideFences(markdown.replace(/\r\n/g, '\n')).trim();
   if (!trimmed) {
     return '';
   }
-  return md.render(trimmed);
+  return sanitizeGuidelineHtml(md.render(trimmed));
 };

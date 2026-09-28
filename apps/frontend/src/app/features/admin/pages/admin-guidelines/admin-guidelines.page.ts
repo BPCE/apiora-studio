@@ -319,9 +319,6 @@ export class AdminGuidelinesPage implements OnInit {
       this.showValidation.set(false);
     }
 
-    const items = this.guidelines();
-    const index = items.findIndex((item) => item.id === guideline.id);
-    const wasSelected = this.selectedId() === guideline.id;
     this.saving.set(true);
 
     this.catalog
@@ -331,23 +328,10 @@ export class AdminGuidelinesPage implements OnInit {
         next: () => {
           this.saving.set(false);
           this.closeDeleteModal();
+          this.closeDrawer();
           this.toast.show(`Guideline "${guideline.title}" deleted.`, {
             variant: 'success',
           });
-
-          if (!wasSelected) {
-            return;
-          }
-
-          const remaining = this.guidelines();
-          if (remaining.length === 0) {
-            this.closeDrawer();
-            return;
-          }
-          const next = remaining[Math.min(Math.max(index, 0), remaining.length - 1)];
-          if (next) {
-            this.selectedId.set(next.id);
-          }
         },
         error: (error: unknown) => {
           this.saving.set(false);
