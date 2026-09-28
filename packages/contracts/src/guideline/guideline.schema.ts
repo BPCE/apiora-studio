@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { dateTimeField, uuidField } from '../common/openapi';
 
 export const GUIDELINE_TITLE_MAX = 200;
-export const GUIDELINE_CONTENT_MAX = 20_000;
 
 export const GuidelineSchema = z.object({
   id: uuidField(),

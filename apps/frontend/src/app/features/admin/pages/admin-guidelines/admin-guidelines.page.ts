@@ -32,7 +32,6 @@ import {
 
 import { GuidelinesCatalogService } from '../../../../core/guidelines/guidelines-catalog.service';
 import {
-  GUIDELINE_CONTENT_MAX,
   GUIDELINE_TITLE_MAX,
   type Guideline,
 } from '../../../../core/guidelines/guideline.types';
@@ -72,7 +71,6 @@ export class AdminGuidelinesPage implements OnInit {
   private readonly toast = inject(ToastService);
 
   protected readonly titleMax = GUIDELINE_TITLE_MAX;
-  protected readonly contentMax = GUIDELINE_CONTENT_MAX;
   protected readonly showValidation = signal(false);
   protected readonly feedback = signal<{ text: string; ok: boolean } | null>(null);
   protected readonly editingId = signal<string | null>(null);
@@ -122,7 +120,7 @@ export class AdminGuidelinesPage implements OnInit {
     }),
     content: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(GUIDELINE_CONTENT_MAX)],
+      validators: [Validators.required],
     }),
   });
 
@@ -382,9 +380,6 @@ export class AdminGuidelinesPage implements OnInit {
     const control = this.form.controls.content;
     if (control.hasError('required')) {
       return 'Content is required.';
-    }
-    if (control.hasError('maxlength')) {
-      return `Content must be at most ${GUIDELINE_CONTENT_MAX} characters.`;
     }
     return '';
   }

@@ -1,5 +1,5 @@
 import type { Guideline } from './guideline.types';
-import { GUIDELINE_CONTENT_MAX, GUIDELINE_TITLE_MAX } from './guideline.types';
+import { GUIDELINE_TITLE_MAX } from './guideline.types';
 
 export type GuidelineMutationResult =
   | { ok: true; item: Guideline }
@@ -34,9 +34,6 @@ export const validateGuidelineFields = (title: string, content: string): string 
   }
   if (trimmedTitle.length > GUIDELINE_TITLE_MAX) {
     return `Title must be at most ${GUIDELINE_TITLE_MAX} characters.`;
-  }
-  if (trimmedContent.length > GUIDELINE_CONTENT_MAX) {
-    return `Content must be at most ${GUIDELINE_CONTENT_MAX} characters.`;
   }
   return null;
 };
