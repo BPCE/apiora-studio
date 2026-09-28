@@ -119,7 +119,7 @@ describe('WorkspacePage', () => {
     component.restApiForm.patchValue({ title: 'Customer API' });
     component.submitNewRestApi();
 
-    expect(create).toHaveBeenCalledWith({ title: 'Customer API' });
+    expect(create).toHaveBeenCalledWith({ title: 'Customer API', specVersion: '3.0.3' });
     expect(component.creating()).toBe(false);
   });
 
