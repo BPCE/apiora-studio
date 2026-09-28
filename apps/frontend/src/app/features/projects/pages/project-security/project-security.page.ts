@@ -313,6 +313,23 @@ export class ProjectSecurityPage implements OnInit {
     return methodBadgeClass(method);
   }
 
+  protected endpointBlockClass(method: string): string {
+    const key = method.trim().toLowerCase();
+    switch (key) {
+      case 'get':
+      case 'post':
+      case 'put':
+      case 'patch':
+      case 'delete':
+      case 'head':
+      case 'options':
+      case 'trace':
+        return `project-security__endpoint-block--${key}`;
+      default:
+        return 'project-security__endpoint-block--default';
+    }
+  }
+
   protected scopesForScheme(schemeName: string): string[] {
     return scopesForSchemeName(this.oauthScopesMap(), schemeName);
   }
