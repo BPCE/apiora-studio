@@ -114,6 +114,7 @@
                     [modelingRequestBodies]="studioExtensions().modelingRequestBodies"
                     [modelingResponses]="studioExtensions().modelingResponses"
                     [modelingParameters]="modelingParametersList()"
+                    [availableTags]="availableEndpointTags()"
                     [activeTab]="endpointDetailTab()"
                     [lintHighlight]="lintHighlight()"
                     (tabChange)="endpointDetailTab.set($event)"

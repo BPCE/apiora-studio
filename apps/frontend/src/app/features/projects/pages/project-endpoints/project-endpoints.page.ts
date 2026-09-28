@@ -234,6 +234,27 @@ export class ProjectEndpointsPage implements OnInit {
     () => this.studioExtensions().modelingParameters?.parameters ?? [],
   );
 
+  protected readonly availableEndpointTags = computed(() => {
+    const names = new Set<string>();
+    for (const endpoint of this.endpointsDoc().endpoints) {
+      const tag = endpoint.tag.trim();
+      if (tag) {
+        names.add(tag);
+      }
+    }
+    for (const tag of this.specExtras().tags ?? []) {
+      const name = tag.name.trim();
+      if (name) {
+        names.add(name);
+      }
+    }
+    const documentTag = this.specExtras().documentTag?.trim();
+    if (documentTag) {
+      names.add(documentTag);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  });
+
   protected readonly previewSpec = computed(() => {
     this.formRevision();
     const onCodeTab = this.activeTab() === 'code';
