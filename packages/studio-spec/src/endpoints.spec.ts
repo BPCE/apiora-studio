@@ -353,6 +353,39 @@ describe('openapi-spec-endpoints', () => {
     expect(Object.keys(responses).sort()).toEqual(['200', '400', '404']);
   });
 
+  it('drops removed error codes from built OpenAPI responses', () => {
+    const yaml = dump({
+      openapi: '3.0.3',
+      info: { title: 'Orders', version: '1.0.0' },
+      paths: {
+        '/orders': {
+          get: {
+            summary: 'List orders',
+            responses: {
+              '200': { description: 'OK' },
+              '400': { description: 'Bad Request' },
+              '401': { description: 'Unauthorized' },
+              '404': { description: 'Not Found' },
+            },
+          },
+        },
+      },
+    });
+    const imported = parseEndpointsFromOpenApiYaml(yaml).endpoints[0]!;
+    expect(imported.errors.http.map((row) => row.code)).toEqual(['400', '401', '404']);
+
+    const without404 = removeEndpointErrorHttpRow(imported, 2);
+    expect(without404.errors.http.map((row) => row.code)).toEqual(['400', '401']);
+
+    const paths = buildPathsFromEndpoints([without404], createEmptySecurityForm());
+    const get = (paths['/orders'] as Record<string, unknown>)['get'] as Record<string, unknown>;
+    expect(Object.keys(get['responses'] as Record<string, unknown>).sort()).toEqual([
+      '200',
+      '400',
+      '401',
+    ]);
+  });
+
   it('writes the selected error HTTP code next to the modeled success response', () => {
     const endpoint = setEndpointErrorHttpCode(createEmptyEndpoint('List orders'), '500');
     endpoint.path = '/orders';
@@ -403,6 +436,79 @@ describe('openapi-spec-endpoints', () => {
     expect(doc.endpoints[0]?.method).toBe('GET');
     expect(doc.endpoints[0]?.path).toBe('/pets');
     expect(doc.endpoints[0]?.tag).toBe('API');
+  });
+
+  it('hydrates every 4xx/5xx response into the Errors list on import', () => {
+    const yaml = dump({
+      openapi: '3.0.3',
+      info: { title: 'Orders', version: '1.0.0' },
+      paths: {
+        '/orders': {
+          get: {
+            summary: 'List orders',
+            tags: ['orders'],
+            responses: {
+              '200': { description: 'OK' },
+              '400': {
+                description: 'Bad Request',
+                content: {
+                  'application/problem+json': {
+                    schema: { $ref: '#/components/schemas/Problem' },
+                  },
+                },
+              },
+              '401': { description: 'Unauthorized' },
+              '404': { description: 'Order not found' },
+              '500': { description: 'Internal Server Error' },
+            },
+          },
+          post: {
+            summary: 'Create order',
+            tags: ['orders'],
+            responses: {
+              '201': { description: 'Created' },
+              '400': { description: 'Bad Request' },
+              '409': { description: 'Conflict' },
+              '422': { description: 'Unprocessable Entity' },
+            },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          Problem: {
+            type: 'object',
+            properties: {
+              type: { type: 'string' },
+              title: { type: 'string' },
+              status: { type: 'integer' },
+            },
+          },
+        },
+      },
+    });
+
+    const doc = parseEndpointsFromOpenApiYaml(yaml);
+    expect(doc.endpoints).toHaveLength(2);
+
+    const list = doc.endpoints.find((endpoint) => endpoint.method === 'GET');
+    expect(list?.errors.http.map((row) => row.code)).toEqual(['400', '401', '404', '500']);
+    expect(list?.errors.http.map((row) => row.meaning)).toEqual([
+      'Bad Request',
+      'Unauthorized',
+      'Order not found',
+      'Internal Server Error',
+    ]);
+    expect(list?.errors.schemaRef).toBe('#/components/schemas/Problem');
+    expect(listEndpointErrorHttpRows(list!).map((row) => row.code)).toEqual([
+      '400',
+      '401',
+      '404',
+      '500',
+    ]);
+
+    const create = doc.endpoints.find((endpoint) => endpoint.method === 'POST');
+    expect(create?.errors.http.map((row) => row.code)).toEqual(['400', '409', '422']);
   });
 
   it('hydrates endpoint tags from OpenAPI operations when the extension omits them', () => {

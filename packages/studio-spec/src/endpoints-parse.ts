@@ -3,6 +3,7 @@ import { load } from 'js-yaml';
 import { canonicalizeSpecDocument } from './spec-adapter';
 import type { OpenApiInfoForm } from './info';
 import { OPENAPI_HTTP_METHODS, type OpenApiHttpMethod } from './paths';
+import { httpStatusLabel, isErrorHttpStatusCode } from './http-status';
 import {
   createDefaultEndpointErrors,
   createEmptyEndpoint,
@@ -207,8 +208,9 @@ function hydrateEndpointFromOperation(
       const resp = response as Record<string, unknown>;
       const content = resp['content'];
       let modelRef = '';
+      let contentType = '';
       if (content && typeof content === 'object' && !Array.isArray(content)) {
-        for (const media of Object.values(content as Record<string, unknown>)) {
+        for (const [mediaType, media] of Object.entries(content as Record<string, unknown>)) {
           if (!media || typeof media !== 'object' || Array.isArray(media)) {
             continue;
           }
@@ -220,17 +222,39 @@ function hydrateEndpointFromOperation(
             typeof (schema as Record<string, unknown>)['$ref'] === 'string'
           ) {
             modelRef = String((schema as Record<string, unknown>)['$ref']);
+            contentType = mediaType;
             break;
+          }
+          if (!contentType) {
+            contentType = mediaType;
           }
         }
       }
 
-      const codeNum = Number(httpCode);
-      endpoint.io.outputs.push({
-        httpCode,
-        responseType: codeNum >= 400 ? 'error' : 'success',
-        modelRef,
+      const isError = isErrorHttpStatusCode(httpCode);
+      if (!isError) {
+        endpoint.io.outputs.push({
+          httpCode,
+          responseType: 'success',
+          modelRef,
+        });
+        continue;
+      }
+
+      const description = readString(resp['description']);
+      endpoint.errors.http.push({
+        code: httpCode,
+        meaning: description || httpStatusLabel(httpCode),
       });
+      if (modelRef && !endpoint.errors.schemaRef.trim()) {
+        endpoint.errors.schemaRef = modelRef;
+      }
+      if (contentType && endpoint.errors.contentType === 'application/problem+json') {
+        // Keep Problem Details default unless the contract declares another media type.
+        if (contentType !== 'application/problem+json') {
+          endpoint.errors.contentType = contentType;
+        }
+      }
     }
   }
 

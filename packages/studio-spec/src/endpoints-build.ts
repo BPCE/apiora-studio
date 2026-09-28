@@ -9,7 +9,7 @@ import {
   resolveEndpointErrorHttpCode,
   resolveEndpointSuccessHttpCode,
 } from './endpoints-form';
-import { httpStatusLabel } from './http-status';
+import { httpStatusLabel, isErrorHttpStatusCode } from './http-status';
 import type {
   ApiEndpointForm,
   EndpointOpenApiBuildContext,
@@ -243,15 +243,16 @@ function collectResponsesForOpenApi(
     if (!httpCode) {
       continue;
     }
-    if (httpCode === successHttpCode && modelingSchema && !modelRef) {
+    // Errors tab (`errors.http`) is the authority for 4xx/5xx — ignore stale error outputs.
+    if (row.responseType === 'error' || isErrorHttpStatusCode(httpCode)) {
       continue;
     }
-    if (httpCode === errorHttpCode && modelingSchema && !modelRef) {
+    if (httpCode === successHttpCode && modelingSchema && !modelRef) {
       continue;
     }
 
     responses[httpCode] = {
-      description: row.responseType === 'error' ? 'Error response' : 'Success response',
+      description: 'Success response',
       ...(modelRef
         ? {
             content: {
