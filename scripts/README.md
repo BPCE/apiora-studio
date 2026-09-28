@@ -27,6 +27,30 @@ This writes `scripts/orders-with-lists.yaml`.
 1. Generate the YAML with the command above.
 2. In Apiora Studio, open **Import OpenAPI** and select `scripts/orders-with-lists.yaml`.
 
+## Orders with multiple endpoint errors
+
+`generate-orders-with-errors.py` builds a short OpenAPI 3.0 contract where each operation declares **several** 4xx/5xx responses (for Endpoints > Errors).
+
+- `GET /orders`: 400, 401, 403, 500
+- `POST /orders`: 400, 409, 422
+- `GET /orders/{orderId}`: 400, 404, 410
+
+### Generate
+
+Requires Python 3:
+
+```bash
+python3 scripts/generate-orders-with-errors.py
+```
+
+This writes `scripts/orders-with-errors.yaml`.
+
+### Use
+
+1. Generate the YAML with the command above.
+2. In Apiora Studio, open **Import OpenAPI** and select `scripts/orders-with-errors.yaml`.
+3. Open **Endpoints** → select an operation → **Errors**: every error HTTP code from the YAML must appear in the table.
+
 ## Small OpenAPI 3.0.1 lists fixture
 
 `generate-orders-with-lists-oas301.py` is the same Orders contract with `openapi: 3.0.1` (a 3.0 patch line). Use it to check import of non-`3.0.3` OpenAPI 3.0 files.
