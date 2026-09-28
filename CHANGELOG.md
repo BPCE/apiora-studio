@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/BPCE/apiora-studio/compare/v0.19.0...v0.20.0) (2026-09-28)
+
+
+### Features
+
+* **studio:** OAS 3.1 create/import and modeling UX polish ([#91](https://github.com/BPCE/apiora-studio/issues/91)) ([7bc4129](https://github.com/BPCE/apiora-studio/commit/7bc41296f92247f0faaf8449ad5b9aa7ccbe5cad))
+
 ## [0.19.0](https://github.com/BPCE/apiora-studio/compare/v0.18.0...v0.19.0) (2026-09-24)
 
 
