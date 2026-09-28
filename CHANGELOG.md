@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.2](https://github.com/BPCE/apiora-studio/compare/v0.21.1...v0.21.2) (2026-09-28)
+
+
+### Bug Fixes
+
+* **guidelines:** render HTML tags safely and return to list after delete ([#98](https://github.com/BPCE/apiora-studio/issues/98)) ([24d342f](https://github.com/BPCE/apiora-studio/commit/24d342f6ac640327601d870c6a4f4c6cf67ed8a5))
+
 ## [0.21.1](https://github.com/BPCE/apiora-studio/compare/v0.21.0...v0.21.1) (2026-09-28)
 
 
