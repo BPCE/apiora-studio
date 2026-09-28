@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/BPCE/apiora-studio/compare/v0.20.0...v0.21.0) (2026-09-28)
+
+
+### Features
+
+* **admin:** remove guideline content character limit ([#94](https://github.com/BPCE/apiora-studio/issues/94)) ([f3e61ef](https://github.com/BPCE/apiora-studio/commit/f3e61ef1d393e6c2ba9c73819dcdff6eb3d8a85a))
+
 ## [0.20.0](https://github.com/BPCE/apiora-studio/compare/v0.19.0...v0.20.0) (2026-09-28)
 
 
