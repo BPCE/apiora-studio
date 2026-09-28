@@ -58,8 +58,8 @@ export interface ModelingModel {
   fields: ModelingField[];
   exemple: string;
   /**
-   * Top-level schema keys the form does not edit (title, description, xml, x-*, …).
-   * Kept so Swagger / export stay aligned with the imported contract.
+   * Top-level schema keys outside the field tree (title, xml, x-*, …).
+   * `description` is edited in the model header and kept here for YAML round-trip.
    */
   schemaExtras?: Record<string, unknown>;
 }

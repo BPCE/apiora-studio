@@ -125,6 +125,7 @@ import {
   updateEndpointSchemaExemple,
   updateEndpointSchemaFields,
   updateEndpointSchemaRef,
+  updateModelingModelDescription,
   updateModelingModelExemple,
   updateModelingModelName,
   updateModelingModelType,
@@ -583,6 +584,13 @@ export class ProjectModelingPage implements OnInit {
   }
   protected updateModelExemple(exemple: string): void {
     updateModelingModelExemple(this.actionsHost, exemple);
+  }
+  protected modelDescription(): string {
+    const value = this.selectedModel()?.schemaExtras?.['description'];
+    return typeof value === 'string' ? value : '';
+  }
+  protected updateModelDescription(description: string): void {
+    updateModelingModelDescription(this.actionsHost, description);
   }
   protected updateSelectedModelFields(fields: ModelingField[]): void {
     updateSelectedModelingModelFields(this.actionsHost, fields);
