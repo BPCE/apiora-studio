@@ -65,7 +65,7 @@ describe('guidelines catalog util', () => {
 });
 
 describe('renderGuidelineMarkdown', () => {
-  it('escapes HTML and renders lists, code, and bold', () => {
+  it('escapes HTML in inline code and renders lists, code, and bold', () => {
     const html = renderGuidelineMarkdown(
       'Use `<script>` tags never.\n\n- Prefer `limit`\n- Keep **stable** ids',
     );
@@ -74,6 +74,37 @@ describe('renderGuidelineMarkdown', () => {
     expect(html).toContain('<ul>');
     expect(html).toContain('<code class="project-guidelines-panel__code">limit</code>');
     expect(html).toContain('<strong>stable</strong>');
+  });
+
+  it('renders author HTML tags such as pre and br', () => {
+    const html = renderGuidelineMarkdown(
+      [
+        '## Good',
+        '',
+        '<pre># Section: paths<br>paths:<br>  /payments:<br>    post:</pre>',
+        '',
+        '## Bad',
+        '',
+        '<pre># no Idempotency-Key<br>paths:<br>  /payments:</pre>',
+      ].join('\n'),
+    );
+    expect(html).toContain('<pre>');
+    expect(html).toContain('<br>');
+    expect(html).not.toContain('&lt;pre&gt;');
+    expect(html).not.toContain('&lt;br&gt;');
+    expect(html).toContain('/payments:');
+  });
+
+  it('strips dangerous HTML while keeping safe tags', () => {
+    const html = renderGuidelineMarkdown(
+      '<script>alert(1)</script><pre onclick="alert(1)">safe</pre><img src="javascript:alert(1)" alt="x">',
+    );
+    expect(html).not.toContain('<script>');
+    expect(html).not.toContain('alert(1)');
+    expect(html).toContain('<pre>');
+    expect(html).toContain('safe');
+    expect(html).not.toContain('onclick');
+    expect(html).not.toContain('javascript:');
   });
 
   it('renders headings, links, images, tables, fences, and mermaid placeholders', () => {

@@ -158,22 +158,31 @@ describe('AdminGuidelinesPage', () => {
     expect(page.form.getRawValue().title).toBe(second.title);
   });
 
-  it('deletes a guideline after the title is confirmed', () => {
+  it('deletes a guideline after the title is confirmed and returns to the list', () => {
+    createGuideline('Versioning', 'Use /v1.');
     createGuideline('Pagination', 'Use cursors.');
 
     const first = page.guidelines()[0];
-    expect(first).toBeTruthy();
-    if (!first) {
+    const second = page.guidelines()[1];
+    expect(first && second).toBeTruthy();
+    if (!first || !second) {
       return;
     }
 
     const remaining = page.guidelines().length - 1;
     const api = fixture.componentInstance as unknown as AdminGuidelinesTestApi & {
+      openDrawer(guideline: Guideline): void;
       openDeleteModal(guideline: Guideline): void;
       confirmDelete(): void;
       deleteConfirmControl: { setValue(value: string): void };
       onDeleteConfirmInput(): void;
+      selectedId(): string | null;
+      drawerOpen(): boolean;
     };
+
+    api.openDrawer(first);
+    fixture.detectChanges();
+    expect(api.drawerOpen()).toBe(true);
 
     api.openDeleteModal(first);
     api.deleteConfirmControl.setValue(first.title);
@@ -183,6 +192,9 @@ describe('AdminGuidelinesPage', () => {
 
     expect(page.guidelines().length).toBe(remaining);
     expect(page.guidelines().some((item) => item.id === first.id)).toBe(false);
+    expect(api.selectedId()).toBeNull();
+    expect(api.drawerOpen()).toBe(false);
+    expect(api.selectedId()).not.toBe(second.id);
     expect(toastShow).toHaveBeenCalledWith(`Guideline "${first.title}" deleted.`, {
       variant: 'success',
     });
