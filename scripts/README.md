@@ -27,6 +27,26 @@ This writes `scripts/orders-with-lists.yaml`.
 1. Generate the YAML with the command above.
 2. In Apiora Studio, open **Import OpenAPI** and select `scripts/orders-with-lists.yaml`.
 
+## Small OpenAPI 3.0.1 lists fixture
+
+`generate-orders-with-lists-oas301.py` is the same Orders contract with `openapi: 3.0.1` (a 3.0 patch line). Use it to check import of non-`3.0.3` OpenAPI 3.0 files.
+
+### Generate
+
+Requires Python 3:
+
+```bash
+python3 scripts/generate-orders-with-lists-oas301.py
+```
+
+This writes `scripts/orders-with-lists-oas301.yaml`.
+
+### Use
+
+1. Generate the YAML with the command above.
+2. In Apiora Studio, open **Import OpenAPI** and select `scripts/orders-with-lists-oas301.yaml`.
+3. Confirm the project shows **OAS 3.0** (spec version `3.0.1`).
+
 ## Small Swagger 2.0 lists fixture
 
 `generate-orders-with-lists-swagger2.py` is the same Orders contract as Swagger 2.0 (`definitions`, `in: body`, `host` / `basePath`). Use it to check import → journey → export stays `swagger: "2.0"`.
