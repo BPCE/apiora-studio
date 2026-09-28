@@ -160,7 +160,7 @@ export class AdminGuidelinesPage implements OnInit {
 
   protected openCreate(): void {
     this.editingId.set(null);
-    this.form.reset();
+    this.form.reset({ title: '', content: '' });
     this.showValidation.set(false);
     this.feedback.set(null);
     this.editorOpen.set(true);
@@ -172,7 +172,7 @@ export class AdminGuidelinesPage implements OnInit {
     }
     this.editorOpen.set(false);
     this.editingId.set(null);
-    this.form.reset();
+    this.form.reset({ title: '', content: '' });
     this.showValidation.set(false);
     this.feedback.set(null);
   }
@@ -255,7 +255,7 @@ export class AdminGuidelinesPage implements OnInit {
       }
 
       this.editingId.set(null);
-      this.form.reset();
+      this.form.reset({ title: '', content: '' });
       this.showValidation.set(false);
       this.editorOpen.set(false);
       this.feedback.set({
@@ -315,7 +315,7 @@ export class AdminGuidelinesPage implements OnInit {
 
     if (this.editingId() === guideline.id) {
       this.editingId.set(null);
-      this.form.reset();
+      this.form.reset({ title: '', content: '' });
       this.showValidation.set(false);
     }
 
