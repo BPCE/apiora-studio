@@ -205,8 +205,22 @@
       <div class="workspace-dashboard__openapi-version">
         <span class="apiora-label workspace-dashboard__modal-label">OAS version</span>
         <div class="workspace-dashboard__segments">
-          <button type="button" class="apiora-segment apiora-segment-disabled" disabled>3.1</button>
-          <button type="button" class="apiora-segment apiora-segment-active">3.0</button>
+          <button
+            type="button"
+            class="apiora-segment"
+            [class.apiora-segment-active]="selectedSpecVersion() === '3.0.3'"
+            (click)="selectSpecVersion('3.0.3')"
+          >
+            3.0
+          </button>
+          <button
+            type="button"
+            class="apiora-segment"
+            [class.apiora-segment-active]="selectedSpecVersion() === '3.1.0'"
+            (click)="selectSpecVersion('3.1.0')"
+          >
+            3.1
+          </button>
           <button type="button" class="apiora-segment apiora-segment-disabled" disabled>2.0</button>
         </div>
       </div>

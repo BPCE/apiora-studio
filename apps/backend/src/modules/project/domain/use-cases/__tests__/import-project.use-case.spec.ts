@@ -241,6 +241,30 @@ paths: {}
     expect(projectPort.create.mock.calls[0][0].specVersion).toBe('2.0');
   });
 
+  it('stores OpenAPI 3.1 as spec version 3.1.0', async () => {
+    const model = buildImportModel({
+      content: `openapi: 3.1.0
+info:
+  title: Catalog 3.1
+  version: 1.0.0
+paths: {}
+`,
+    });
+    const created = buildProjectModel({
+      workspaceId: model.workspaceId,
+      title: 'Catalog 3.1',
+      slug: slugify('Catalog 3.1'),
+      specVersion: '3.1.0',
+    });
+    projectPort.findByIdentity.mockResolvedValue(null);
+    projectPort.create.mockResolvedValue(created);
+    storagePort.writeText.mockResolvedValue(undefined);
+
+    await useCase.execute(model);
+
+    expect(projectPort.create.mock.calls[0][0].specVersion).toBe('3.1.0');
+  });
+
   it('rejects invalid OpenAPI content', async () => {
     const model = buildImportModel({ content: 'not: valid: openapi: [[' });
 

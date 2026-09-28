@@ -23,6 +23,7 @@ import {
 import { resolveImportedOpenApiProjectTitle } from '@apiora/studio-spec';
 
 import type { Project, ProjectType } from '@apiora/contracts';
+import { DEFAULT_PROJECT_SPEC_VERSION } from '@apiora/contracts';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
@@ -95,6 +96,7 @@ export class ProjectsListPage implements OnInit {
   protected readonly projectToDelete = signal<Project | null>(null);
   protected readonly showProjectValidation = signal(false);
   protected readonly createError = signal('');
+  protected readonly selectedSpecVersion = signal<'3.0.3' | '3.1.0'>(DEFAULT_PROJECT_SPEC_VERSION);
 
   protected readonly projects = signal<Project[]>([]);
   protected readonly searchQuery = signal('');
@@ -200,6 +202,7 @@ export class ProjectsListPage implements OnInit {
   protected openNewProjectModal(): void {
     this.showProjectValidation.set(false);
     this.createError.set('');
+    this.selectedSpecVersion.set(DEFAULT_PROJECT_SPEC_VERSION);
     this.projectForm.reset();
     this.newProjectModalOpen.set(true);
   }
@@ -211,7 +214,12 @@ export class ProjectsListPage implements OnInit {
     this.newProjectModalOpen.set(false);
     this.showProjectValidation.set(false);
     this.createError.set('');
+    this.selectedSpecVersion.set(DEFAULT_PROJECT_SPEC_VERSION);
     this.projectForm.reset();
+  }
+
+  protected selectSpecVersion(version: '3.0.3' | '3.1.0'): void {
+    this.selectedSpecVersion.set(version);
   }
 
   protected openImportFromNewProject(): void {
@@ -287,15 +295,17 @@ export class ProjectsListPage implements OnInit {
 
     this.creating.set(true);
     const { title } = this.projectForm.getRawValue();
+    const specVersion = this.selectedSpecVersion();
 
     this.projectsService
-      .create({ title })
+      .create({ title, specVersion })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (project) => {
           this.creating.set(false);
           this.newProjectModalOpen.set(false);
           this.showProjectValidation.set(false);
+          this.selectedSpecVersion.set(DEFAULT_PROJECT_SPEC_VERSION);
           this.projectForm.reset();
           this.toast.show(`Project "${title}" created.`, { variant: 'success' });
           this.clientState.rememberResume(project);

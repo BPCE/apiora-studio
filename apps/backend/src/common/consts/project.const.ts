@@ -8,9 +8,18 @@ export const SUPPORTED_CREATE_PROJECT_TYPES = ['rest'] as const;
 export type SupportedCreateProjectType =
   (typeof SUPPORTED_CREATE_PROJECT_TYPES)[number];
 
-export const SUPPORTED_OPENAPI_VERSIONS = ['3.0.3', '2.0'] as const;
+export const SUPPORTED_OPENAPI_VERSIONS = ['3.0.3', '3.1.0', '2.0'] as const;
 export type SupportedOpenApiVersion =
   (typeof SUPPORTED_OPENAPI_VERSIONS)[number];
+
+/** Exact creatable versions, plus any 3.1.x line for import. */
+export function isSupportedOpenApiVersion(version: string): boolean {
+  const trimmed = version.trim();
+  if ((SUPPORTED_OPENAPI_VERSIONS as readonly string[]).includes(trimmed)) {
+    return true;
+  }
+  return /^3\.1(\.\d+)?$/.test(trimmed);
+}
 
 export const PROJECT_STEPS = [
   'info',
