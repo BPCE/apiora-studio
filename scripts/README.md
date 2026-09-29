@@ -51,6 +51,23 @@ This writes `scripts/orders-with-errors.yaml`.
 2. In Apiora Studio, open **Import OpenAPI** and select `scripts/orders-with-errors.yaml`.
 3. Open **Endpoints** → select an operation → **Errors**: every error HTTP code from the YAML must appear in the table.
 
+## Admin guideline Markdown sample
+
+`guideline-idempotency-sample.md` is a committed Markdown fixture for **Admin → Guidelines → New guideline → Import**.
+
+It covers:
+
+- headings, lists, tables
+- HTML tags (`pre`, `br`, `code`, `div`, links)
+- a Mermaid flowchart fence
+
+### Use
+
+1. Open **Admin → Guidelines → New guideline**.
+2. Click **Import** and select `scripts/guideline-idempotency-sample.md`.
+3. Confirm the guideline is created and appears in the catalogue (modals close, toast shown).
+4. Open it from the list: HTML, lists, and Mermaid must render.
+
 ## Small OpenAPI 3.0.1 lists fixture
 
 `generate-orders-with-lists-oas301.py` is the same Orders contract with `openapi: 3.0.1` (a 3.0 patch line). Use it to check import of non-`3.0.3` OpenAPI 3.0 files.

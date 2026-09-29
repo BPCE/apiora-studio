@@ -9,6 +9,21 @@ export type GuidelineSort = 'recent' | 'title-asc' | 'title-desc';
 
 export const guidelineLastActivity = (item: Guideline): string => item.updatedAt;
 
+export const filterGuidelines = (
+  items: readonly Guideline[],
+  query: string,
+): Guideline[] => {
+  const needle = query.trim().toLowerCase();
+  if (!needle) {
+    return [...items];
+  }
+  return items.filter((item) => {
+    const title = item.title.toLowerCase();
+    const preview = guidelinePlainTextPreview(item.content).toLowerCase();
+    return title.includes(needle) || preview.includes(needle);
+  });
+};
+
 export const sortGuidelines = (items: readonly Guideline[], sortBy: GuidelineSort): Guideline[] => {
   const copy = [...items];
   if (sortBy === 'title-asc') {

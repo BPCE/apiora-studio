@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   OnInit,
@@ -8,7 +9,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { SpinnerComponent, ToastService } from '@apiora/angular-ui';
+import { EmptyStateComponent, SpinnerComponent, ToastService } from '@apiora/angular-ui';
 
 import { InfoExtensionsCatalogService } from '../../../../core/info-extensions/info-extensions-catalog.service';
 import type { InfoExtension } from '../../../../core/info-extensions/info-extension.types';
@@ -17,11 +18,12 @@ import {
   optionalExtensionValueValidator,
   projectInfoFieldError,
 } from '../../../projects/utils/project-info-form.validators';
+import { matchesAdminSearch } from '../../shared/admin-list-query.util';
 
 @Component({
   selector: 'app-admin-info-extensions-page',
   standalone: true,
-  imports: [ReactiveFormsModule, SpinnerComponent],
+  imports: [ReactiveFormsModule, EmptyStateComponent, SpinnerComponent],
   templateUrl: './admin-info-extensions.page.html',
   styleUrl: './admin-info-extensions.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,9 +39,24 @@ export class AdminInfoExtensionsPage implements OnInit {
   protected readonly savingIndex = signal<number | null>(null);
   protected readonly rowMessage = signal<{ index: number; text: string } | null>(null);
   private readonly formRevision = signal(0);
+  protected readonly searchQuery = signal('');
 
   protected readonly form = this.fb.nonNullable.group({
     extensions: this.fb.nonNullable.array<FormGroup>([]),
+  });
+
+  protected readonly filteredExtensionIndexes = computed(() => {
+    this.formRevision();
+    const query = this.searchQuery();
+    return this.extensions.controls
+      .map((group, index) => ({ group, index }))
+      .filter(({ group }) =>
+        matchesAdminSearch(
+          `${String(group.get('key')?.value ?? '')} ${String(group.get('value')?.value ?? '')}`,
+          query,
+        ),
+      )
+      .map(({ index }) => index);
   });
 
   ngOnInit(): void {
@@ -47,6 +64,10 @@ export class AdminInfoExtensionsPage implements OnInit {
       .reload()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((items) => this.setRows(items));
+  }
+
+  protected onSearchInput(event: Event): void {
+    this.searchQuery.set((event.target as HTMLInputElement).value);
   }
 
   protected get extensions(): FormArray<FormGroup> {
@@ -59,6 +80,7 @@ export class AdminInfoExtensionsPage implements OnInit {
   }
 
   protected addRow(): void {
+    this.searchQuery.set('');
     this.extensions.push(this.createRow());
     this.formRevision.update((revision) => revision + 1);
   }

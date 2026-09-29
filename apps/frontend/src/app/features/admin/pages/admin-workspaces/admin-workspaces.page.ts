@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   OnInit,
@@ -31,9 +32,22 @@ import { AdminConfirmDeleteComponent } from '../../components/admin-confirm-dele
 
 import { WorkspacesService } from '../../services/workspaces.service';
 import {
-  adminDeleteHint,
   resolveAdminDeleteError,
 } from '../../shared/admin-delete.util';
+import {
+  ADMIN_PAGE_SIZES,
+  adminShowingRange,
+  adminTotalPages,
+  adminVisiblePages,
+  clampAdminPage,
+  compareByName,
+  isAdminPageSize,
+  matchesAdminSearch,
+  sliceAdminPage,
+  toggleAdminSort,
+  type AdminPageSize,
+  type AdminSortDir,
+} from '../../shared/admin-list-query.util';
 import {
   formatWorkspaceCredentials,
   type WorkspaceCredentials,
@@ -43,6 +57,8 @@ import { generateSecurePassword } from '../../utils/generate-secure-password';
 
 type WorkspaceModalStep = 'manage' | 'handoff';
 type WorkspaceModalContext = 'create' | 'manage';
+type WorkspaceStatusFilter = '' | WorkspaceStatus;
+type WorkspaceSortKey = 'name' | 'email' | 'status';
 
 @Component({
   selector: 'app-admin-workspaces-page',
@@ -75,6 +91,53 @@ export class AdminWorkspacesPage implements OnInit {
   protected readonly showValidation = signal(false);
   protected readonly createError = signal('');
   protected readonly workspaces = signal<Workspace[]>([]);
+  protected readonly searchQuery = signal('');
+  protected readonly sortKey = signal<WorkspaceSortKey>('name');
+  protected readonly sortDir = signal<AdminSortDir>('asc');
+  protected readonly statusFilter = signal<WorkspaceStatusFilter>('');
+  protected readonly tablePage = signal(1);
+  protected readonly pageSize = signal<AdminPageSize>(10);
+  protected readonly pageSizes = ADMIN_PAGE_SIZES;
+  protected readonly filteredWorkspaces = computed(() => {
+    const status = this.statusFilter();
+    const query = this.searchQuery();
+    const filtered = this.workspaces().filter((workspace) => {
+      if (status && workspace.status !== status) {
+        return false;
+      }
+      return matchesAdminSearch(`${workspace.name} ${workspace.email} ${workspace.slug}`, query);
+    });
+    const key = this.sortKey();
+    const dir = this.sortDir();
+    return [...filtered].sort((left, right) => {
+      if (key === 'email') {
+        return compareByName(left.email, right.email, dir);
+      }
+      if (key === 'status') {
+        return compareByName(left.status, right.status, dir);
+      }
+      return compareByName(left.name, right.name, dir);
+    });
+  });
+  protected readonly totalPages = computed(() =>
+    adminTotalPages(this.filteredWorkspaces().length, this.pageSize()),
+  );
+  protected readonly currentPage = computed(() =>
+    clampAdminPage(this.tablePage(), this.filteredWorkspaces().length, this.pageSize()),
+  );
+  protected readonly pagedWorkspaces = computed(() =>
+    sliceAdminPage(this.filteredWorkspaces(), this.currentPage(), this.pageSize()),
+  );
+  protected readonly showingRange = computed(() =>
+    adminShowingRange(
+      this.currentPage(),
+      this.pageSize(),
+      this.filteredWorkspaces().length,
+    ),
+  );
+  protected readonly visiblePages = computed(() =>
+    adminVisiblePages(this.currentPage(), this.totalPages()),
+  );
   protected readonly page = signal(1);
   protected readonly hasNext = signal(false);
   protected readonly createModalOpen = signal(false);
@@ -92,13 +155,6 @@ export class AdminWorkspacesPage implements OnInit {
   protected readonly deleteModalOpen = signal(false);
   protected readonly deleting = signal(false);
   protected readonly workspaceToDelete = signal<Workspace | null>(null);
-
-  /** Tracks delete-confirm input so zoneless CD updates button state. */
-  private readonly deleteConfirmRevision = signal(0);
-
-  protected readonly deleteConfirmControl = new FormControl('', {
-    nonNullable: true,
-  });
 
   protected readonly form = new FormGroup({
     name: new FormControl('', {
@@ -119,6 +175,47 @@ export class AdminWorkspacesPage implements OnInit {
         this.showValidation.set(false);
         this.createError.set('');
       });
+  }
+
+  protected onSearchInput(event: Event): void {
+    this.searchQuery.set((event.target as HTMLInputElement).value);
+    this.tablePage.set(1);
+  }
+
+  protected onPageSizeChange(event: Event): void {
+    const value = Number((event.target as HTMLSelectElement).value);
+    if (isAdminPageSize(value)) {
+      this.pageSize.set(value);
+      this.tablePage.set(1);
+    }
+  }
+
+  protected goToPage(page: number): void {
+    this.tablePage.set(
+      clampAdminPage(page, this.filteredWorkspaces().length, this.pageSize()),
+    );
+  }
+
+  protected toggleSort(key: WorkspaceSortKey): void {
+    const next = toggleAdminSort(this.sortKey(), this.sortDir(), key);
+    this.sortKey.set(next.key);
+    this.sortDir.set(next.dir);
+    this.tablePage.set(1);
+  }
+
+  protected sortAria(key: WorkspaceSortKey): 'ascending' | 'descending' | 'none' {
+    if (this.sortKey() !== key) {
+      return 'none';
+    }
+    return this.sortDir() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  protected onStatusFilterChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (value === '' || value === 'active' || value === 'archived') {
+      this.statusFilter.set(value);
+      this.tablePage.set(1);
+    }
   }
 
   protected submitCreate(): void {
@@ -169,8 +266,6 @@ export class AdminWorkspacesPage implements OnInit {
 
   protected openDeleteModal(workspace: Workspace): void {
     this.workspaceToDelete.set(workspace);
-    this.deleteConfirmControl.reset('');
-    this.deleteConfirmRevision.set(0);
     this.deleteModalOpen.set(true);
   }
 
@@ -180,25 +275,6 @@ export class AdminWorkspacesPage implements OnInit {
     }
     this.deleteModalOpen.set(false);
     this.workspaceToDelete.set(null);
-    this.deleteConfirmControl.reset('');
-    this.deleteConfirmRevision.set(0);
-  }
-
-  protected canConfirmDelete(): boolean {
-    this.deleteConfirmRevision();
-    const workspace = this.workspaceToDelete();
-    if (!workspace) {
-      return false;
-    }
-    return this.deleteConfirmControl.value.trim() === workspace.name;
-  }
-
-  protected deleteHint(): string {
-    return adminDeleteHint(this.canConfirmDelete());
-  }
-
-  protected onDeleteConfirmInput(): void {
-    this.deleteConfirmRevision.update((revision) => revision + 1);
   }
 
   protected openCreateModal(): void {
@@ -348,7 +424,7 @@ export class AdminWorkspacesPage implements OnInit {
 
   protected confirmDelete(): void {
     const workspace = this.workspaceToDelete();
-    if (!workspace || !this.canConfirmDelete() || this.deleting()) {
+    if (!workspace || this.deleting()) {
       return;
     }
 
@@ -364,8 +440,6 @@ export class AdminWorkspacesPage implements OnInit {
           this.deleting.set(false);
           this.deleteModalOpen.set(false);
           this.workspaceToDelete.set(null);
-          this.deleteConfirmControl.reset('');
-          this.deleteConfirmRevision.set(0);
           this.toast.show(`Workspace "${workspace.name}" deleted.`, {
             variant: 'success',
           });

@@ -305,6 +305,18 @@ input.apiora-input-leading-icon.apiora-input:not(.apiora-input-sm) {
   padding-inline-start: 2.5rem;
 }
 
+/* Compact input with leading icon (admin table search, etc.). */
+input.apiora-input-leading-icon.apiora-input.apiora-input-sm {
+  padding-block: 0.25rem;
+  padding-inline-end: 0.5rem;
+  padding-inline-start: 1.875rem;
+}
+
+input[type='search'].apiora-input-leading-icon.apiora-input.apiora-input-sm {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 /* After .apiora-input-sm: compact selects still need space for the chevron on the inline-end */
 select.apiora-select.apiora-input-sm {
   padding-block: 0.25rem;
