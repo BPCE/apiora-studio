@@ -16,3 +16,10 @@
   font-weight: var(--apiora-font-weight-semibold);
   color: var(--apiora-color-text-primary);
 }
+
+.apiora-modal-header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--apiora-space-1);
+  flex-shrink: 0;
+}

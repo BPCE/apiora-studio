@@ -210,11 +210,10 @@ describe('AdminWorkspacesPage', () => {
     expect(component.createError()).toContain('already exists');
   });
 
-  it('deletes a workspace after name confirmation', () => {
+  it('deletes a workspace after confirmation', () => {
     const page = fixture.componentInstance as unknown as AdminWorkspacesTestApi & {
       workspaces: { set(value: unknown[]): void };
       openDeleteModal(workspace: { id: string; name: string }): void;
-      deleteConfirmControl: { setValue(value: string): void };
       confirmDelete(): void;
     };
 
@@ -230,7 +229,6 @@ describe('AdminWorkspacesPage', () => {
       },
     ]);
     page.openDeleteModal({ id: 'ws-del', name: 'To Remove' });
-    page.deleteConfirmControl.setValue('To Remove');
     page.confirmDelete();
 
     const req = httpMock.expectOne(`${API_BASE_URL}/workspaces/ws-del`);

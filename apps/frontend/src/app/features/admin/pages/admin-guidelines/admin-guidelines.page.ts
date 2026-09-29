@@ -24,11 +24,29 @@ import {
 } from '@apiora/angular-ui';
 
 import { AdminConfirmDeleteComponent } from '../../components/admin-confirm-delete/admin-confirm-delete.component';
+import {
+  GuidelineMarkdownImportModalComponent,
+  type GuidelineMarkdownImportResult,
+} from '../../components/guideline-markdown-import-modal/guideline-markdown-import-modal.component';
+import { titleFromMarkdownFileName } from '../../components/guideline-markdown-import-modal/guideline-markdown-import.util';
 
 import {
-  adminDeleteHint,
   resolveAdminDeleteError,
 } from '../../shared/admin-delete.util';
+import {
+  ADMIN_PAGE_SIZES,
+  adminShowingRange,
+  adminTotalPages,
+  adminVisiblePages,
+  clampAdminPage,
+  compareByDate,
+  compareByName,
+  isAdminPageSize,
+  sliceAdminPage,
+  toggleAdminSort,
+  type AdminPageSize,
+  type AdminSortDir,
+} from '../../shared/admin-list-query.util';
 
 import { GuidelinesCatalogService } from '../../../../core/guidelines/guidelines-catalog.service';
 import {
@@ -36,13 +54,14 @@ import {
   type Guideline,
 } from '../../../../core/guidelines/guideline.types';
 import {
+  filterGuidelines,
   guidelineLastActivity,
-  sortGuidelines,
   truncateGuidelinePreview,
-  type GuidelineSort,
 } from '../../../../core/guidelines/guidelines-catalog.util';
 import { GuidelineMermaidDirective } from '../../../../core/guidelines/guideline-mermaid.directive';
 import { renderGuidelineMarkdown } from '../../../../core/guidelines/render-guideline-markdown';
+
+type GuidelineSortKey = 'title' | 'updatedAt';
 
 @Component({
   selector: 'app-admin-guidelines-page',
@@ -59,6 +78,7 @@ import { renderGuidelineMarkdown } from '../../../../core/guidelines/render-guid
     ModalBodyComponent,
     ModalFooterComponent,
     AdminConfirmDeleteComponent,
+    GuidelineMarkdownImportModalComponent,
   ],
   templateUrl: './admin-guidelines.page.html',
   styleUrl: './admin-guidelines.page.scss',
@@ -76,14 +96,46 @@ export class AdminGuidelinesPage implements OnInit {
   protected readonly editingId = signal<string | null>(null);
   protected readonly selectedId = signal<string | null>(null);
   protected readonly editorOpen = signal(false);
+  protected readonly editorExpanded = signal(false);
+  protected readonly drawerExpanded = signal(false);
+  protected readonly importModalOpen = signal(false);
+  protected readonly importing = signal(false);
   protected readonly deleteModalOpen = signal(false);
   protected readonly guidelineToDelete = signal<Guideline | null>(null);
-  private readonly deleteConfirmRevision = signal(0);
   protected readonly saving = signal(false);
 
-  protected readonly sortBy = signal<GuidelineSort>('recent');
-  protected readonly guidelines = computed(() =>
-    sortGuidelines(this.catalog.guidelines(), this.sortBy()),
+  protected readonly searchQuery = signal('');
+  protected readonly sortKey = signal<GuidelineSortKey>('updatedAt');
+  protected readonly sortDir = signal<AdminSortDir>('desc');
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal<AdminPageSize>(10);
+  protected readonly pageSizes = ADMIN_PAGE_SIZES;
+  protected readonly allGuidelines = computed(() => this.catalog.guidelines());
+  protected readonly guidelines = computed(() => {
+    const filtered = filterGuidelines(this.allGuidelines(), this.searchQuery());
+    const key = this.sortKey();
+    const dir = this.sortDir();
+    return [...filtered].sort((left, right) => {
+      if (key === 'title') {
+        return compareByName(left.title, right.title, dir);
+      }
+      return compareByDate(guidelineLastActivity(left), guidelineLastActivity(right), dir);
+    });
+  });
+  protected readonly totalPages = computed(() =>
+    adminTotalPages(this.guidelines().length, this.pageSize()),
+  );
+  protected readonly currentPage = computed(() =>
+    clampAdminPage(this.page(), this.guidelines().length, this.pageSize()),
+  );
+  protected readonly pagedGuidelines = computed(() =>
+    sliceAdminPage(this.guidelines(), this.currentPage(), this.pageSize()),
+  );
+  protected readonly showingRange = computed(() =>
+    adminShowingRange(this.currentPage(), this.pageSize(), this.guidelines().length),
+  );
+  protected readonly visiblePages = computed(() =>
+    adminVisiblePages(this.currentPage(), this.totalPages()),
   );
   protected readonly isEditing = computed(() => this.editingId() !== null);
   protected readonly selectedGuideline = computed(() => {
@@ -124,10 +176,6 @@ export class AdminGuidelinesPage implements OnInit {
     }),
   });
 
-  protected readonly deleteConfirmControl = new FormControl('', {
-    nonNullable: true,
-  });
-
   ngOnInit(): void {
     this.catalog.ensureLoaded();
   }
@@ -147,11 +195,40 @@ export class AdminGuidelinesPage implements OnInit {
     }).format(date);
   }
 
-  protected onSortChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    if (value === 'recent' || value === 'title-asc' || value === 'title-desc') {
-      this.sortBy.set(value);
+  protected onSearchInput(event: Event): void {
+    this.searchQuery.set((event.target as HTMLInputElement).value);
+    this.page.set(1);
+  }
+
+  protected onPageSizeChange(event: Event): void {
+    const value = Number((event.target as HTMLSelectElement).value);
+    if (isAdminPageSize(value)) {
+      this.pageSize.set(value);
+      this.page.set(1);
     }
+  }
+
+  protected goToPage(page: number): void {
+    this.page.set(clampAdminPage(page, this.guidelines().length, this.pageSize()));
+  }
+
+  protected toggleSort(key: GuidelineSortKey): void {
+    const next = toggleAdminSort(
+      this.sortKey(),
+      this.sortDir(),
+      key,
+      key === 'updatedAt' ? 'desc' : 'asc',
+    );
+    this.sortKey.set(next.key);
+    this.sortDir.set(next.dir);
+    this.page.set(1);
+  }
+
+  protected sortAria(key: GuidelineSortKey): 'ascending' | 'descending' | 'none' {
+    if (this.sortKey() !== key) {
+      return 'none';
+    }
+    return this.sortDir() === 'asc' ? 'ascending' : 'descending';
   }
 
   protected isSelected(id: string): boolean {
@@ -163,21 +240,86 @@ export class AdminGuidelinesPage implements OnInit {
     this.form.reset({ title: '', content: '' });
     this.showValidation.set(false);
     this.feedback.set(null);
+    this.editorExpanded.set(false);
     this.editorOpen.set(true);
   }
 
   protected closeEditor(): void {
-    if (this.saving()) {
+    if (this.saving() || this.importModalOpen()) {
       return;
     }
     this.editorOpen.set(false);
+    this.editorExpanded.set(false);
     this.editingId.set(null);
     this.form.reset({ title: '', content: '' });
     this.showValidation.set(false);
     this.feedback.set(null);
   }
 
+  protected toggleEditorExpanded(): void {
+    this.editorExpanded.update((value) => !value);
+  }
+
+  protected toggleDrawerExpanded(): void {
+    this.drawerExpanded.update((value) => !value);
+  }
+
+  protected readonly editorModalSize = computed<'xl' | 'full'>(() =>
+    this.editorExpanded() ? 'full' : 'xl',
+  );
+  protected readonly drawerModalSize = computed<'xl' | 'full'>(() =>
+    this.drawerExpanded() ? 'full' : 'xl',
+  );
+
+  protected openImportFromEditor(): void {
+    if (this.saving() || this.importing()) {
+      return;
+    }
+    this.editorOpen.set(false);
+    this.importModalOpen.set(true);
+  }
+
+  protected closeImportModal(): void {
+    if (this.importing()) {
+      return;
+    }
+    this.importModalOpen.set(false);
+    this.editorOpen.set(true);
+  }
+
+  protected applyMarkdownImport(result: GuidelineMarkdownImportResult): void {
+    const content = result.content.trim();
+    if (!content || this.importing()) {
+      return;
+    }
+
+    const title =
+      titleFromMarkdownFileName(result.fileName).slice(0, GUIDELINE_TITLE_MAX) || 'Imported guideline';
+
+    this.importing.set(true);
+    this.catalog
+      .create({ title, content })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((createResult) => {
+        this.importing.set(false);
+        if (!createResult.ok) {
+          this.toast.show(createResult.message, { variant: 'danger' });
+          return;
+        }
+
+        this.importModalOpen.set(false);
+        this.editorOpen.set(false);
+        this.editorExpanded.set(false);
+        this.editingId.set(null);
+        this.form.reset({ title: '', content: '' });
+        this.showValidation.set(false);
+        this.feedback.set(null);
+        this.toast.show(`Imported "${createResult.item.title}".`, { variant: 'success' });
+      });
+  }
+
   protected openDrawer(guideline: Guideline): void {
+    this.drawerExpanded.set(false);
     this.selectedId.set(guideline.id);
   }
 
@@ -190,6 +332,7 @@ export class AdminGuidelinesPage implements OnInit {
 
   protected closeDrawer(): void {
     this.selectedId.set(null);
+    this.drawerExpanded.set(false);
   }
 
   protected showPrevious(): void {
@@ -229,6 +372,16 @@ export class AdminGuidelinesPage implements OnInit {
     if (!guideline) {
       return;
     }
+    this.openDeleteModal(guideline);
+  }
+
+  protected editGuidelineFromList(event: Event, guideline: Guideline): void {
+    event.stopPropagation();
+    this.startEdit(guideline);
+  }
+
+  protected deleteGuidelineFromList(event: Event, guideline: Guideline): void {
+    event.stopPropagation();
     this.openDeleteModal(guideline);
   }
 
@@ -273,43 +426,23 @@ export class AdminGuidelinesPage implements OnInit {
       text: 'Editing guideline: update title/content then save.',
       ok: true,
     });
+    this.editorExpanded.set(this.drawerExpanded());
     this.editorOpen.set(true);
   }
 
   protected openDeleteModal(guideline: Guideline): void {
     this.guidelineToDelete.set(guideline);
-    this.deleteConfirmControl.reset('');
-    this.deleteConfirmRevision.set(0);
     this.deleteModalOpen.set(true);
   }
 
   protected closeDeleteModal(): void {
     this.deleteModalOpen.set(false);
     this.guidelineToDelete.set(null);
-    this.deleteConfirmControl.reset('');
-    this.deleteConfirmRevision.set(0);
-  }
-
-  protected canConfirmDelete(): boolean {
-    this.deleteConfirmRevision();
-    const guideline = this.guidelineToDelete();
-    if (!guideline) {
-      return false;
-    }
-    return this.deleteConfirmControl.value.trim() === guideline.title;
-  }
-
-  protected deleteHint(): string {
-    return adminDeleteHint(this.canConfirmDelete(), 'title');
-  }
-
-  protected onDeleteConfirmInput(): void {
-    this.deleteConfirmRevision.update((revision) => revision + 1);
   }
 
   protected confirmDelete(): void {
     const guideline = this.guidelineToDelete();
-    if (!guideline || !this.canConfirmDelete() || this.saving()) {
+    if (!guideline || this.saving()) {
       return;
     }
 
@@ -373,6 +506,13 @@ export class AdminGuidelinesPage implements OnInit {
     if (this.deleteModalOpen()) {
       if (event.key === 'Escape') {
         this.closeDeleteModal();
+      }
+      return;
+    }
+
+    if (this.importModalOpen()) {
+      if (event.key === 'Escape') {
+        this.closeImportModal();
       }
       return;
     }

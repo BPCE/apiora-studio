@@ -109,15 +109,17 @@ describe('AdminGuidelinesPage', () => {
     createGuideline('Pagination', 'Use cursors.');
 
     const api = fixture.componentInstance as unknown as AdminGuidelinesTestApi & {
-      sortBy(): string;
-      onSortChange(event: Event): void;
+      sortKey(): string;
+      sortDir(): string;
+      toggleSort(key: 'title' | 'updatedAt'): void;
     };
 
-    api.onSortChange({ target: { value: 'title-asc' } } as unknown as Event);
+    api.toggleSort('title');
     fixture.detectChanges();
 
     const titles = page.guidelines().map((item) => item.title);
-    expect(api.sortBy()).toBe('title-asc');
+    expect(api.sortKey()).toBe('title');
+    expect(api.sortDir()).toBe('asc');
     expect(titles).toEqual([...titles].sort((left, right) => left.localeCompare(right)));
   });
 
@@ -158,7 +160,7 @@ describe('AdminGuidelinesPage', () => {
     expect(page.form.getRawValue().title).toBe(second.title);
   });
 
-  it('deletes a guideline after the title is confirmed and returns to the list', () => {
+  it('deletes a guideline after confirmation and returns to the list', () => {
     createGuideline('Versioning', 'Use /v1.');
     createGuideline('Pagination', 'Use cursors.');
 
@@ -174,8 +176,6 @@ describe('AdminGuidelinesPage', () => {
       openDrawer(guideline: Guideline): void;
       openDeleteModal(guideline: Guideline): void;
       confirmDelete(): void;
-      deleteConfirmControl: { setValue(value: string): void };
-      onDeleteConfirmInput(): void;
       selectedId(): string | null;
       drawerOpen(): boolean;
     };
@@ -185,8 +185,6 @@ describe('AdminGuidelinesPage', () => {
     expect(api.drawerOpen()).toBe(true);
 
     api.openDeleteModal(first);
-    api.deleteConfirmControl.setValue(first.title);
-    api.onDeleteConfirmInput();
     api.confirmDelete();
     fixture.detectChanges();
 
@@ -196,6 +194,41 @@ describe('AdminGuidelinesPage', () => {
     expect(api.drawerOpen()).toBe(false);
     expect(api.selectedId()).not.toBe(second.id);
     expect(toastShow).toHaveBeenCalledWith(`Guideline "${first.title}" deleted.`, {
+      variant: 'success',
+    });
+  });
+
+  it('imports markdown as a new guideline and returns to the list', () => {
+    const api = fixture.componentInstance as unknown as AdminGuidelinesTestApi & {
+      openCreate(): void;
+      openImportFromEditor(): void;
+      applyMarkdownImport(result: { content: string; fileName: string }): void;
+      editorOpen(): boolean;
+      importModalOpen(): boolean;
+    };
+
+    api.openCreate();
+    fixture.detectChanges();
+    expect(api.editorOpen()).toBe(true);
+
+    api.openImportFromEditor();
+    fixture.detectChanges();
+    expect(api.editorOpen()).toBe(false);
+    expect(api.importModalOpen()).toBe(true);
+
+    const before = page.guidelines().length;
+    api.applyMarkdownImport({
+      content: '# Idempotency\n\n- Prefer UUIDv4\n',
+      fileName: 'idempotency-policy.md',
+    });
+    fixture.detectChanges();
+
+    expect(api.importModalOpen()).toBe(false);
+    expect(api.editorOpen()).toBe(false);
+    expect(page.guidelines().length).toBe(before + 1);
+    expect(page.guidelines()[0]?.title).toBe('idempotency policy');
+    expect(page.guidelines()[0]?.content).toBe('# Idempotency\n\n- Prefer UUIDv4');
+    expect(toastShow).toHaveBeenCalledWith('Imported "idempotency policy".', {
       variant: 'success',
     });
   });

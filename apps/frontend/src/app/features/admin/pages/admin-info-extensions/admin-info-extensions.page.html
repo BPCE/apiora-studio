@@ -14,12 +14,31 @@
 
   <section class="admin-panel">
     <div class="admin-panel__inner">
-      <div class="admin-panel__toolbar">
-        <h2 class="admin-panel__heading">Catalogue</h2>
-        @if (extensionGroups().length > 0) {
-          <span class="admin-panel__meta">{{ extensionGroups().length }} extension(s)</span>
-        }
-      </div>
+      @if (extensionGroups().length > 0) {
+        <div class="admin-panel__toolbar">
+          <div class="admin-search">
+            <i class="ph ph-magnifying-glass admin-search__icon" aria-hidden="true"></i>
+            <label class="sr-only" for="extension-search">Search extensions</label>
+            <input
+              id="extension-search"
+              type="search"
+              class="apiora-input apiora-input-sm apiora-input-leading-icon admin-search__input"
+              placeholder="Search extensions…"
+              [value]="searchQuery()"
+              (input)="onSearchInput($event)"
+            />
+          </div>
+          <div class="admin-panel__toolbar-end">
+            <span class="admin-panel__meta">
+              {{ filteredExtensionIndexes().length }}
+              @if (searchQuery().trim()) {
+                / {{ extensionGroups().length }}
+              }
+              extension(s)
+            </span>
+          </div>
+        </div>
+      }
 
       @if (loadError(); as error) {
         <p class="admin-extensions__feedback admin-extensions__feedback--error" role="alert">
@@ -29,6 +48,14 @@
         <div class="admin-loading">
           <apiora-spinner />
           <span>Loading extensions…</span>
+        </div>
+      } @else if (extensionGroups().length > 0 && filteredExtensionIndexes().length === 0) {
+        <div class="admin-empty">
+          <i class="ph ph-magnifying-glass admin-empty__icon" aria-hidden="true"></i>
+          <apiora-empty-state
+            title="No matching extensions"
+            description="Try another search term or clear the search box."
+          />
         </div>
       } @else {
         <form [formGroup]="form">
@@ -42,18 +69,18 @@
               </tr>
             </thead>
             <tbody formArrayName="extensions">
-              @for (extension of extensionGroups(); track extension) {
-                <tr [formGroupName]="$index">
+              @for (index of filteredExtensionIndexes(); track index) {
+                <tr [formGroupName]="index">
                   <td>
                     <input
                       type="text"
                       class="apiora-input apiora-input-mono admin-extensions__input"
-                      [class.admin-extensions__input--invalid]="keyInvalid($index)"
+                      [class.admin-extensions__input--invalid]="keyInvalid(index)"
                       formControlName="key"
                       placeholder="x-vendor-tag"
-                      (blur)="onRowBlur($index)"
+                      (blur)="onRowBlur(index)"
                     />
-                    @if (keyError($index); as error) {
+                    @if (keyError(index); as error) {
                       <p class="admin-extensions__field-error">{{ error }}</p>
                     }
                   </td>
@@ -61,12 +88,12 @@
                     <input
                       type="text"
                       class="apiora-input apiora-input-mono admin-extensions__input"
-                      [class.admin-extensions__input--invalid]="valueInvalid($index)"
+                      [class.admin-extensions__input--invalid]="valueInvalid(index)"
                       formControlName="value"
                       placeholder="billing or {&quot;url&quot;:&quot;...&quot;}"
-                      (blur)="onRowBlur($index)"
+                      (blur)="onRowBlur(index)"
                     />
-                    @if (valueError($index); as error) {
+                    @if (valueError(index); as error) {
                       <p class="admin-extensions__field-error">{{ error }}</p>
                     }
                   </td>
@@ -75,8 +102,8 @@
                       type="button"
                       class="apiora-btn apiora-btn-ghost-icon admin-extensions__remove-btn"
                       aria-label="Remove extension"
-                      [disabled]="savingIndex() === $index"
-                      (click)="removeRow($index)"
+                      [disabled]="savingIndex() === index"
+                      (click)="removeRow(index)"
                     >
                       ✕
                     </button>

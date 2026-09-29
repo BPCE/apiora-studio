@@ -13,10 +13,8 @@ import {
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  ButtonComponent,
   ModalBodyComponent,
   ModalComponent,
-  ModalFooterComponent,
   ModalHeaderComponent,
 } from '@apiora/angular-ui';
 
@@ -65,8 +63,6 @@ type IoViewMode = 'no-route' | 'no-body-method' | 'empty' | 'table';
     ModalComponent,
     ModalHeaderComponent,
     ModalBodyComponent,
-    ModalFooterComponent,
-    ButtonComponent,
     HorizontalUriScrollComponent,
   ],
   templateUrl: './endpoint-detail.component.html',

@@ -30,9 +30,23 @@ import {
 import { finalize } from 'rxjs';
 import { AdminConfirmDeleteComponent } from '../../components/admin-confirm-delete/admin-confirm-delete.component';
 import {
-  adminDeleteHint,
   resolveAdminDeleteError,
 } from '../../shared/admin-delete.util';
+import {
+  ADMIN_PAGE_SIZES,
+  adminShowingRange,
+  adminTotalPages,
+  adminVisiblePages,
+  clampAdminPage,
+  compareByDate,
+  compareByName,
+  isAdminPageSize,
+  matchesAdminSearch,
+  sliceAdminPage,
+  toggleAdminSort,
+  type AdminPageSize,
+  type AdminSortDir,
+} from '../../shared/admin-list-query.util';
 
 import { RulesetsCatalogService } from '../../../../core/rulesets/rulesets-catalog.service';
 import {
@@ -42,6 +56,8 @@ import {
 } from '../../../../core/rulesets/ruleset.types';
 
 type DrawerMode = 'create' | 'edit';
+type RulesetSourceFilter = '' | Ruleset['source'];
+type RulesetSortKey = 'name' | 'syncedAt';
 
 @Component({
   selector: 'app-admin-rulesets-page',
@@ -79,15 +95,60 @@ export class AdminRulesetsPage implements OnInit {
   protected readonly deleting = signal(false);
   protected readonly rulesetToDelete = signal<Ruleset | null>(null);
 
-  private readonly deleteConfirmRevision = signal(0);
-
-  protected readonly deleteConfirmControl = new FormControl('', {
-    nonNullable: true,
-  });
-
   protected readonly rulesets = this.catalog.rulesets;
   protected readonly isLoading = this.catalog.isLoading;
   protected readonly loadError = this.catalog.error;
+  protected readonly searchQuery = signal('');
+  protected readonly sortKey = signal<RulesetSortKey>('syncedAt');
+  protected readonly sortDir = signal<AdminSortDir>('desc');
+  protected readonly sourceFilter = signal<RulesetSourceFilter>('');
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal<AdminPageSize>(10);
+  protected readonly pageSizes = ADMIN_PAGE_SIZES;
+  protected readonly filteredRulesets = computed(() => {
+    const source = this.sourceFilter();
+    const query = this.searchQuery();
+    const filtered = this.rulesets().filter((ruleset) => {
+      if (source && ruleset.source !== source) {
+        return false;
+      }
+      return matchesAdminSearch(
+        `${ruleset.name} ${ruleset.description} ${ruleset.slug}`,
+        query,
+      );
+    });
+    const key = this.sortKey();
+    const dir = this.sortDir();
+    return [...filtered].sort((left, right) => {
+      if (key === 'syncedAt') {
+        return compareByDate(
+          left.git?.syncedAt ?? left.updatedAt,
+          right.git?.syncedAt ?? right.updatedAt,
+          dir,
+        );
+      }
+      return compareByName(left.name, right.name, dir);
+    });
+  });
+  protected readonly totalPages = computed(() =>
+    adminTotalPages(this.filteredRulesets().length, this.pageSize()),
+  );
+  protected readonly currentPage = computed(() =>
+    clampAdminPage(this.page(), this.filteredRulesets().length, this.pageSize()),
+  );
+  protected readonly pagedRulesets = computed(() =>
+    sliceAdminPage(this.filteredRulesets(), this.currentPage(), this.pageSize()),
+  );
+  protected readonly showingRange = computed(() =>
+    adminShowingRange(
+      this.currentPage(),
+      this.pageSize(),
+      this.filteredRulesets().length,
+    ),
+  );
+  protected readonly visiblePages = computed(() =>
+    adminVisiblePages(this.currentPage(), this.totalPages()),
+  );
 
   protected readonly drawerRuleset = computed(() => {
     const id = this.drawerRulesetId();
@@ -147,6 +208,50 @@ export class AdminRulesetsPage implements OnInit {
           this.drawerForm.controls.gitToken.setValue('');
         }
       });
+  }
+
+  protected onSearchInput(event: Event): void {
+    this.searchQuery.set((event.target as HTMLInputElement).value);
+    this.page.set(1);
+  }
+
+  protected onPageSizeChange(event: Event): void {
+    const value = Number((event.target as HTMLSelectElement).value);
+    if (isAdminPageSize(value)) {
+      this.pageSize.set(value);
+      this.page.set(1);
+    }
+  }
+
+  protected goToPage(page: number): void {
+    this.page.set(clampAdminPage(page, this.filteredRulesets().length, this.pageSize()));
+  }
+
+  protected toggleSort(key: RulesetSortKey): void {
+    const next = toggleAdminSort(
+      this.sortKey(),
+      this.sortDir(),
+      key,
+      key === 'syncedAt' ? 'desc' : 'asc',
+    );
+    this.sortKey.set(next.key);
+    this.sortDir.set(next.dir);
+    this.page.set(1);
+  }
+
+  protected sortAria(key: RulesetSortKey): 'ascending' | 'descending' | 'none' {
+    if (this.sortKey() !== key) {
+      return 'none';
+    }
+    return this.sortDir() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  protected onSourceFilterChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (value === '' || value === 'builtin' || value === 'uploaded') {
+      this.sourceFilter.set(value);
+      this.page.set(1);
+    }
   }
 
   protected isPrivateRepo(): boolean {
@@ -492,8 +597,6 @@ export class AdminRulesetsPage implements OnInit {
       });
       return;
     }
-    this.deleteConfirmControl.reset('');
-    this.deleteConfirmRevision.set(0);
     this.rulesetToDelete.set(ruleset);
     this.deleteModalOpen.set(true);
   }
@@ -501,30 +604,11 @@ export class AdminRulesetsPage implements OnInit {
   protected closeDeleteModal(): void {
     this.deleteModalOpen.set(false);
     this.rulesetToDelete.set(null);
-    this.deleteConfirmControl.reset('');
-    this.deleteConfirmRevision.set(0);
-  }
-
-  protected onDeleteConfirmInput(): void {
-    this.deleteConfirmRevision.update((value) => value + 1);
-  }
-
-  protected canConfirmDelete(): boolean {
-    this.deleteConfirmRevision();
-    const target = this.rulesetToDelete();
-    if (!target) {
-      return false;
-    }
-    return this.deleteConfirmControl.value.trim() === target.name;
-  }
-
-  protected deleteHint(): string {
-    return adminDeleteHint(this.canConfirmDelete());
   }
 
   protected confirmDelete(): void {
     const target = this.rulesetToDelete();
-    if (!target || !this.canConfirmDelete() || this.deleting()) {
+    if (!target || this.deleting()) {
       return;
     }
 

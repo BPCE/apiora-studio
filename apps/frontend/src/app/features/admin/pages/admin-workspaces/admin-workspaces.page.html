@@ -6,7 +6,7 @@
         <span>Workspaces</span>
       </h1>
       <p class="admin-page__lead">
-        Create workspaces, assign owners, and manage account access from one catalogue.
+        Create workspaces, assign owners, and manage account access from one place.
       </p>
     </div>
     <div class="admin-page__hero-actions">
@@ -23,12 +23,46 @@
 
   <section class="admin-panel">
     <div class="admin-panel__inner">
-      <div class="admin-panel__toolbar">
-        <h2 class="admin-panel__heading">Catalogue</h2>
-        @if (!loading() && workspaces().length > 0) {
-          <span class="admin-panel__meta">{{ workspaces().length }} workspace(s)</span>
-        }
-      </div>
+      @if (!loading() && workspaces().length > 0) {
+        <div class="admin-panel__toolbar">
+          <div class="admin-search">
+            <i class="ph ph-magnifying-glass admin-search__icon" aria-hidden="true"></i>
+            <label class="sr-only" for="workspace-search">Search workspaces</label>
+            <input
+              id="workspace-search"
+              type="search"
+              class="apiora-input apiora-input-sm apiora-input-leading-icon admin-search__input"
+              placeholder="Search workspaces…"
+              [value]="searchQuery()"
+              (input)="onSearchInput($event)"
+            />
+          </div>
+          <div class="admin-panel__toolbar-end">
+            <label class="sr-only" for="workspace-status">Filter by status</label>
+            <select
+              id="workspace-status"
+              class="apiora-select apiora-input-sm admin-panel__filter-select"
+              [value]="statusFilter()"
+              (change)="onStatusFilterChange($event)"
+            >
+              <option value="">All statuses</option>
+              <option value="active">Active</option>
+              <option value="archived">Archived</option>
+            </select>
+            <label class="sr-only" for="workspace-page-size">Entries per page</label>
+            <select
+              id="workspace-page-size"
+              class="apiora-select apiora-input-sm admin-panel__filter-select"
+              [value]="pageSize()"
+              (change)="onPageSizeChange($event)"
+            >
+              @for (size of pageSizes; track size) {
+                <option [value]="size">{{ size }} entries per page</option>
+              }
+            </select>
+          </div>
+        </div>
+      }
 
       @if (loading()) {
         <div class="admin-loading">
@@ -47,19 +81,66 @@
             <span>New workspace</span>
           </button>
         </div>
+      } @else if (filteredWorkspaces().length === 0) {
+        <div class="admin-empty">
+          <i class="ph ph-magnifying-glass admin-empty__icon" aria-hidden="true"></i>
+          <apiora-empty-state
+            title="No matching workspaces"
+            description="Try another search, status, or clear the filters."
+          />
+        </div>
       } @else {
         <div class="admin-table-wrap">
           <table class="admin-table">
             <thead>
               <tr>
-                <th scope="col">Workspace</th>
-                <th scope="col">Owner</th>
-                <th scope="col">Status</th>
+                <th scope="col">
+                  <button
+                    type="button"
+                    class="admin-table__sort"
+                    [attr.aria-sort]="sortAria('name')"
+                    (click)="toggleSort('name')"
+                  >
+                    Workspace
+                    <span class="admin-table__sort-arrows" aria-hidden="true">
+                      <i class="ph ph-caret-up" [class.is-active]="sortKey() === 'name' && sortDir() === 'asc'"></i>
+                      <i class="ph ph-caret-down" [class.is-active]="sortKey() === 'name' && sortDir() === 'desc'"></i>
+                    </span>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button
+                    type="button"
+                    class="admin-table__sort"
+                    [attr.aria-sort]="sortAria('email')"
+                    (click)="toggleSort('email')"
+                  >
+                    Owner
+                    <span class="admin-table__sort-arrows" aria-hidden="true">
+                      <i class="ph ph-caret-up" [class.is-active]="sortKey() === 'email' && sortDir() === 'asc'"></i>
+                      <i class="ph ph-caret-down" [class.is-active]="sortKey() === 'email' && sortDir() === 'desc'"></i>
+                    </span>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button
+                    type="button"
+                    class="admin-table__sort"
+                    [attr.aria-sort]="sortAria('status')"
+                    (click)="toggleSort('status')"
+                  >
+                    Status
+                    <span class="admin-table__sort-arrows" aria-hidden="true">
+                      <i class="ph ph-caret-up" [class.is-active]="sortKey() === 'status' && sortDir() === 'asc'"></i>
+                      <i class="ph ph-caret-down" [class.is-active]="sortKey() === 'status' && sortDir() === 'desc'"></i>
+                    </span>
+                  </button>
+                </th>
                 <th scope="col" class="admin-table__actions-col">Actions</th>
               </tr>
             </thead>
             <tbody>
-              @for (workspace of workspaces(); track workspace.id) {
+              @for (workspace of pagedWorkspaces(); track workspace.id) {
                 <tr class="admin-table__row">
                   <td>{{ workspace.name }}</td>
                   <td>{{ workspace.email }}</td>
@@ -95,6 +176,43 @@
               }
             </tbody>
           </table>
+        </div>
+        <div class="admin-table-footer">
+          <p class="admin-table-footer__info">
+            Showing {{ showingRange().from }} to {{ showingRange().to }} of
+            {{ filteredWorkspaces().length }} entries
+          </p>
+          <nav class="admin-pager" aria-label="Workspaces pagination">
+            <button
+              type="button"
+              class="admin-pager__btn"
+              [disabled]="currentPage() <= 1"
+              (click)="goToPage(currentPage() - 1)"
+              aria-label="Previous page"
+            >
+              <i class="ph ph-caret-left" aria-hidden="true"></i>
+            </button>
+            @for (pageNumber of visiblePages(); track pageNumber) {
+              <button
+                type="button"
+                class="admin-pager__btn"
+                [class.is-active]="pageNumber === currentPage()"
+                [attr.aria-current]="pageNumber === currentPage() ? 'page' : null"
+                (click)="goToPage(pageNumber)"
+              >
+                {{ pageNumber }}
+              </button>
+            }
+            <button
+              type="button"
+              class="admin-pager__btn"
+              [disabled]="currentPage() >= totalPages()"
+              (click)="goToPage(currentPage() + 1)"
+              aria-label="Next page"
+            >
+              <i class="ph ph-caret-right" aria-hidden="true"></i>
+            </button>
+          </nav>
         </div>
 
         @if (hasNext()) {
@@ -176,15 +294,6 @@
   </apiora-modal-body>
 
   <apiora-modal-footer>
-    <apiora-button
-      type="button"
-      variant="secondary"
-      size="sm"
-      [disabled]="creating()"
-      (clicked)="closeCreateModal()"
-    >
-      Cancel
-    </apiora-button>
     <apiora-button
       type="button"
       variant="primary"
@@ -315,18 +424,11 @@
   [open]="deleteModalOpen()"
   title="Confirm workspace deletion"
   titleId="delete-workspace-title"
-  lead="This action is irreversible. Type the workspace name to unlock deletion."
+  lead="This action is irreversible. Delete this workspace?"
   targetLabel="Workspace to delete:"
   [targetValue]="workspaceToDelete()?.name ?? ''"
-  confirmLabel="Type exact workspace name"
-  confirmPlaceholder="Workspace name"
-  confirmControlId="delete-workspace-confirm"
-  [confirmControl]="deleteConfirmControl"
-  [hint]="deleteHint()"
-  [ready]="canConfirmDelete()"
   [confirming]="deleting()"
   confirmButtonLabel="Delete workspace"
   (closed)="closeDeleteModal()"
   (confirmed)="confirmDelete()"
-  (confirmInput)="onDeleteConfirmInput()"
 />

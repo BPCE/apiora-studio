@@ -23,12 +23,46 @@
 
   <section class="admin-panel">
     <div class="admin-panel__inner">
-      <div class="admin-panel__toolbar">
-        <h2 class="admin-panel__heading">Catalogue</h2>
-        @if (rulesets().length > 0) {
-          <span class="admin-panel__meta">{{ rulesets().length }} ruleset(s)</span>
-        }
-      </div>
+      @if (rulesets().length > 0) {
+        <div class="admin-panel__toolbar">
+          <div class="admin-search">
+            <i class="ph ph-magnifying-glass admin-search__icon" aria-hidden="true"></i>
+            <label class="sr-only" for="ruleset-search">Search rulesets</label>
+            <input
+              id="ruleset-search"
+              type="search"
+              class="apiora-input apiora-input-sm apiora-input-leading-icon admin-search__input"
+              placeholder="Search rulesets…"
+              [value]="searchQuery()"
+              (input)="onSearchInput($event)"
+            />
+          </div>
+          <div class="admin-panel__toolbar-end">
+            <label class="sr-only" for="ruleset-source">Filter by source</label>
+            <select
+              id="ruleset-source"
+              class="apiora-select apiora-input-sm admin-panel__filter-select"
+              [value]="sourceFilter()"
+              (change)="onSourceFilterChange($event)"
+            >
+              <option value="">All sources</option>
+              <option value="builtin">Builtin</option>
+              <option value="uploaded">From git</option>
+            </select>
+            <label class="sr-only" for="ruleset-page-size">Entries per page</label>
+            <select
+              id="ruleset-page-size"
+              class="apiora-select apiora-input-sm admin-panel__filter-select"
+              [value]="pageSize()"
+              (change)="onPageSizeChange($event)"
+            >
+              @for (size of pageSizes; track size) {
+                <option [value]="size">{{ size }} entries per page</option>
+              }
+            </select>
+          </div>
+        </div>
+      }
 
       @if (loadError(); as error) {
         <p class="admin-rulesets__feedback admin-rulesets__feedback--error" role="alert">
@@ -55,18 +89,52 @@
             <span>Add first ruleset</span>
           </button>
         </div>
+      } @else if (filteredRulesets().length === 0) {
+        <div class="admin-empty">
+          <i class="ph ph-magnifying-glass admin-empty__icon" aria-hidden="true"></i>
+          <apiora-empty-state
+            title="No matching rulesets"
+            description="Try another search, source, or clear the filters."
+          />
+        </div>
       } @else {
         <div class="admin-table-wrap">
           <table class="admin-table">
             <thead>
               <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Synced</th>
+                <th scope="col">
+                  <button
+                    type="button"
+                    class="admin-table__sort"
+                    [attr.aria-sort]="sortAria('name')"
+                    (click)="toggleSort('name')"
+                  >
+                    Name
+                    <span class="admin-table__sort-arrows" aria-hidden="true">
+                      <i class="ph ph-caret-up" [class.is-active]="sortKey() === 'name' && sortDir() === 'asc'"></i>
+                      <i class="ph ph-caret-down" [class.is-active]="sortKey() === 'name' && sortDir() === 'desc'"></i>
+                    </span>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button
+                    type="button"
+                    class="admin-table__sort"
+                    [attr.aria-sort]="sortAria('syncedAt')"
+                    (click)="toggleSort('syncedAt')"
+                  >
+                    Synced
+                    <span class="admin-table__sort-arrows" aria-hidden="true">
+                      <i class="ph ph-caret-up" [class.is-active]="sortKey() === 'syncedAt' && sortDir() === 'asc'"></i>
+                      <i class="ph ph-caret-down" [class.is-active]="sortKey() === 'syncedAt' && sortDir() === 'desc'"></i>
+                    </span>
+                  </button>
+                </th>
                 <th scope="col" class="admin-table__actions-col">Actions</th>
               </tr>
             </thead>
             <tbody>
-              @for (ruleset of rulesets(); track ruleset.id) {
+              @for (ruleset of pagedRulesets(); track ruleset.id) {
                 <tr
                   class="admin-table__row admin-table__row--interactive"
                   [class.admin-table__row--selected]="drawerRulesetId() === ruleset.id"
@@ -122,6 +190,43 @@
               }
             </tbody>
           </table>
+        </div>
+        <div class="admin-table-footer">
+          <p class="admin-table-footer__info">
+            Showing {{ showingRange().from }} to {{ showingRange().to }} of
+            {{ filteredRulesets().length }} entries
+          </p>
+          <nav class="admin-pager" aria-label="Rulesets pagination">
+            <button
+              type="button"
+              class="admin-pager__btn"
+              [disabled]="currentPage() <= 1"
+              (click)="goToPage(currentPage() - 1)"
+              aria-label="Previous page"
+            >
+              <i class="ph ph-caret-left" aria-hidden="true"></i>
+            </button>
+            @for (pageNumber of visiblePages(); track pageNumber) {
+              <button
+                type="button"
+                class="admin-pager__btn"
+                [class.is-active]="pageNumber === currentPage()"
+                [attr.aria-current]="pageNumber === currentPage() ? 'page' : null"
+                (click)="goToPage(pageNumber)"
+              >
+                {{ pageNumber }}
+              </button>
+            }
+            <button
+              type="button"
+              class="admin-pager__btn"
+              [disabled]="currentPage() >= totalPages()"
+              (click)="goToPage(currentPage() + 1)"
+              aria-label="Next page"
+            >
+              <i class="ph ph-caret-right" aria-hidden="true"></i>
+            </button>
+          </nav>
         </div>
       }
     </div>
@@ -271,7 +376,7 @@
           />
         </apiora-field>
 
-        <p class="admin-rulesets__section-label">Catalogue</p>
+        <p class="admin-rulesets__section-label">Details</p>
 
         <apiora-field
           label="Name"
@@ -349,14 +454,6 @@
         </div>
         <div class="admin-rulesets__modal-footer-right">
           <button
-            type="button"
-            class="apiora-btn apiora-btn-secondary"
-            [disabled]="isDrawerBusy()"
-            (click)="closeDrawer()"
-          >
-            Cancel
-          </button>
-          <button
             type="submit"
             form="ruleset-drawer-form"
             class="apiora-btn apiora-btn-primary"
@@ -381,18 +478,11 @@
   [open]="deleteModalOpen()"
   title="Confirm ruleset deletion"
   titleId="delete-ruleset-title"
-  lead="This removes the ruleset from the catalogue and deletes its files on disk. Type the exact name to confirm."
+  lead="This removes the ruleset and deletes its files on disk."
   targetLabel="Ruleset to delete:"
   [targetValue]="rulesetToDelete()?.name ?? ''"
-  confirmLabel="Type exact ruleset name"
-  confirmPlaceholder="Ruleset name"
-  confirmControlId="delete-ruleset-confirm"
-  [confirmControl]="deleteConfirmControl"
-  [hint]="deleteHint()"
-  [ready]="canConfirmDelete()"
   [confirming]="deleting()"
   confirmButtonLabel="Delete ruleset"
   (closed)="closeDeleteModal()"
   (confirmed)="confirmDelete()"
-  (confirmInput)="onDeleteConfirmInput()"
 />

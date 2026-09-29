@@ -41,6 +41,12 @@
   max-width: 52rem;
 }
 
+.apiora-modal__dialog--full {
+  max-width: min(96vw, 90rem);
+  max-height: min(96dvh, 96vh);
+  height: min(96dvh, 96vh);
+}
+
 .apiora-modal__dialog > form {
   margin: 0;
 }
@@ -55,4 +61,9 @@
 
 .apiora-modal__dialog--xl.apiora-modal__dialog--body-scroll {
   max-height: min(90dvh, 52rem);
+}
+
+.apiora-modal__dialog--full.apiora-modal__dialog--body-scroll {
+  max-height: min(96dvh, 96vh);
+  height: min(96dvh, 96vh);
 }
