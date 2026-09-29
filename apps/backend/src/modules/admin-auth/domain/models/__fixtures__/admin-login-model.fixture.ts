@@ -1,6 +1,6 @@
 import faker from 'faker';
 
-import type { AdminLoginModel } from '@modules/admin/domain/models/admin-login.model';
+import type { AdminLoginModel } from '@modules/admin-auth/domain/models/admin-login.model';
 
 export const buildAdminLoginModel = (
   overrides: Partial<AdminLoginModel> = {},

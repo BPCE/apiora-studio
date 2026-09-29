@@ -7,7 +7,7 @@ import { LintModule } from './infrastructure/lint/lint.module';
 import { JwtAuthGuard } from './infrastructure/security/guards/jwt-auth.guard';
 import { SecurityModule } from './infrastructure/security/security.module';
 import { StorageModule } from './infrastructure/storage/storage.module';
-import { AdminModule } from './modules/admin/admin.module';
+import { AdminAuthModule } from './modules/admin-auth/admin-auth.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { GuidelineModule } from './modules/guideline/guideline.module';
 import { InfoExtensionModule } from './modules/info-extension/info-extension.module';
@@ -22,7 +22,7 @@ import { WorkspaceModule } from './modules/workspace/workspace.module';
     StorageModule,
     LintModule,
     SecurityModule,
-    AdminModule,
+    AdminAuthModule,
     AuthModule,
     WorkspaceModule,
     GuidelineModule,

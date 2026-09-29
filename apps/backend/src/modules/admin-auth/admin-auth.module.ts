@@ -10,4 +10,4 @@ import { AdminLoginUseCase } from './domain/use-cases/admin-login.use-case';
   controllers: [AdminAuthController],
   providers: [AdminLoginUseCase],
 })
-export class AdminModule {}
+export class AdminAuthModule {}
