@@ -16,12 +16,12 @@ import {
 import { API_VERSION } from '@common/consts/api.const';
 import { ErrorResponseDto } from '@common/dtos/error-response.dto';
 import { Public } from '@infrastructure/security/decorators';
-import { AdminLoginRequestDto } from '@modules/admin/api/dtos/requests/admin-login-request.dto';
-import { AdminAuthResponseDto } from '@modules/admin/api/dtos/responses/admin-auth-response.dto';
-import { AdminAuthExceptionFilter } from '@modules/admin/api/filters/admin-auth-exception.filter';
-import { AdminLoginRequestMapper } from '@modules/admin/api/mappers/requests/admin-login-request.mapper';
-import { AdminAuthResponseMapper } from '@modules/admin/api/mappers/responses/admin-auth-response.mapper';
-import { AdminLoginUseCase } from '@modules/admin/domain/use-cases/admin-login.use-case';
+import { AdminLoginRequestDto } from '@modules/admin-auth/api/dtos/requests/admin-login-request.dto';
+import { AdminAuthResponseDto } from '@modules/admin-auth/api/dtos/responses/admin-auth-response.dto';
+import { AdminAuthExceptionFilter } from '@modules/admin-auth/api/filters/admin-auth-exception.filter';
+import { AdminLoginRequestMapper } from '@modules/admin-auth/api/mappers/requests/admin-login-request.mapper';
+import { AdminAuthResponseMapper } from '@modules/admin-auth/api/mappers/responses/admin-auth-response.mapper';
+import { AdminLoginUseCase } from '@modules/admin-auth/domain/use-cases/admin-login.use-case';
 
 @Controller({ path: 'admin/auth', version: API_VERSION })
 @ApiTags('Admin auth')

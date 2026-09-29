@@ -7,7 +7,7 @@
 | Layer | Technology |
 |-------|------------|
 | Frontend | Angular; HTTP today, WebSocket (Yjs) planned |
-| Backend | NestJS monolith: `Auth`, `Admin`, `Workspace`, `Project`, `Storage`, `Lint` (`Collaboration` planned) |
+| Backend | NestJS monolith: `Auth`, `AdminAuth`, `Workspace`, `Project`, `Storage`, `Lint` (`Collaboration` planned) |
 | Database | PostgreSQL (metadata, lint cache) |
 | Files | Volume / `APIORA_STORAGE_ROOT` via `StorageAdapter` |
 | Realtime | **Yjs** + WebSocket (planned); Redis pub/sub if N instances |
@@ -19,7 +19,7 @@
 flowchart TB
   subgraph HTTP
     Auth[AuthModule]
-    Admin[AdminModule]
+    AdminAuth[AdminAuthModule]
     WSvc[WorkspaceModule]
     Project[ProjectModule]
   end
@@ -42,7 +42,7 @@ flowchart TB
 flowchart TB
   subgraph HTTP
     Auth[AuthModule]
-    Admin[AdminModule]
+    AdminAuth[AdminAuthModule]
     WSvc[WorkspaceModule]
     Project[ProjectModule]
     LintMod[LintModule]

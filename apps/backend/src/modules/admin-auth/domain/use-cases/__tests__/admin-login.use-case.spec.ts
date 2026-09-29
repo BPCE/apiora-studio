@@ -2,9 +2,9 @@ import { mock, mockReset } from 'jest-mock-extended';
 
 import type { MockProxy } from 'jest-mock-extended';
 
-import { InvalidAdminCredentialsError } from '@modules/admin/domain/errors/admin-auth.error';
-import { buildAdminLoginModel } from '@modules/admin/domain/models/__fixtures__/admin-login-model.fixture';
-import { AdminLoginUseCase } from '@modules/admin/domain/use-cases/admin-login.use-case';
+import { InvalidAdminCredentialsError } from '@modules/admin-auth/domain/errors/admin-auth.error';
+import { buildAdminLoginModel } from '@modules/admin-auth/domain/models/__fixtures__/admin-login-model.fixture';
+import { AdminLoginUseCase } from '@modules/admin-auth/domain/use-cases/admin-login.use-case';
 
 import type { ConfigurationService } from '@infrastructure/config/configuration.service';
 import type { PasswordService } from '@infrastructure/security/password.service';

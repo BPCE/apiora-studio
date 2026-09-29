@@ -7,7 +7,7 @@ import {
 
 import type { Response } from 'express';
 
-import { InvalidAdminCredentialsError } from '@modules/admin/domain/errors/admin-auth.error';
+import { InvalidAdminCredentialsError } from '@modules/admin-auth/domain/errors/admin-auth.error';
 
 @Catch(InvalidAdminCredentialsError)
 export class AdminAuthExceptionFilter implements ExceptionFilter {
