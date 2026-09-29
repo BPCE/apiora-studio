@@ -535,7 +535,7 @@
                             class="endpoint-detail__modeling-link"
                             [routerLink]="modelingStepLink()"
                             [queryParams]="
-                              ioModelingQuery('response', errorView.epKey!, errorView.doc!)
+                              modelingLinkQuery('model', errorView.epKey!, errorView.schemaRef!)
                             "
                           >
                             <span class="endpoint-detail__modeling-link-label">{{
@@ -547,7 +547,7 @@
                           <a
                             class="endpoint-detail__modeling-link"
                             [routerLink]="modelingStepLink()"
-                            [queryParams]="modelingLinkQuery('response', ioErrorView().epKey)"
+                            [queryParams]="modelingLinkQuery('model', ioErrorView().epKey)"
                           >
                             <span class="endpoint-detail__modeling-link-label">Model in Modeling</span>
                             <i class="ph ph-arrow-square-out" aria-hidden="true"></i>

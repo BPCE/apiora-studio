@@ -249,9 +249,8 @@ describe('openapi-spec-endpoints', () => {
     });
     const get = (paths['/orders'] as Record<string, unknown>)['get'] as Record<string, unknown>;
     const responses = get['responses'] as Record<string, unknown>;
-    expect(Object.keys(responses).sort()).toEqual(['204', '400']);
+    expect(Object.keys(responses).sort()).toEqual(['204']);
     expect((responses['204'] as Record<string, unknown>)['description']).toBe('No Content');
-    expect((responses['400'] as Record<string, unknown>)['description']).toBe('Bad Request');
   });
 
   it('keeps a 4xx output code as the modeled response', () => {
@@ -282,7 +281,7 @@ describe('openapi-spec-endpoints', () => {
       unknown
     >;
     const responses = get['responses'] as Record<string, unknown>;
-    expect(Object.keys(responses).sort()).toEqual(['400', '404']);
+    expect(Object.keys(responses).sort()).toEqual(['404']);
     expect((responses['404'] as Record<string, unknown>)['description']).toBe('Not Found');
   });
 
@@ -311,9 +310,8 @@ describe('openapi-spec-endpoints', () => {
     });
     const post = (paths['/orders'] as Record<string, unknown>)['post'] as Record<string, unknown>;
     const responses = post['responses'] as Record<string, unknown>;
-    expect(Object.keys(responses).sort()).toEqual(['201', '400']);
+    expect(Object.keys(responses).sort()).toEqual(['201']);
     expect((responses['201'] as Record<string, unknown>)['description']).toBe('Created');
-    expect((responses['400'] as Record<string, unknown>)['description']).toBe('Bad Request');
   });
 
   it('keeps error HTTP codes as a list', () => {
@@ -415,6 +413,143 @@ describe('openapi-spec-endpoints', () => {
     expect((responses['500'] as Record<string, unknown>)['description']).toBe(
       'Internal Server Error',
     );
+    // Success modeling schema must not leak onto error responses.
+    expect((responses['500'] as Record<string, unknown>)['content']).toBeUndefined();
+  });
+
+  it('maps imported error $ref onto errors.schemaRef for every operation', () => {
+    const yaml = dump({
+      openapi: '3.0.3',
+      info: { title: 'Orders', version: '1.0.0' },
+      paths: {
+        '/orders': {
+          get: {
+            summary: 'List orders',
+            responses: {
+              '200': {
+                description: 'OK',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'array',
+                      items: { $ref: '#/components/schemas/Order' },
+                    },
+                  },
+                },
+              },
+              '400': {
+                description: 'Bad Request',
+                content: {
+                  'application/problem+json': {
+                    schema: { $ref: '#/components/schemas/Problem' },
+                  },
+                },
+              },
+              '500': {
+                description: 'Internal Server Error',
+                content: {
+                  'application/problem+json': {
+                    schema: { $ref: '#/components/schemas/Problem' },
+                  },
+                },
+              },
+            },
+          },
+          post: {
+            summary: 'Create order',
+            responses: {
+              '201': {
+                description: 'Created',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/Order' },
+                  },
+                },
+              },
+              '400': {
+                description: 'Bad Request',
+                content: {
+                  'application/problem+json': {
+                    schema: { $ref: '#/components/schemas/Problem' },
+                  },
+                },
+              },
+              '409': {
+                description: 'Conflict',
+                content: {
+                  'application/problem+json': {
+                    schema: { $ref: '#/components/schemas/Problem' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          Order: { type: 'object', properties: { id: { type: 'string' } } },
+          Problem: {
+            type: 'object',
+            properties: {
+              type: { type: 'string' },
+              title: { type: 'string' },
+              status: { type: 'integer' },
+            },
+          },
+        },
+      },
+    });
+
+    const doc = parseEndpointsFromOpenApiYaml(yaml);
+    const list = doc.endpoints.find((endpoint) => endpoint.method === 'GET');
+    const create = doc.endpoints.find((endpoint) => endpoint.method === 'POST');
+    expect(list?.errors.schemaRef).toBe('#/components/schemas/Problem');
+    expect(create?.errors.schemaRef).toBe('#/components/schemas/Problem');
+
+    const responseSchemas = createEmptyModelingEndpointSchemasDoc();
+    responseSchemas.schemas[endpointKeyFromParts('GET', '/orders')] = {
+      ...createEmptyModelingEndpointSchemaDoc(),
+      sourceMode: 'inline',
+      type: 'array',
+      fields: [],
+    };
+    responseSchemas.schemas[endpointKeyFromParts('POST', '/orders')] = {
+      ...createEmptyModelingEndpointSchemaDoc(),
+      sourceMode: 'ref',
+      schemaRef: '#/components/schemas/Order',
+    };
+
+    const paths = buildPathsFromEndpoints(doc.endpoints, createEmptySecurityForm(), {
+      responseSchemas,
+    });
+    const get = (paths['/orders'] as Record<string, unknown>)['get'] as Record<string, unknown>;
+    const post = (paths['/orders'] as Record<string, unknown>)['post'] as Record<string, unknown>;
+    const get400 = (get['responses'] as Record<string, unknown>)['400'] as Record<string, unknown>;
+    const post400 = (post['responses'] as Record<string, unknown>)['400'] as Record<
+      string,
+      unknown
+    >;
+    const getContent = get400['content'] as Record<string, unknown>;
+    const postContent = post400['content'] as Record<string, unknown>;
+    expect(Object.keys(getContent)).toEqual(['application/problem+json']);
+    expect(
+      (
+        (getContent['application/problem+json'] as Record<string, unknown>)['schema'] as Record<
+          string,
+          unknown
+        >
+      )['$ref'],
+    ).toBe('#/components/schemas/Problem');
+    expect(Object.keys(postContent)).toEqual(['application/problem+json']);
+    expect(
+      (
+        (postContent['application/problem+json'] as Record<string, unknown>)['schema'] as Record<
+          string,
+          unknown
+        >
+      )['$ref'],
+    ).toBe('#/components/schemas/Problem');
   });
 
   it('migrates from path rows when extension is absent', () => {
