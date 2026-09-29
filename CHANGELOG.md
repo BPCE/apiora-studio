@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/BPCE/apiora-studio/compare/v0.21.3...v0.22.0) (2026-09-29)
+
+
+### Features
+
+* **admin:** import guidelines from markdown and improve list tables ([#102](https://github.com/BPCE/apiora-studio/issues/102)) ([03cea56](https://github.com/BPCE/apiora-studio/commit/03cea5613eb2ded0e557fb6b4954f90499d1cc1f))
+
 ## [0.21.3](https://github.com/BPCE/apiora-studio/compare/v0.21.2...v0.21.3) (2026-09-29)
 
 
