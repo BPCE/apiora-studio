@@ -159,7 +159,23 @@ export class EndpointDetailComponent {
     };
   });
 
-  protected readonly ioErrorView = computed(() => this.ioOutputView());
+  protected readonly ioErrorView = computed(() => {
+    const ep = this.endpoint();
+    if (!ep || !ep.path.trim()) {
+      return { mode: 'no-route' as IoViewMode };
+    }
+    const epKey = endpointKeyFromParts(ep.method, ep.path);
+    const schemaRef = ep.errors.schemaRef.trim();
+    if (!schemaRef) {
+      return { mode: 'empty' as IoViewMode, epKey };
+    }
+    return {
+      mode: 'table' as IoViewMode,
+      epKey,
+      label: schemaRef,
+      schemaRef,
+    };
+  });
 
   protected readonly filteredPickerParameters = computed(() => {
     const kind = this.paramPickerKind();

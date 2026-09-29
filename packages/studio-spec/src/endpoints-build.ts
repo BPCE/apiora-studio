@@ -4,11 +4,7 @@ import {
   methodUsesRequestBody,
 } from './modeling-endpoint-schema';
 import { applySecurityToPaths, type OpenApiSecurityForm } from './security';
-import {
-  normalizeEndpointPath,
-  resolveEndpointErrorHttpCode,
-  resolveEndpointSuccessHttpCode,
-} from './endpoints-form';
+import { normalizeEndpointPath, resolveEndpointSuccessHttpCode } from './endpoints-form';
 import { httpStatusLabel, isErrorHttpStatusCode } from './http-status';
 import type {
   ApiEndpointForm,
@@ -219,7 +215,6 @@ function collectResponsesForOpenApi(
   const modelingDoc = modelingContext.responseSchemas?.schemas[key] ?? null;
   const modelingSchema = buildOpenApiSchemaFromModelingEndpointDoc(modelingDoc);
   const successHttpCode = resolveEndpointSuccessHttpCode(endpoint);
-  const errorHttpCode = resolveEndpointErrorHttpCode(endpoint);
   if (modelingSchema) {
     responses[successHttpCode] = {
       description: httpStatusLabel(successHttpCode) || 'Response payload',
@@ -227,14 +222,6 @@ function collectResponsesForOpenApi(
         'application/json': { schema: modelingSchema },
       },
     };
-    if (errorHttpCode && errorHttpCode !== successHttpCode) {
-      responses[errorHttpCode] = {
-        description: httpStatusLabel(errorHttpCode) || 'Error response',
-        content: {
-          'application/json': { schema: modelingSchema },
-        },
-      };
-    }
   }
 
   for (const row of endpoint.io.outputs) {
