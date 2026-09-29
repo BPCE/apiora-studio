@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.3](https://github.com/BPCE/apiora-studio/compare/v0.21.2...v0.21.3) (2026-09-29)
+
+
+### Bug Fixes
+
+* **endpoints:** map Errors Model to imported error schemaRef ([#100](https://github.com/BPCE/apiora-studio/issues/100)) ([3481677](https://github.com/BPCE/apiora-studio/commit/3481677656ca8b83e3aeea43e50d5fd4706df65a))
+
 ## [0.21.2](https://github.com/BPCE/apiora-studio/compare/v0.21.1...v0.21.2) (2026-09-28)
 
 
