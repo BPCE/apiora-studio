@@ -35,6 +35,7 @@ import {
   modelingEndpointSchemaLabel,
   removeEndpointErrorHttpRow,
   resolveEndpointSuccessHttpCode,
+  schemaRefSegment,
   setEndpointSuccessHttpCode,
   updateEndpointErrorHttpRow,
   httpErrorStatusOptionsForCode,
@@ -76,6 +77,8 @@ export class EndpointDetailComponent {
   readonly modelingRequestBodies = input<ModelingEndpointSchemasDoc | null>(null);
   readonly modelingResponses = input<ModelingEndpointSchemasDoc | null>(null);
   readonly modelingParameters = input<ModelingParameter[]>([]);
+  /** Component schemas available as shared error models (`#/components/schemas/…`). */
+  readonly availableErrorModels = input<ReadonlyArray<{ name: string; ref: string }>>([]);
   /** Existing operation tags offered as suggestions in the Tag field. */
   readonly availableTags = input<string[]>([]);
   readonly activeTab = input<EndpointDetailTab>('infos');
@@ -165,12 +168,25 @@ export class EndpointDetailComponent {
     if (!schemaRef) {
       return { mode: 'empty' as IoViewMode, epKey };
     }
+    const name = schemaRefSegment(schemaRef);
     return {
       mode: 'table' as IoViewMode,
       epKey,
-      label: schemaRef,
+      label: name || schemaRef,
       schemaRef,
     };
+  });
+
+  protected readonly errorModelOptions = computed(() => {
+    const options = [...this.availableErrorModels()];
+    const current = this.endpoint()?.errors.schemaRef.trim() ?? '';
+    if (current && !options.some((entry) => entry.ref === current)) {
+      const name = schemaRefSegment(current) || current;
+      options.push({ name, ref: current });
+    }
+    return options.sort((left, right) =>
+      left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }),
+    );
   });
 
   protected readonly filteredPickerParameters = computed(() => {
@@ -477,6 +493,20 @@ export class EndpointDetailComponent {
       return;
     }
     this.emitChange(updateEndpointErrorHttpRow(ep, index, httpCode));
+  }
+
+  protected patchErrorSchemaRef(schemaRef: string): void {
+    const ep = this.endpoint();
+    if (!ep) {
+      return;
+    }
+    this.emitChange({
+      ...ep,
+      errors: {
+        ...ep.errors,
+        schemaRef: schemaRef.trim(),
+      },
+    });
   }
 
   protected removeErrorRow(index: number): void {

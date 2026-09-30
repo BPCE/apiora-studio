@@ -151,15 +151,20 @@ export function fieldTypeTreeLabel(field: ModelingField): string {
     }
     return `${fieldTypeTreeLabel(item)}[]`;
   }
+  let label: string;
   if (field.type !== 'model') {
-    return field.type || 'string';
+    label = field.type || 'string';
+  } else {
+    const ref = (field.schemaRef ?? '').trim();
+    if (!ref) {
+      label = 'model';
+    } else {
+      const segment = ref.split('/').pop();
+      label = segment || 'model';
+    }
   }
-  const ref = (field.schemaRef ?? '').trim();
-  if (!ref) {
-    return 'model';
-  }
-  const segment = ref.split('/').pop();
-  return segment || 'model';
+  const format = field.format.trim();
+  return format ? `${label}<${format}>` : label;
 }
 
 /** New model from UI (no default fields; user adds properties in the tree). */

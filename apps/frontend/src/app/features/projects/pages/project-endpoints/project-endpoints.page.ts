@@ -234,6 +234,18 @@ export class ProjectEndpointsPage implements OnInit {
     () => this.studioExtensions().modelingParameters?.parameters ?? [],
   );
 
+  protected readonly availableErrorModels = computed(() => {
+    const schemas = this.specExtras().components?.['schemas'];
+    if (!schemas || typeof schemas !== 'object' || Array.isArray(schemas)) {
+      return [] as Array<{ name: string; ref: string }>;
+    }
+    return Object.keys(schemas)
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' }))
+      .map((name) => ({ name, ref: `#/components/schemas/${name}` }));
+  });
+
   protected readonly availableEndpointTags = computed(() => {
     const names = new Set<string>();
     for (const endpoint of this.endpointsDoc().endpoints) {
