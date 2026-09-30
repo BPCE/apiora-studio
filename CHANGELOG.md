@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.1](https://github.com/BPCE/apiora-studio/compare/v0.24.0...v0.24.1) (2026-09-30)
+
+
+### Bug Fixes
+
+* **guidelines:** drop panel pagination and scroll open topics to top ([#111](https://github.com/BPCE/apiora-studio/issues/111)) ([383b0d1](https://github.com/BPCE/apiora-studio/commit/383b0d1cb6e0e553693901c28d76a5f9139365a1))
+
 ## [0.24.0](https://github.com/BPCE/apiora-studio/compare/v0.23.0...v0.24.0) (2026-09-30)
 
 
