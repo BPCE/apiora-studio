@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
@@ -7,6 +8,7 @@ import {
   ElementRef,
   HostListener,
   inject,
+  Injector,
   OnInit,
   signal,
   viewChild,
@@ -14,7 +16,6 @@ import {
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 
 import type { Guideline } from '../../../../core/guidelines/guideline.types';
-import { GUIDELINES_PER_PAGE } from '../../../../core/guidelines/guideline.types';
 import { GuidelinesCatalogService } from '../../../../core/guidelines/guidelines-catalog.service';
 import { GuidelineMermaidDirective } from '../../../../core/guidelines/guideline-mermaid.directive';
 import { renderGuidelineMarkdown } from '../../../../core/guidelines/render-guideline-markdown';
@@ -31,29 +32,18 @@ export class ProjectGuidelinesPanelComponent implements OnInit {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly catalog = inject(GuidelinesCatalogService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
+  private readonly listRef = viewChild<ElementRef<HTMLElement>>('listRef');
   private readonly fullscreenOverlay = viewChild<ElementRef<HTMLElement>>('fullscreenOverlay');
 
-  protected readonly guidelinesPage = signal(1);
   protected readonly activeGuidelineId = signal<string | null>(null);
   protected readonly fullscreenGuideline = signal<Guideline | null>(null);
 
   protected readonly isLoading = this.catalog.isLoading;
   protected readonly loadError = this.catalog.error;
   protected readonly hasLoaded = this.catalog.hasLoaded;
-
-  protected readonly pageCount = computed(() =>
-    Math.max(1, Math.ceil(this.catalog.guidelines().length / GUIDELINES_PER_PAGE)),
-  );
-
-  protected readonly currentPage = computed(() =>
-    Math.min(Math.max(1, this.guidelinesPage()), this.pageCount()),
-  );
-
-  protected readonly visibleGuidelines = computed(() => {
-    const start = (this.currentPage() - 1) * GUIDELINES_PER_PAGE;
-    return this.catalog.guidelines().slice(start, start + GUIDELINES_PER_PAGE);
-  });
+  protected readonly guidelines = this.catalog.guidelines;
 
   protected readonly fullscreenHtml = computed<SafeHtml>(() => {
     const guideline = this.fullscreenGuideline();
@@ -68,19 +58,19 @@ export class ProjectGuidelinesPanelComponent implements OnInit {
     if (!id) {
       return -1;
     }
-    return this.catalog.guidelines().findIndex((item) => item.id === id);
+    return this.guidelines().findIndex((item) => item.id === id);
   });
 
   protected readonly fullscreenCanPrevious = computed(() => this.fullscreenIndex() > 0);
 
   protected readonly fullscreenCanNext = computed(() => {
     const index = this.fullscreenIndex();
-    return index >= 0 && index < this.catalog.guidelines().length - 1;
+    return index >= 0 && index < this.guidelines().length - 1;
   });
 
   protected readonly fullscreenPositionLabel = computed(() => {
     const index = this.fullscreenIndex();
-    const total = this.catalog.guidelines().length;
+    const total = this.guidelines().length;
     if (index < 0 || total === 0) {
       return '—';
     }
@@ -141,9 +131,13 @@ export class ProjectGuidelinesPanelComponent implements OnInit {
   }
 
   protected toggleGuideline(id: string): void {
+    const opening = this.activeGuidelineId() !== id;
     this.activeGuidelineId.update((current) => (current === id ? null : id));
     if (this.fullscreenGuideline()?.id === id && this.activeGuidelineId() !== id) {
       this.exitFullscreen();
+    }
+    if (opening) {
+      afterNextRender(() => this.scrollGuidelineIntoView(id), { injector: this.injector });
     }
   }
 
@@ -172,14 +166,14 @@ export class ProjectGuidelinesPanelComponent implements OnInit {
     if (index <= 0) {
       return;
     }
-    const previous = this.catalog.guidelines()[index - 1];
+    const previous = this.guidelines()[index - 1];
     if (previous) {
       this.openFullscreenGuideline(previous);
     }
   }
 
   protected showNextFullscreen(): void {
-    const items = this.catalog.guidelines();
+    const items = this.guidelines();
     const index = this.fullscreenIndex();
     if (index < 0 || index >= items.length - 1) {
       return;
@@ -193,27 +187,24 @@ export class ProjectGuidelinesPanelComponent implements OnInit {
   private openFullscreenGuideline(guideline: Guideline): void {
     this.activeGuidelineId.set(guideline.id);
     this.fullscreenGuideline.set(guideline);
-    const index = this.catalog.guidelines().findIndex((item) => item.id === guideline.id);
-    if (index >= 0) {
-      this.guidelinesPage.set(Math.floor(index / GUIDELINES_PER_PAGE) + 1);
-    }
+    afterNextRender(() => {
+      const body = document.querySelector<HTMLElement>('.project-guidelines-panel__fs-body');
+      body?.scrollTo({ top: 0 });
+    }, { injector: this.injector });
   }
 
-  protected previousPage(): void {
-    if (this.currentPage() <= 1) {
+  private scrollGuidelineIntoView(id: string): void {
+    const list = this.listRef()?.nativeElement;
+    if (!list) {
       return;
     }
-    this.exitFullscreen();
-    this.guidelinesPage.set(this.currentPage() - 1);
-    this.activeGuidelineId.set(null);
-  }
 
-  protected nextPage(): void {
-    if (this.currentPage() >= this.pageCount()) {
+    const item = list.querySelector<HTMLElement>(`[data-guideline-id="${CSS.escape(id)}"]`);
+    if (!item) {
       return;
     }
-    this.exitFullscreen();
-    this.guidelinesPage.set(this.currentPage() + 1);
-    this.activeGuidelineId.set(null);
+
+    const delta = item.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    list.scrollTop += delta;
   }
 }
