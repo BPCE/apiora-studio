@@ -9,6 +9,8 @@
     <p class="oas-check-results__ok-title">Validation successful</p>
     <p class="oas-check-results__ok-copy">The spec meets the selected ruleset.</p>
   </div>
+} @else if (filterEmpty()) {
+  <p class="oas-check-results__filter-empty">No issues for this severity.</p>
 } @else {
   <div class="oas-check-results">
     @if (grouped(); as groupedProblems) {
@@ -25,6 +27,7 @@
                   [severity]="checkProblemToUiSeverity(problem.severity)"
                   [message]="problem.message"
                   [meta]="checkProblemMeta(problem)"
+                  [metaTitle]="problem.path || checkProblemMeta(problem)"
                   (activated)="problemActivate.emit(problem)"
                 />
               }

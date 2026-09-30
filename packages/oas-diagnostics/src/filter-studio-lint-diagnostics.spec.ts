@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   filterStudioLintDiagnostics,
+  filterOasCheckDiagnostics,
   isApioraCustomLintCode,
 } from './filter-studio-lint-diagnostics';
 import type { OpenApiDiagnostic } from './types';
@@ -57,6 +58,24 @@ describe('filterStudioLintDiagnostics', () => {
       'apiora-needs-whos-required',
       'apiora-needs-what-required',
       'apiora-needs-complete-row-required',
+    ]);
+  });
+});
+
+describe('filterOasCheckDiagnostics', () => {
+  it('drops Apiora journey needs rules and keeps OAS diagnostics', () => {
+    const input = [
+      diagnostic('error', 'operation-operationId'),
+      diagnostic('warn', 'datatypes-upper-case-enums'),
+      diagnostic('info', 'apiora-needs-whos-required'),
+      diagnostic('info', 'apiora-needs-what-required'),
+      diagnostic('info', 'apiora-needs-complete-row-required'),
+      diagnostic('info', 'apiora-needs-whats-item-valid'),
+    ];
+
+    expect(filterOasCheckDiagnostics(input).map((entry) => entry.code)).toEqual([
+      'operation-operationId',
+      'datatypes-upper-case-enums',
     ]);
   });
 });

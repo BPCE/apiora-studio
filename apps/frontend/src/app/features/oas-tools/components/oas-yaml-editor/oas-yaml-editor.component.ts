@@ -21,12 +21,28 @@ type AceEditorInstance = {
   resize: () => void;
   focus: () => void;
   gotoLine: (line: number, col: number, animate: boolean) => void;
+  scrollToLine: (
+    line: number,
+    center: boolean,
+    animate: boolean,
+    callback: () => void,
+  ) => void;
   setOptions: (options: Record<string, unknown>) => void;
   setTheme: (theme: string) => void;
   renderer: { setPadding: (n: number) => void };
+  selection: {
+    setSelectionRange: (
+      range: {
+        start: { row: number; column: number };
+        end: { row: number; column: number };
+      },
+      reverse?: boolean,
+    ) => void;
+  };
   session: {
     setUseWrapMode: (flag: boolean) => void;
     setMode: (mode: string) => void;
+    getLine: (row: number) => string;
     on: (event: string, callback: () => void) => void;
   };
 };
@@ -91,7 +107,21 @@ export class OasYamlEditorComponent implements AfterViewInit, OnDestroy {
     if (!this.editor || line == null || line < 1) {
       return;
     }
-    this.editor.gotoLine(line, Math.max(0, (column ?? 1) - 1), true);
+
+    const row = line - 1;
+    const col = Math.max(0, (column ?? 1) - 1);
+    const lineText = this.editor.session.getLine(row) ?? '';
+    const endCol = Math.max(col + 1, lineText.length);
+
+    this.editor.gotoLine(line, col, true);
+    this.editor.scrollToLine(row, true, true, () => undefined);
+    this.editor.selection.setSelectionRange(
+      {
+        start: { row, column: col },
+        end: { row, column: endCol },
+      },
+      false,
+    );
     this.editor.focus();
   }
 

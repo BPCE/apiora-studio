@@ -21,11 +21,16 @@
     <div oasToolStart class="oas-check__editor">
       <apiora-field label="Rule set" controlId="check-ruleset" class="oas-check__ruleset">
         <apiora-select id="check-ruleset" size="sm" [formControl]="rulesetControl">
-          @for (option of rulesetOptions; track option.id) {
+          @for (option of rulesetOptions(); track option.id) {
             <option [value]="option.id">{{ option.label }}</option>
           }
         </apiora-select>
       </apiora-field>
+      @if (rulesetsLoadFailed()) {
+        <p class="oas-check__ruleset-error" role="alert">
+          Could not load catalogue rulesets. Platform default may still work via the server.
+        </p>
+      }
       <app-oas-yaml-editor
         ariaLabel="OpenAPI spec editor"
         [yaml]="yaml()"
@@ -34,20 +39,33 @@
     </div>
 
     <div oasToolEndActions class="oas-tool__action-row oas-check__end-actions">
-      @if (summary(); as counts) {
-        <div class="oas-check__counts" aria-live="polite">
-          <span class="oas-check__count">
-            <span class="oas-check__dot oas-check__dot--error"></span>
-            <strong>{{ counts.error }}</strong> errors
-          </span>
-          <span class="oas-check__count">
-            <span class="oas-check__dot oas-check__dot--warn"></span>
-            <strong>{{ counts.warn }}</strong> warnings
-          </span>
-          <span class="oas-check__count">
-            <span class="oas-check__dot oas-check__dot--info"></span>
-            <strong>{{ counts.info }}</strong> info
-          </span>
+      @if (checking()) {
+        <span class="oas-check__status" aria-live="polite">Checking…</span>
+      } @else if (checkError(); as error) {
+        <span class="oas-check__status oas-check__status--error" role="alert">{{ error }}</span>
+      } @else if (summary(); as counts) {
+        <div
+          class="oas-check__filters"
+          role="toolbar"
+          aria-label="Filter issues by severity"
+          aria-live="polite"
+        >
+          @for (severity of severityFilters; track severity) {
+            <button
+              type="button"
+              class="oas-check__filter"
+              [class.oas-check__filter--error]="severity === 'error'"
+              [class.oas-check__filter--warn]="severity === 'warn'"
+              [class.oas-check__filter--info]="severity === 'info'"
+              [class.oas-check__filter--active]="activeSeverityFilter() === severity"
+              [attr.aria-label]="severityFilterLabel(severity)"
+              [attr.title]="severityFilterTitle(severity)"
+              [attr.aria-pressed]="activeSeverityFilter() === severity"
+              (click)="toggleSeverityFilter(severity)"
+            >
+              <span aria-hidden="true">{{ counts[severity] }}</span>
+            </button>
+          }
         </div>
       }
       <apiora-button variant="secondary" size="xs" [compact]="true" (clicked)="clear()">
@@ -58,7 +76,8 @@
 
     <app-oas-check-results
       oasToolEnd
-      [problems]="result()?.problems ?? null"
+      [problems]="locatedProblems()"
+      [severityFilter]="activeSeverityFilter()"
       (problemActivate)="onProblemActivate($event)"
     />
   </app-oas-tool-layout>

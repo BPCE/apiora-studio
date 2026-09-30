@@ -3,6 +3,7 @@ export * from './auth';
 export * from './admin';
 export * from './guideline';
 export * from './info-extension';
+export * from './oas-check';
 export * from './project';
 export * from './ruleset';
 export * from './workspace';
