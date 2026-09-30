@@ -1,5 +1,5 @@
 <p class="project-guidelines-panel__lead">
-  Workspace API design rules. Expand topics page by page.
+  Workspace API design rules. Expand a topic to read it.
 </p>
 
 @if (isLoading() && !hasLoaded()) {
@@ -20,16 +20,20 @@
       Retry
     </button>
   </div>
-} @else if (visibleGuidelines().length === 0) {
+} @else if (guidelines().length === 0) {
   <div class="project-guidelines-panel__empty">
     <i class="ph ph-book-open project-guidelines-panel__empty-icon" aria-hidden="true"></i>
     <p class="project-guidelines-panel__empty-title">No guidelines yet</p>
     <p>Published guidelines will appear here.</p>
   </div>
 } @else {
-  <div class="project-guidelines-panel__list" role="list">
-    @for (guideline of visibleGuidelines(); track guideline.id) {
-      <div class="project-guidelines-panel__item" role="listitem">
+  <div #listRef class="project-guidelines-panel__list" role="list">
+    @for (guideline of guidelines(); track guideline.id) {
+      <div
+        class="project-guidelines-panel__item"
+        role="listitem"
+        [attr.data-guideline-id]="guideline.id"
+      >
         <div class="project-guidelines-panel__item-header">
           <button
             type="button"
@@ -81,30 +85,6 @@
         }
       </div>
     }
-  </div>
-
-  <div class="project-guidelines-panel__pagination">
-    <button
-      type="button"
-      class="apiora-btn apiora-btn-secondary apiora-btn-xs"
-      [disabled]="currentPage() <= 1"
-      (click)="previousPage()"
-    >
-      <i class="ph ph-caret-left" aria-hidden="true"></i>
-      <span>Previous</span>
-    </button>
-    <span class="project-guidelines-panel__page-indicator">
-      Page {{ currentPage() }} / {{ pageCount() }}
-    </span>
-    <button
-      type="button"
-      class="apiora-btn apiora-btn-secondary apiora-btn-xs"
-      [disabled]="currentPage() >= pageCount()"
-      (click)="nextPage()"
-    >
-      <span>Next</span>
-      <i class="ph ph-caret-right" aria-hidden="true"></i>
-    </button>
   </div>
 }
 
