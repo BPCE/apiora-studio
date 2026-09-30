@@ -34,6 +34,16 @@
             />
           </div>
           <div class="admin-panel__toolbar-end">
+            @if (!canDragReorder() && allGuidelines().length >= 2) {
+              <button
+                type="button"
+                class="apiora-btn apiora-btn-secondary apiora-btn-sm"
+                (click)="useCatalogueOrder()"
+              >
+                <i class="ph ph-arrows-down-up" aria-hidden="true"></i>
+                <span>Enable drag order</span>
+              </button>
+            }
             <label class="sr-only" for="guideline-page-size">Entries per page</label>
             <select
               id="guideline-page-size"
@@ -70,10 +80,20 @@
           />
         </div>
       } @else {
+        @if (canDragReorder()) {
+          <p class="admin-guidelines__drag-hint">
+            Drag the handle to reorder the catalogue. Workspace lists follow this order.
+          </p>
+        }
         <div class="admin-table-wrap">
-          <table class="admin-table">
+          <table class="admin-table admin-guidelines__table">
             <thead>
               <tr>
+                @if (canDragReorder()) {
+                  <th scope="col" class="admin-guidelines__drag-col">
+                    <span class="sr-only">Reorder</span>
+                  </th>
+                }
                 <th scope="col">
                   <button
                     type="button"
@@ -106,16 +126,38 @@
                 <th scope="col" class="admin-table__actions-col">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody
+              cdkDropList
+              [cdkDropListData]="pagedGuidelines()"
+              [cdkDropListDisabled]="!canDragReorder() || reordering()"
+              (cdkDropListDropped)="onTableDrop($event)"
+            >
               @for (guideline of pagedGuidelines(); track guideline.id) {
                 <tr
                   class="admin-table__row admin-table__row--interactive"
                   [class.admin-table__row--selected]="isSelected(guideline.id)"
+                  [class.admin-guidelines__row--draggable]="canDragReorder()"
+                  cdkDrag
+                  [cdkDragDisabled]="!canDragReorder() || reordering()"
                   tabindex="0"
                   [attr.aria-selected]="isSelected(guideline.id)"
                   (click)="openDrawer(guideline)"
                   (keydown)="onRowKeydown($event, guideline)"
                 >
+                  @if (canDragReorder()) {
+                    <td class="admin-guidelines__drag-col">
+                      <button
+                        type="button"
+                        class="admin-guidelines__drag-handle"
+                        cdkDragHandle
+                        aria-label="Drag to reorder"
+                        title="Drag to reorder"
+                        (click)="$event.stopPropagation()"
+                      >
+                        <i class="ph ph-dots-six-vertical" aria-hidden="true"></i>
+                      </button>
+                    </td>
+                  }
                   <td class="admin-guidelines__title-cell">{{ guideline.title }}</td>
                   <td class="admin-guidelines__preview-cell">{{ preview(guideline.content) }}</td>
                   <td>{{ lastLabel(guideline) }}</td>

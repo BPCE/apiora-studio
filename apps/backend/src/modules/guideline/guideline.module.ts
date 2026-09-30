@@ -6,6 +6,7 @@ import { GuidelineController } from '@modules/guideline/api/controllers/guidelin
 import { CreateGuidelineUseCase } from '@modules/guideline/domain/use-cases/create-guideline.use-case';
 import { DeleteGuidelineUseCase } from '@modules/guideline/domain/use-cases/delete-guideline.use-case';
 import { ListGuidelinesUseCase } from '@modules/guideline/domain/use-cases/list-guidelines.use-case';
+import { ReorderGuidelinesUseCase } from '@modules/guideline/domain/use-cases/reorder-guidelines.use-case';
 import { UpdateGuidelineUseCase } from '@modules/guideline/domain/use-cases/update-guideline.use-case';
 import { GuidelineAdapter } from '@modules/guideline/spi/adapters/guideline.adapter';
 
@@ -15,6 +16,7 @@ import { GuidelineAdapter } from '@modules/guideline/spi/adapters/guideline.adap
     CreateGuidelineUseCase,
     DeleteGuidelineUseCase,
     ListGuidelinesUseCase,
+    ReorderGuidelinesUseCase,
     UpdateGuidelineUseCase,
     GuidelineAdapter,
     {

@@ -9,11 +9,12 @@ describe('guidelines catalog util', () => {
     expect(validateGuidelineFields('Title', '')).toBe('Title and content are required.');
   });
 
-  it('sorts by last activity then by title', () => {
+  it('sorts by catalogue position, last activity, then by title', () => {
     const older = {
       id: '11111111-1111-4111-8111-111111111111',
       title: 'Versioning',
       content: 'Use /v1.',
+      position: 1,
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
     };
@@ -21,10 +22,15 @@ describe('guidelines catalog util', () => {
       id: '22222222-2222-4222-8222-222222222222',
       title: 'Pagination',
       content: 'Use cursors.',
+      position: 0,
       createdAt: '2026-08-24T00:00:00.000Z',
       updatedAt: '2026-08-24T00:00:00.000Z',
     };
 
+    expect(sortGuidelines([older, newer], 'manual').map((item) => item.id)).toEqual([
+      newer.id,
+      older.id,
+    ]);
     expect(sortGuidelines([older, newer], 'recent').map((item) => item.id)).toEqual([
       newer.id,
       older.id,

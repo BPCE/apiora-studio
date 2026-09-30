@@ -80,6 +80,7 @@ describe('WorkspaceGuidelinesPage', () => {
         id: '11111111-1111-4111-8111-111111111111',
         title: 'Rate limiting',
         content: 'Document `Retry-After` on 429 responses.',
+        position: 0,
         createdAt: '2026-08-26T10:00:00.000Z',
         updatedAt: '2026-08-26T10:00:00.000Z',
       },

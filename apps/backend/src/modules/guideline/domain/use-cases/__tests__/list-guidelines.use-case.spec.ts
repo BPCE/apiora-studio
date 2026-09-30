@@ -21,6 +21,7 @@ describe('[UNIT] ListGuidelinesUseCase', () => {
         id: '11111111-1111-4111-8111-111111111111',
         title: 'Pagination',
         content: 'Use cursors.',
+        position: 0,
         createdAt: new Date('2026-08-26T10:00:00.000Z'),
         updatedAt: new Date('2026-08-26T10:00:00.000Z'),
       },

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { desc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 
 import { getDb } from '@infrastructure/database/drizzle.client';
 import { guidelinesTable } from '@infrastructure/database/schema';
@@ -17,7 +17,7 @@ export class GuidelineAdapter implements GuidelinePort {
     const rows = await db
       .select()
       .from(guidelinesTable)
-      .orderBy(desc(guidelinesTable.updatedAt));
+      .orderBy(asc(guidelinesTable.position), asc(guidelinesTable.createdAt));
 
     return rows.map((row) => GuidelineDomainMapper.toModel(row));
   }
@@ -35,11 +35,30 @@ export class GuidelineAdapter implements GuidelinePort {
 
   async create(model: CreateGuidelineModel): Promise<GuidelineModel> {
     const db = getDb();
+    const [maxRow] = await db
+      .select({
+        maxPosition: sql<
+          number | string | null
+        >`max(${guidelinesTable.position})`,
+      })
+      .from(guidelinesTable);
+    const rawMax = maxRow?.maxPosition;
+    // Empty table → Postgres max() is null → start at 0.
+    // Avoid Number(null) === 0, which would wrongly yield next = 1.
+    let nextPosition = 0;
+    if (rawMax != null) {
+      const maxPosition = Number(rawMax);
+      if (Number.isFinite(maxPosition)) {
+        nextPosition = maxPosition + 1;
+      }
+    }
+
     const [created] = await db
       .insert(guidelinesTable)
       .values({
         title: model.title,
         content: model.content,
+        position: nextPosition,
       })
       .returning();
 
@@ -72,5 +91,27 @@ export class GuidelineAdapter implements GuidelinePort {
       .returning({ id: guidelinesTable.id });
 
     return deleted.length > 0;
+  }
+
+  async reorder(ids: string[]): Promise<GuidelineModel[]> {
+    if (ids.length === 0) {
+      return this.list();
+    }
+
+    const db = getDb();
+    const values = sql.join(
+      ids.map((id, index) => sql`(${id}::uuid, ${index}::integer)`),
+      sql`, `,
+    );
+
+    // One statement: atomic, no N round-trips, safe on a single pg connection.
+    await db.execute(sql`
+      UPDATE ${guidelinesTable} AS g
+      SET position = v.position
+      FROM (VALUES ${values}) AS v(id, position)
+      WHERE g.id = v.id
+    `);
+
+    return this.list();
   }
 }

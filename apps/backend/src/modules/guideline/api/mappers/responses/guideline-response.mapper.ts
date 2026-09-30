@@ -7,6 +7,7 @@ export class GuidelineResponseMapper {
       id: model.id,
       title: model.title,
       content: model.content,
+      position: model.position,
       createdAt: model.createdAt.toISOString(),
       updatedAt: model.updatedAt.toISOString(),
     };

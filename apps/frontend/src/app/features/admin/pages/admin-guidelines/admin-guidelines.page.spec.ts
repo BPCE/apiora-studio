@@ -40,6 +40,7 @@ describe('AdminGuidelinesPage', () => {
         id: `id-${items().length + 1}`,
         title: input.title.trim(),
         content: input.content.trim(),
+        position: items().length,
         createdAt: '2026-08-26T10:00:00.000Z',
         updatedAt: '2026-08-26T10:00:00.000Z',
       };
@@ -51,6 +52,7 @@ describe('AdminGuidelinesPage', () => {
         id,
         title: input.title.trim(),
         content: input.content.trim(),
+        position: items().find((entry) => entry.id === id)?.position ?? 0,
         createdAt: '2026-08-26T10:00:00.000Z',
         updatedAt: '2026-08-26T11:00:00.000Z',
       };

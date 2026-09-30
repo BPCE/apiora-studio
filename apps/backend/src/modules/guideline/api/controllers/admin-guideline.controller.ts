@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   UseFilters,
 } from '@nestjs/common';
 import {
@@ -29,17 +30,20 @@ import { API_VERSION } from '@common/consts/api.const';
 import { ErrorResponseDto } from '@common/dtos/error-response.dto';
 import { Admin } from '@infrastructure/security/decorators';
 import { CreateGuidelineRequestDto } from '@modules/guideline/api/dtos/requests/create-guideline-request.dto';
+import { ReorderGuidelinesRequestDto } from '@modules/guideline/api/dtos/requests/reorder-guidelines-request.dto';
 import { UpdateGuidelineRequestDto } from '@modules/guideline/api/dtos/requests/update-guideline-request.dto';
 import { GuidelineResponseDto } from '@modules/guideline/api/dtos/responses/guideline-response.dto';
 import { ListGuidelinesResponseDto } from '@modules/guideline/api/dtos/responses/list-guidelines-response.dto';
 import { GuidelineExceptionFilter } from '@modules/guideline/api/filters/guideline-exception.filter';
 import { CreateGuidelineRequestMapper } from '@modules/guideline/api/mappers/requests/create-guideline-request.mapper';
+import { ReorderGuidelinesRequestMapper } from '@modules/guideline/api/mappers/requests/reorder-guidelines-request.mapper';
 import { UpdateGuidelineRequestMapper } from '@modules/guideline/api/mappers/requests/update-guideline-request.mapper';
 import { GuidelineResponseMapper } from '@modules/guideline/api/mappers/responses/guideline-response.mapper';
 import { ListGuidelinesResponseMapper } from '@modules/guideline/api/mappers/responses/list-guidelines-response.mapper';
 import { CreateGuidelineUseCase } from '@modules/guideline/domain/use-cases/create-guideline.use-case';
 import { DeleteGuidelineUseCase } from '@modules/guideline/domain/use-cases/delete-guideline.use-case';
 import { ListGuidelinesUseCase } from '@modules/guideline/domain/use-cases/list-guidelines.use-case';
+import { ReorderGuidelinesUseCase } from '@modules/guideline/domain/use-cases/reorder-guidelines.use-case';
 import { UpdateGuidelineUseCase } from '@modules/guideline/domain/use-cases/update-guideline.use-case';
 
 import type { CreateGuidelineModel } from '@modules/guideline/domain/models/create-guideline.model';
@@ -56,6 +60,7 @@ export class AdminGuidelineController {
     private readonly createGuidelineUseCase: CreateGuidelineUseCase,
     private readonly deleteGuidelineUseCase: DeleteGuidelineUseCase,
     private readonly listGuidelinesUseCase: ListGuidelinesUseCase,
+    private readonly reorderGuidelinesUseCase: ReorderGuidelinesUseCase,
     private readonly updateGuidelineUseCase: UpdateGuidelineUseCase,
   ) {}
 
@@ -85,6 +90,21 @@ export class AdminGuidelineController {
     const guideline: GuidelineModel =
       await this.createGuidelineUseCase.execute(model);
     return GuidelineResponseMapper.toResponse(guideline);
+  }
+
+  @Put('reorder')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reorder guidelines (manual catalogue order)' })
+  @ApiOkResponse({ type: ListGuidelinesResponseDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ErrorResponseDto })
+  @ApiForbiddenResponse({ type: ErrorResponseDto })
+  async reorder(
+    @Body() dto: ReorderGuidelinesRequestDto,
+  ): Promise<ListGuidelinesResponseDto> {
+    const ids = ReorderGuidelinesRequestMapper.toIds(dto);
+    const items = await this.reorderGuidelinesUseCase.execute(ids);
+    return ListGuidelinesResponseMapper.toResponse(items);
   }
 
   @Patch(':guidelineId')
