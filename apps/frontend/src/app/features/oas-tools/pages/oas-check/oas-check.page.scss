@@ -32,6 +32,21 @@
   flex-shrink: 0;
 }
 
+.oas-check__ruleset-error {
+  margin: 0;
+  font-size: 0.6875rem;
+  color: rgb(185 28 28);
+}
+
+.oas-check__status {
+  font-size: 0.6875rem;
+  color: var(--apiora-color-text-secondary);
+}
+
+.oas-check__status--error {
+  color: rgb(185 28 28);
+}
+
 .oas-check__end-actions {
   display: flex;
   flex-wrap: wrap;
@@ -40,34 +55,78 @@
   gap: 0.75rem;
 }
 
-.oas-check__counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  font-size: 0.6875rem;
-  color: var(--apiora-color-text-secondary);
-}
-
-.oas-check__count {
+.oas-check__filters {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.5rem;
 }
 
-.oas-check__dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 999px;
+.oas-check__filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.35rem;
+  border-radius: 0.25rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.oas-check__dot--error {
-  background: rgb(239 68 68);
+.oas-check__filter--error {
+  border-color: rgb(254 202 202);
+  background: rgb(254 242 242 / 0.8);
+  color: rgb(220 38 38);
 }
 
-.oas-check__dot--warn {
-  background: rgb(245 158 11);
+.oas-check__filter--warn {
+  border-color: rgb(253 230 138);
+  background: rgb(255 251 235 / 0.8);
+  color: rgb(217 119 6);
 }
 
-.oas-check__dot--info {
-  background: rgb(59 130 246);
+.oas-check__filter--info {
+  border-color: rgb(186 230 253);
+  background: rgb(240 249 255 / 0.8);
+  color: rgb(2 132 199);
+}
+
+.oas-check__filter:hover {
+  filter: brightness(0.97);
+}
+
+.oas-check__filter--active {
+  box-shadow:
+    0 0 0 1px rgb(148 163 184),
+    0 0 0 2px var(--apiora-color-surface, #fff);
+}
+
+:host-context(.dark) .oas-check__filter--error {
+  border-color: rgb(127 29 29 / 0.5);
+  background: rgb(69 10 10 / 0.2);
+  color: rgb(248 113 113);
+}
+
+:host-context(.dark) .oas-check__filter--warn {
+  border-color: rgb(120 53 15 / 0.5);
+  background: rgb(69 26 3 / 0.2);
+  color: rgb(252 211 77);
+}
+
+:host-context(.dark) .oas-check__filter--info {
+  border-color: rgb(12 74 110 / 0.5);
+  background: rgb(8 47 73 / 0.2);
+  color: rgb(125 211 252);
+}
+
+:host-context(.dark) .oas-check__filter--active {
+  box-shadow:
+    0 0 0 1px rgb(100 116 139),
+    0 0 0 2px var(--apiora-color-surface, #0f172a);
 }

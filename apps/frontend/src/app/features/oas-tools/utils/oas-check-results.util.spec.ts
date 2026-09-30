@@ -3,6 +3,8 @@ import type { CheckProblem } from '@apiora/oas-diagnostics';
 
 import {
   checkProblemMeta,
+  enrichCheckProblemsWithYamlLines,
+  filterCheckProblems,
   groupCheckProblems,
   hasBlockingCheckProblems,
 } from './oas-check-results.util';
@@ -13,12 +15,45 @@ const PROBLEMS: CheckProblem[] = [
   { severity: 'info', code: 'hint', message: 'FYI' },
 ];
 
+const YAML = `openapi: 3.0.3
+paths:
+  /a:
+    get:
+      responses:
+        "200":
+          description: ok
+`;
+
 describe('oas-check-results.util', () => {
   it('groups problems by severity', () => {
     const grouped = groupCheckProblems(PROBLEMS);
     expect(grouped.error).toHaveLength(1);
     expect(grouped.warn).toHaveLength(1);
     expect(grouped.info).toHaveLength(1);
+  });
+
+  it('filters problems by severity', () => {
+    expect(filterCheckProblems(PROBLEMS, null)).toHaveLength(3);
+    expect(filterCheckProblems(PROBLEMS, 'warn').map((problem) => problem.code)).toEqual([
+      'operation-summary',
+    ]);
+  });
+
+  it('enriches missing or L1 lines from the YAML pointer', () => {
+    const enriched = enrichCheckProblemsWithYamlLines(
+      [
+        {
+          severity: 'warn',
+          code: 'x',
+          message: 'msg',
+          path: '#/paths/~1a/get/responses/200',
+          line: 1,
+          column: 1,
+        },
+      ],
+      YAML,
+    );
+    expect(enriched[0]?.line).toBe(6);
   });
 
   it('treats errors and warnings as blocking', () => {
@@ -29,6 +64,9 @@ describe('oas-check-results.util', () => {
   });
 
   it('prefers a line number in the meta label', () => {
-    expect(checkProblemMeta(PROBLEMS[1]!)).toBe('operation-summary · L12');
+    expect(checkProblemMeta(PROBLEMS[1]!)).toBe('L12 · operation-summary');
+    expect(checkProblemMeta(PROBLEMS[0]!)).toBe(
+      'operation-operationId · #/paths/~1a/get',
+    );
   });
 });

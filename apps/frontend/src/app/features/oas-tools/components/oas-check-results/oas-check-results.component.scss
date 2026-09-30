@@ -50,6 +50,14 @@
   color: var(--apiora-color-text-secondary);
 }
 
+.oas-check-results__filter-empty {
+  margin: 0;
+  padding: 0.75rem 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--apiora-color-text-muted);
+}
+
 .oas-check-results__section {
   margin-bottom: 1rem;
 }

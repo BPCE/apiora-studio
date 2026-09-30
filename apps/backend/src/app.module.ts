@@ -11,6 +11,7 @@ import { AdminAuthModule } from './modules/admin-auth/admin-auth.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { GuidelineModule } from './modules/guideline/guideline.module';
 import { InfoExtensionModule } from './modules/info-extension/info-extension.module';
+import { OasCheckModule } from './modules/oas-check/oas-check.module';
 import { ProjectModule } from './modules/project/project.module';
 import { RulesetModule } from './modules/ruleset/ruleset.module';
 import { WorkspaceModule } from './modules/workspace/workspace.module';
@@ -28,6 +29,7 @@ import { WorkspaceModule } from './modules/workspace/workspace.module';
     GuidelineModule,
     InfoExtensionModule,
     RulesetModule,
+    OasCheckModule,
     ProjectModule,
   ],
   providers: [

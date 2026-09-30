@@ -20,3 +20,12 @@ export const filterStudioLintDiagnostics = (
 
     return isApioraCustomLintCode(diagnostic.code);
   });
+
+/**
+ * OAS Check tool: drop Apiora journey-only rules (needs / who / what / goals).
+ * Those belong to the project API journey linter, not standalone OAS validation.
+ */
+export const filterOasCheckDiagnostics = (
+  diagnostics: OpenApiDiagnostic[],
+): OpenApiDiagnostic[] =>
+  diagnostics.filter((diagnostic) => !isApioraCustomLintCode(diagnostic.code));

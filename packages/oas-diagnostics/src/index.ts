@@ -13,6 +13,7 @@ export {
 } from './map-spectral-diagnostics';
 export {
   APIORA_CUSTOM_LINT_CODE_PREFIX,
+  filterOasCheckDiagnostics,
   filterStudioLintDiagnostics,
   isApioraCustomLintCode,
 } from './filter-studio-lint-diagnostics';

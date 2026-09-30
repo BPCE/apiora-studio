@@ -1,4 +1,5 @@
 import {
+  lintOpenApiContent,
   lintOpenApiFile,
   resolveDefaultRulesetRef,
 } from '@apiora/oas-spectral';
@@ -10,6 +11,8 @@ import { applyStudioLintPolicy } from '@infrastructure/lint/studio-lint-diagnost
 
 import type { ProjectLintDiagnosticModel } from '@modules/project/domain/models/project-lint-diagnostic.model';
 import type {
+  SpectralDiagnosticModel,
+  SpectralLintContentOptions,
   SpectralLintFileOptions,
   SpectralRunnerPort,
 } from './spectral-runner.port';
@@ -25,7 +28,44 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
     specFilePath: string,
     options?: SpectralLintFileOptions,
   ): Promise<ProjectLintDiagnosticModel[]> {
-    const cataloguePath = options?.rulesetFilePath?.trim();
+    const diagnostics = await this.runLint(
+      async (rulesetRef) =>
+        lintOpenApiFile(specFilePath, {
+          attachPositions: false,
+          rulesetRef,
+        }),
+      options?.rulesetFilePath,
+    );
+
+    return applyStudioLintPolicy(diagnostics);
+  }
+
+  async lintContent(
+    content: string,
+    options?: SpectralLintContentOptions,
+  ): Promise<SpectralDiagnosticModel[]> {
+    const attachPositions = options?.attachPositions !== false;
+    const diagnostics = await this.runLint(
+      async (rulesetRef) =>
+        lintOpenApiContent(content, {
+          attachPositions,
+          rulesetRef,
+        }),
+      options?.rulesetFilePath,
+    );
+
+    return applyStudioLintPolicy(diagnostics);
+  }
+
+  private async runLint(
+    run: (
+      rulesetRef:
+        | ReturnType<typeof resolveDefaultRulesetRef>
+        | { kind: 'file'; path: string },
+    ) => Promise<SpectralDiagnosticModel[]>,
+    rulesetFilePath?: string,
+  ): Promise<SpectralDiagnosticModel[]> {
+    const cataloguePath = rulesetFilePath?.trim();
 
     if (!cataloguePath) {
       await this.rulesetCacheService.ensureReady();
@@ -35,11 +75,6 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
       ? ({ kind: 'file', path: cataloguePath } as const)
       : resolveDefaultRulesetRef(this.configurationService.rulesetPath);
 
-    const diagnostics = await lintOpenApiFile(specFilePath, {
-      attachPositions: false,
-      rulesetRef,
-    });
-
-    return applyStudioLintPolicy(diagnostics);
+    return run(rulesetRef);
   }
 }
