@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.23.0](https://github.com/BPCE/apiora-studio/compare/v0.22.0...v0.23.0) (2026-09-30)
+
+
+### Features
+
+* **endpoints:** pick error model and show format in schema tree ([#105](https://github.com/BPCE/apiora-studio/issues/105)) ([572be95](https://github.com/BPCE/apiora-studio/commit/572be95f6f634f489c19e333760720a39f329dbd))
+* **guidelines:** add catalogue drag-and-drop order ([#107](https://github.com/BPCE/apiora-studio/issues/107)) ([a1fb5cd](https://github.com/BPCE/apiora-studio/commit/a1fb5cd91c7ff0d681f17366611a9212e130e4de))
+
 ## [0.22.0](https://github.com/BPCE/apiora-studio/compare/v0.21.3...v0.22.0) (2026-09-29)
 
 
