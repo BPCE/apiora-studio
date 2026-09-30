@@ -336,6 +336,44 @@ describe('openapi-spec-modeling.util', () => {
     expect(fieldTypeAllowsChildren('array')).toBe(true);
   });
 
+  it('appends format to tree labels when set', () => {
+    expect(
+      fieldTypeTreeLabel({
+        ...createEmptyModelingField(),
+        type: 'string',
+        format: 'date',
+      }),
+    ).toBe('string<date>');
+    expect(
+      fieldTypeTreeLabel({
+        ...createEmptyModelingField(),
+        type: 'integer',
+        format: 'int64',
+      }),
+    ).toBe('integer<int64>');
+    expect(
+      fieldTypeTreeLabel({
+        ...createEmptyModelingField(),
+        type: 'string',
+        format: '',
+      }),
+    ).toBe('string');
+    expect(
+      fieldTypeTreeLabel({
+        ...createEmptyModelingField(),
+        type: 'array',
+        children: [
+          {
+            ...createEmptyModelingField(),
+            name: 'items',
+            type: 'string',
+            format: 'uuid',
+          },
+        ],
+      }),
+    ).toBe('string<uuid>[]');
+  });
+
   it('parses a root array schema of objects', () => {
     const model = tryParseModelFromSchema('PetList', {
       type: 'array',

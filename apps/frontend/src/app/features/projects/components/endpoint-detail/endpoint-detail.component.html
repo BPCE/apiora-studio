@@ -529,30 +529,34 @@
                         </select>
                       </td>
                       <td>
-                        @if (ioErrorView().mode === 'table') {
-                          @let errorView = ioErrorView();
-                          <a
-                            class="endpoint-detail__modeling-link"
-                            [routerLink]="modelingStepLink()"
-                            [queryParams]="
-                              modelingLinkQuery('model', errorView.epKey!, errorView.schemaRef!)
-                            "
+                        <div class="endpoint-detail__error-model">
+                          <select
+                            class="apiora-select endpoint-detail__error-model-select"
+                            [id]="'endpoint-error-row-' + $index + '-model'"
+                            [ngModel]="endpoint()!.errors.schemaRef"
+                            (ngModelChange)="patchErrorSchemaRef($event)"
+                            aria-label="Error response model"
                           >
-                            <span class="endpoint-detail__modeling-link-label">{{
-                              errorView.label
-                            }}</span>
-                            <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
-                          </a>
-                        } @else {
-                          <a
-                            class="endpoint-detail__modeling-link"
-                            [routerLink]="modelingStepLink()"
-                            [queryParams]="modelingLinkQuery('model', ioErrorView().epKey)"
-                          >
-                            <span class="endpoint-detail__modeling-link-label">Model in Modeling</span>
-                            <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
-                          </a>
-                        }
+                            <option value="">Select a model…</option>
+                            @for (model of errorModelOptions(); track model.ref) {
+                              <option [value]="model.ref">{{ model.name }}</option>
+                            }
+                          </select>
+                          @if (ioErrorView().mode === 'table') {
+                            @let errorView = ioErrorView();
+                            <a
+                              class="endpoint-detail__modeling-link endpoint-detail__error-model-link"
+                              [routerLink]="modelingStepLink()"
+                              [queryParams]="
+                                modelingLinkQuery('model', errorView.epKey!, errorView.schemaRef!)
+                              "
+                              [attr.aria-label]="'Open ' + errorView.label + ' in Modeling'"
+                              title="Open in Modeling"
+                            >
+                              <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
+                            </a>
+                          }
+                        </div>
                       </td>
                       <td class="endpoint-detail__table-action">
                         @if (errorHttpRows().length > 1) {
