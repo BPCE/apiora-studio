@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/BPCE/apiora-studio/compare/v0.23.0...v0.24.0) (2026-09-30)
+
+
+### Features
+
+* **oas-check:** align OAS Check with journey Spectral catalogue ([#109](https://github.com/BPCE/apiora-studio/issues/109)) ([ec8e256](https://github.com/BPCE/apiora-studio/commit/ec8e2569ef9f2c42c4e8f703f952fceb55d87670))
+
 ## [0.23.0](https://github.com/BPCE/apiora-studio/compare/v0.22.0...v0.23.0) (2026-09-30)
 
 
