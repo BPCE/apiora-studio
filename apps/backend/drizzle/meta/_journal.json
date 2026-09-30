@@ -71,6 +71,13 @@
       "when": 1790240754549,
       "tag": "0009_careful_the_hood",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1790766362343,
+      "tag": "0010_sudden_nightmare",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ export class GuidelineDomainMapper {
       id: entity.id,
       title: entity.title,
       content: entity.content,
+      position: entity.position,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };

@@ -12,6 +12,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragHandle,
+  CdkDropList,
+  moveItemInArray,
+} from '@angular/cdk/drag-drop';
+import {
   EmptyStateComponent,
   FieldComponent,
   InputComponent,
@@ -56,18 +63,22 @@ import {
 import {
   filterGuidelines,
   guidelineLastActivity,
+  sortGuidelinesByPosition,
   truncateGuidelinePreview,
 } from '../../../../core/guidelines/guidelines-catalog.util';
 import { GuidelineMermaidDirective } from '../../../../core/guidelines/guideline-mermaid.directive';
 import { renderGuidelineMarkdown } from '../../../../core/guidelines/render-guideline-markdown';
 
-type GuidelineSortKey = 'title' | 'updatedAt';
+type GuidelineSortKey = 'position' | 'title' | 'updatedAt';
 
 @Component({
   selector: 'app-admin-guidelines-page',
   standalone: true,
   imports: [
     ReactiveFormsModule,
+    CdkDropList,
+    CdkDrag,
+    CdkDragHandle,
     FieldComponent,
     InputComponent,
     TextareaComponent,
@@ -103,18 +114,29 @@ export class AdminGuidelinesPage implements OnInit {
   protected readonly deleteModalOpen = signal(false);
   protected readonly guidelineToDelete = signal<Guideline | null>(null);
   protected readonly saving = signal(false);
+  protected readonly reordering = signal(false);
 
   protected readonly searchQuery = signal('');
-  protected readonly sortKey = signal<GuidelineSortKey>('updatedAt');
-  protected readonly sortDir = signal<AdminSortDir>('desc');
+  protected readonly sortKey = signal<GuidelineSortKey>('position');
+  protected readonly sortDir = signal<AdminSortDir>('asc');
   protected readonly page = signal(1);
   protected readonly pageSize = signal<AdminPageSize>(10);
   protected readonly pageSizes = ADMIN_PAGE_SIZES;
   protected readonly allGuidelines = computed(() => this.catalog.guidelines());
+  protected readonly canDragReorder = computed(
+    () =>
+      this.allGuidelines().length >= 2 &&
+      this.searchQuery().trim().length === 0 &&
+      this.sortKey() === 'position',
+  );
   protected readonly guidelines = computed(() => {
     const filtered = filterGuidelines(this.allGuidelines(), this.searchQuery());
     const key = this.sortKey();
     const dir = this.sortDir();
+    if (key === 'position') {
+      const ordered = sortGuidelinesByPosition(filtered);
+      return dir === 'asc' ? ordered : [...ordered].reverse();
+    }
     return [...filtered].sort((left, right) => {
       if (key === 'title') {
         return compareByName(left.title, right.title, dir);
@@ -233,6 +255,43 @@ export class AdminGuidelinesPage implements OnInit {
 
   protected isSelected(id: string): boolean {
     return this.selectedId() === id;
+  }
+
+  protected useCatalogueOrder(): void {
+    this.sortKey.set('position');
+    this.sortDir.set('asc');
+    this.searchQuery.set('');
+    this.page.set(1);
+  }
+
+  protected onTableDrop(event: CdkDragDrop<Guideline[]>): void {
+    if (!this.canDragReorder() || this.reordering() || event.previousIndex === event.currentIndex) {
+      return;
+    }
+    const ordered = sortGuidelinesByPosition(this.allGuidelines());
+    const offset = (this.currentPage() - 1) * this.pageSize();
+    const from = offset + event.previousIndex;
+    const to = offset + event.currentIndex;
+    if (from < 0 || to < 0 || from >= ordered.length || to >= ordered.length) {
+      return;
+    }
+    moveItemInArray(ordered, from, to);
+    this.persistReorder(ordered);
+  }
+
+  private persistReorder(ordered: Guideline[]): void {
+    this.reordering.set(true);
+    this.catalog
+      .reorder(ordered.map((item) => item.id))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((result) => {
+        this.reordering.set(false);
+        if (!result.ok) {
+          this.toast.show(result.message, { variant: 'danger' });
+          return;
+        }
+        this.toast.show('Guideline order updated.', { variant: 'success' });
+      });
   }
 
   protected openCreate(): void {

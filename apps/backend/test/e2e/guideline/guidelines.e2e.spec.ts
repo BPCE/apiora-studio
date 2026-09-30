@@ -118,6 +118,66 @@ describe('[E2E] guidelines CRUD and workspace list', () => {
     expect(workspaceList.body.items[0].title).toBe('Rate limiting');
   });
 
+  it('reorders guidelines and exposes that order to workspace', async () => {
+    const first = await request(app.getHttpServer())
+      .post('/v1/admin/guidelines')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ title: 'First', content: 'Created first.' })
+      .expect(201);
+    const second = await request(app.getHttpServer())
+      .post('/v1/admin/guidelines')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ title: 'Second', content: 'Created second.' })
+      .expect(201);
+
+    const firstId = first.body.id as string;
+    const secondId = second.body.id as string;
+    expect(first.body.position).toBe(0);
+    expect(second.body.position).toBe(1);
+
+    const reordered = await request(app.getHttpServer())
+      .put('/v1/admin/guidelines/reorder')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ ids: [secondId, firstId] })
+      .expect(200);
+
+    expect(reordered.body.items.map((item: { id: string }) => item.id)).toEqual(
+      [secondId, firstId],
+    );
+    expect(
+      reordered.body.items.map((item: { position: number }) => item.position),
+    ).toEqual([0, 1]);
+
+    const workspaceList = await request(app.getHttpServer())
+      .get('/v1/guidelines')
+      .set('Authorization', `Bearer ${workspaceToken}`)
+      .expect(200);
+
+    expect(
+      workspaceList.body.items.map((item: { id: string }) => item.id),
+    ).toEqual([secondId, firstId]);
+  });
+
+  it('rejects incomplete reorder payloads', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/v1/admin/guidelines')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ title: 'Only', content: 'One guideline.' })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post('/v1/admin/guidelines')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ title: 'Also', content: 'Two guidelines.' })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .put('/v1/admin/guidelines/reorder')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ ids: [created.body.id] })
+      .expect(400);
+  });
+
   it('rejects workspace tokens on admin write routes', async () => {
     await request(app.getHttpServer())
       .post('/v1/admin/guidelines')

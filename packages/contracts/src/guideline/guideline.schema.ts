@@ -10,6 +10,11 @@ export const GuidelineSchema = z.object({
   content: z.string().meta({
     example: 'Use cursor-based pagination and document `Link` headers.',
   }),
+  position: z
+    .number()
+    .int()
+    .nonnegative()
+    .meta({ example: 0, description: 'Manual catalogue order (0 = first).' }),
   createdAt: dateTimeField(),
   updatedAt: dateTimeField(),
 });

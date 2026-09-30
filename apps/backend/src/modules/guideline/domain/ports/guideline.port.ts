@@ -11,4 +11,9 @@ export interface GuidelinePort {
     model: UpdateGuidelineModel,
   ): Promise<GuidelineModel | null>;
   deleteById(id: string): Promise<boolean>;
+  /**
+   * Rewrites `position` to match `ids` order (index = position).
+   * `ids` must be a permutation of every existing guideline id.
+   */
+  reorder(ids: string[]): Promise<GuidelineModel[]>;
 }

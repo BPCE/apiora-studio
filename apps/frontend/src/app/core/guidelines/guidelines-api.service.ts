@@ -8,6 +8,7 @@ import type {
   CreateGuidelineRequest,
   Guideline,
   ListGuidelinesResponse,
+  ReorderGuidelinesRequest,
   UpdateGuidelineRequest,
 } from '@apiora/contracts';
 import { API_BASE_URL } from '../config/api-url';
@@ -33,6 +34,12 @@ export class GuidelinesApiService {
     return this.http
       .patch<unknown>(`${API_BASE_URL}/admin/guidelines/${id}`, body)
       .pipe(map((res) => GuidelineSchema.parse(res)));
+  }
+
+  reorder(body: ReorderGuidelinesRequest): Observable<ListGuidelinesResponse> {
+    return this.http
+      .put<unknown>(`${API_BASE_URL}/admin/guidelines/reorder`, body)
+      .pipe(map((res) => ListGuidelinesResponseSchema.parse(res)));
   }
 
   delete(id: string): Observable<void> {

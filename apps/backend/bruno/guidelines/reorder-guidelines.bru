@@ -1,0 +1,33 @@
+meta {
+  name: reorder guidelines
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/v1/admin/guidelines/reorder
+  body: json
+  auth: inherit
+}
+
+headers {
+  content-type: application/json
+  Authorization: Bearer {{adminToken}}
+}
+
+body:json {
+  {
+    "ids": ["{{guidelineId}}"]
+  }
+}
+
+tests {
+  test("status is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("items are returned", function() {
+    const data = res.getBody();
+    expect(data.items).to.be.an("array");
+  });
+}

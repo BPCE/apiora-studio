@@ -36,7 +36,7 @@ export class WorkspaceGuidelinesPage implements OnInit {
   private readonly catalog = inject(GuidelinesCatalogService);
   private readonly sanitizer = inject(DomSanitizer);
 
-  protected readonly sortBy = signal<GuidelineSort>('recent');
+  protected readonly sortBy = signal<GuidelineSort>('manual');
   protected readonly selectedId = signal<string | null>(null);
   protected readonly isLoading = this.catalog.isLoading;
   protected readonly loadError = this.catalog.error;
@@ -86,7 +86,12 @@ export class WorkspaceGuidelinesPage implements OnInit {
 
   protected onSortChange(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
-    if (value === 'recent' || value === 'title-asc' || value === 'title-desc') {
+    if (
+      value === 'manual' ||
+      value === 'recent' ||
+      value === 'title-asc' ||
+      value === 'title-desc'
+    ) {
       this.sortBy.set(value);
     }
   }

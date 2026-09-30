@@ -5,7 +5,9 @@ export type GuidelineMutationResult =
   | { ok: true; item: Guideline }
   | { ok: false; message: string };
 
-export type GuidelineSort = 'recent' | 'title-asc' | 'title-desc';
+export type GuidelineReorderResult = { ok: true } | { ok: false; message: string };
+
+export type GuidelineSort = 'manual' | 'recent' | 'title-asc' | 'title-desc';
 
 export const guidelineLastActivity = (item: Guideline): string => item.updatedAt;
 
@@ -24,7 +26,18 @@ export const filterGuidelines = (
   });
 };
 
+export const sortGuidelinesByPosition = (items: readonly Guideline[]): Guideline[] =>
+  [...items].sort((left, right) => {
+    if (left.position !== right.position) {
+      return left.position - right.position;
+    }
+    return left.title.localeCompare(right.title, undefined, { sensitivity: 'base' });
+  });
+
 export const sortGuidelines = (items: readonly Guideline[], sortBy: GuidelineSort): Guideline[] => {
+  if (sortBy === 'manual') {
+    return sortGuidelinesByPosition(items);
+  }
   const copy = [...items];
   if (sortBy === 'title-asc') {
     return copy.sort((left, right) =>

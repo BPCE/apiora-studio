@@ -23,6 +23,7 @@ describe('[UNIT] UpdateGuidelineUseCase', () => {
       id,
       title: model.title,
       content: model.content,
+      position: 0,
       createdAt: new Date('2026-08-26T10:00:00.000Z'),
       updatedAt: new Date('2026-08-26T11:00:00.000Z'),
     };
