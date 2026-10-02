@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
 import { Inject, Injectable } from '@nestjs/common';
+import { APP_CONFIG_PORT, RULESET_PORT } from '@shared/tokens/port.tokens';
+
+import type { AppConfigPort } from '@shared/ports/app-config.port';
 
 import { slugify } from '@common/utils/slugify.util';
-import { ConfigurationService } from '@infrastructure/config/configuration.service';
-import { RULESET_PORT } from '@infrastructure/tokens/port.tokens';
 import { RulesetConflictError } from '@modules/ruleset/domain/errors/ruleset.error';
 import { importRulesetFromGit } from '@modules/ruleset/domain/services/import-ruleset-from-source';
 import { resolveRulesetGitSource } from '@modules/ruleset/domain/services/resolve-ruleset-git-source';
@@ -17,12 +18,12 @@ import type { RulesetPort } from '../ports/ruleset.port';
 export class CreateRulesetUseCase {
   constructor(
     @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
-    private readonly configurationService: ConfigurationService,
+    @Inject(APP_CONFIG_PORT) private readonly appConfig: AppConfigPort,
   ) {}
 
   async execute(model: CreateRulesetModel): Promise<RulesetDetailModel> {
     const id = randomUUID();
-    const storageRoot = this.configurationService.storageRoot;
+    const storageRoot = this.appConfig.storageRoot;
     const gitSource = resolveRulesetGitSource(model);
 
     const imported = await importRulesetFromGit({

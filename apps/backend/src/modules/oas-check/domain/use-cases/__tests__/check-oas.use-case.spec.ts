@@ -1,12 +1,12 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
+import type { AppConfigPort } from '@shared/ports/app-config.port';
+import type { SpectralRunnerPort } from '@shared/ports/spectral-runner.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import { OasCheckRulesetNotFoundError } from '@modules/oas-check/domain/errors/oas-check.error';
 import { CheckOasUseCase } from '@modules/oas-check/domain/use-cases/check-oas.use-case';
 
-import type { ConfigurationService } from '@infrastructure/config/configuration.service';
-import type { SpectralRunnerPort } from '@infrastructure/lint/spectral-runner.port';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 
 describe('[UNIT] CheckOasUseCase', () => {
@@ -14,9 +14,9 @@ describe('[UNIT] CheckOasUseCase', () => {
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
   const spectralRunnerPort: MockProxy<SpectralRunnerPort> =
     mock<SpectralRunnerPort>();
-  const configurationService = {
+  const appConfig = {
     storageRoot: '/tmp/storage',
-  } as ConfigurationService;
+  } as AppConfigPort;
 
   const platformDefault = {
     id: '11111111-1111-4111-8111-111111111111',
@@ -34,11 +34,7 @@ describe('[UNIT] CheckOasUseCase', () => {
   beforeEach(() => {
     mockReset(rulesetPort);
     mockReset(spectralRunnerPort);
-    useCase = new CheckOasUseCase(
-      rulesetPort,
-      spectralRunnerPort,
-      configurationService,
-    );
+    useCase = new CheckOasUseCase(rulesetPort, spectralRunnerPort, appConfig);
   });
 
   it('lints with the platform default ruleset when rulesetId is null', async () => {

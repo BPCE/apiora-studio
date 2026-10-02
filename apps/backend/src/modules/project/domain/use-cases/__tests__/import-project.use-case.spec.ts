@@ -1,5 +1,6 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
+import type { StoragePort } from '@shared/ports/storage.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import { slugify } from '@common/utils/slugify.util';
@@ -11,7 +12,6 @@ import {
 import { buildProjectModel } from '@modules/project/domain/models/__fixtures__/project-model.fixture';
 import { ImportProjectUseCase } from '@modules/project/domain/use-cases/import-project.use-case';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { ImportProjectModel } from '@modules/project/domain/models/import-project.model';
 import type { ProjectPort } from '@modules/project/domain/ports/project.port';
 import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint.port';

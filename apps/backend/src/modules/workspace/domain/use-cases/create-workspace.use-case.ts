@@ -1,9 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
+import {
+  PASSWORD_HASHER_PORT,
+  WORKSPACE_PORT,
+} from '@shared/tokens/port.tokens';
+
+import type { PasswordHasherPort } from '@shared/ports/password-hasher.port';
 
 import { normalizeEmail } from '@common/utils/normalize-email.util';
 import { slugify } from '@common/utils/slugify.util';
-import { PasswordService } from '@infrastructure/security/password.service';
-import { WORKSPACE_PORT } from '@infrastructure/tokens/port.tokens';
 
 import {
   WorkspaceNameAlreadyExistsError,
@@ -18,7 +22,8 @@ import type { WorkspacePort } from '../ports/workspace.port';
 export class CreateWorkspaceUseCase {
   constructor(
     @Inject(WORKSPACE_PORT) private readonly workspacePort: WorkspacePort,
-    private readonly passwordService: PasswordService,
+    @Inject(PASSWORD_HASHER_PORT)
+    private readonly passwordHasher: PasswordHasherPort,
   ) {}
 
   async execute(model: CreateWorkspaceModel): Promise<WorkspaceModel> {
@@ -35,7 +40,7 @@ export class CreateWorkspaceUseCase {
       throw new WorkspaceSlugAlreadyExistsError(slug);
     }
 
-    const passwordHash = await this.passwordService.hash(model.password);
+    const passwordHash = await this.passwordHasher.hash(model.password);
 
     return this.workspacePort.create({
       name: model.name,

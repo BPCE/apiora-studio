@@ -70,6 +70,7 @@ Prefer path aliases for cross-layer imports:
 
 - `@modules/*`
 - `@infrastructure/*`
+- `@shared/*` (ports + injection tokens; domain may import these, never concrete infra)
 - `@common/*`
 - `@app/*`
 
@@ -131,8 +132,7 @@ Typical responsibilities:
 
 - normalize inputs;
 - enforce business rules;
-- call one or more ports;
-- call deterministic infrastructure services;
+- call one or more ports (feature ports and/or `@shared/ports`);
 - return a domain result;
 - throw explicit domain errors.
 

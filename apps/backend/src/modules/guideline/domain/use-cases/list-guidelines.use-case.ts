@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-
-import { GUIDELINE_PORT } from '@infrastructure/tokens/port.tokens';
+import { GUIDELINE_PORT } from '@shared/tokens/port.tokens';
 
 import type { GuidelineModel } from '../models/guideline.model';
 import type { GuidelinePort } from '../ports/guideline.port';

@@ -1,5 +1,6 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
+import type { StoragePort } from '@shared/ports/storage.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import { buildWorkspaceStoragePrefix } from '@common/utils/project-spec-storage-key.util';
@@ -7,7 +8,6 @@ import { buildWorkspaceStoragePrefix } from '@common/utils/project-spec-storage-
 import { WorkspaceNotFoundError } from '../../errors/workspace.error';
 import { DeleteWorkspaceUseCase } from '../delete-workspace.use-case';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { WorkspacePort } from '../../ports/workspace.port';
 
 describe('[UNIT] DeleteWorkspaceUseCase', () => {

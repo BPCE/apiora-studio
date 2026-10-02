@@ -1,15 +1,17 @@
 import { updateOpenApiInfoTitleInYaml } from '@apiora/oas-parser';
 import { Inject, Injectable } from '@nestjs/common';
-
-import { PROJECT_STEPS } from '@common/consts/project.const';
-import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
-import { slugify } from '@common/utils/slugify.util';
 import {
   PROJECT_LINT_PORT,
   PROJECT_PORT,
   RULESET_PORT,
   STORAGE_PORT,
-} from '@infrastructure/tokens/port.tokens';
+} from '@shared/tokens/port.tokens';
+
+import type { StoragePort } from '@shared/ports/storage.port';
+
+import { PROJECT_STEPS } from '@common/consts/project.const';
+import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
+import { slugify } from '@common/utils/slugify.util';
 import { ensureProjectIdentityAvailable } from '@modules/project/domain/services/ensure-project-identity-available';
 import { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
 
@@ -18,7 +20,6 @@ import {
   ProjectValidationError,
 } from '../errors/project.error';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 import type { ProjectModel } from '../models/project.model';
 import type { UpdateProjectModel } from '../models/update-project.model';

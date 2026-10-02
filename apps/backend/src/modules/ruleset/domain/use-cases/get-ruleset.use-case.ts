@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { RULESET_PORT, STORAGE_PORT } from '@shared/tokens/port.tokens';
 
-import { RULESET_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
+import type { StoragePort } from '@shared/ports/storage.port';
+
 import { RulesetNotFoundError } from '@modules/ruleset/domain/errors/ruleset.error';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetDetailModel } from '../models/ruleset.model';
 import type { RulesetPort } from '../ports/ruleset.port';
 

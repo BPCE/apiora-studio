@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-
-import { INFO_EXTENSION_PORT } from '@infrastructure/tokens/port.tokens';
+import { INFO_EXTENSION_PORT } from '@shared/tokens/port.tokens';
 
 import { InfoExtensionConflictError } from '../errors/info-extension.error';
 

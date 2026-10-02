@@ -1,5 +1,6 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
+import type { StoragePort } from '@shared/ports/storage.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import { buildProjectStoragePrefix } from '@common/utils/project-spec-storage-key.util';
@@ -7,7 +8,6 @@ import { ProjectNotFoundError } from '@modules/project/domain/errors/project.err
 import { buildProjectModel } from '@modules/project/domain/models/__fixtures__/project-model.fixture';
 import { DeleteProjectUseCase } from '@modules/project/domain/use-cases/delete-project.use-case';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { ProjectPort } from '@modules/project/domain/ports/project.port';
 
 describe('[UNIT] DeleteProjectUseCase - delete project', () => {

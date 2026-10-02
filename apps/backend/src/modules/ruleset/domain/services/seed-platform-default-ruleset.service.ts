@@ -9,13 +9,19 @@ import {
   RulesetCacheNotReadyError,
 } from '@apiora/oas-spectral';
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  APP_CONFIG_PORT,
+  RULESET_CACHE_PORT,
+  RULESET_PORT,
+  STORAGE_PORT,
+} from '@shared/tokens/port.tokens';
+
+import type { AppConfigPort } from '@shared/ports/app-config.port';
+import type { RulesetCachePort } from '@shared/ports/ruleset-cache.port';
+import type { StoragePort } from '@shared/ports/storage.port';
 
 import { buildRulesetCatalogPrefix } from '@common/utils/ruleset-storage-key.util';
-import { ConfigurationService } from '@infrastructure/config/configuration.service';
-import { RulesetCacheService } from '@infrastructure/lint/ruleset-cache.service';
-import { RULESET_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 import type { RulesetModel } from '../models/ruleset.model';
 
@@ -32,8 +38,9 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
   constructor(
     @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
     @Inject(STORAGE_PORT) private readonly storagePort: StoragePort,
-    private readonly configurationService: ConfigurationService,
-    private readonly rulesetCacheService: RulesetCacheService,
+    @Inject(APP_CONFIG_PORT) private readonly appConfig: AppConfigPort,
+    @Inject(RULESET_CACHE_PORT)
+    private readonly rulesetCache: RulesetCachePort,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -55,13 +62,13 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
       return;
     }
 
-    const overridePath = this.configurationService.rulesetPath?.trim();
+    const overridePath = this.appConfig.rulesetPath?.trim();
     if (overridePath) {
       await this.seedSingleFileOverride(overridePath);
       return;
     }
 
-    await this.rulesetCacheService.ensureReady();
+    await this.rulesetCache.ensureReady();
     await this.seedFromRulesetCache();
   }
 
@@ -70,12 +77,9 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
     existing: RulesetModel,
   ): Promise<void> {
     const catalogPrefix = buildRulesetCatalogPrefix(existing.id);
-    const catalogAbs = resolve(
-      this.configurationService.storageRoot,
-      catalogPrefix,
-    );
+    const catalogAbs = resolve(this.appConfig.storageRoot, catalogPrefix);
 
-    if (this.configurationService.rulesetPath?.trim()) {
+    if (this.appConfig.rulesetPath?.trim()) {
       const bundledMainRuleset = join(
         catalogAbs,
         'rulesets',
@@ -97,7 +101,7 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
       return;
     }
 
-    await this.rulesetCacheService.ensureReady();
+    await this.rulesetCache.ensureReady();
     await this.copyRulesetCacheBundle(existing.id);
 
     const storageKey = `${catalogPrefix}/${PLATFORM_DEFAULT_OVERLAY_FILE}`;
@@ -125,7 +129,7 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
       return true;
     }
 
-    const cacheDir = this.configurationService.rulesetCacheDir;
+    const cacheDir = this.appConfig.rulesetCacheDir;
     const cacheNeedsPath = join(cacheDir, 'apiora-needs-ruleset.yaml');
     const catalogNeedsPath = join(catalogAbs, 'apiora-needs-ruleset.yaml');
 
@@ -157,13 +161,10 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
   }
 
   private async copyRulesetCacheBundle(rulesetId: string): Promise<void> {
-    const cacheDir = this.configurationService.rulesetCacheDir;
+    const cacheDir = this.appConfig.rulesetCacheDir;
     const overlayPath = this.resolveOverlayPath(cacheDir);
     const catalogPrefix = buildRulesetCatalogPrefix(rulesetId);
-    const catalogAbs = resolve(
-      this.configurationService.storageRoot,
-      catalogPrefix,
-    );
+    const catalogAbs = resolve(this.appConfig.storageRoot, catalogPrefix);
 
     await rm(catalogAbs, { recursive: true, force: true });
     await cp(join(cacheDir, 'rulesets'), join(catalogAbs, 'rulesets'), {
@@ -182,9 +183,9 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
       return getDefaultRulesetOverlayPath();
     } catch (error) {
       if (error instanceof RulesetCacheNotReadyError) {
-        const cache = this.rulesetCacheService.getCacheResult();
-        if (cache?.overlayPath) {
-          return cache.overlayPath;
+        const overlayPath = this.rulesetCache.getOverlayPath();
+        if (overlayPath) {
+          return overlayPath;
         }
       }
       return join(cacheDir, PLATFORM_DEFAULT_OVERLAY_FILE);

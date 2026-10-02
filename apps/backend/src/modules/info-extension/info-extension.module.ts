@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
+import { INFO_EXTENSION_PORT } from '@shared/tokens/port.tokens';
 
-import { INFO_EXTENSION_PORT } from '@infrastructure/tokens/port.tokens';
 import { AdminInfoExtensionController } from '@modules/info-extension/api/controllers/admin-info-extension.controller';
 import { InfoExtensionController } from '@modules/info-extension/api/controllers/info-extension.controller';
 import { CreateInfoExtensionUseCase } from '@modules/info-extension/domain/use-cases/create-info-extension.use-case';

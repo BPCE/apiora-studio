@@ -3,12 +3,17 @@ import { resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+import type { AppConfigPort } from '@shared/ports/app-config.port';
+
 import { configSchema } from './validate-env';
 
 import type { AppConfig } from './validate-env';
 
 @Injectable()
-export class ConfigurationService extends ConfigService {
+export class ConfigurationService
+  extends ConfigService
+  implements AppConfigPort
+{
   private readonly env: AppConfig;
 
   constructor() {

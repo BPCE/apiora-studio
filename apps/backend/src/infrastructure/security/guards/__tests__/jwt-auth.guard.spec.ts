@@ -3,6 +3,7 @@ import { mock, mockReset } from 'jest-mock-extended';
 
 import type { ExecutionContext } from '@nestjs/common';
 import type { Reflector } from '@nestjs/core';
+import type { AuthTokenPayload } from '@shared/auth/auth-token.payload';
 import type { MockProxy } from 'jest-mock-extended';
 
 import {
@@ -11,12 +12,11 @@ import {
 } from '@infrastructure/security/decorators';
 import { JwtAuthGuard } from '@infrastructure/security/guards/jwt-auth.guard';
 
-import type { JwtPayload } from '@infrastructure/security/jwt-payload.type';
 import type { TokenService } from '@infrastructure/security/token.service';
 
 type JwtAuthGuardTestRequest = {
   headers: Record<string, string | undefined>;
-  jwt?: JwtPayload;
+  jwt?: AuthTokenPayload;
 };
 
 const buildContext = (
@@ -117,7 +117,7 @@ describe('[UNIT] JwtAuthGuard', () => {
 
   it('attaches the payload to the request and returns true when the token role matches', () => {
     mockRouteMetadata(reflector, { requiredRole: 'workspace' });
-    const payload: JwtPayload = {
+    const payload: AuthTokenPayload = {
       role: 'workspace',
       sub: 'workspace-id',
       email: 'user@apiora.studio',
@@ -136,7 +136,7 @@ describe('[UNIT] JwtAuthGuard', () => {
 
   it('allows any valid token on a private route without role metadata', () => {
     mockRouteMetadata(reflector, {});
-    const payload: JwtPayload = {
+    const payload: AuthTokenPayload = {
       role: 'admin',
       sub: 'admin@apiora.studio',
       email: 'admin@apiora.studio',

@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-
-import { WORKSPACE_PORT } from '@infrastructure/tokens/port.tokens';
+import { WORKSPACE_PORT } from '@shared/tokens/port.tokens';
 
 import { WorkspaceNotFoundError } from '../errors/workspace.error';
 

@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 
+import type { PasswordHasherPort } from '@shared/ports/password-hasher.port';
+
 @Injectable()
-export class PasswordService {
+export class PasswordService implements PasswordHasherPort {
   private readonly saltRounds = 10;
 
   async hash(plainPassword: string): Promise<string> {

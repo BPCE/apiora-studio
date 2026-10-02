@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { PROJECT_PORT, STORAGE_PORT } from '@shared/tokens/port.tokens';
+
+import type { StoragePort } from '@shared/ports/storage.port';
 
 import { buildProjectStoragePrefix } from '@common/utils/project-spec-storage-key.util';
-import { PROJECT_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
 
 import { ProjectNotFoundError } from '../errors/project.error';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { ProjectPort } from '../ports/project.port';
 
 @Injectable()

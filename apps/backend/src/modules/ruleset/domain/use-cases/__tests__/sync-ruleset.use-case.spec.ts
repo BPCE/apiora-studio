@@ -1,10 +1,10 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
+import type { AppConfigPort } from '@shared/ports/app-config.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import { SyncRulesetUseCase } from '@modules/ruleset/domain/use-cases/sync-ruleset.use-case';
 
-import type { ConfigurationService } from '@infrastructure/config/configuration.service';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 
 const mockFinalizeStorage = jest.fn(() => Promise.resolve());
@@ -54,17 +54,16 @@ const existingRuleset = {
 
 describe('[UNIT] SyncRulesetUseCase', () => {
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
-  const configurationService: MockProxy<ConfigurationService> =
-    mock<ConfigurationService>();
+  const appConfig: MockProxy<AppConfigPort> = mock<AppConfigPort>();
   let useCase: SyncRulesetUseCase;
 
   beforeEach(() => {
     mockReset(rulesetPort);
-    mockReset(configurationService);
+    mockReset(appConfig);
     mockFinalizeStorage.mockClear();
     mockRollbackStorage.mockClear();
     jest.mocked(importRulesetFromGit).mockClear();
-    Object.defineProperty(configurationService, 'storageRoot', {
+    Object.defineProperty(appConfig, 'storageRoot', {
       configurable: true,
       value: '/var/storage',
     });
@@ -77,7 +76,7 @@ describe('[UNIT] SyncRulesetUseCase', () => {
         syncedAt: '2026-09-07T10:00:00.000Z',
       },
     });
-    useCase = new SyncRulesetUseCase(rulesetPort, configurationService);
+    useCase = new SyncRulesetUseCase(rulesetPort, appConfig);
   });
 
   it('uses a private token for the clone without adding it to persistence', async () => {

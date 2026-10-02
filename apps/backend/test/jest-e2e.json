@@ -15,6 +15,7 @@
     "^@app/(.*)$": "<rootDir>/../src/$1",
     "^@modules/(.*)$": "<rootDir>/../src/modules/$1",
     "^@infrastructure/(.*)$": "<rootDir>/../src/infrastructure/$1",
-    "^@common/(.*)$": "<rootDir>/../src/common/$1"
+    "^@common/(.*)$": "<rootDir>/../src/common/$1",
+    "^@shared/(.*)$": "<rootDir>/../src/shared/$1"
   }
 }
