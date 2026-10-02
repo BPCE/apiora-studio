@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-
-import { RULESET_PORT } from '@infrastructure/tokens/port.tokens';
+import { RULESET_PORT } from '@shared/tokens/port.tokens';
 
 import type { RulesetModel } from '../models/ruleset.model';
 import type { RulesetPort } from '../ports/ruleset.port';

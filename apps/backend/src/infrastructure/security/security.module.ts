@@ -1,5 +1,9 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import {
+  PASSWORD_HASHER_PORT,
+  TOKEN_ISSUER_PORT,
+} from '@shared/tokens/port.tokens';
 
 import type { JwtSignOptions } from '@nestjs/jwt';
 
@@ -21,7 +25,25 @@ import { TokenService } from './token.service';
       }),
     }),
   ],
-  providers: [PasswordService, TokenService, JwtAuthGuard],
-  exports: [PasswordService, TokenService, JwtAuthGuard],
+  providers: [
+    PasswordService,
+    TokenService,
+    JwtAuthGuard,
+    {
+      provide: PASSWORD_HASHER_PORT,
+      useExisting: PasswordService,
+    },
+    {
+      provide: TOKEN_ISSUER_PORT,
+      useExisting: TokenService,
+    },
+  ],
+  exports: [
+    PasswordService,
+    TokenService,
+    JwtAuthGuard,
+    PASSWORD_HASHER_PORT,
+    TOKEN_ISSUER_PORT,
+  ],
 })
 export class SecurityModule {}

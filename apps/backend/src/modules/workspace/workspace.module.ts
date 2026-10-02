@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
+import { WORKSPACE_PORT } from '@shared/tokens/port.tokens';
 
 import { SecurityModule } from '@infrastructure/security/security.module';
-import { WORKSPACE_PORT } from '@infrastructure/tokens/port.tokens';
 
 import { WorkspaceController } from './api/controllers/workspace.controller';
 import { CreateWorkspaceUseCase } from './domain/use-cases/create-workspace.use-case';

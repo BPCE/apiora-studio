@@ -1,9 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
+import {
+  PASSWORD_HASHER_PORT,
+  TOKEN_ISSUER_PORT,
+  WORKSPACE_PORT,
+} from '@shared/tokens/port.tokens';
+
+import type { PasswordHasherPort } from '@shared/ports/password-hasher.port';
+import type { TokenIssuerPort } from '@shared/ports/token-issuer.port';
 
 import { normalizeEmail } from '@common/utils/normalize-email.util';
-import { PasswordService } from '@infrastructure/security/password.service';
-import { TokenService } from '@infrastructure/security/token.service';
-import { WORKSPACE_PORT } from '@infrastructure/tokens/port.tokens';
 
 import {
   InvalidCredentialsError,
@@ -18,8 +23,10 @@ import type { LoginModel } from '../models/login.model';
 export class LoginUseCase {
   constructor(
     @Inject(WORKSPACE_PORT) private readonly workspacePort: WorkspacePort,
-    private readonly passwordService: PasswordService,
-    private readonly tokenService: TokenService,
+    @Inject(PASSWORD_HASHER_PORT)
+    private readonly passwordHasher: PasswordHasherPort,
+    @Inject(TOKEN_ISSUER_PORT)
+    private readonly tokenIssuer: TokenIssuerPort,
   ) {}
 
   async execute(model: LoginModel): Promise<AuthResultModel> {
@@ -30,7 +37,7 @@ export class LoginUseCase {
       throw new InvalidCredentialsError();
     }
 
-    const isPasswordValid = await this.passwordService.compare(
+    const isPasswordValid = await this.passwordHasher.compare(
       model.password,
       workspace.passwordHash,
     );
@@ -42,7 +49,7 @@ export class LoginUseCase {
       throw new WorkspaceBlockedError();
     }
 
-    const token = this.tokenService.sign({
+    const token = this.tokenIssuer.sign({
       role: 'workspace',
       sub: workspace.id,
       email: workspace.email,

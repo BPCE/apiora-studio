@@ -1,9 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-
-import {
-  PROJECT_LINT_PORT,
-  PROJECT_PORT,
-} from '@infrastructure/tokens/port.tokens';
+import { PROJECT_LINT_PORT, PROJECT_PORT } from '@shared/tokens/port.tokens';
 
 import { ProjectNotFoundError } from '../errors/project.error';
 

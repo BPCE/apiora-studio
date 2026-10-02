@@ -8,11 +8,12 @@ import {
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 
 import type { DefaultRulesetCacheResult } from '@apiora/oas-spectral';
+import type { RulesetCachePort } from '@shared/ports/ruleset-cache.port';
 
 import { ConfigurationService } from '@infrastructure/config/configuration.service';
 
 @Injectable()
-export class RulesetCacheService implements OnModuleInit {
+export class RulesetCacheService implements OnModuleInit, RulesetCachePort {
   private readonly logger = new Logger(RulesetCacheService.name);
   private cacheResult: DefaultRulesetCacheResult | null = null;
 
@@ -76,5 +77,9 @@ export class RulesetCacheService implements OnModuleInit {
 
   getCacheResult(): DefaultRulesetCacheResult | null {
     return this.cacheResult;
+  }
+
+  getOverlayPath(): string | undefined {
+    return this.cacheResult?.overlayPath;
   }
 }

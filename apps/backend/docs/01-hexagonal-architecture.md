@@ -2,13 +2,15 @@
 
 ## Principle
 
-The domain owns the business rules and must not depend on NestJS, HTTP, Drizzle, PostgreSQL, or any other external technology.
+The domain owns the business rules and must not depend on NestJS modules, HTTP, Drizzle, PostgreSQL, or concrete infrastructure services.
 
 The backend uses a modular monolith. Each business capability lives under `src/modules/<feature>` and follows the same three-layer structure:
 
 - `api`: inbound HTTP layer.
 - `domain`: business layer.
 - `spi`: outbound adapter layer.
+
+Cross-cutting technical contracts used by several features live under `src/shared` (ports + injection tokens). Their implementations live under `src/infrastructure`.
 
 ## Layer Responsibilities
 
@@ -41,19 +43,20 @@ It contains:
 
 - models;
 - use cases;
-- ports;
+- feature ports (`domain/ports`);
 - business errors;
 - fixtures and unit tests for business behavior.
 
-Use cases own meaningful business decisions: normalization, uniqueness checks, password hashing orchestration, slug generation, tenant scoping, status transitions, and calls to ports or deterministic infrastructure services.
+Use cases own meaningful business decisions: normalization, uniqueness checks, password hashing orchestration, slug generation, tenant scoping, status transitions, and calls to ports.
 
 The domain must not import:
 
-- NestJS decorators or modules;
+- NestJS modules or framework APIs beyond DI (`@Injectable` / `@Inject`) as a pragmatic Nest compromise;
 - DTOs;
 - Drizzle entities;
 - database clients;
-- HTTP exceptions.
+- HTTP exceptions;
+- concrete classes from `src/infrastructure` (use `@shared/ports` + tokens instead).
 
 ### SPI Layer
 
@@ -68,25 +71,47 @@ It contains:
 
 Adapters translate between domain models and technical storage. They should not decide business behavior. If removing a line changes a business invariant, that line belongs in a use case, not in an adapter.
 
+### Shared
+
+`src/shared` is the technical boundary between domain and infrastructure for cross-cutting concerns:
+
+- ports: password hashing, token issuance, app config subset, storage, Spectral runner, ruleset cache;
+- injection tokens for those ports and for feature ports;
+- neutral auth token payload types.
+
+`src/common` is unrelated: pure helpers, pipes, constants — not ports.
+
+Domain depends on `@shared/*`. Infrastructure implements the ports. Nest modules bind them with `provide + useExisting`.
+
+Feature SPI adapters (`modules/<feature>/spi`) may import that feature's domain models and ports; that is expected. Shared infra must not depend on a feature domain for its public contract.
+
+### Infrastructure
+
+`src/infrastructure` holds Nest wiring and concrete adapters/services: config parsing, bcrypt/JWT, local FS storage, Spectral, database drivers, guards, etc.
+
+Infrastructure may import domain models and shared ports. Domain must never import infrastructure implementations.
+
 ## Dependency Direction
 
 Allowed dependencies:
 
 - `api -> domain`
 - `spi -> domain`
-- `spi -> infrastructure/database`
+- `domain -> shared` (ports + tokens only)
+- `infrastructure -> shared` (implements ports)
+- `spi -> infrastructure/database` (persistence drivers)
 - `module -> api/domain/spi` for Nest provider wiring
 
 Forbidden dependencies:
 
 - `domain -> api`
 - `domain -> spi`
-- `domain -> infrastructure/database`
+- `domain -> infrastructure`
 - `api -> spi`
 
 ## Dependency Injection
 
-Ports are TypeScript interfaces in `domain/ports`. Runtime tokens are centralized in `src/infrastructure/tokens/port.tokens.ts`.
+Feature ports are TypeScript interfaces in `domain/ports`. Shared technical ports live in `src/shared/ports`. Runtime tokens are centralized in `src/shared/tokens/port.tokens.ts`.
 
 Nest modules bind adapters with `provide + useExisting`, so use cases depend on a port token while Nest reuses the concrete adapter instance.
 
@@ -99,25 +124,28 @@ Example provider shape:
 }
 ```
 
+Shared technical ports follow the same pattern:
+
+```ts
+{
+  provide: PASSWORD_HASHER_PORT,
+  useExisting: PasswordService,
+}
+```
+
 ## Infrastructure Services
 
-Use a port and adapter for replaceable external state:
+Use a port and adapter for every replaceable external concern the domain needs:
 
-- PostgreSQL persistence;
-- file storage;
-- third-party APIs;
-- brokers;
-- external rule runners.
+- PostgreSQL persistence (feature ports);
+- file storage (`STORAGE_PORT`);
+- Spectral lint (`SPECTRAL_RUNNER_PORT`);
+- password hashing (`PASSWORD_HASHER_PORT`);
+- JWT signing and verification (`TOKEN_ISSUER_PORT`);
+- app configuration subset (`APP_CONFIG_PORT`);
+- default ruleset cache (`RULESET_CACHE_PORT`).
 
-Use a plain infrastructure service for deterministic stateless primitives:
-
-- password hashing;
-- JWT signing and verification;
-- UUID generation;
-- clock;
-- cryptographic helpers.
-
-These services live under `src/infrastructure/<concern>` and are injected into use cases, never controllers.
+Concrete services live under `src/infrastructure/<concern>` and are bound to shared tokens. Use cases inject ports, never controllers inject adapters.
 
 ## Error Handling
 
@@ -140,8 +168,8 @@ sequenceDiagram
   participant API as Controller
   participant M as Mapper
   participant U as Use case
-  participant P as Domain port
-  participant A as SPI adapter
+  participant P as Domain or shared port
+  participant A as SPI / infra adapter
   participant DB as PostgreSQL
 
   C->>API: HTTP request
@@ -160,8 +188,9 @@ sequenceDiagram
 
 ## Current Modules
 
-- `admin`: admin login for the MVP, backed by environment configuration.
+- `admin-auth`: admin login for the MVP, backed by environment configuration.
 - `auth`: workspace login and token issuance.
 - `workspace`: admin-owned workspace creation and paginated listing.
+- `project`, `ruleset`, `guideline`, `info-extension`, `oas-check`: product features built on the same hexagonal layout.
 
 Planned modules are tracked in [Backend roadmap](./07-backend-roadmap.md).

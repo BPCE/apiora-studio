@@ -1,8 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
+import {
+  APP_CONFIG_PORT,
+  RULESET_PORT,
+  STORAGE_PORT,
+} from '@shared/tokens/port.tokens';
+
+import type { AppConfigPort } from '@shared/ports/app-config.port';
+import type { StoragePort } from '@shared/ports/storage.port';
 
 import { slugify } from '@common/utils/slugify.util';
-import { ConfigurationService } from '@infrastructure/config/configuration.service';
-import { RULESET_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
 import {
   RulesetConflictError,
   RulesetNotFoundError,
@@ -12,7 +18,6 @@ import { importRulesetFromGit } from '@modules/ruleset/domain/services/import-ru
 import { resolveRulesetGitSource } from '@modules/ruleset/domain/services/resolve-ruleset-git-source';
 import { withRulesetOperationLock } from '@modules/ruleset/domain/services/ruleset-operation-lock';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetDetailModel, RulesetModel } from '../models/ruleset.model';
 import type { UpdateRulesetModel } from '../models/update-ruleset.model';
 import type { RulesetPort } from '../ports/ruleset.port';
@@ -22,7 +27,7 @@ export class UpdateRulesetUseCase {
   constructor(
     @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
     @Inject(STORAGE_PORT) private readonly storagePort: StoragePort,
-    private readonly configurationService: ConfigurationService,
+    @Inject(APP_CONFIG_PORT) private readonly appConfig: AppConfigPort,
   ) {}
 
   async execute(
@@ -79,7 +84,7 @@ export class UpdateRulesetUseCase {
 
       const imported = await importRulesetFromGit({
         rulesetId: id,
-        storageRoot: this.configurationService.storageRoot,
+        storageRoot: this.appConfig.storageRoot,
         git: resolveRulesetGitSource({
           repoUrl,
           ref: model.ref ?? existing.git?.ref,

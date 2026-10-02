@@ -1,10 +1,10 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
+import type { AppConfigPort } from '@shared/ports/app-config.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import { CreateRulesetUseCase } from '@modules/ruleset/domain/use-cases/create-ruleset.use-case';
 
-import type { ConfigurationService } from '@infrastructure/config/configuration.service';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 
 const mockFinalizeStorage = jest.fn(() => Promise.resolve());
@@ -48,12 +48,11 @@ import { resolveRulesetGitSource } from '@modules/ruleset/domain/services/resolv
 describe('[UNIT] CreateRulesetUseCase', () => {
   let useCase: CreateRulesetUseCase;
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
-  const configurationService: MockProxy<ConfigurationService> =
-    mock<ConfigurationService>();
+  const appConfig: MockProxy<AppConfigPort> = mock<AppConfigPort>();
 
   beforeEach(() => {
     mockReset(rulesetPort);
-    mockReset(configurationService);
+    mockReset(appConfig);
     mockFinalizeStorage.mockClear();
     mockRollbackStorage.mockClear();
     jest.mocked(importRulesetFromGit).mockClear();
@@ -62,10 +61,10 @@ describe('[UNIT] CreateRulesetUseCase', () => {
       ref: 'main',
       entryPath: 'rulesets/main-ruleset.yaml',
     });
-    Object.defineProperty(configurationService, 'storageRoot', {
+    Object.defineProperty(appConfig, 'storageRoot', {
       value: '/var/storage',
     });
-    useCase = new CreateRulesetUseCase(rulesetPort, configurationService);
+    useCase = new CreateRulesetUseCase(rulesetPort, appConfig);
   });
 
   it('imports from Git source then inserts an uploaded catalogue row', async () => {

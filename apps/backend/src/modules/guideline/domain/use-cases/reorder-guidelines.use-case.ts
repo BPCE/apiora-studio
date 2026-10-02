@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-
-import { GUIDELINE_PORT } from '@infrastructure/tokens/port.tokens';
+import { GUIDELINE_PORT } from '@shared/tokens/port.tokens';
 
 import { GuidelineValidationError } from '../errors/guideline.error';
 

@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
+import { STORAGE_PORT } from '@shared/tokens/port.tokens';
 
 import { ConfigurationModule } from '@infrastructure/config/configuration.module';
-import { STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
 
 import { LocalFsStorageAdapter } from './local-fs-storage.adapter';
 

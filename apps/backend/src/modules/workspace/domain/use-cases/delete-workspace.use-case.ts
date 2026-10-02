@@ -1,14 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { STORAGE_PORT, WORKSPACE_PORT } from '@shared/tokens/port.tokens';
+
+import type { StoragePort } from '@shared/ports/storage.port';
 
 import { buildWorkspaceStoragePrefix } from '@common/utils/project-spec-storage-key.util';
-import {
-  STORAGE_PORT,
-  WORKSPACE_PORT,
-} from '@infrastructure/tokens/port.tokens';
 
 import { WorkspaceNotFoundError } from '../errors/workspace.error';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { WorkspacePort } from '../ports/workspace.port';
 
 @Injectable()

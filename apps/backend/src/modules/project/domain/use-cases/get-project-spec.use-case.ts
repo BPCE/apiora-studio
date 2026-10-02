@@ -1,15 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { PROJECT_PORT, STORAGE_PORT } from '@shared/tokens/port.tokens';
 import { parse as parseYaml } from 'yaml';
 
+import type { StoragePort } from '@shared/ports/storage.port';
+
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
-import { PROJECT_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
 
 import {
   ProjectNotFoundError,
   ProjectSpecNotFoundError,
 } from '../errors/project.error';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type {
   ProjectSpecFormat,
   ProjectSpecModel,

@@ -1,5 +1,6 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
+import type { StoragePort } from '@shared/ports/storage.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import {
@@ -8,7 +9,6 @@ import {
 } from '@modules/ruleset/domain/errors/ruleset.error';
 import { DeleteRulesetUseCase } from '@modules/ruleset/domain/use-cases/delete-ruleset.use-case';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 
 describe('[UNIT] DeleteRulesetUseCase', () => {

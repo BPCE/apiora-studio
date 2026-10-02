@@ -1,12 +1,14 @@
 import { validateProjectSpecYaml } from '@apiora/oas-parser';
 import { Inject, Injectable } from '@nestjs/common';
-
-import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 import {
   PROJECT_LINT_PORT,
   PROJECT_PORT,
   STORAGE_PORT,
-} from '@infrastructure/tokens/port.tokens';
+} from '@shared/tokens/port.tokens';
+
+import type { StoragePort } from '@shared/ports/storage.port';
+
+import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 import { ensureProjectIdentityAvailable } from '@modules/project/domain/services/ensure-project-identity-available';
 import { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
 import { buildProjectMetadataPatchFromSpec } from '@modules/project/domain/services/project-metadata-from-spec.util';
@@ -16,7 +18,6 @@ import {
   ProjectValidationError,
 } from '../errors/project.error';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { ProjectModel } from '../models/project.model';
 import type { ProjectSpecModel } from '../models/project-spec.model';
 import type { SaveProjectSpecModel } from '../models/save-project-spec.model';

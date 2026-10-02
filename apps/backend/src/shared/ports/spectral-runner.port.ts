@@ -1,4 +1,4 @@
-import type { ProjectLintDiagnosticModel } from '@modules/project/domain/models/project-lint-diagnostic.model';
+export type SpectralSeverity = 'error' | 'warn' | 'info' | 'hint';
 
 export interface SpectralLintFileOptions {
   /** Absolute path to a Spectral ruleset YAML. When omitted, uses env/cache default. */
@@ -12,7 +12,11 @@ export interface SpectralLintContentOptions {
   attachPositions?: boolean;
 }
 
-export interface SpectralDiagnosticModel extends ProjectLintDiagnosticModel {
+export interface SpectralDiagnosticModel {
+  severity: SpectralSeverity;
+  code: string;
+  path: string;
+  message: string;
   line?: number;
   column?: number;
 }
@@ -21,7 +25,7 @@ export interface SpectralRunnerPort {
   lintFile(
     specFilePath: string,
     options?: SpectralLintFileOptions,
-  ): Promise<ProjectLintDiagnosticModel[]>;
+  ): Promise<SpectralDiagnosticModel[]>;
 
   lintContent(
     content: string,

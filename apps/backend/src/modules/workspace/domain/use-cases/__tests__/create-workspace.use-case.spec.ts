@@ -1,5 +1,6 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
+import type { PasswordHasherPort } from '@shared/ports/password-hasher.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import { slugify } from '@common/utils/slugify.util';
@@ -11,18 +12,18 @@ import { buildCreateWorkspaceModel } from '@modules/workspace/domain/models/__fi
 import { buildWorkspaceModel } from '@modules/workspace/domain/models/__fixtures__/workspace-model.fixture';
 import { CreateWorkspaceUseCase } from '@modules/workspace/domain/use-cases/create-workspace.use-case';
 
-import type { PasswordService } from '@infrastructure/security/password.service';
 import type { WorkspacePort } from '@modules/workspace/domain/ports/workspace.port';
 
 describe('[UNIT] CreateWorkspaceUseCase - create workspace', () => {
   let useCase: CreateWorkspaceUseCase;
   const workspacePort: MockProxy<WorkspacePort> = mock<WorkspacePort>();
-  const passwordService: MockProxy<PasswordService> = mock<PasswordService>();
+  const passwordHasher: MockProxy<PasswordHasherPort> =
+    mock<PasswordHasherPort>();
 
   beforeEach(() => {
     mockReset(workspacePort);
-    mockReset(passwordService);
-    useCase = new CreateWorkspaceUseCase(workspacePort, passwordService);
+    mockReset(passwordHasher);
+    useCase = new CreateWorkspaceUseCase(workspacePort, passwordHasher);
   });
 
   it('normalizes email, slugifies name, hashes password and persists the workspace', async () => {
@@ -45,7 +46,7 @@ describe('[UNIT] CreateWorkspaceUseCase - create workspace', () => {
 
     workspacePort.findByName.calledWith(model.name).mockResolvedValue(null);
     workspacePort.findBySlug.calledWith(slug).mockResolvedValue(null);
-    passwordService.hash.calledWith(model.password).mockResolvedValue(hashed);
+    passwordHasher.hash.calledWith(model.password).mockResolvedValue(hashed);
     workspacePort.create
       .calledWith(persistModel)
       .mockResolvedValue(createdWorkspace);
@@ -54,7 +55,7 @@ describe('[UNIT] CreateWorkspaceUseCase - create workspace', () => {
 
     expect(workspacePort.findByName.mock.calls).toEqual([[model.name]]);
     expect(workspacePort.findBySlug.mock.calls).toEqual([[slug]]);
-    expect(passwordService.hash.mock.calls).toEqual([[model.password]]);
+    expect(passwordHasher.hash.mock.calls).toEqual([[model.password]]);
     expect(workspacePort.create.mock.calls).toEqual([[persistModel]]);
     expect(result).toEqual(createdWorkspace);
   });
@@ -69,7 +70,7 @@ describe('[UNIT] CreateWorkspaceUseCase - create workspace', () => {
       WorkspaceNameAlreadyExistsError,
     );
     expect(workspacePort.findBySlug.mock.calls).toHaveLength(0);
-    expect(passwordService.hash.mock.calls).toHaveLength(0);
+    expect(passwordHasher.hash.mock.calls).toHaveLength(0);
     expect(workspacePort.create.mock.calls).toHaveLength(0);
   });
 
@@ -84,7 +85,7 @@ describe('[UNIT] CreateWorkspaceUseCase - create workspace', () => {
     await expect(useCase.execute(model)).rejects.toBeInstanceOf(
       WorkspaceSlugAlreadyExistsError,
     );
-    expect(passwordService.hash.mock.calls).toHaveLength(0);
+    expect(passwordHasher.hash.mock.calls).toHaveLength(0);
     expect(workspacePort.create.mock.calls).toHaveLength(0);
   });
 });

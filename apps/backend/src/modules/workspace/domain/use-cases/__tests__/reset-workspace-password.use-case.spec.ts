@@ -1,23 +1,24 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
+import type { PasswordHasherPort } from '@shared/ports/password-hasher.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import { WorkspaceNotFoundError } from '../../errors/workspace.error';
 import { buildWorkspaceModel } from '../../models/__fixtures__/workspace-model.fixture';
 import { ResetWorkspacePasswordUseCase } from '../reset-workspace-password.use-case';
 
-import type { PasswordService } from '@infrastructure/security/password.service';
 import type { WorkspacePort } from '../../ports/workspace.port';
 
 describe('[UNIT] ResetWorkspacePasswordUseCase', () => {
   const workspacePort: MockProxy<WorkspacePort> = mock<WorkspacePort>();
-  const passwordService: MockProxy<PasswordService> = mock<PasswordService>();
+  const passwordHasher: MockProxy<PasswordHasherPort> =
+    mock<PasswordHasherPort>();
   let useCase: ResetWorkspacePasswordUseCase;
 
   beforeEach(() => {
     mockReset(workspacePort);
-    mockReset(passwordService);
-    useCase = new ResetWorkspacePasswordUseCase(workspacePort, passwordService);
+    mockReset(passwordHasher);
+    useCase = new ResetWorkspacePasswordUseCase(workspacePort, passwordHasher);
   });
 
   it('hashes the new password and updates the workspace', async () => {
@@ -25,14 +26,14 @@ describe('[UNIT] ResetWorkspacePasswordUseCase', () => {
     const hashed = 'hashed-password';
 
     workspacePort.findById.calledWith('ws-1').mockResolvedValue(workspace);
-    passwordService.hash.calledWith('new-password').mockResolvedValue(hashed);
+    passwordHasher.hash.calledWith('new-password').mockResolvedValue(hashed);
     workspacePort.updatePasswordHash
       .calledWith('ws-1', hashed)
       .mockResolvedValue(true);
 
     await useCase.execute({ workspaceId: 'ws-1', password: 'new-password' });
 
-    expect(passwordService.hash.mock.calls).toEqual([['new-password']]);
+    expect(passwordHasher.hash.mock.calls).toEqual([['new-password']]);
     expect(workspacePort.updatePasswordHash.mock.calls).toEqual([
       ['ws-1', hashed],
     ]);
@@ -45,7 +46,7 @@ describe('[UNIT] ResetWorkspacePasswordUseCase', () => {
       useCase.execute({ workspaceId: 'missing', password: 'new-password' }),
     ).rejects.toBeInstanceOf(WorkspaceNotFoundError);
 
-    expect(passwordService.hash.mock.calls).toHaveLength(0);
+    expect(passwordHasher.hash.mock.calls).toHaveLength(0);
     expect(workspacePort.updatePasswordHash.mock.calls).toHaveLength(0);
   });
 
@@ -53,7 +54,7 @@ describe('[UNIT] ResetWorkspacePasswordUseCase', () => {
     const workspace = buildWorkspaceModel({ id: 'ws-1' });
 
     workspacePort.findById.calledWith('ws-1').mockResolvedValue(workspace);
-    passwordService.hash.mockResolvedValue('hashed');
+    passwordHasher.hash.mockResolvedValue('hashed');
     workspacePort.updatePasswordHash.mockResolvedValue(false);
 
     await expect(

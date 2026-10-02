@@ -3,9 +3,9 @@ import { dirname, relative, resolve } from 'node:path';
 
 import { Injectable } from '@nestjs/common';
 
-import { ConfigurationService } from '@infrastructure/config/configuration.service';
+import type { StoragePort } from '@shared/ports/storage.port';
 
-import type { StoragePort } from './storage.port';
+import { ConfigurationService } from '@infrastructure/config/configuration.service';
 
 @Injectable()
 export class LocalFsStorageAdapter implements StoragePort {

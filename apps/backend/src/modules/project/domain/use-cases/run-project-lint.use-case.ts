@@ -1,22 +1,24 @@
 import { hasLintErrors } from '@apiora/oas-diagnostics';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-
-import { buildProjectSpecFilePath } from '@common/utils/build-project-spec-file-path.util';
-import { buildRulesetFilePath } from '@common/utils/build-ruleset-file-path.util';
-import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
-import { ConfigurationService } from '@infrastructure/config/configuration.service';
 import {
+  APP_CONFIG_PORT,
   PROJECT_LINT_PORT,
   PROJECT_PORT,
   RULESET_PORT,
   SPECTRAL_RUNNER_PORT,
   STORAGE_PORT,
-} from '@infrastructure/tokens/port.tokens';
+} from '@shared/tokens/port.tokens';
+
+import type { AppConfigPort } from '@shared/ports/app-config.port';
+import type { SpectralRunnerPort } from '@shared/ports/spectral-runner.port';
+import type { StoragePort } from '@shared/ports/storage.port';
+
+import { buildProjectSpecFilePath } from '@common/utils/build-project-spec-file-path.util';
+import { buildRulesetFilePath } from '@common/utils/build-ruleset-file-path.util';
+import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 
 import { ProjectNotFoundError } from '../errors/project.error';
 
-import type { SpectralRunnerPort } from '@infrastructure/lint/spectral-runner.port';
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 import type { RunProjectLintModel } from '../models/run-project-lint.model';
 import type { ProjectPort } from '../ports/project.port';
@@ -34,7 +36,7 @@ export class RunProjectLintUseCase {
     @Inject(SPECTRAL_RUNNER_PORT)
     private readonly spectralRunnerPort: SpectralRunnerPort,
     @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
-    private readonly configurationService: ConfigurationService,
+    @Inject(APP_CONFIG_PORT) private readonly appConfig: AppConfigPort,
   ) {}
 
   async execute(model: RunProjectLintModel): Promise<void> {
@@ -60,7 +62,7 @@ export class RunProjectLintUseCase {
     );
 
     const specFilePath = buildProjectSpecFilePath(
-      this.configurationService.storageRoot,
+      this.appConfig.storageRoot,
       model.workspaceId,
       model.projectId,
     );
@@ -99,7 +101,7 @@ export class RunProjectLintUseCase {
     }
 
     const rulesetFilePath = buildRulesetFilePath(
-      this.configurationService.storageRoot,
+      this.appConfig.storageRoot,
       ruleset.storageKey,
     );
     return { rulesetId: ruleset.id, rulesetFilePath };

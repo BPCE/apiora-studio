@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
+import { GUIDELINE_PORT } from '@shared/tokens/port.tokens';
 
-import { GUIDELINE_PORT } from '@infrastructure/tokens/port.tokens';
 import { AdminGuidelineController } from '@modules/guideline/api/controllers/admin-guideline.controller';
 import { GuidelineController } from '@modules/guideline/api/controllers/guideline.controller';
 import { CreateGuidelineUseCase } from '@modules/guideline/domain/use-cases/create-guideline.use-case';

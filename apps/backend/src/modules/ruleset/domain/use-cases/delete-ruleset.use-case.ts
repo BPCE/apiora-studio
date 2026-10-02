@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { RULESET_PORT, STORAGE_PORT } from '@shared/tokens/port.tokens';
+
+import type { StoragePort } from '@shared/ports/storage.port';
 
 import { buildRulesetCatalogPrefix } from '@common/utils/ruleset-storage-key.util';
-import { RULESET_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
 import {
   RulesetConflictError,
   RulesetNotFoundError,
@@ -10,7 +12,6 @@ import {
 import { formatRulesetInUseMessage } from '@modules/ruleset/domain/services/format-ruleset-in-use-message';
 import { withRulesetOperationLock } from '@modules/ruleset/domain/services/ruleset-operation-lock';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetPort } from '../ports/ruleset.port';
 
 @Injectable()

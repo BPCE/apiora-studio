@@ -4,7 +4,14 @@ import {
   validateProjectSpecYaml,
 } from '@apiora/oas-parser';
 import { Inject, Injectable } from '@nestjs/common';
+import {
+  PROJECT_LINT_PORT,
+  PROJECT_PORT,
+  STORAGE_PORT,
+} from '@shared/tokens/port.tokens';
 import { parse, stringify } from 'yaml';
+
+import type { StoragePort } from '@shared/ports/storage.port';
 
 import {
   DEFAULT_PROJECT_DOCUMENT_VERSION,
@@ -17,11 +24,6 @@ import {
 } from '@common/consts/project.const';
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 import { slugify } from '@common/utils/slugify.util';
-import {
-  PROJECT_LINT_PORT,
-  PROJECT_PORT,
-  STORAGE_PORT,
-} from '@infrastructure/tokens/port.tokens';
 import { ensureProjectIdentityAvailable } from '@modules/project/domain/services/ensure-project-identity-available';
 import { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
 
@@ -31,7 +33,6 @@ import {
 } from '../errors/project.error';
 
 import type { ProjectType, SpecFamily } from '@common/consts/project.const';
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { ImportProjectModel } from '../models/import-project.model';
 import type { ProjectModel } from '../models/project.model';
 import type { ProjectPort } from '../ports/project.port';

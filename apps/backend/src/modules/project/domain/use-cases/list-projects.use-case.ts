@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { PROJECT_PORT, STORAGE_PORT } from '@shared/tokens/port.tokens';
+
+import type { StoragePort } from '@shared/ports/storage.port';
 
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
-import { PROJECT_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
 import { buildProjectMetadataPatchFromSpec } from '@modules/project/domain/services/project-metadata-from-spec.util';
 
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { ListProjectsModel } from '../models/list-projects.model';
 import type { ProjectModel } from '../models/project.model';
 import type { ProjectPort } from '../ports/project.port';

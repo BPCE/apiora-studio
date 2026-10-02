@@ -5,17 +5,16 @@ import {
 } from '@apiora/oas-spectral';
 import { Injectable } from '@nestjs/common';
 
-import { ConfigurationService } from '@infrastructure/config/configuration.service';
-import { RulesetCacheService } from '@infrastructure/lint/ruleset-cache.service';
-import { applyStudioLintPolicy } from '@infrastructure/lint/studio-lint-diagnostics.util';
-
-import type { ProjectLintDiagnosticModel } from '@modules/project/domain/models/project-lint-diagnostic.model';
 import type {
   SpectralDiagnosticModel,
   SpectralLintContentOptions,
   SpectralLintFileOptions,
   SpectralRunnerPort,
-} from './spectral-runner.port';
+} from '@shared/ports/spectral-runner.port';
+
+import { ConfigurationService } from '@infrastructure/config/configuration.service';
+import { RulesetCacheService } from '@infrastructure/lint/ruleset-cache.service';
+import { applyStudioLintPolicy } from '@infrastructure/lint/studio-lint-diagnostics.util';
 
 @Injectable()
 export class SpectralRunnerAdapter implements SpectralRunnerPort {
@@ -27,7 +26,7 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
   async lintFile(
     specFilePath: string,
     options?: SpectralLintFileOptions,
-  ): Promise<ProjectLintDiagnosticModel[]> {
+  ): Promise<SpectralDiagnosticModel[]> {
     const diagnostics = await this.runLint(
       async (rulesetRef) =>
         lintOpenApiFile(specFilePath, {

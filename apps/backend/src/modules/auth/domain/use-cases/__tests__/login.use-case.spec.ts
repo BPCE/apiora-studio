@@ -1,5 +1,7 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
+import type { PasswordHasherPort } from '@shared/ports/password-hasher.port';
+import type { TokenIssuerPort } from '@shared/ports/token-issuer.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import {
@@ -10,22 +12,21 @@ import { buildLoginModel } from '@modules/auth/domain/models/__fixtures__/login-
 import { LoginUseCase } from '@modules/auth/domain/use-cases/login.use-case';
 import { buildWorkspaceModel } from '@modules/workspace/domain/models/__fixtures__/workspace-model.fixture';
 
-import type { PasswordService } from '@infrastructure/security/password.service';
-import type { TokenService } from '@infrastructure/security/token.service';
 import type { WorkspacePort } from '@modules/workspace/domain/ports/workspace.port';
 
 describe('[UNIT] LoginUseCase - login workspace', () => {
   let useCase: LoginUseCase;
   const workspacePort: MockProxy<WorkspacePort> = mock<WorkspacePort>();
-  const passwordService: MockProxy<PasswordService> = mock<PasswordService>();
-  const tokenService: MockProxy<TokenService> = mock<TokenService>();
+  const passwordHasher: MockProxy<PasswordHasherPort> =
+    mock<PasswordHasherPort>();
+  const tokenIssuer: MockProxy<TokenIssuerPort> = mock<TokenIssuerPort>();
 
   beforeEach(() => {
     mockReset(workspacePort);
-    mockReset(passwordService);
-    mockReset(tokenService);
+    mockReset(passwordHasher);
+    mockReset(tokenIssuer);
 
-    useCase = new LoginUseCase(workspacePort, passwordService, tokenService);
+    useCase = new LoginUseCase(workspacePort, passwordHasher, tokenIssuer);
   });
 
   it('returns a signed token when credentials are valid', async () => {
@@ -50,18 +51,18 @@ describe('[UNIT] LoginUseCase - login workspace', () => {
     workspacePort.findByEmail
       .calledWith(normalizedEmail)
       .mockResolvedValue(workspace);
-    passwordService.compare
+    passwordHasher.compare
       .calledWith(model.password, workspace.passwordHash)
       .mockResolvedValue(true);
-    tokenService.sign.calledWith(payload).mockReturnValue(token);
+    tokenIssuer.sign.calledWith(payload).mockReturnValue(token);
 
     const result = await useCase.execute(model);
 
     expect(workspacePort.findByEmail.mock.calls).toEqual([[normalizedEmail]]);
-    expect(passwordService.compare.mock.calls).toEqual([
+    expect(passwordHasher.compare.mock.calls).toEqual([
       [model.password, workspace.passwordHash],
     ]);
-    expect(tokenService.sign.mock.calls).toEqual([[payload]]);
+    expect(tokenIssuer.sign.mock.calls).toEqual([[payload]]);
     expect(result).toEqual({ token });
   });
 
@@ -74,8 +75,8 @@ describe('[UNIT] LoginUseCase - login workspace', () => {
     await expect(useCase.execute(model)).rejects.toBeInstanceOf(
       InvalidCredentialsError,
     );
-    expect(passwordService.compare.mock.calls).toHaveLength(0);
-    expect(tokenService.sign.mock.calls).toHaveLength(0);
+    expect(passwordHasher.compare.mock.calls).toHaveLength(0);
+    expect(tokenIssuer.sign.mock.calls).toHaveLength(0);
   });
 
   it('throws InvalidCredentialsError when password does not match', async () => {
@@ -90,14 +91,14 @@ describe('[UNIT] LoginUseCase - login workspace', () => {
     workspacePort.findByEmail
       .calledWith('user@acme.com')
       .mockResolvedValue(workspace);
-    passwordService.compare
+    passwordHasher.compare
       .calledWith(model.password, workspace.passwordHash)
       .mockResolvedValue(false);
 
     await expect(useCase.execute(model)).rejects.toBeInstanceOf(
       InvalidCredentialsError,
     );
-    expect(tokenService.sign.mock.calls).toHaveLength(0);
+    expect(tokenIssuer.sign.mock.calls).toHaveLength(0);
   });
 
   it('throws WorkspaceBlockedError when credentials are valid but workspace is blocked', async () => {
@@ -114,14 +115,14 @@ describe('[UNIT] LoginUseCase - login workspace', () => {
     workspacePort.findByEmail
       .calledWith('user@acme.com')
       .mockResolvedValue(workspace);
-    passwordService.compare
+    passwordHasher.compare
       .calledWith(model.password, workspace.passwordHash)
       .mockResolvedValue(true);
 
     await expect(useCase.execute(model)).rejects.toBeInstanceOf(
       WorkspaceBlockedError,
     );
-    expect(tokenService.sign.mock.calls).toHaveLength(0);
+    expect(tokenIssuer.sign.mock.calls).toHaveLength(0);
   });
 
   it('throws InvalidCredentialsError when password does not match a blocked workspace', async () => {
@@ -138,13 +139,13 @@ describe('[UNIT] LoginUseCase - login workspace', () => {
     workspacePort.findByEmail
       .calledWith('user@acme.com')
       .mockResolvedValue(workspace);
-    passwordService.compare
+    passwordHasher.compare
       .calledWith(model.password, workspace.passwordHash)
       .mockResolvedValue(false);
 
     await expect(useCase.execute(model)).rejects.toBeInstanceOf(
       InvalidCredentialsError,
     );
-    expect(tokenService.sign.mock.calls).toHaveLength(0);
+    expect(tokenIssuer.sign.mock.calls).toHaveLength(0);
   });
 });

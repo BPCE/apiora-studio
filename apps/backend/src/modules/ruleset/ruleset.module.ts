@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
+import { RULESET_PORT } from '@shared/tokens/port.tokens';
 
-import { RULESET_PORT } from '@infrastructure/tokens/port.tokens';
 import { AdminRulesetController } from '@modules/ruleset/api/controllers/admin-ruleset.controller';
 import { RulesetController } from '@modules/ruleset/api/controllers/ruleset.controller';
 import { SeedPlatformDefaultRulesetService } from '@modules/ruleset/domain/services/seed-platform-default-ruleset.service';

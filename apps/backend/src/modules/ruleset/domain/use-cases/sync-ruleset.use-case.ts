@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { APP_CONFIG_PORT, RULESET_PORT } from '@shared/tokens/port.tokens';
 
-import { ConfigurationService } from '@infrastructure/config/configuration.service';
-import { RULESET_PORT } from '@infrastructure/tokens/port.tokens';
+import type { AppConfigPort } from '@shared/ports/app-config.port';
+
 import {
   RulesetNotFoundError,
   RulesetValidationError,
@@ -16,7 +17,7 @@ import type { RulesetPort } from '../ports/ruleset.port';
 export class SyncRulesetUseCase {
   constructor(
     @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
-    private readonly configurationService: ConfigurationService,
+    @Inject(APP_CONFIG_PORT) private readonly appConfig: AppConfigPort,
   ) {}
 
   async execute(
@@ -43,7 +44,7 @@ export class SyncRulesetUseCase {
 
     const imported = await importRulesetFromGit({
       rulesetId: id,
-      storageRoot: this.configurationService.storageRoot,
+      storageRoot: this.appConfig.storageRoot,
       git: {
         repoUrl: existing.git.repoUrl,
         ref: existing.git.ref,

@@ -1,5 +1,8 @@
 import { buildInitialOpenApiSpecYaml } from '@apiora/oas-parser';
 import { Inject, Injectable } from '@nestjs/common';
+import { PROJECT_PORT, STORAGE_PORT } from '@shared/tokens/port.tokens';
+
+import type { StoragePort } from '@shared/ports/storage.port';
 
 import {
   DEFAULT_PROJECT_DOCUMENT_VERSION,
@@ -11,14 +14,12 @@ import {
 } from '@common/consts/project.const';
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 import { slugify } from '@common/utils/slugify.util';
-import { PROJECT_PORT, STORAGE_PORT } from '@infrastructure/tokens/port.tokens';
 import { ensureProjectIdentityAvailable } from '@modules/project/domain/services/ensure-project-identity-available';
 import { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
 
 import { ProjectValidationError } from '../errors/project.error';
 
 import type { ProjectType, SpecFamily } from '@common/consts/project.const';
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { CreateProjectModel } from '../models/create-project.model';
 import type { ProjectModel } from '../models/project.model';
 import type { ProjectPort } from '../ports/project.port';

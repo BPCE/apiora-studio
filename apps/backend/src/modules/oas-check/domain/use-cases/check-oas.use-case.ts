@@ -1,15 +1,17 @@
 import { filterOasCheckDiagnostics } from '@apiora/oas-diagnostics';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-
-import { buildRulesetFilePath } from '@common/utils/build-ruleset-file-path.util';
-import { ConfigurationService } from '@infrastructure/config/configuration.service';
 import {
+  APP_CONFIG_PORT,
   RULESET_PORT,
   SPECTRAL_RUNNER_PORT,
-} from '@infrastructure/tokens/port.tokens';
+} from '@shared/tokens/port.tokens';
+
+import type { AppConfigPort } from '@shared/ports/app-config.port';
+import type { SpectralRunnerPort } from '@shared/ports/spectral-runner.port';
+
+import { buildRulesetFilePath } from '@common/utils/build-ruleset-file-path.util';
 import { OasCheckRulesetNotFoundError } from '@modules/oas-check/domain/errors/oas-check.error';
 
-import type { SpectralRunnerPort } from '@infrastructure/lint/spectral-runner.port';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 import type { CheckOasModel } from '../models/check-oas.model';
 import type {
@@ -25,7 +27,7 @@ export class CheckOasUseCase {
     @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
     @Inject(SPECTRAL_RUNNER_PORT)
     private readonly spectralRunnerPort: SpectralRunnerPort,
-    private readonly configurationService: ConfigurationService,
+    @Inject(APP_CONFIG_PORT) private readonly appConfig: AppConfigPort,
   ) {}
 
   async execute(model: CheckOasModel): Promise<OasCheckResultModel> {
@@ -90,7 +92,7 @@ export class CheckOasUseCase {
     return {
       rulesetId: ruleset.id,
       rulesetFilePath: buildRulesetFilePath(
-        this.configurationService.storageRoot,
+        this.appConfig.storageRoot,
         ruleset.storageKey,
       ),
     };

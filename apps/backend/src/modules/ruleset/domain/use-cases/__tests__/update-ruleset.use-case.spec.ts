@@ -1,11 +1,11 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
+import type { AppConfigPort } from '@shared/ports/app-config.port';
+import type { StoragePort } from '@shared/ports/storage.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import { UpdateRulesetUseCase } from '@modules/ruleset/domain/use-cases/update-ruleset.use-case';
 
-import type { ConfigurationService } from '@infrastructure/config/configuration.service';
-import type { StoragePort } from '@infrastructure/storage/storage.port';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 
 const mockFinalizeStorage = jest.fn(() => Promise.resolve());
@@ -67,18 +67,17 @@ const existingRuleset = {
 describe('[UNIT] UpdateRulesetUseCase', () => {
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
   const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
-  const configurationService: MockProxy<ConfigurationService> =
-    mock<ConfigurationService>();
+  const appConfig: MockProxy<AppConfigPort> = mock<AppConfigPort>();
   let useCase: UpdateRulesetUseCase;
 
   beforeEach(() => {
     mockReset(rulesetPort);
     mockReset(storagePort);
-    mockReset(configurationService);
+    mockReset(appConfig);
     mockFinalizeStorage.mockClear();
     mockRollbackStorage.mockClear();
     jest.mocked(importRulesetFromGit).mockClear();
-    Object.defineProperty(configurationService, 'storageRoot', {
+    Object.defineProperty(appConfig, 'storageRoot', {
       configurable: true,
       value: '/var/storage',
     });
@@ -93,11 +92,7 @@ describe('[UNIT] UpdateRulesetUseCase', () => {
       }),
     );
     storagePort.readText.mockResolvedValue('extends:\n  - spectral:oas\n');
-    useCase = new UpdateRulesetUseCase(
-      rulesetPort,
-      storagePort,
-      configurationService,
-    );
+    useCase = new UpdateRulesetUseCase(rulesetPort, storagePort, appConfig);
   });
 
   it('updates metadata without cloning Git again', async () => {

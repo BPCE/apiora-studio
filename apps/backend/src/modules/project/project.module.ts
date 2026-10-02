@@ -1,11 +1,8 @@
 import { Module } from '@nestjs/common';
+import { PROJECT_LINT_PORT, PROJECT_PORT } from '@shared/tokens/port.tokens';
 
 import { LintModule } from '@infrastructure/lint/lint.module';
 import { StorageModule } from '@infrastructure/storage/storage.module';
-import {
-  PROJECT_LINT_PORT,
-  PROJECT_PORT,
-} from '@infrastructure/tokens/port.tokens';
 import { RulesetModule } from '@modules/ruleset/ruleset.module';
 
 import { ProjectController } from './api/controllers/project.controller';

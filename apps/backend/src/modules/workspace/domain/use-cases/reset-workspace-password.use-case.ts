@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
+import {
+  PASSWORD_HASHER_PORT,
+  WORKSPACE_PORT,
+} from '@shared/tokens/port.tokens';
 
-import { PasswordService } from '@infrastructure/security/password.service';
-import { WORKSPACE_PORT } from '@infrastructure/tokens/port.tokens';
+import type { PasswordHasherPort } from '@shared/ports/password-hasher.port';
 
 import { WorkspaceNotFoundError } from '../errors/workspace.error';
 
@@ -12,7 +15,8 @@ import type { WorkspacePort } from '../ports/workspace.port';
 export class ResetWorkspacePasswordUseCase {
   constructor(
     @Inject(WORKSPACE_PORT) private readonly workspacePort: WorkspacePort,
-    private readonly passwordService: PasswordService,
+    @Inject(PASSWORD_HASHER_PORT)
+    private readonly passwordHasher: PasswordHasherPort,
   ) {}
 
   async execute(model: ResetWorkspacePasswordModel): Promise<void> {
@@ -21,7 +25,7 @@ export class ResetWorkspacePasswordUseCase {
       throw new WorkspaceNotFoundError(model.workspaceId);
     }
 
-    const passwordHash = await this.passwordService.hash(model.password);
+    const passwordHash = await this.passwordHasher.hash(model.password);
     const updated = await this.workspacePort.updatePasswordHash(
       model.workspaceId,
       passwordHash,
