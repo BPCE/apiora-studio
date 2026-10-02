@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.2](https://github.com/BPCE/apiora-studio/compare/v0.24.1...v0.24.2) (2026-10-02)
+
+
+### Bug Fixes
+
+* **deps:** patch Dependabot alerts for Angular, grpc, brace-expansion ([#114](https://github.com/BPCE/apiora-studio/issues/114)) ([ddcf369](https://github.com/BPCE/apiora-studio/commit/ddcf369fe0fab765857f01b150c457cd5070acf8))
+
 ## [0.24.1](https://github.com/BPCE/apiora-studio/compare/v0.24.0...v0.24.1) (2026-09-30)
 
 
