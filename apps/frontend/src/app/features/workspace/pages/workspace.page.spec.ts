@@ -209,7 +209,7 @@ describe('WorkspacePage', () => {
     const hubSoon = host.querySelectorAll('.workspace-dashboard__hub-card--coming-soon');
     const quickSoon = host.querySelectorAll('.workspace-dashboard__quick-card--coming-soon');
 
-    expect(hubSoon.length).toBe(4);
+    expect(hubSoon.length).toBe(3);
     expect(quickSoon.length).toBe(3);
     hubSoon.forEach((card) => {
       expect(card.getAttribute('aria-disabled')).toBe('true');
