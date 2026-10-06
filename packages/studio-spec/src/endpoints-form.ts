@@ -296,11 +296,31 @@ export function setEndpointSuccessHttpCode(
 }
 
 export function listEndpointErrorHttpRows(endpoint: ApiEndpointForm): EndpointErrorHttpRow[] {
-  const rows = endpoint.errors.http.filter((entry) => entry.code.trim());
+  const rows = endpoint.errors.http
+    .filter((entry) => entry.code.trim())
+    .map((entry) => ({
+      code: entry.code,
+      meaning: entry.meaning,
+      schemaRef: entry.schemaRef?.trim() ?? '',
+    }));
   if (rows.length > 0) {
     return rows;
   }
-  return [{ code: '400', meaning: httpStatusLabel('400') }];
+  return [
+    {
+      code: '400',
+      meaning: httpStatusLabel('400'),
+      schemaRef: '',
+    },
+  ];
+}
+
+/** Per-row model, falling back to the legacy shared `errors.schemaRef`. */
+export function resolveEndpointErrorRowSchemaRef(
+  endpoint: ApiEndpointForm,
+  row: EndpointErrorHttpRow,
+): string {
+  return row.schemaRef.trim() || endpoint.errors.schemaRef.trim();
 }
 
 export function addEndpointErrorHttpRow(endpoint: ApiEndpointForm): ApiEndpointForm {
@@ -310,7 +330,11 @@ export function addEndpointErrorHttpRow(endpoint: ApiEndpointForm): ApiEndpointF
   if (!next) {
     return endpoint;
   }
-  rows.push({ code: next.code, meaning: next.label });
+  rows.push({
+    code: next.code,
+    meaning: next.label,
+    schemaRef: '',
+  });
   return writeEndpointErrorHttpRows(endpoint, rows);
 }
 
@@ -324,7 +348,33 @@ export function updateEndpointErrorHttpRow(
   if (!code || !rows[index]) {
     return endpoint;
   }
-  rows[index] = { code, meaning: httpStatusLabel(code) };
+  rows[index] = {
+    ...rows[index]!,
+    code,
+    meaning: httpStatusLabel(code),
+  };
+  return writeEndpointErrorHttpRows(endpoint, rows);
+}
+
+export function updateEndpointErrorHttpRowSchemaRef(
+  endpoint: ApiEndpointForm,
+  index: number,
+  schemaRef: string,
+): ApiEndpointForm {
+  const shared = endpoint.errors.schemaRef.trim();
+  // Materialize the legacy shared fallback onto every row so editing one status
+  // does not leave the others still reading the shared value.
+  const rows = listEndpointErrorHttpRows(endpoint).map((entry) => ({
+    ...entry,
+    schemaRef: entry.schemaRef.trim() || shared,
+  }));
+  if (!rows[index]) {
+    return endpoint;
+  }
+  rows[index] = {
+    ...rows[index]!,
+    schemaRef: schemaRef.trim(),
+  };
   return writeEndpointErrorHttpRows(endpoint, rows);
 }
 
@@ -392,6 +442,7 @@ export function setEndpointErrorHttpCode(
         {
           code,
           meaning: httpStatusLabel(code),
+          schemaRef: endpoint.errors.schemaRef.trim(),
         },
       ],
     },

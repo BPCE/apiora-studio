@@ -245,6 +245,7 @@ function hydrateEndpointFromOperation(
       endpoint.errors.http.push({
         code: httpCode,
         meaning: description || httpStatusLabel(httpCode),
+        schemaRef: modelRef,
       });
       if (modelRef && !endpoint.errors.schemaRef.trim()) {
         endpoint.errors.schemaRef = modelRef;
@@ -442,9 +443,18 @@ function parseErrors(record: Record<string, unknown>): EndpointErrorsForm {
         return {
           code: readString(row['code']),
           meaning: readString(row['meaning']),
+          schemaRef: readString(row['schemaRef']),
         };
       })
       .filter((row): row is EndpointErrorHttpRow => row !== null);
+  }
+
+  // Legacy docs stored a single errors.schemaRef for every status — copy onto empty rows.
+  if (base.schemaRef.trim()) {
+    base.http = base.http.map((row) => ({
+      ...row,
+      schemaRef: row.schemaRef.trim() || base.schemaRef.trim(),
+    }));
   }
 
   const mappingRaw = record['mapping'];

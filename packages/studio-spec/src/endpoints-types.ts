@@ -31,6 +31,8 @@ export interface EndpointIoOutputRow {
 export interface EndpointErrorHttpRow {
   code: string;
   meaning: string;
+  /** Per-status error model (`#/components/schemas/…`). Falls back to `errors.schemaRef` when empty. */
+  schemaRef: string;
 }
 
 export interface EndpointErrorMappingRow {

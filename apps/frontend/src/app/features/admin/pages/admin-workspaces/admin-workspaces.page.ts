@@ -52,7 +52,11 @@ import {
   formatWorkspaceCredentials,
   type WorkspaceCredentials,
 } from '../../utils/workspace-credentials';
-import type { Workspace, WorkspaceStatus } from '@apiora/contracts';
+import {
+  WORKSPACE_PASSWORD_MIN_LENGTH,
+  type Workspace,
+  type WorkspaceStatus,
+} from '@apiora/contracts';
 import { generateSecurePassword } from '../../utils/generate-secure-password';
 
 type WorkspaceModalStep = 'manage' | 'handoff';
@@ -89,6 +93,7 @@ export class AdminWorkspacesPage implements OnInit {
   protected readonly loadingMore = signal(false);
   protected readonly creating = signal(false);
   protected readonly showValidation = signal(false);
+  protected readonly showResetValidation = signal(false);
   protected readonly createError = signal('');
   protected readonly workspaces = signal<Workspace[]>([]);
   protected readonly searchQuery = signal('');
@@ -165,6 +170,23 @@ export class AdminWorkspacesPage implements OnInit {
       nonNullable: true,
       validators: [Validators.required, Validators.email],
     }),
+    password: new FormControl('', {
+      nonNullable: true,
+      validators: [
+        Validators.required,
+        Validators.minLength(WORKSPACE_PASSWORD_MIN_LENGTH),
+      ],
+    }),
+  });
+
+  protected readonly resetForm = new FormGroup({
+    password: new FormControl('', {
+      nonNullable: true,
+      validators: [
+        Validators.required,
+        Validators.minLength(WORKSPACE_PASSWORD_MIN_LENGTH),
+      ],
+    }),
   });
 
   ngOnInit(): void {
@@ -174,6 +196,11 @@ export class AdminWorkspacesPage implements OnInit {
       .subscribe(() => {
         this.showValidation.set(false);
         this.createError.set('');
+      });
+    this.resetForm.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.showResetValidation.set(false);
       });
   }
 
@@ -223,13 +250,20 @@ export class AdminWorkspacesPage implements OnInit {
     this.createError.set('');
     this.form.markAllAsTouched();
 
-    if (this.creating() || this.form.invalid) {
+    if (this.creating()) {
+      return;
+    }
+    if (this.form.invalid) {
+      if (this.form.controls.password.invalid) {
+        this.createError.set(
+          `Password is required (min. ${WORKSPACE_PASSWORD_MIN_LENGTH} characters).`,
+        );
+      }
       return;
     }
 
     this.creating.set(true);
-    const { name, email } = this.form.getRawValue();
-    const password = generateSecurePassword();
+    const { name, email, password } = this.form.getRawValue();
 
     this.workspacesService
       .create({ name, email, password })
@@ -277,6 +311,16 @@ export class AdminWorkspacesPage implements OnInit {
     this.workspaceToDelete.set(null);
   }
 
+  protected fillGeneratedCreatePassword(): void {
+    this.form.controls.password.setValue(generateSecurePassword());
+    this.form.controls.password.markAsDirty();
+  }
+
+  protected fillGeneratedResetPassword(): void {
+    this.resetForm.controls.password.setValue(generateSecurePassword());
+    this.resetForm.controls.password.markAsDirty();
+  }
+
   protected openCreateModal(): void {
     this.showValidation.set(false);
     this.createError.set('');
@@ -293,6 +337,8 @@ export class AdminWorkspacesPage implements OnInit {
   protected openEditWorkspaceModal(workspace: Workspace): void {
     this.selectedWorkspace.set(workspace);
     this.handoffCredentials.set(null);
+    this.showResetValidation.set(false);
+    this.resetForm.reset();
     this.workspaceModalContext.set('manage');
     this.workspaceModalStep.set('manage');
     this.workspaceModalOpen.set(true);
@@ -304,7 +350,13 @@ export class AdminWorkspacesPage implements OnInit {
       return;
     }
 
-    const password = generateSecurePassword();
+    this.showResetValidation.set(true);
+    this.resetForm.markAllAsTouched();
+    if (this.resetForm.invalid) {
+      return;
+    }
+
+    const password = this.resetForm.getRawValue().password;
     this.resettingPassword.set(true);
 
     this.workspacesService
@@ -384,10 +436,7 @@ export class AdminWorkspacesPage implements OnInit {
 
   protected workspaceModalLead(): string {
     if (this.workspaceModalStep() === 'manage') {
-      return 'Block the account, or generate a new password for the workspace owner.';
-    }
-    if (this.workspaceModalContext() === 'manage') {
-      return 'A new password was generated. Share these details securely with the workspace owner. The password is not stored in this console and cannot be shown again.';
+      return 'Block the account, or set a new password for the workspace owner.';
     }
     return 'Share these details securely with the workspace owner. The password is not stored in this console and cannot be shown again.';
   }
@@ -396,6 +445,8 @@ export class AdminWorkspacesPage implements OnInit {
     this.workspaceModalOpen.set(false);
     this.handoffCredentials.set(null);
     this.selectedWorkspace.set(null);
+    this.showResetValidation.set(false);
+    this.resetForm.reset();
     this.workspaceModalStep.set('handoff');
     this.workspaceModalContext.set('create');
     this.resettingPassword.set(false);
@@ -457,6 +508,17 @@ export class AdminWorkspacesPage implements OnInit {
     return this.fieldError('name', 'Workspace name is required.');
   }
 
+  protected passwordError(): string {
+    return this.passwordControlError(this.form.controls.password, this.showValidation());
+  }
+
+  protected resetPasswordError(): string {
+    return this.passwordControlError(
+      this.resetForm.controls.password,
+      this.showResetValidation(),
+    );
+  }
+
   protected emailError(): string {
     if (!this.showValidation()) {
       return '';
@@ -477,6 +539,22 @@ export class AdminWorkspacesPage implements OnInit {
     }
     const control = this.form.controls[controlName];
     return control.hasError('required') ? message : '';
+  }
+
+  private passwordControlError(
+    control: FormControl<string>,
+    show: boolean,
+  ): string {
+    if (!show) {
+      return '';
+    }
+    if (control.hasError('required')) {
+      return 'Password is required.';
+    }
+    if (control.hasError('minlength')) {
+      return `Password must be at least ${WORKSPACE_PASSWORD_MIN_LENGTH} characters long.`;
+    }
+    return '';
   }
 
   private loadPage(nextPage: number, append: boolean): void {

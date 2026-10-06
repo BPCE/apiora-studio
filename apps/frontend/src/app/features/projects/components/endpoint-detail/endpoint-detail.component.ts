@@ -20,6 +20,7 @@ import {
 
 import {
   type ApiEndpointForm,
+  type EndpointErrorHttpRow,
   type EndpointParamKind,
   type EndpointParamRow,
   type EndpointParamType,
@@ -34,10 +35,12 @@ import {
   listEndpointErrorHttpRows,
   modelingEndpointSchemaLabel,
   removeEndpointErrorHttpRow,
+  resolveEndpointErrorRowSchemaRef,
   resolveEndpointSuccessHttpCode,
   schemaRefSegment,
   setEndpointSuccessHttpCode,
   updateEndpointErrorHttpRow,
+  updateEndpointErrorHttpRowSchemaRef,
   httpErrorStatusOptionsForCode,
   httpStatusOptionsForCode,
   type ModelingEndpointSchemaDoc,
@@ -158,31 +161,25 @@ export class EndpointDetailComponent {
     };
   });
 
-  protected readonly ioErrorView = computed(() => {
-    const ep = this.endpoint();
-    if (!ep || !ep.path.trim()) {
-      return { mode: 'no-route' as IoViewMode };
-    }
-    const epKey = endpointKeyFromParts(ep.method, ep.path);
-    const schemaRef = ep.errors.schemaRef.trim();
-    if (!schemaRef) {
-      return { mode: 'empty' as IoViewMode, epKey };
-    }
-    const name = schemaRefSegment(schemaRef);
-    return {
-      mode: 'table' as IoViewMode,
-      epKey,
-      label: name || schemaRef,
-      schemaRef,
-    };
-  });
-
   protected readonly errorModelOptions = computed(() => {
     const options = [...this.availableErrorModels()];
-    const current = this.endpoint()?.errors.schemaRef.trim() ?? '';
-    if (current && !options.some((entry) => entry.ref === current)) {
-      const name = schemaRefSegment(current) || current;
-      options.push({ name, ref: current });
+    const ep = this.endpoint();
+    if (!ep) {
+      return options;
+    }
+    const refs = new Set(
+      [
+        ep.errors.schemaRef.trim(),
+        ...listEndpointErrorHttpRows(ep).map((row) =>
+          resolveEndpointErrorRowSchemaRef(ep, row),
+        ),
+      ].filter(Boolean),
+    );
+    for (const current of refs) {
+      if (!options.some((entry) => entry.ref === current)) {
+        const name = schemaRefSegment(current) || current;
+        options.push({ name, ref: current });
+      }
     }
     return options.sort((left, right) =>
       left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }),
@@ -495,18 +492,32 @@ export class EndpointDetailComponent {
     this.emitChange(updateEndpointErrorHttpRow(ep, index, httpCode));
   }
 
-  protected patchErrorSchemaRef(schemaRef: string): void {
+  protected currentEndpointKey(): string {
+    const ep = this.endpoint();
+    if (!ep || !ep.path.trim()) {
+      return '';
+    }
+    return endpointKeyFromParts(ep.method, ep.path);
+  }
+
+  protected errorRowSchemaRef(row: EndpointErrorHttpRow): string {
+    const ep = this.endpoint();
+    if (!ep) {
+      return row.schemaRef.trim();
+    }
+    return resolveEndpointErrorRowSchemaRef(ep, row);
+  }
+
+  protected errorModelLabel(schemaRef: string): string {
+    return schemaRefSegment(schemaRef) || schemaRef;
+  }
+
+  protected patchErrorSchemaRef(index: number, schemaRef: string): void {
     const ep = this.endpoint();
     if (!ep) {
       return;
     }
-    this.emitChange({
-      ...ep,
-      errors: {
-        ...ep.errors,
-        schemaRef: schemaRef.trim(),
-      },
-    });
+    this.emitChange(updateEndpointErrorHttpRowSchemaRef(ep, index, schemaRef));
   }
 
   protected removeErrorRow(index: number): void {
