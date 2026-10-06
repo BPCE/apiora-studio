@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.3](https://github.com/BPCE/apiora-studio/compare/v0.24.2...v0.24.3) (2026-10-06)
+
+
+### Bug Fixes
+
+* **studio:** per-error models, admin password entry, hide AI Assistant ([#116](https://github.com/BPCE/apiora-studio/issues/116)) ([774bab1](https://github.com/BPCE/apiora-studio/commit/774bab10032726c7aad4fec05daa9d1f56a3dc46))
+
 ## [0.24.2](https://github.com/BPCE/apiora-studio/compare/v0.24.1...v0.24.2) (2026-10-02)
 
 
