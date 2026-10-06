@@ -238,7 +238,7 @@
 
 <apiora-modal
   [open]="createModalOpen()"
-  size="md"
+  size="lg"
   labelledBy="create-workspace-title"
   [closeOnBackdrop]="!creating()"
   [closeOnEscape]="!creating()"
@@ -285,6 +285,34 @@
           autocomplete="email"
           [invalid]="showValidation() && form.controls.email.invalid"
         />
+      </apiora-field>
+
+      <apiora-field
+        label="Password"
+        controlId="admin-ws-password"
+        [required]="true"
+        [error]="passwordError()"
+        hint="At least 8 characters. Type it, or generate one."
+      >
+        <div class="admin-workspaces__password-row">
+          <apiora-input
+            id="admin-ws-password"
+            type="password"
+            formControlName="password"
+            placeholder="Set a workspace password"
+            autocomplete="new-password"
+            [invalid]="showValidation() && form.controls.password.invalid"
+          />
+          <apiora-button
+            type="button"
+            variant="secondary"
+            size="sm"
+            [disabled]="creating()"
+            (clicked)="fillGeneratedCreatePassword()"
+          >
+            Generate
+          </apiora-button>
+        </div>
       </apiora-field>
 
       @if (createError()) {
@@ -343,6 +371,35 @@
             {{ workspaceStatusLabel(workspace.status) }}
           </span>
         </div>
+        <form class="admin-workspaces__create-form admin-workspaces__reset-form" [formGroup]="resetForm">
+          <apiora-field
+            label="New password"
+            controlId="admin-ws-reset-password"
+            [required]="true"
+            [error]="resetPasswordError()"
+            hint="At least 8 characters. Type it, or generate one."
+          >
+            <div class="admin-workspaces__password-row">
+              <apiora-input
+                id="admin-ws-reset-password"
+                type="password"
+                formControlName="password"
+                placeholder="Set a new workspace password"
+                autocomplete="new-password"
+                [invalid]="showResetValidation() && resetForm.controls.password.invalid"
+              />
+              <apiora-button
+                type="button"
+                variant="secondary"
+                size="sm"
+                [disabled]="resettingPassword()"
+                (clicked)="fillGeneratedResetPassword()"
+              >
+                Generate
+              </apiora-button>
+            </div>
+          </apiora-field>
+        </form>
       }
     } @else if (handoffCredentials(); as credentials) {
       <p class="admin-workspaces__credentials-lead">
@@ -404,7 +461,7 @@
             (clicked)="confirmResetPassword()"
           >
             <i class="ph ph-key" aria-hidden="true"></i>
-            <span>Generate new password</span>
+            <span>Set password</span>
           </apiora-button>
         </div>
       </div>

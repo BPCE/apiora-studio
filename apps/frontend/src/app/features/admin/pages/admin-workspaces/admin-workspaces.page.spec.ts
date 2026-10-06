@@ -62,7 +62,7 @@ describe('AdminWorkspacesPage', () => {
     expect(component.workspaces()).toEqual([]);
   });
 
-  it('creates a workspace with a generated password and opens credentials modal', () => {
+  it('creates a workspace with the admin-provided password and opens credentials modal', () => {
     const page = fixture.componentInstance as unknown as AdminWorkspacesTestApi & {
       workspaceModalOpen(): boolean;
       handoffCredentials(): { workspace: string; email: string; password: string } | null;
@@ -72,13 +72,14 @@ describe('AdminWorkspacesPage', () => {
     component.form.patchValue({
       name: 'Retail',
       email: 'owner@test.com',
+      password: 'OwnerPass-123',
     });
     component.submitCreate();
 
     const req = httpMock.expectOne(`${API_BASE_URL}/workspaces`);
     expect(req.request.body.name).toBe('Retail');
     expect(req.request.body.email).toBe('owner@test.com');
-    expect(req.request.body.password).toMatch(/[A-Za-z0-9!@#$%&*\-_+=]{12,}/);
+    expect(req.request.body.password).toBe('OwnerPass-123');
     req.flush({
       id: '22222222-2222-4222-8222-222222222222',
       name: 'Retail',
@@ -96,11 +97,35 @@ describe('AdminWorkspacesPage', () => {
     expect(page.handoffCredentials()).toEqual({
       workspace: 'Retail',
       email: 'owner@test.com',
-      password: req.request.body.password,
+      password: 'OwnerPass-123',
     });
   });
 
-  it('resets a workspace password and shows credentials in the modal', () => {
+  it('does not create a workspace when the password is too short', () => {
+    component.form.patchValue({
+      name: 'Retail',
+      email: 'owner@test.com',
+      password: 'short',
+    });
+    component.submitCreate();
+
+    httpMock.expectNone(`${API_BASE_URL}/workspaces`);
+    expect(component.createError()).toContain('Password is required');
+  });
+
+  it('fills a generated password without submitting', () => {
+    const page = fixture.componentInstance as unknown as AdminWorkspacesTestApi & {
+      fillGeneratedCreatePassword(): void;
+    };
+
+    page.fillGeneratedCreatePassword();
+    const password = component.form.getRawValue().password as string;
+    expect(password).toMatch(/[A-Za-z0-9!@#$%&*\-_+=]{12,}/);
+
+    httpMock.expectNone(`${API_BASE_URL}/workspaces`);
+  });
+
+  it('resets a workspace password with the admin-provided value and shows credentials', () => {
     const page = fixture.componentInstance as unknown as AdminWorkspacesTestApi & {
       openEditWorkspaceModal(workspace: {
         id: string;
@@ -109,6 +134,7 @@ describe('AdminWorkspacesPage', () => {
         status: 'active';
       }): void;
       confirmResetPassword(): void;
+      resetForm: FormGroup;
       workspaceModalOpen(): boolean;
       workspaceModalStep(): 'manage' | 'handoff';
       handoffCredentials(): { workspace: string; email: string; password: string } | null;
@@ -125,12 +151,13 @@ describe('AdminWorkspacesPage', () => {
     expect(page.workspaceModalOpen()).toBe(true);
     expect(page.workspaceModalStep()).toBe('manage');
 
+    page.resetForm.patchValue({ password: 'ResetPass-123' });
     page.confirmResetPassword();
 
     const req = httpMock.expectOne(
       `${API_BASE_URL}/workspaces/ws-reset/reset-password`,
     );
-    expect(req.request.body.password).toMatch(/[A-Za-z0-9!@#$%&*\-_+=]{12,}/);
+    expect(req.request.body.password).toBe('ResetPass-123');
     req.flush(null);
     fixture.detectChanges();
 
@@ -138,7 +165,7 @@ describe('AdminWorkspacesPage', () => {
     expect(page.handoffCredentials()).toEqual({
       workspace: 'Bruno Workspace',
       email: 'bruno@test.com',
-      password: req.request.body.password,
+      password: 'ResetPass-123',
     });
   });
 
@@ -198,6 +225,7 @@ describe('AdminWorkspacesPage', () => {
     component.form.patchValue({
       name: 'Retail',
       email: 'owner@test.com',
+      password: 'OwnerPass-123',
     });
     component.submitCreate();
 

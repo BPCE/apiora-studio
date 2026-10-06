@@ -511,7 +511,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (row of errorHttpRows(); track $index) {
+                  @for (row of errorHttpRows(); track row.code + ':' + $index) {
                     <tr>
                       <td>
                         <select
@@ -533,8 +533,8 @@
                           <select
                             class="apiora-select endpoint-detail__error-model-select"
                             [id]="'endpoint-error-row-' + $index + '-model'"
-                            [ngModel]="endpoint()!.errors.schemaRef"
-                            (ngModelChange)="patchErrorSchemaRef($event)"
+                            [ngModel]="errorRowSchemaRef(row)"
+                            (ngModelChange)="patchErrorSchemaRef($index, $event)"
                             aria-label="Error response model"
                           >
                             <option value="">Select a model…</option>
@@ -542,19 +542,22 @@
                               <option [value]="model.ref">{{ model.name }}</option>
                             }
                           </select>
-                          @if (ioErrorView().mode === 'table') {
-                            @let errorView = ioErrorView();
-                            <a
-                              class="endpoint-detail__modeling-link endpoint-detail__error-model-link"
-                              [routerLink]="modelingStepLink()"
-                              [queryParams]="
-                                modelingLinkQuery('model', errorView.epKey!, errorView.schemaRef!)
-                              "
-                              [attr.aria-label]="'Open ' + errorView.label + ' in Modeling'"
-                              title="Open in Modeling"
-                            >
-                              <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
-                            </a>
+                          @if (errorRowSchemaRef(row); as rowSchemaRef) {
+                            @if (currentEndpointKey(); as epKey) {
+                              <a
+                                class="endpoint-detail__modeling-link endpoint-detail__error-model-link"
+                                [routerLink]="modelingStepLink()"
+                                [queryParams]="
+                                  modelingLinkQuery('model', epKey, rowSchemaRef)
+                                "
+                                [attr.aria-label]="
+                                  'Open ' + errorModelLabel(rowSchemaRef) + ' in Modeling'
+                                "
+                                title="Open in Modeling"
+                              >
+                                <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
+                              </a>
+                            }
                           }
                         </div>
                       </td>

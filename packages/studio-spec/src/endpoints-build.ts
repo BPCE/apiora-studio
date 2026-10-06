@@ -61,18 +61,21 @@ export function mergeEndpointErrorSchemas(
       : {};
 
   for (const endpoint of endpoints) {
-    const ref = endpoint.errors.schemaRef.trim();
-    if (!ref.startsWith('#/components/schemas/')) {
-      continue;
+    const refs = [
+      endpoint.errors.schemaRef.trim(),
+      ...endpoint.errors.http.map((row) => row.schemaRef.trim()),
+    ].filter((ref) => ref.startsWith('#/components/schemas/'));
+
+    for (const ref of refs) {
+      const name = ref.replace('#/components/schemas/', '').trim();
+      if (!name || name in schemas) {
+        continue;
+      }
+      schemas[name] = {
+        type: 'object',
+        description: 'Error envelope defined in Endpoints > Errors tab.',
+      };
     }
-    const name = ref.replace('#/components/schemas/', '').trim();
-    if (!name || name in schemas) {
-      continue;
-    }
-    schemas[name] = {
-      type: 'object',
-      description: 'Error envelope defined in Endpoints > Errors tab.',
-    };
   }
 
   merged['schemas'] = schemas;
@@ -251,7 +254,7 @@ function collectResponsesForOpenApi(
   }
 
   const errorsContentType = endpoint.errors.contentType.trim() || 'application/problem+json';
-  const errorsSchemaRef = endpoint.errors.schemaRef.trim();
+  const fallbackErrorsSchemaRef = endpoint.errors.schemaRef.trim();
 
   for (const row of endpoint.errors.http) {
     const code = row.code.trim();
@@ -264,6 +267,7 @@ function collectResponsesForOpenApi(
       description: meaning || httpStatusLabel(code) || 'Error response',
     };
 
+    const errorsSchemaRef = row.schemaRef.trim() || fallbackErrorsSchemaRef;
     if (errorsSchemaRef) {
       const content = (existing['content'] as Record<string, unknown> | undefined) ?? {};
       content[errorsContentType] = { schema: { $ref: errorsSchemaRef } };

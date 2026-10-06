@@ -15,10 +15,12 @@ import {
   listEndpointErrorHttpRows,
   removeEndpointErrorHttpRow,
   resolveEndpointErrorHttpCode,
+  resolveEndpointErrorRowSchemaRef,
   resolveEndpointSuccessHttpCode,
   serializeEndpointsForExtension,
   setEndpointErrorHttpCode,
   updateEndpointErrorHttpRow,
+  updateEndpointErrorHttpRowSchemaRef,
   setEndpointSuccessHttpCode,
 } from './endpoints';
 import {
@@ -349,6 +351,38 @@ describe('openapi-spec-endpoints', () => {
     const get = (paths['/orders'] as Record<string, unknown>)['get'] as Record<string, unknown>;
     const responses = get['responses'] as Record<string, unknown>;
     expect(Object.keys(responses).sort()).toEqual(['200', '400', '404']);
+  });
+
+  it('updates error model schemaRef per HTTP row only', () => {
+    const endpoint = createEmptyEndpoint('List orders');
+    endpoint.errors.schemaRef = '#/components/schemas/Order';
+    endpoint.errors.http = [
+      { code: '400', meaning: 'Bad Request', schemaRef: '' },
+      { code: '401', meaning: 'Unauthorized', schemaRef: '' },
+      { code: '403', meaning: 'Forbidden', schemaRef: '' },
+    ];
+
+    for (const row of listEndpointErrorHttpRows(endpoint)) {
+      expect(resolveEndpointErrorRowSchemaRef(endpoint, row)).toBe('#/components/schemas/Order');
+    }
+
+    const updated = updateEndpointErrorHttpRowSchemaRef(
+      endpoint,
+      1,
+      '#/components/schemas/Problem',
+    );
+
+    expect(updated.errors.http.map((row) => row.schemaRef)).toEqual([
+      '#/components/schemas/Order',
+      '#/components/schemas/Problem',
+      '#/components/schemas/Order',
+    ]);
+    expect(resolveEndpointErrorRowSchemaRef(updated, updated.errors.http[0]!)).toBe(
+      '#/components/schemas/Order',
+    );
+    expect(resolveEndpointErrorRowSchemaRef(updated, updated.errors.http[1]!)).toBe(
+      '#/components/schemas/Problem',
+    );
   });
 
   it('drops removed error codes from built OpenAPI responses', () => {
