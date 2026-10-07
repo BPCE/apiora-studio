@@ -3,10 +3,12 @@ import { asc, eq, sql } from 'drizzle-orm';
 
 import { getDb } from '@infrastructure/database/drizzle.client';
 import { guidelinesTable } from '@infrastructure/database/schema';
+import { CreateGuidelineEntityMapper } from '@modules/guideline/spi/mappers/create-guideline-entity.mapper';
 import { GuidelineDomainMapper } from '@modules/guideline/spi/mappers/guideline-domain.mapper';
+import { UpdateGuidelineEntityMapper } from '@modules/guideline/spi/mappers/update-guideline-entity.mapper';
 
-import type { CreateGuidelineModel } from '@modules/guideline/domain/models/create-guideline.model';
 import type { GuidelineModel } from '@modules/guideline/domain/models/guideline.model';
+import type { PersistGuidelineModel } from '@modules/guideline/domain/models/persist-guideline.model';
 import type { UpdateGuidelineModel } from '@modules/guideline/domain/models/update-guideline.model';
 import type { GuidelinePort } from '@modules/guideline/domain/ports/guideline.port';
 
@@ -33,7 +35,7 @@ export class GuidelineAdapter implements GuidelinePort {
     return row ? GuidelineDomainMapper.toModel(row) : null;
   }
 
-  async create(model: CreateGuidelineModel): Promise<GuidelineModel> {
+  async findMaxPosition(): Promise<number | null> {
     const db = getDb();
     const [maxRow] = await db
       .select({
@@ -43,23 +45,19 @@ export class GuidelineAdapter implements GuidelinePort {
       })
       .from(guidelinesTable);
     const rawMax = maxRow?.maxPosition;
-    // Empty table → Postgres max() is null → start at 0.
-    // Avoid Number(null) === 0, which would wrongly yield next = 1.
-    let nextPosition = 0;
-    if (rawMax != null) {
-      const maxPosition = Number(rawMax);
-      if (Number.isFinite(maxPosition)) {
-        nextPosition = maxPosition + 1;
-      }
+    if (rawMax == null) {
+      return null;
     }
 
+    const maxPosition = Number(rawMax);
+    return Number.isFinite(maxPosition) ? maxPosition : null;
+  }
+
+  async create(model: PersistGuidelineModel): Promise<GuidelineModel> {
+    const db = getDb();
     const [created] = await db
       .insert(guidelinesTable)
-      .values({
-        title: model.title,
-        content: model.content,
-        position: nextPosition,
-      })
+      .values(CreateGuidelineEntityMapper.toEntity(model))
       .returning();
 
     return GuidelineDomainMapper.toModel(created);
@@ -72,11 +70,7 @@ export class GuidelineAdapter implements GuidelinePort {
     const db = getDb();
     const [updated] = await db
       .update(guidelinesTable)
-      .set({
-        title: model.title,
-        content: model.content,
-        updatedAt: new Date(),
-      })
+      .set(UpdateGuidelineEntityMapper.toEntity(model))
       .where(eq(guidelinesTable.id, id))
       .returning();
 

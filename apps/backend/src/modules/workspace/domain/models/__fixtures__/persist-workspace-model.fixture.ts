@@ -11,5 +11,6 @@ export const buildPersistWorkspaceModel = (
   slug: slugify(faker.company.companyName()),
   email: faker.internet.email().toLowerCase(),
   passwordHash: faker.random.alphaNumeric(60),
+  status: 'active',
   ...overrides,
 });

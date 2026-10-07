@@ -21,3 +21,6 @@ export const PASSWORD_HASHER_PORT: InjectionToken = Symbol(
 export const TOKEN_ISSUER_PORT: InjectionToken = Symbol('TOKEN_ISSUER_PORT');
 export const APP_CONFIG_PORT: InjectionToken = Symbol('APP_CONFIG_PORT');
 export const RULESET_CACHE_PORT: InjectionToken = Symbol('RULESET_CACHE_PORT');
+export const ACTIVE_RULESET_USAGE_PORT: InjectionToken = Symbol(
+  'ACTIVE_RULESET_USAGE_PORT',
+);

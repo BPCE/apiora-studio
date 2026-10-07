@@ -1,5 +1,55 @@
 # Modules And Conventions
 
+## Module map (onboarding)
+
+Where features and shared infra sit. This is **“où est quoi”**, not create/lint sequence detail (see [08](./08-projects-and-spec.md)).
+
+```mermaid
+flowchart TB
+  subgraph identity["Identity"]
+    adminAuth["admin-auth"]
+    auth["auth"]
+    workspace["workspace"]
+  end
+
+  subgraph catalog["Platform catalogue"]
+    ruleset["ruleset"]
+    guideline["guideline"]
+    infoExt["info-extension"]
+  end
+
+  subgraph product["Workspace product"]
+    project["project"]
+    oasCheck["oas-check"]
+  end
+
+  subgraph infra["Infrastructure / shared ports"]
+    storage["storage<br/>STORAGE_PORT"]
+    lint["lint / Spectral<br/>SPECTRAL_RUNNER_PORT"]
+    db["database<br/>ACTIVE_RULESET_USAGE_PORT"]
+    security["security<br/>JWT / password"]
+  end
+
+  adminAuth --> workspace
+  auth --> workspace
+  project --> ruleset
+  project --> storage
+  project --> lint
+  oasCheck --> ruleset
+  oasCheck --> lint
+  ruleset --> storage
+  ruleset --> db
+```
+
+| Area | Modules | Role |
+|------|---------|------|
+| Identity | `admin-auth`, `auth`, `workspace` | Admin + workspace login; workspace CRUD |
+| Catalogue | `ruleset`, `guideline`, `info-extension` | Platform rulesets / guidelines / OAS info extensions |
+| Product | `project`, `oas-check` | Spec file, background lint cache, ad-hoc OAS check |
+| Infra | `storage`, `lint`, `database`, `security` | Shared ports bound in Nest (`@shared/tokens`) |
+
+Dependency rule of thumb: **product → catalogue / infra**, never the reverse (no `RulesetModule` → `ProjectModule`).
+
 ## Canonical Module Layout
 
 Every business module under `src/modules/<feature>` should follow this layout:
@@ -17,9 +67,12 @@ src/modules/<feature>/
 │       └── responses/
 ├── domain/
 │   ├── errors/
+│   ├── helpers/            # optional: feature-local functions (not Nest)
+│   │   └── __tests__/
 │   ├── models/
 │   │   └── __fixtures__/
 │   ├── ports/
+│   ├── services/           # optional: Nest @Injectable domain services only
 │   └── use-cases/
 │       └── __tests__/
 ├── spi/
@@ -54,7 +107,11 @@ Domain:
 - models: `<verb-or-noun>-<entity>.model.ts`;
 - ports: `<entity>.port.ts`;
 - use cases: `<verb>-<entity>.use-case.ts`;
-- errors: meaningful business error names such as `WorkspaceSlugAlreadyExistsError`.
+- errors: meaningful business error names such as `WorkspaceSlugAlreadyExistsError`;
+- helpers: feature-local functions/modules called by use cases (no Nest DI) — e.g. `import-ruleset-from-source.ts`, `ensure-project-identity-available.ts`;
+- services: Nest `@Injectable()` domain collaborators only — e.g. `seed-platform-default-ruleset.service.ts`, `project-lint-scheduler.service.ts`.
+
+Do **not** put plain helpers in `domain/services/`, and do **not** put Nest injectables in `domain/helpers/`. Cross-module pure helpers stay in `src/common/utils`.
 
 SPI:
 

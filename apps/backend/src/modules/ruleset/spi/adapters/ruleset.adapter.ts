@@ -2,35 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { desc, eq } from 'drizzle-orm';
 
 import { getDb } from '@infrastructure/database/drizzle.client';
-import { projectsTable, rulesetsTable } from '@infrastructure/database/schema';
+import { rulesetsTable } from '@infrastructure/database/schema';
+import { InsertRulesetEntityMapper } from '@modules/ruleset/spi/mappers/insert-ruleset-entity.mapper';
 import { RulesetDomainMapper } from '@modules/ruleset/spi/mappers/ruleset-domain.mapper';
+import { UpdateRulesetEntityMapper } from '@modules/ruleset/spi/mappers/update-ruleset-entity.mapper';
 
+import type { PersistRulesetModel } from '@modules/ruleset/domain/models/persist-ruleset.model';
+import type { PersistRulesetUpdateModel } from '@modules/ruleset/domain/models/persist-ruleset-update.model';
 import type { RulesetModel } from '@modules/ruleset/domain/models/ruleset.model';
-import type {
-  InsertRulesetInput,
-  RulesetPort,
-  UpdateRulesetRecordInput,
-} from '@modules/ruleset/domain/ports/ruleset.port';
-
-const gitValues = (git: InsertRulesetInput['git']) => {
-  if (!git) {
-    return {
-      repoUrl: null,
-      ref: null,
-      entryPath: null,
-      commitSha: null,
-      syncedAt: null,
-    };
-  }
-
-  return {
-    repoUrl: git.repoUrl,
-    ref: git.ref,
-    entryPath: git.entryPath,
-    commitSha: git.commitSha,
-    syncedAt: git.syncedAt,
-  };
-};
+import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 
 @Injectable()
 export class RulesetAdapter implements RulesetPort {
@@ -80,20 +60,11 @@ export class RulesetAdapter implements RulesetPort {
     return row ? RulesetDomainMapper.toModel(row) : null;
   }
 
-  async insert(input: InsertRulesetInput): Promise<RulesetModel> {
+  async insert(model: PersistRulesetModel): Promise<RulesetModel> {
     const db = getDb();
     const [created] = await db
       .insert(rulesetsTable)
-      .values({
-        id: input.id,
-        name: input.name,
-        slug: input.slug,
-        description: input.description,
-        source: input.source,
-        isPlatformDefault: input.isPlatformDefault,
-        storageKey: input.storageKey,
-        ...gitValues(input.git),
-      })
+      .values(InsertRulesetEntityMapper.toEntity(model))
       .returning();
 
     return RulesetDomainMapper.toModel(created);
@@ -101,23 +72,12 @@ export class RulesetAdapter implements RulesetPort {
 
   async update(
     id: string,
-    input: UpdateRulesetRecordInput,
+    model: PersistRulesetUpdateModel,
   ): Promise<RulesetModel | null> {
     const db = getDb();
     const [updated] = await db
       .update(rulesetsTable)
-      .set({
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.slug !== undefined ? { slug: input.slug } : {}),
-        ...(input.description !== undefined
-          ? { description: input.description }
-          : {}),
-        ...(input.storageKey !== undefined
-          ? { storageKey: input.storageKey }
-          : {}),
-        ...(input.git !== undefined ? gitValues(input.git) : {}),
-        updatedAt: new Date(),
-      })
+      .set(UpdateRulesetEntityMapper.toEntity(model))
       .where(eq(rulesetsTable.id, id))
       .returning();
 
@@ -132,19 +92,5 @@ export class RulesetAdapter implements RulesetPort {
       .returning({ id: rulesetsTable.id });
 
     return deleted.length > 0;
-  }
-
-  async listProjectsUsing(
-    rulesetId: string,
-  ): Promise<Array<{ id: string; title: string }>> {
-    const db = getDb();
-    return db
-      .select({
-        id: projectsTable.id,
-        title: projectsTable.title,
-      })
-      .from(projectsTable)
-      .where(eq(projectsTable.activeRulesetId, rulesetId))
-      .orderBy(projectsTable.title);
   }
 }

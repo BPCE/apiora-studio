@@ -13,14 +13,14 @@ import { buildProjectModel } from '@modules/project/domain/models/__fixtures__/p
 import { CreateProjectUseCase } from '@modules/project/domain/use-cases/create-project.use-case';
 
 import type { ProjectPort } from '@modules/project/domain/ports/project.port';
-import type { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
+import type { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
 
 describe('[UNIT] CreateProjectUseCase - create project', () => {
   let useCase: CreateProjectUseCase;
   const projectPort: MockProxy<ProjectPort> = mock<ProjectPort>();
   const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
-  const projectLintScheduler: MockProxy<ProjectLintScheduler> =
-    mock<ProjectLintScheduler>();
+  const projectLintScheduler: MockProxy<ProjectLintSchedulerService> =
+    mock<ProjectLintSchedulerService>();
 
   beforeEach(() => {
     mockReset(projectPort);

@@ -14,8 +14,8 @@ import {
 } from '@common/consts/project.const';
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 import { slugify } from '@common/utils/slugify.util';
-import { ensureProjectIdentityAvailable } from '@modules/project/domain/services/ensure-project-identity-available';
-import { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
+import { ensureProjectIdentityAvailable } from '@modules/project/domain/helpers/ensure-project-identity-available';
+import { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
 
 import { ProjectValidationError } from '../errors/project.error';
 
@@ -29,7 +29,7 @@ export class CreateProjectUseCase {
   constructor(
     @Inject(PROJECT_PORT) private readonly projectPort: ProjectPort,
     @Inject(STORAGE_PORT) private readonly storagePort: StoragePort,
-    private readonly projectLintScheduler: ProjectLintScheduler,
+    private readonly projectLintScheduler: ProjectLintSchedulerService,
   ) {}
 
   async execute(model: CreateProjectModel): Promise<ProjectModel> {

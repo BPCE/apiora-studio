@@ -1,5 +1,5 @@
 import { RulesetValidationError } from '@modules/ruleset/domain/errors/ruleset.error';
-import { resolveRulesetGitSource } from '@modules/ruleset/domain/services/resolve-ruleset-git-source';
+import { resolveRulesetGitSource } from '@modules/ruleset/domain/helpers/resolve-ruleset-git-source';
 
 describe('[UNIT] resolveRulesetGitSource', () => {
   it('returns explicit Git fields', () => {

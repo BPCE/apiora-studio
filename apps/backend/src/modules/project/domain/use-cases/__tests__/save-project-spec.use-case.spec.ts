@@ -13,7 +13,7 @@ import { SaveProjectSpecUseCase } from '@modules/project/domain/use-cases/save-p
 
 import type { ProjectPort } from '@modules/project/domain/ports/project.port';
 import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint.port';
-import type { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
+import type { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
 
 const VALID_SPEC = `openapi: 3.0.3
 info:
@@ -27,8 +27,8 @@ describe('[UNIT] SaveProjectSpecUseCase - save project spec', () => {
   const projectPort: MockProxy<ProjectPort> = mock<ProjectPort>();
   const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
   const projectLintPort: MockProxy<ProjectLintPort> = mock<ProjectLintPort>();
-  const projectLintScheduler: MockProxy<ProjectLintScheduler> =
-    mock<ProjectLintScheduler>();
+  const projectLintScheduler: MockProxy<ProjectLintSchedulerService> =
+    mock<ProjectLintSchedulerService>();
 
   beforeEach(() => {
     mockReset(projectPort);

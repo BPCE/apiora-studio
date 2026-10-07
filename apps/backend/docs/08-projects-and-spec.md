@@ -65,7 +65,7 @@ Send `Accept: text/yaml` (also `application/yaml` / `application/x-yaml`) to get
 
 ### Behaviour
 
-1. After `POST /projects` or `PUT /spec`, `ProjectLintScheduler` waits **400 ms** (debounce).
+1. After `POST /projects` or `PUT /spec`, `ProjectLintSchedulerService` waits **400 ms** (debounce).
 2. `RunProjectLintUseCase` runs Spectral with the **cached default ruleset** (`$APIORA_STORAGE_ROOT/rulesets-cache/apiora-default-ruleset.yaml`), synced from `DEFAULT_RULESET_URL` at startup plus `rules/apiora-needs-ruleset.yaml`. Override via `APIORA_RULESET_PATH`.
 3. Results are stored in **`project_lint_state`** (PostgreSQL).
 4. `GET /lint` reads the cache only (fast, no Spectral on the HTTP thread).

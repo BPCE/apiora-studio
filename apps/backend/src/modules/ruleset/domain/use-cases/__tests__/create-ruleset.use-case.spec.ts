@@ -10,40 +10,34 @@ import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 const mockFinalizeStorage = jest.fn(() => Promise.resolve());
 const mockRollbackStorage = jest.fn(() => Promise.resolve());
 
-jest.mock(
-  '@modules/ruleset/domain/services/import-ruleset-from-source',
-  () => ({
-    importRulesetFromGit: jest.fn(() =>
-      Promise.resolve({
-        storageKey: 'catalog/rulesets-global/x/rulesets/main-ruleset.yaml',
-        content: 'extends:\n  - spectral:oas\n',
-        finalizeStorage: mockFinalizeStorage,
-        rollbackStorage: mockRollbackStorage,
-        git: {
-          repoUrl: 'https://github.com/org/repo.git',
-          ref: 'main',
-          entryPath: 'rulesets/main-ruleset.yaml',
-          commitSha: 'abc123',
-          syncedAt: new Date('2026-08-31T10:00:00.000Z'),
-        },
-      }),
-    ),
-  }),
-);
+jest.mock('@modules/ruleset/domain/helpers/import-ruleset-from-source', () => ({
+  importRulesetFromGit: jest.fn(() =>
+    Promise.resolve({
+      storageKey: 'catalog/rulesets-global/x/rulesets/main-ruleset.yaml',
+      content: 'extends:\n  - spectral:oas\n',
+      finalizeStorage: mockFinalizeStorage,
+      rollbackStorage: mockRollbackStorage,
+      git: {
+        repoUrl: 'https://github.com/org/repo.git',
+        ref: 'main',
+        entryPath: 'rulesets/main-ruleset.yaml',
+        commitSha: 'abc123',
+        syncedAt: new Date('2026-08-31T10:00:00.000Z'),
+      },
+    }),
+  ),
+}));
 
-jest.mock(
-  '@modules/ruleset/domain/services/resolve-ruleset-git-source',
-  () => ({
-    resolveRulesetGitSource: jest.fn(() => ({
-      repoUrl: 'https://github.com/org/repo.git',
-      ref: 'main',
-      entryPath: 'rulesets/main-ruleset.yaml',
-    })),
-  }),
-);
+jest.mock('@modules/ruleset/domain/helpers/resolve-ruleset-git-source', () => ({
+  resolveRulesetGitSource: jest.fn(() => ({
+    repoUrl: 'https://github.com/org/repo.git',
+    ref: 'main',
+    entryPath: 'rulesets/main-ruleset.yaml',
+  })),
+}));
 
-import { importRulesetFromGit } from '@modules/ruleset/domain/services/import-ruleset-from-source';
-import { resolveRulesetGitSource } from '@modules/ruleset/domain/services/resolve-ruleset-git-source';
+import { importRulesetFromGit } from '@modules/ruleset/domain/helpers/import-ruleset-from-source';
+import { resolveRulesetGitSource } from '@modules/ruleset/domain/helpers/resolve-ruleset-git-source';
 
 describe('[UNIT] CreateRulesetUseCase', () => {
   let useCase: CreateRulesetUseCase;

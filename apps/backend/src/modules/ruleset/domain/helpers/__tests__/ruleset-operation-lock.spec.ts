@@ -1,4 +1,4 @@
-import { withRulesetOperationLock } from '@modules/ruleset/domain/services/ruleset-operation-lock';
+import { withRulesetOperationLock } from '@modules/ruleset/domain/helpers/ruleset-operation-lock';
 
 describe('[UNIT] withRulesetOperationLock', () => {
   it('serializes operations for the same ruleset', async () => {

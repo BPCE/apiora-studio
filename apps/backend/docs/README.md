@@ -19,6 +19,7 @@ Backend documentation for the NestJS 11 API.
 | Need | Doc |
 |------|-----|
 | Run API + Bruno end-to-end | [../README.md](../README.md) |
+| Module map (“où est quoi”) | [02](./02-modules-and-conventions.md#module-map-onboarding) |
 | DTOs and shared Zod contracts | [shared contracts guide](../../../docs/guides/04-shared-contracts.md), [@apiora/contracts](../../../packages/contracts/README.md) |
 | Where `spec.yaml` lives | [../README.md](../README.md#file-storage-project-specs), [08](./08-projects-and-spec.md) |
 | Lint behaviour and `hasErrors` | [08](./08-projects-and-spec.md#lint-spectral), [../README.md](../README.md#3-edit-spec-and-lint) |

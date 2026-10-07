@@ -75,7 +75,7 @@ Adapters translate between domain models and technical storage. They should not 
 
 `src/shared` is the technical boundary between domain and infrastructure for cross-cutting concerns:
 
-- ports: password hashing, token issuance, app config subset, storage, Spectral runner, ruleset cache;
+- ports: password hashing, token issuance, app config subset, storage, Spectral runner, ruleset cache, active ruleset usage;
 - injection tokens for those ports and for feature ports;
 - neutral auth token payload types.
 
@@ -143,7 +143,8 @@ Use a port and adapter for every replaceable external concern the domain needs:
 - password hashing (`PASSWORD_HASHER_PORT`);
 - JWT signing and verification (`TOKEN_ISSUER_PORT`);
 - app configuration subset (`APP_CONFIG_PORT`);
-- default ruleset cache (`RULESET_CACHE_PORT`).
+- default ruleset cache (`RULESET_CACHE_PORT`);
+- projects bound to a ruleset (`ACTIVE_RULESET_USAGE_PORT`).
 
 Concrete services live under `src/infrastructure/<concern>` and are bound to shared tokens. Use cases inject ports, never controllers inject adapters.
 

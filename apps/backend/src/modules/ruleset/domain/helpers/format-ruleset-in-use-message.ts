@@ -1,11 +1,8 @@
-export type RulesetProjectUsage = {
-  id: string;
-  title: string;
-};
+import type { ActiveRulesetProjectRef } from '@shared/ports/active-ruleset-usage.port';
 
 /** Human-readable conflict when a ruleset is still bound via activeRulesetId. */
 export const formatRulesetInUseMessage = (
-  projects: ReadonlyArray<RulesetProjectUsage>,
+  projects: ReadonlyArray<ActiveRulesetProjectRef>,
 ): string => {
   if (projects.length === 0) {
     return 'Ruleset is still selected by at least one project';

@@ -14,9 +14,9 @@ import {
   RulesetNotFoundError,
   RulesetValidationError,
 } from '@modules/ruleset/domain/errors/ruleset.error';
-import { importRulesetFromGit } from '@modules/ruleset/domain/services/import-ruleset-from-source';
-import { resolveRulesetGitSource } from '@modules/ruleset/domain/services/resolve-ruleset-git-source';
-import { withRulesetOperationLock } from '@modules/ruleset/domain/services/ruleset-operation-lock';
+import { importRulesetFromGit } from '@modules/ruleset/domain/helpers/import-ruleset-from-source';
+import { resolveRulesetGitSource } from '@modules/ruleset/domain/helpers/resolve-ruleset-git-source';
+import { withRulesetOperationLock } from '@modules/ruleset/domain/helpers/ruleset-operation-lock';
 
 import type { RulesetDetailModel, RulesetModel } from '../models/ruleset.model';
 import type { UpdateRulesetModel } from '../models/update-ruleset.model';

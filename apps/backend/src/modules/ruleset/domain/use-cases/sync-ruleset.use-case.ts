@@ -7,8 +7,8 @@ import {
   RulesetNotFoundError,
   RulesetValidationError,
 } from '@modules/ruleset/domain/errors/ruleset.error';
-import { importRulesetFromGit } from '@modules/ruleset/domain/services/import-ruleset-from-source';
-import { withRulesetOperationLock } from '@modules/ruleset/domain/services/ruleset-operation-lock';
+import { importRulesetFromGit } from '@modules/ruleset/domain/helpers/import-ruleset-from-source';
+import { withRulesetOperationLock } from '@modules/ruleset/domain/helpers/ruleset-operation-lock';
 
 import type { RulesetDetailModel } from '../models/ruleset.model';
 import type { RulesetPort } from '../ports/ruleset.port';
