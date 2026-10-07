@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { buildProjectMetadataPatchFromSpec } from '@modules/project/domain/helpers/project-metadata-from-spec';
 import { buildProjectModel } from '@modules/project/domain/models/__fixtures__/project-model.fixture';
-import { buildProjectMetadataPatchFromSpec } from '@modules/project/domain/services/project-metadata-from-spec.util';
 
 describe('[UNIT] buildProjectMetadataPatchFromSpec', () => {
   it('maps info.description and info.version to project metadata', () => {

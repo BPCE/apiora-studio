@@ -4,7 +4,7 @@ import { PROJECT_PORT, STORAGE_PORT } from '@shared/tokens/port.tokens';
 import type { StoragePort } from '@shared/ports/storage.port';
 
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
-import { buildProjectMetadataPatchFromSpec } from '@modules/project/domain/services/project-metadata-from-spec.util';
+import { buildProjectMetadataPatchFromSpec } from '@modules/project/domain/helpers/project-metadata-from-spec';
 
 import type { ListProjectsModel } from '../models/list-projects.model';
 import type { ProjectModel } from '../models/project.model';

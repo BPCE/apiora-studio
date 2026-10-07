@@ -13,7 +13,7 @@ import { UpdateProjectUseCase } from '@modules/project/domain/use-cases/update-p
 
 import type { ProjectPort } from '@modules/project/domain/ports/project.port';
 import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint.port';
-import type { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
+import type { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 
 describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
@@ -22,8 +22,8 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
   const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
   const projectLintPort: MockProxy<ProjectLintPort> = mock<ProjectLintPort>();
-  const projectLintScheduler: MockProxy<ProjectLintScheduler> =
-    mock<ProjectLintScheduler>();
+  const projectLintScheduler: MockProxy<ProjectLintSchedulerService> =
+    mock<ProjectLintSchedulerService>();
 
   beforeEach(() => {
     mockReset(projectPort);

@@ -8,7 +8,7 @@ export class CreateWorkspaceEntityMapper {
       slug: model.slug,
       email: model.email,
       passwordHash: model.passwordHash,
-      status: 'active',
+      status: model.status,
     };
   }
 }

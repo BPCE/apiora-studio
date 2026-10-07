@@ -7,8 +7,8 @@ import { RunProjectLintUseCase } from '../use-cases/run-project-lint.use-case';
 const LINT_DEBOUNCE_MS = 0;
 
 @Injectable()
-export class ProjectLintScheduler implements OnModuleDestroy {
-  private readonly logger = new Logger(ProjectLintScheduler.name);
+export class ProjectLintSchedulerService implements OnModuleDestroy {
+  private readonly logger = new Logger(ProjectLintSchedulerService.name);
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private readonly inflight = new Set<Promise<void>>();
   private shuttingDown = false;
@@ -53,12 +53,14 @@ export class ProjectLintScheduler implements OnModuleDestroy {
     await Promise.allSettled([...this.inflight]);
   }
 
-  private runLint(workspaceId: string, projectId: string): Promise<void> {
+  private async runLint(workspaceId: string, projectId: string): Promise<void> {
     const task = this.executeLint(workspaceId, projectId);
     this.inflight.add(task);
-    return task.finally(() => {
+    try {
+      await task;
+    } finally {
       this.inflight.delete(task);
-    });
+    }
   }
 
   private async executeLint(

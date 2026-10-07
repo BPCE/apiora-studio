@@ -12,8 +12,8 @@ import type { StoragePort } from '@shared/ports/storage.port';
 import { PROJECT_STEPS } from '@common/consts/project.const';
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 import { slugify } from '@common/utils/slugify.util';
-import { ensureProjectIdentityAvailable } from '@modules/project/domain/services/ensure-project-identity-available';
-import { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
+import { ensureProjectIdentityAvailable } from '@modules/project/domain/helpers/ensure-project-identity-available';
+import { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
 
 import {
   ProjectNotFoundError,
@@ -35,7 +35,7 @@ export class UpdateProjectUseCase {
     @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
     @Inject(PROJECT_LINT_PORT)
     private readonly projectLintPort: ProjectLintPort,
-    private readonly projectLintScheduler: ProjectLintScheduler,
+    private readonly projectLintScheduler: ProjectLintSchedulerService,
   ) {}
 
   async execute(model: UpdateProjectModel): Promise<ProjectModel> {

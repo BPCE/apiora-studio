@@ -1,4 +1,4 @@
-import { formatRulesetInUseMessage } from '@modules/ruleset/domain/services/format-ruleset-in-use-message';
+import { formatRulesetInUseMessage } from '@modules/ruleset/domain/helpers/format-ruleset-in-use-message';
 
 describe('[UNIT] formatRulesetInUseMessage', () => {
   it('names a single project', () => {

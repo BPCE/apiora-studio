@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 
 import { ConfigurationModule } from './infrastructure/config/configuration.module';
+import { DatabaseModule } from './infrastructure/database/database.module';
 import { HealthModule } from './infrastructure/health/health.module';
 import { LintModule } from './infrastructure/lint/lint.module';
 import { JwtAuthGuard } from './infrastructure/security/guards/jwt-auth.guard';
@@ -20,6 +21,7 @@ import { WorkspaceModule } from './modules/workspace/workspace.module';
   imports: [
     ConfigurationModule,
     HealthModule,
+    DatabaseModule,
     StorageModule,
     LintModule,
     SecurityModule,

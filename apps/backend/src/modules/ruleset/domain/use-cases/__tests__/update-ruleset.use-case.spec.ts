@@ -11,39 +11,33 @@ import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 const mockFinalizeStorage = jest.fn(() => Promise.resolve());
 const mockRollbackStorage = jest.fn(() => Promise.resolve());
 
-jest.mock(
-  '@modules/ruleset/domain/services/import-ruleset-from-source',
-  () => ({
-    importRulesetFromGit: jest.fn(() =>
-      Promise.resolve({
-        storageKey: 'catalog/rulesets-global/ruleset-id/new-ruleset.yml',
-        content: 'rules:\n  operation-operationId: error\n',
-        finalizeStorage: mockFinalizeStorage,
-        rollbackStorage: mockRollbackStorage,
-        git: {
-          repoUrl: 'https://git.example.com/org/new-rules.git',
-          ref: 'develop',
-          entryPath: 'new-ruleset.yml',
-          commitSha: 'new-sha',
-          syncedAt: new Date('2026-09-07T10:00:00.000Z'),
-        },
-      }),
-    ),
-  }),
-);
+jest.mock('@modules/ruleset/domain/helpers/import-ruleset-from-source', () => ({
+  importRulesetFromGit: jest.fn(() =>
+    Promise.resolve({
+      storageKey: 'catalog/rulesets-global/ruleset-id/new-ruleset.yml',
+      content: 'rules:\n  operation-operationId: error\n',
+      finalizeStorage: mockFinalizeStorage,
+      rollbackStorage: mockRollbackStorage,
+      git: {
+        repoUrl: 'https://git.example.com/org/new-rules.git',
+        ref: 'develop',
+        entryPath: 'new-ruleset.yml',
+        commitSha: 'new-sha',
+        syncedAt: new Date('2026-09-07T10:00:00.000Z'),
+      },
+    }),
+  ),
+}));
 
-jest.mock(
-  '@modules/ruleset/domain/services/resolve-ruleset-git-source',
-  () => ({
-    resolveRulesetGitSource: jest.fn((input) => ({
-      repoUrl: input.repoUrl,
-      ref: input.ref ?? 'main',
-      ...(input.entryPath ? { entryPath: input.entryPath } : {}),
-    })),
-  }),
-);
+jest.mock('@modules/ruleset/domain/helpers/resolve-ruleset-git-source', () => ({
+  resolveRulesetGitSource: jest.fn((input) => ({
+    repoUrl: input.repoUrl,
+    ref: input.ref ?? 'main',
+    ...(input.entryPath ? { entryPath: input.entryPath } : {}),
+  })),
+}));
 
-import { importRulesetFromGit } from '@modules/ruleset/domain/services/import-ruleset-from-source';
+import { importRulesetFromGit } from '@modules/ruleset/domain/helpers/import-ruleset-from-source';
 
 const existingRuleset = {
   id: '11111111-1111-4111-8111-111111111111',

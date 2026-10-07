@@ -1,3 +1,7 @@
+export type {
+  ActiveRulesetProjectRef,
+  ActiveRulesetUsagePort,
+} from './active-ruleset-usage.port';
 export type { AppConfigPort } from './app-config.port';
 export type { PasswordHasherPort } from './password-hasher.port';
 export type { RulesetCachePort } from './ruleset-cache.port';

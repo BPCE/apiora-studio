@@ -15,7 +15,7 @@ import { ImportProjectUseCase } from '@modules/project/domain/use-cases/import-p
 import type { ImportProjectModel } from '@modules/project/domain/models/import-project.model';
 import type { ProjectPort } from '@modules/project/domain/ports/project.port';
 import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint.port';
-import type { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
+import type { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
 
 const VALID_YAML = `openapi: 3.0.3
 info:
@@ -46,8 +46,8 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
   const projectPort: MockProxy<ProjectPort> = mock<ProjectPort>();
   const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
   const projectLintPort: MockProxy<ProjectLintPort> = mock<ProjectLintPort>();
-  const projectLintScheduler: MockProxy<ProjectLintScheduler> =
-    mock<ProjectLintScheduler>();
+  const projectLintScheduler: MockProxy<ProjectLintSchedulerService> =
+    mock<ProjectLintSchedulerService>();
 
   beforeEach(() => {
     mockReset(projectPort);

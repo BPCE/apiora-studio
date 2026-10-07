@@ -6,7 +6,7 @@ import { StorageModule } from '@infrastructure/storage/storage.module';
 import { RulesetModule } from '@modules/ruleset/ruleset.module';
 
 import { ProjectController } from './api/controllers/project.controller';
-import { ProjectLintScheduler } from './domain/services/project-lint.scheduler';
+import { ProjectLintSchedulerService } from './domain/services/project-lint-scheduler.service';
 import { CreateProjectUseCase } from './domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from './domain/use-cases/delete-project.use-case';
 import { GetProjectUseCase } from './domain/use-cases/get-project.use-case';
@@ -32,7 +32,7 @@ import { ProjectLintAdapter } from './spi/adapters/project-lint.adapter';
     SaveProjectSpecUseCase,
     GetProjectLintUseCase,
     RunProjectLintUseCase,
-    ProjectLintScheduler,
+    ProjectLintSchedulerService,
     UpdateProjectUseCase,
     DeleteProjectUseCase,
     ProjectAdapter,

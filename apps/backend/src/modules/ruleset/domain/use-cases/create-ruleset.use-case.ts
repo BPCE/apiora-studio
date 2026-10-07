@@ -7,8 +7,8 @@ import type { AppConfigPort } from '@shared/ports/app-config.port';
 
 import { slugify } from '@common/utils/slugify.util';
 import { RulesetConflictError } from '@modules/ruleset/domain/errors/ruleset.error';
-import { importRulesetFromGit } from '@modules/ruleset/domain/services/import-ruleset-from-source';
-import { resolveRulesetGitSource } from '@modules/ruleset/domain/services/resolve-ruleset-git-source';
+import { importRulesetFromGit } from '@modules/ruleset/domain/helpers/import-ruleset-from-source';
+import { resolveRulesetGitSource } from '@modules/ruleset/domain/helpers/resolve-ruleset-git-source';
 
 import type { CreateRulesetModel } from '../models/create-ruleset.model';
 import type { RulesetDetailModel } from '../models/ruleset.model';

@@ -12,6 +12,13 @@ export class CreateGuidelineUseCase {
   ) {}
 
   async execute(model: CreateGuidelineModel): Promise<GuidelineModel> {
-    return this.guidelinePort.create(model);
+    const maxPosition = await this.guidelinePort.findMaxPosition();
+    const position = maxPosition == null ? 0 : maxPosition + 1;
+
+    return this.guidelinePort.create({
+      title: model.title,
+      content: model.content,
+      position,
+    });
   }
 }

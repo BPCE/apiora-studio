@@ -10,28 +10,25 @@ import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 const mockFinalizeStorage = jest.fn(() => Promise.resolve());
 const mockRollbackStorage = jest.fn(() => Promise.resolve());
 
-jest.mock(
-  '@modules/ruleset/domain/services/import-ruleset-from-source',
-  () => ({
-    importRulesetFromGit: jest.fn(() =>
-      Promise.resolve({
-        storageKey: 'catalog/rulesets-global/ruleset-id/.spectral.yml',
-        content: 'extends:\n  - spectral:oas\n',
-        finalizeStorage: mockFinalizeStorage,
-        rollbackStorage: mockRollbackStorage,
-        git: {
-          repoUrl: 'https://git.example.com/org/rules.git',
-          ref: 'main',
-          entryPath: '.spectral.yml',
-          commitSha: 'new-sha',
-          syncedAt: new Date('2026-09-07T10:00:00.000Z'),
-        },
-      }),
-    ),
-  }),
-);
+jest.mock('@modules/ruleset/domain/helpers/import-ruleset-from-source', () => ({
+  importRulesetFromGit: jest.fn(() =>
+    Promise.resolve({
+      storageKey: 'catalog/rulesets-global/ruleset-id/.spectral.yml',
+      content: 'extends:\n  - spectral:oas\n',
+      finalizeStorage: mockFinalizeStorage,
+      rollbackStorage: mockRollbackStorage,
+      git: {
+        repoUrl: 'https://git.example.com/org/rules.git',
+        ref: 'main',
+        entryPath: '.spectral.yml',
+        commitSha: 'new-sha',
+        syncedAt: new Date('2026-09-07T10:00:00.000Z'),
+      },
+    }),
+  ),
+}));
 
-import { importRulesetFromGit } from '@modules/ruleset/domain/services/import-ruleset-from-source';
+import { importRulesetFromGit } from '@modules/ruleset/domain/helpers/import-ruleset-from-source';
 
 const existingRuleset = {
   id: '11111111-1111-4111-8111-111111111111',

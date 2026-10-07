@@ -47,6 +47,7 @@ export class CreateWorkspaceUseCase {
       slug,
       email: normalizedEmail,
       passwordHash,
+      status: 'active',
     });
   }
 }

@@ -1,5 +1,6 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
+import type { ActiveRulesetUsagePort } from '@shared/ports/active-ruleset-usage.port';
 import type { StoragePort } from '@shared/ports/storage.port';
 import type { MockProxy } from 'jest-mock-extended';
 
@@ -14,6 +15,8 @@ import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 describe('[UNIT] DeleteRulesetUseCase', () => {
   let useCase: DeleteRulesetUseCase;
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
+  const activeRulesetUsagePort: MockProxy<ActiveRulesetUsagePort> =
+    mock<ActiveRulesetUsagePort>();
   const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
 
   const uploaded = {
@@ -31,8 +34,13 @@ describe('[UNIT] DeleteRulesetUseCase', () => {
 
   beforeEach(() => {
     mockReset(rulesetPort);
+    mockReset(activeRulesetUsagePort);
     mockReset(storagePort);
-    useCase = new DeleteRulesetUseCase(rulesetPort, storagePort);
+    useCase = new DeleteRulesetUseCase(
+      rulesetPort,
+      activeRulesetUsagePort,
+      storagePort,
+    );
   });
 
   it('rejects deleting the platform default', async () => {
@@ -50,7 +58,7 @@ describe('[UNIT] DeleteRulesetUseCase', () => {
 
   it('rejects deleting a ruleset still selected by projects', async () => {
     rulesetPort.findById.mockResolvedValue(uploaded);
-    rulesetPort.listProjectsUsing.mockResolvedValue([
+    activeRulesetUsagePort.listProjectsUsing.mockResolvedValue([
       { id: 'p-1', title: 'Retail API' },
       { id: 'p-2', title: 'Partner API' },
     ]);
@@ -65,7 +73,7 @@ describe('[UNIT] DeleteRulesetUseCase', () => {
 
   it('deletes catalogue row and storage file', async () => {
     rulesetPort.findById.mockResolvedValue(uploaded);
-    rulesetPort.listProjectsUsing.mockResolvedValue([]);
+    activeRulesetUsagePort.listProjectsUsing.mockResolvedValue([]);
     rulesetPort.deleteById.mockResolvedValue(true);
     storagePort.deletePrefix.mockResolvedValue(undefined);
 

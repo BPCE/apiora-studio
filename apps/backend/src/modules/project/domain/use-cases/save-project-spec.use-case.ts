@@ -9,9 +9,9 @@ import {
 import type { StoragePort } from '@shared/ports/storage.port';
 
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
-import { ensureProjectIdentityAvailable } from '@modules/project/domain/services/ensure-project-identity-available';
-import { ProjectLintScheduler } from '@modules/project/domain/services/project-lint.scheduler';
-import { buildProjectMetadataPatchFromSpec } from '@modules/project/domain/services/project-metadata-from-spec.util';
+import { ensureProjectIdentityAvailable } from '@modules/project/domain/helpers/ensure-project-identity-available';
+import { buildProjectMetadataPatchFromSpec } from '@modules/project/domain/helpers/project-metadata-from-spec';
+import { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
 
 import {
   ProjectNotFoundError,
@@ -31,7 +31,7 @@ export class SaveProjectSpecUseCase {
     @Inject(STORAGE_PORT) private readonly storagePort: StoragePort,
     @Inject(PROJECT_LINT_PORT)
     private readonly projectLintPort: ProjectLintPort,
-    private readonly projectLintScheduler: ProjectLintScheduler,
+    private readonly projectLintScheduler: ProjectLintSchedulerService,
   ) {}
 
   async execute(model: SaveProjectSpecModel): Promise<ProjectSpecModel> {

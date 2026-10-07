@@ -39,6 +39,7 @@ describe('[UNIT] CreateWorkspaceUseCase - create workspace', () => {
       slug,
       email: 'owner@acme.com',
       passwordHash: hashed,
+      status: 'active' as const,
     };
     const createdWorkspace = buildWorkspaceModel({
       ...persistModel,

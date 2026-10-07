@@ -14,7 +14,7 @@ import {
   importRulesetBundleFromCloneRoot,
   MAX_RULESET_REPOSITORY_BYTES,
   resolveRulesetEntryPathInClone,
-} from '@modules/ruleset/domain/services/import-ruleset-from-source';
+} from '@modules/ruleset/domain/helpers/import-ruleset-from-source';
 
 describe('[UNIT] importRulesetBundleFromCloneRoot', () => {
   it('copies the full clone tree so relative extends resolve', async () => {

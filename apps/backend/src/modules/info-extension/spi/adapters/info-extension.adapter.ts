@@ -3,7 +3,9 @@ import { asc, eq } from 'drizzle-orm';
 
 import { getDb } from '@infrastructure/database/drizzle.client';
 import { infoExtensionsTable } from '@infrastructure/database/schema';
+import { CreateInfoExtensionEntityMapper } from '@modules/info-extension/spi/mappers/create-info-extension-entity.mapper';
 import { InfoExtensionDomainMapper } from '@modules/info-extension/spi/mappers/info-extension-domain.mapper';
+import { UpdateInfoExtensionEntityMapper } from '@modules/info-extension/spi/mappers/update-info-extension-entity.mapper';
 
 import type { CreateInfoExtensionModel } from '@modules/info-extension/domain/models/create-info-extension.model';
 import type { InfoExtensionModel } from '@modules/info-extension/domain/models/info-extension.model';
@@ -48,10 +50,7 @@ export class InfoExtensionAdapter implements InfoExtensionPort {
     const db = getDb();
     const [created] = await db
       .insert(infoExtensionsTable)
-      .values({
-        key: model.key,
-        value: model.value,
-      })
+      .values(CreateInfoExtensionEntityMapper.toEntity(model))
       .returning();
 
     return InfoExtensionDomainMapper.toModel(created);
@@ -64,11 +63,7 @@ export class InfoExtensionAdapter implements InfoExtensionPort {
     const db = getDb();
     const [updated] = await db
       .update(infoExtensionsTable)
-      .set({
-        key: model.key,
-        value: model.value,
-        updatedAt: new Date(),
-      })
+      .set(UpdateInfoExtensionEntityMapper.toEntity(model))
       .where(eq(infoExtensionsTable.id, id))
       .returning();
 
