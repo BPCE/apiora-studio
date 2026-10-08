@@ -5,5 +5,6 @@ export interface PersistRulesetUpdateModel {
   slug?: string;
   description?: string;
   storageKey?: string;
+  isPlatformDefault?: boolean;
   git?: RulesetGitFields | null;
 }

@@ -38,9 +38,9 @@ export class DeleteRulesetUseCase {
       throw new RulesetNotFoundError(id);
     }
 
-    if (existing.isPlatformDefault) {
+    if (existing.source === 'builtin' || existing.isPlatformDefault) {
       throw new RulesetValidationError(
-        'The platform default ruleset cannot be deleted',
+        'Built-in platform rulesets cannot be deleted',
       );
     }
 

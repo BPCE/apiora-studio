@@ -50,7 +50,7 @@ Stored in PostgreSQL (`guidelines`). Title max 200, content max 20 000 charact
 
 ## Rulesets (admin catalogue)
 
-Admin manages Spectral YAML or JavaScript rulesets imported from Git. Metadata in PostgreSQL (`rulesets`, git columns `repo_url`, `ref`, `entry_path`, `commit_sha`, `synced_at`); on disk the **full cloned tree** lives under `catalog/rulesets-global/{id}/` (Spectral entry at `entry_path`, e.g. `.spectral.yml` or `rulesets/main-ruleset.yaml`). Startup seeds one **platform default** (`source=builtin`) from `APIORA_RULESET_PATH` or the default ruleset cache. **Lint uses `projects.active_ruleset_id`** when set; otherwise the platform default.
+Admin manages Spectral YAML or JavaScript rulesets imported from Git. Metadata in PostgreSQL (`rulesets`, git columns `repo_url`, `ref`, `entry_path`, `commit_sha`, `synced_at`); on disk the **full cloned tree** lives under `catalog/rulesets-global/{id}/` (Spectral entry at `entry_path`, e.g. `.spectral.yml` or `rulesets/main-ruleset.yaml`). Startup clones `DEFAULT_RULESET_REPO_URL` and seeds three **builtin** presets (Business API, Universal, Main); Business API is the sole `is_platform_default` row. `APIORA_RULESET_PATH` seeds a single builtin instead. **Lint uses `projects.active_ruleset_id`** when set; otherwise Business API.
 
 | Method | Route | Role | Effect |
 |--------|-------|------|--------|

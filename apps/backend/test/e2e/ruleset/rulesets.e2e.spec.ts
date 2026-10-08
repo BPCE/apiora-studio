@@ -64,6 +64,8 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
     );
     expect(platformDefault).toBeDefined();
     expect(platformDefault.source).toBe('builtin');
+    expect(platformDefault.name).toBe('Business API (default)');
+    expect(platformDefault.slug).toBe('bpce-business-api');
 
     const createResponse = await request(app.getHttpServer())
       .post('/v1/admin/rulesets')

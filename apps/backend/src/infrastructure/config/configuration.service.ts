@@ -69,10 +69,6 @@ export class ConfigurationService
     return this.env.APIORA_RULESET_PATH;
   }
 
-  get defaultRulesetUrl(): string | undefined {
-    return this.env.DEFAULT_RULESET_URL;
-  }
-
   get defaultRulesetRepoUrl(): string | undefined {
     return this.env.DEFAULT_RULESET_REPO_URL;
   }

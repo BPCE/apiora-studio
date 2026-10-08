@@ -15,6 +15,10 @@ import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import type { Project, ProjectLintResponse, Ruleset } from '@apiora/contracts';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
+import {
+  partitionRulesetOptions,
+  platformDefaultRuleset,
+} from '../../../../core/rulesets/partition-ruleset-options';
 import { RulesetsApiService } from '../../../../core/rulesets/rulesets-api.service';
 import { ProjectLintNavigationService } from '../../../projects/services/project-lint-navigation.service';
 import { ProjectsService } from '../../../projects/services/projects.service';
@@ -55,10 +59,13 @@ export class WorkspaceLinterPage implements OnInit {
     return token ? readWorkspaceLabel(token) : 'Workspace';
   });
 
-  protected readonly platformDefaultLabel = computed(() => {
-    const name = this.rulesets().find((item) => item.isPlatformDefault)?.name;
-    return name ? `Platform default (${name})` : 'Platform default';
-  });
+  protected readonly partitionedRulesets = computed(() =>
+    partitionRulesetOptions(this.rulesets()),
+  );
+
+  protected readonly platformDefault = computed(() =>
+    platformDefaultRuleset(this.rulesets()),
+  );
 
   protected formatProjectCardTitle = formatProjectCardTitle;
 

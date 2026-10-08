@@ -148,15 +148,14 @@
                     <span class="admin-rulesets__name-meta">
                       @if (ruleset.isPlatformDefault) {
                         <span class="admin-rulesets__default-badge">platform default</span>
-                      } @else {
-                        <span
-                          class="admin-rulesets__source-badge"
-                          [class.admin-rulesets__source-badge--uploaded]="ruleset.source === 'uploaded'"
-                          [class.admin-rulesets__source-badge--builtin]="ruleset.source === 'builtin'"
-                        >
-                          {{ sourceLabel(ruleset.source) }}
-                        </span>
                       }
+                      <span
+                        class="admin-rulesets__source-badge"
+                        [class.admin-rulesets__source-badge--uploaded]="ruleset.source === 'uploaded'"
+                        [class.admin-rulesets__source-badge--builtin]="ruleset.source === 'builtin'"
+                      >
+                        {{ sourceLabel(ruleset.source) }}
+                      </span>
                       @if (ruleset.description) {
                         <span class="admin-rulesets__desc-preview">{{ ruleset.description }}</span>
                       }
@@ -177,7 +176,7 @@
                       <button
                         type="button"
                         class="apiora-btn apiora-btn-icon admin-action-btn--danger"
-                        [disabled]="ruleset.isPlatformDefault"
+                        [disabled]="isBuiltinRuleset(ruleset)"
                         (click)="askDelete(ruleset); $event.stopPropagation()"
                         aria-label="Delete {{ ruleset.name }}"
                         title="Delete"
@@ -429,7 +428,7 @@
               <button
                 type="button"
                 class="apiora-btn apiora-btn-secondary"
-                [disabled]="ruleset.isPlatformDefault || isDrawerBusy()"
+                [disabled]="isBuiltinRuleset(ruleset) || isDrawerBusy()"
                 (click)="askDeleteFromDrawer()"
               >
                 Delete

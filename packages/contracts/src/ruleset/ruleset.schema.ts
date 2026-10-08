@@ -13,9 +13,9 @@ export type RulesetSource = (typeof RULESET_SOURCES)[number];
 
 export const RulesetSchema = z.object({
   id: uuidField(),
-  name: z.string().meta({ example: 'Apiora platform default' }),
-  slug: z.string().meta({ example: 'apiora-platform-default' }),
-  description: z.string().meta({ example: 'Platform Spectral ruleset' }),
+  name: z.string().meta({ example: 'Business API (default)' }),
+  slug: z.string().meta({ example: 'bpce-business-api' }),
+  description: z.string().meta({ example: 'BPCE Business API release.' }),
   source: z.enum(RULESET_SOURCES).meta({ example: 'builtin' }),
   isPlatformDefault: z.boolean().meta({ example: true }),
   git: RulesetGitSyncSchema.nullable().meta({

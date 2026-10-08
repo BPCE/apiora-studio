@@ -50,7 +50,7 @@ Each diagnostic: `{ severity, code, path, message, line?, column? }` (`OpenApiDi
 
 ### Default ruleset cache
 
-Default API guidelines are synced from a remote URL at backend startup (not vendored in git).
+Default API guidelines are shallow-cloned from a Git repository at backend startup (not vendored in git). The backend then seeds three catalogue builtins (Business API, Universal, Main) from that `rulesets/` tree.
 
 ```ts
 import {
@@ -64,7 +64,14 @@ import {
 await ensureDefaultRulesetCache({
   cacheDir: '/path/to/rulesets-cache',
   apioraNeedsRulesetPath: APIORA_NEEDS_RULESET_PATH,
-  defaultRulesetUrl: process.env.DEFAULT_RULESET_URL!,
+  repoUrl: process.env.DEFAULT_RULESET_REPO_URL!,
+  ref: process.env.DEFAULT_RULESET_REF ?? 'main',
+  defaultEntryFile: 'main-businessapi-release-ruleset.yaml',
+  requiredEntryFiles: [
+    'main-businessapi-release-ruleset.yaml',
+    'main-universal-ruleset.yaml',
+    'main-ruleset.yaml',
+  ],
 });
 
 const ruleset = await resolveRuleset(getDefaultRulesetRef());
@@ -75,12 +82,11 @@ Backend env:
 
 | Variable | Role |
 |----------|------|
-| `DEFAULT_RULESET_URL` | Raw URL of `main-ruleset.yaml` (**required** unless `APIORA_RULESET_PATH` is set) |
-| `DEFAULT_RULESET_REPO_URL` | Git clone URL when not a GitHub raw URL (private Git host) |
+| `DEFAULT_RULESET_REPO_URL` | Git clone URL of the BPCE guidelines rulesets repo (**required** unless `APIORA_RULESET_PATH` is set) |
 | `DEFAULT_RULESET_REF` | Branch or tag (default: `main`) |
-| `APIORA_RULESET_PATH` | Optional override: lint from a local YAML file instead of the cache |
+| `APIORA_RULESET_PATH` | Optional override: seed a single local YAML as Business API instead of cloning |
 
-Cache directory: `$APIORA_STORAGE_ROOT/rulesets-cache/` (generated overlay + synced `rulesets/` tree).
+Cache directory: `$APIORA_STORAGE_ROOT/rulesets-cache/` (generated overlay for Business API + synced `rulesets/` tree).
 
 #### Shipped Apiora rules
 

@@ -590,9 +590,13 @@ export class AdminRulesetsPage implements OnInit {
     this.askDelete(ruleset);
   }
 
+  protected isBuiltinRuleset(ruleset: Ruleset): boolean {
+    return ruleset.source === 'builtin' || ruleset.isPlatformDefault;
+  }
+
   protected askDelete(ruleset: Ruleset): void {
-    if (ruleset.isPlatformDefault) {
-      this.toast.show('The platform default ruleset cannot be deleted.', {
+    if (this.isBuiltinRuleset(ruleset)) {
+      this.toast.show('Built-in platform rulesets cannot be deleted.', {
         variant: 'warning',
       });
       return;

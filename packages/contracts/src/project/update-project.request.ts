@@ -19,7 +19,7 @@ export const UpdateProjectRequestSchema = z
       .optional()
       .meta({
         description:
-          'Set to a catalogue ruleset id, or null to use the platform default. Triggers async re-lint when changed.',
+          'Set to a catalogue ruleset id, or null to use the Business API platform default. Triggers async re-lint when changed.',
       }),
   })
   .strict()

@@ -5,13 +5,10 @@ const BCRYPT_HASH_REGEX = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
 
 const rulesetEnvSchema = z
   .object({
-    /** Optional Spectral ruleset YAML file. Skips the default cached ruleset when set. */
+    /** Optional self-contained Spectral YAML. Skips repo cache sync when set (tests/offline). */
     APIORA_RULESET_PATH: z.string().optional(),
 
-    /** Git raw URL of the default main ruleset entry file. Required unless APIORA_RULESET_PATH is set. */
-    DEFAULT_RULESET_URL: z.string().url().optional(),
-
-    /** Git clone URL when DEFAULT_RULESET_URL is not a GitHub raw URL (e.g. private Git host). */
+    /** Git clone URL of the BPCE guidelines rulesets repository. Required unless APIORA_RULESET_PATH is set. */
     DEFAULT_RULESET_REPO_URL: z.string().url().optional(),
 
     /** Branch or tag for DEFAULT_RULESET_REPO_URL. */
@@ -19,14 +16,14 @@ const rulesetEnvSchema = z
   })
   .superRefine((env, ctx) => {
     const rulesetOverride = env.APIORA_RULESET_PATH?.trim();
-    const defaultRulesetUrl = env.DEFAULT_RULESET_URL?.trim();
+    const repoUrl = env.DEFAULT_RULESET_REPO_URL?.trim();
 
-    if (!rulesetOverride && !defaultRulesetUrl) {
+    if (!rulesetOverride && !repoUrl) {
       ctx.addIssue({
         code: 'custom',
         message:
-          'DEFAULT_RULESET_URL is required unless APIORA_RULESET_PATH is set. Behind a restricted network, point this at your reachable Git host (raw URL or clone URL via DEFAULT_RULESET_REPO_URL).',
-        path: ['DEFAULT_RULESET_URL'],
+          'DEFAULT_RULESET_REPO_URL is required unless APIORA_RULESET_PATH is set.',
+        path: ['DEFAULT_RULESET_REPO_URL'],
       });
     }
   });

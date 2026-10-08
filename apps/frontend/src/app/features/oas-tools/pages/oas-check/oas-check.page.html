@@ -19,18 +19,18 @@
     </div>
 
     <div oasToolStart class="oas-check__editor">
-      <apiora-field label="Rule set" controlId="check-ruleset" class="oas-check__ruleset">
-        <apiora-select id="check-ruleset" size="sm" [formControl]="rulesetControl">
-          @for (option of rulesetOptions(); track option.id) {
-            <option [value]="option.id">{{ option.label }}</option>
-          }
-        </apiora-select>
-      </apiora-field>
-      @if (rulesetsLoadFailed()) {
-        <p class="oas-check__ruleset-error" role="alert">
-          Could not load catalogue rulesets. Platform default may still work via the server.
-        </p>
-      }
+      <div class="oas-check__ruleset">
+        <app-project-ruleset-picker
+          [activeRulesetId]="selectedRulesetId()"
+          (activeRulesetIdChange)="onRulesetChange($event)"
+          (loadFailedChange)="onRulesetLoadFailed($event)"
+        />
+        @if (rulesetsLoadFailed()) {
+          <p class="oas-check__ruleset-error" role="alert">
+            Could not load catalogue rulesets. Platform default may still work via the server.
+          </p>
+        }
+      </div>
       <app-oas-yaml-editor
         ariaLabel="OpenAPI spec editor"
         [yaml]="yaml()"

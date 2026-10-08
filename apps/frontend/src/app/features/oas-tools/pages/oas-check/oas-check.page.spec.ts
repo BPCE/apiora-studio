@@ -1,6 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { ToastService } from '@apiora/angular-ui';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -13,7 +14,7 @@ import { OasCheckPage } from './oas-check.page';
 type CheckPageApi = {
   yaml: { set(value: string): void };
   result(): { ok: boolean; problems: Array<{ code: string }> } | null;
-  rulesetControl: { setValue(value: string): void };
+  onRulesetChange(nextId: string | null): void;
   check(): void;
   clear(): void;
   checking(): boolean;
@@ -55,7 +56,14 @@ describe('OasCheckPage', () => {
         },
         {
           provide: ProjectsService,
-          useValue: { list: () => of({ items: [], page: 1, limit: 20, hasNext: false }) },
+          useValue: {
+            list: () => of({ items: [], page: 1, limit: 20, hasNext: false }),
+            update: () => of(null),
+          },
+        },
+        {
+          provide: ToastService,
+          useValue: { show: vi.fn() },
         },
         {
           provide: RulesetsApiService,
@@ -65,11 +73,33 @@ describe('OasCheckPage', () => {
                 items: [
                   {
                     id: '11111111-1111-4111-8111-111111111111',
-                    name: 'Apiora platform default',
-                    slug: 'apiora-platform-default',
+                    name: 'Business API (default)',
+                    slug: 'bpce-business-api',
                     description: '',
                     source: 'builtin' as const,
                     isPlatformDefault: true,
+                    git: null,
+                    createdAt: '2026-01-01T00:00:00.000Z',
+                    updatedAt: '2026-01-01T00:00:00.000Z',
+                  },
+                  {
+                    id: '33333333-3333-4333-8333-333333333333',
+                    name: 'Universal',
+                    slug: 'bpce-universal',
+                    description: '',
+                    source: 'builtin' as const,
+                    isPlatformDefault: false,
+                    git: null,
+                    createdAt: '2026-01-01T00:00:00.000Z',
+                    updatedAt: '2026-01-01T00:00:00.000Z',
+                  },
+                  {
+                    id: '44444444-4444-4444-8444-444444444444',
+                    name: 'Main',
+                    slug: 'bpce-main',
+                    description: '',
+                    source: 'builtin' as const,
+                    isPlatformDefault: false,
                     git: null,
                     createdAt: '2026-01-01T00:00:00.000Z',
                     updatedAt: '2026-01-01T00:00:00.000Z',
@@ -135,7 +165,7 @@ paths: {}
     fixture.detectChanges();
     expect(check).toHaveBeenCalledTimes(1);
 
-    page.rulesetControl.setValue('22222222-2222-4222-8222-222222222222');
+    page.onRulesetChange('22222222-2222-4222-8222-222222222222');
     fixture.detectChanges();
 
     expect(check).toHaveBeenCalledTimes(2);

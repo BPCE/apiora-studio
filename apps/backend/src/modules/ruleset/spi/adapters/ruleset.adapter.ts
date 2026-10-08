@@ -19,10 +19,7 @@ export class RulesetAdapter implements RulesetPort {
     const rows = await db
       .select()
       .from(rulesetsTable)
-      .orderBy(
-        desc(rulesetsTable.isPlatformDefault),
-        desc(rulesetsTable.updatedAt),
-      );
+      .orderBy(desc(rulesetsTable.updatedAt));
 
     return rows.map((row) => RulesetDomainMapper.toModel(row));
   }

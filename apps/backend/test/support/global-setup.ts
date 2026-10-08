@@ -30,12 +30,23 @@ export default async function globalSetup(): Promise<void> {
   mkdirSync(storageRoot, { recursive: true });
 
   if (!process.env.APIORA_RULESET_PATH?.trim()) {
+    const repoUrl = process.env.DEFAULT_RULESET_REPO_URL?.trim();
+    if (!repoUrl) {
+      throw new Error(
+        'DEFAULT_RULESET_REPO_URL is required for e2e when APIORA_RULESET_PATH is unset',
+      );
+    }
     await ensureDefaultRulesetCache({
       cacheDir: join(storageRoot, 'rulesets-cache'),
       apioraNeedsRulesetPath: APIORA_NEEDS_RULESET_PATH,
-      defaultRulesetUrl: process.env.DEFAULT_RULESET_URL,
-      defaultRulesetRepoUrl: process.env.DEFAULT_RULESET_REPO_URL,
-      defaultRulesetRef: process.env.DEFAULT_RULESET_REF,
+      repoUrl,
+      ref: process.env.DEFAULT_RULESET_REF ?? 'main',
+      defaultEntryFile: 'main-businessapi-release-ruleset.yaml',
+      requiredEntryFiles: [
+        'main-businessapi-release-ruleset.yaml',
+        'main-universal-ruleset.yaml',
+        'main-ruleset.yaml',
+      ],
     });
   }
 
