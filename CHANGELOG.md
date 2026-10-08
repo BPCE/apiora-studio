@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/BPCE/apiora-studio/compare/v0.25.1...v0.26.0) (2026-10-08)
+
+
+### Features
+
+* **guidelines:** add search with autocomplete in project panel ([#124](https://github.com/BPCE/apiora-studio/issues/124)) ([813cfa4](https://github.com/BPCE/apiora-studio/commit/813cfa43715a735fb4176355b1098d163181c229))
+
 ## [0.25.1](https://github.com/BPCE/apiora-studio/compare/v0.25.0...v0.25.1) (2026-10-08)
 
 
