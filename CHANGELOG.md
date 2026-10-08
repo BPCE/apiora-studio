@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.1](https://github.com/BPCE/apiora-studio/compare/v0.25.0...v0.25.1) (2026-10-08)
+
+
+### Bug Fixes
+
+* **endpoints:** replace window.confirm with shared confirm dialog ([#122](https://github.com/BPCE/apiora-studio/issues/122)) ([18feaa7](https://github.com/BPCE/apiora-studio/commit/18feaa752e19f939c420c3c380ed67a8bcceb926))
+
 ## [0.25.0](https://github.com/BPCE/apiora-studio/compare/v0.24.3...v0.25.0) (2026-10-08)
 
 
