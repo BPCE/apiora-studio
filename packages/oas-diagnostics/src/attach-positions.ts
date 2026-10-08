@@ -6,7 +6,7 @@ const isDocumentRootLine = (line: number | undefined): boolean =>
   line == null || line <= 1;
 
 /**
- * Attach or refine YAML editor positions using JSON Pointer → line resolution.
+ * Attach or refine YAML editor positions using JSON Pointer -> line resolution.
  * Prefer Spectral ranges when they already point past the document root; otherwise
  * (or when missing) resolve from the pointer so deep paths are not stuck on L1.
  */

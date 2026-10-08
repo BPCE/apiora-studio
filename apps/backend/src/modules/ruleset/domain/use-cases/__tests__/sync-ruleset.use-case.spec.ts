@@ -3,6 +3,7 @@ import { mock, mockReset } from 'jest-mock-extended';
 import type { AppConfigPort } from '@shared/ports/app-config.port';
 import type { MockProxy } from 'jest-mock-extended';
 
+import { RulesetValidationError } from '@modules/ruleset/domain/errors/ruleset.error';
 import { SyncRulesetUseCase } from '@modules/ruleset/domain/use-cases/sync-ruleset.use-case';
 
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
@@ -74,6 +75,21 @@ describe('[UNIT] SyncRulesetUseCase', () => {
       },
     });
     useCase = new SyncRulesetUseCase(rulesetPort, appConfig);
+  });
+
+  it('rejects syncing a builtin ruleset', async () => {
+    rulesetPort.findById.mockResolvedValue({
+      ...existingRuleset,
+      source: 'builtin',
+      isPlatformDefault: false,
+      slug: 'bpce-universal',
+    });
+
+    await expect(useCase.execute(existingRuleset.id)).rejects.toBeInstanceOf(
+      RulesetValidationError,
+    );
+    expect(importRulesetFromGit).not.toHaveBeenCalled();
+    expect(rulesetPort.update.mock.calls).toHaveLength(0);
   });
 
   it('uses a private token for the clone without adding it to persistence', async () => {

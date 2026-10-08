@@ -29,13 +29,20 @@
 }
 
 .oas-check__ruleset {
+  position: relative;
+  z-index: 5;
+  display: flex;
   flex-shrink: 0;
+  flex-direction: column;
+  gap: 0.35rem;
+  align-items: flex-end;
 }
 
 .oas-check__ruleset-error {
   margin: 0;
   font-size: 0.6875rem;
   color: rgb(185 28 28);
+  text-align: right;
 }
 
 .oas-check__status {

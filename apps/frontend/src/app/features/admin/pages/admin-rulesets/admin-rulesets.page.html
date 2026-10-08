@@ -148,15 +148,14 @@
                     <span class="admin-rulesets__name-meta">
                       @if (ruleset.isPlatformDefault) {
                         <span class="admin-rulesets__default-badge">platform default</span>
-                      } @else {
-                        <span
-                          class="admin-rulesets__source-badge"
-                          [class.admin-rulesets__source-badge--uploaded]="ruleset.source === 'uploaded'"
-                          [class.admin-rulesets__source-badge--builtin]="ruleset.source === 'builtin'"
-                        >
-                          {{ sourceLabel(ruleset.source) }}
-                        </span>
                       }
+                      <span
+                        class="admin-rulesets__source-badge"
+                        [class.admin-rulesets__source-badge--uploaded]="ruleset.source === 'uploaded'"
+                        [class.admin-rulesets__source-badge--builtin]="ruleset.source === 'builtin'"
+                      >
+                        {{ sourceLabel(ruleset.source) }}
+                      </span>
                       @if (ruleset.description) {
                         <span class="admin-rulesets__desc-preview">{{ ruleset.description }}</span>
                       }
@@ -169,15 +168,24 @@
                         type="button"
                         class="apiora-btn apiora-btn-icon"
                         (click)="openDrawer(ruleset); $event.stopPropagation()"
-                        aria-label="Edit {{ ruleset.name }}"
-                        title="Edit"
+                        [attr.aria-label]="
+                          isBuiltinRuleset(ruleset)
+                            ? 'View ' + ruleset.name
+                            : 'Edit ' + ruleset.name
+                        "
+                        [title]="isBuiltinRuleset(ruleset) ? 'View' : 'Edit'"
                       >
-                        <i class="ph ph-pencil-simple-line" aria-hidden="true"></i>
+                        <i
+                          class="ph"
+                          [class.ph-eye]="isBuiltinRuleset(ruleset)"
+                          [class.ph-pencil-simple-line]="!isBuiltinRuleset(ruleset)"
+                          aria-hidden="true"
+                        ></i>
                       </button>
                       <button
                         type="button"
                         class="apiora-btn apiora-btn-icon admin-action-btn--danger"
-                        [disabled]="ruleset.isPlatformDefault"
+                        [disabled]="isBuiltinRuleset(ruleset)"
                         (click)="askDelete(ruleset); $event.stopPropagation()"
                         aria-label="Delete {{ ruleset.name }}"
                         title="Delete"
@@ -262,6 +270,12 @@
             }
             · Synced {{ lastLabel(ruleset) }}
           </p>
+          @if (isBuiltinRuleset(ruleset)) {
+            <p class="admin-rulesets__feedback" role="status">
+              Built-in platform rulesets are managed by the server seed and cannot be edited,
+              synced, or deleted here.
+            </p>
+          }
         }
       }
 
@@ -424,12 +438,12 @@
     <apiora-modal-footer>
       <div class="admin-rulesets__modal-footer">
         <div class="admin-rulesets__modal-footer-left">
-          @if (!isCreateMode()) {
+          @if (!isCreateMode() && !drawerIsReadonly()) {
             @if (drawerRuleset(); as ruleset) {
               <button
                 type="button"
                 class="apiora-btn apiora-btn-secondary"
-                [disabled]="ruleset.isPlatformDefault || isDrawerBusy()"
+                [disabled]="isDrawerBusy()"
                 (click)="askDeleteFromDrawer()"
               >
                 Delete
@@ -453,21 +467,31 @@
           }
         </div>
         <div class="admin-rulesets__modal-footer-right">
-          <button
-            type="submit"
-            form="ruleset-drawer-form"
-            class="apiora-btn apiora-btn-primary"
-            [disabled]="isDrawerBusy()"
-          >
-            @if (savingDrawer()) {
-              <span>{{ isCreateMode() ? 'Importing…' : 'Saving…' }}</span>
-            } @else if (isCreateMode()) {
-              <i class="ph ph-download-simple" aria-hidden="true"></i>
-              <span>Import ruleset</span>
-            } @else {
-              <span>Save changes</span>
-            }
-          </button>
+          @if (drawerIsReadonly()) {
+            <button
+              type="button"
+              class="apiora-btn apiora-btn-primary"
+              (click)="closeDrawer()"
+            >
+              Close
+            </button>
+          } @else {
+            <button
+              type="submit"
+              form="ruleset-drawer-form"
+              class="apiora-btn apiora-btn-primary"
+              [disabled]="isDrawerBusy()"
+            >
+              @if (savingDrawer()) {
+                <span>{{ isCreateMode() ? 'Importing…' : 'Saving…' }}</span>
+              } @else if (isCreateMode()) {
+                <i class="ph ph-download-simple" aria-hidden="true"></i>
+                <span>Import ruleset</span>
+              } @else {
+                <span>Save changes</span>
+              }
+            </button>
+          }
         </div>
       </div>
     </apiora-modal-footer>

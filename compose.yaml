@@ -74,7 +74,7 @@ services:
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?Set ADMIN_PASSWORD_HASH in apps/backend/.env.secrets}
       CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS in apps/backend/.env}
       APIORA_STORAGE_ROOT: /data
-      DEFAULT_RULESET_URL: ${DEFAULT_RULESET_URL:?Set DEFAULT_RULESET_URL in apps/backend/.env}
+      DEFAULT_RULESET_REPO_URL: ${DEFAULT_RULESET_REPO_URL:?Set DEFAULT_RULESET_REPO_URL in apps/backend/.env}
       DEFAULT_RULESET_REF: ${DEFAULT_RULESET_REF:-main}
     ports:
       - '127.0.0.1:${BACKEND_PORT:-3000}:3000'

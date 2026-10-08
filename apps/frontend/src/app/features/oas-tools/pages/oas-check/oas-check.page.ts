@@ -4,25 +4,21 @@ import {
   computed,
   DestroyRef,
   inject,
-  OnInit,
   signal,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { ButtonComponent, FieldComponent, SelectComponent } from '@apiora/angular-ui';
+import { ButtonComponent } from '@apiora/angular-ui';
 import type { CheckProblem } from '@apiora/oas-diagnostics';
-import type { Ruleset } from '@apiora/contracts';
-import { catchError, of } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
 import { OasCheckApiService } from '../../../../core/oas-check/oas-check-api.service';
-import { RulesetsApiService } from '../../../../core/rulesets/rulesets-api.service';
 import {
   OpenApiImportModalComponent,
   type OpenApiImportResult,
 } from '../../../projects/components/openapi-import-modal/openapi-import-modal.component';
+import { ProjectRulesetPickerComponent } from '../../../projects/components/project-ruleset-picker/project-ruleset-picker.component';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
 import { OasCheckResultsComponent } from '../../components/oas-check-results/oas-check-results.component';
 import { OasToolLayoutComponent } from '../../components/oas-tool-layout/oas-tool-layout.component';
@@ -35,9 +31,6 @@ import {
   type CheckProblemGroup,
 } from '../../utils/oas-check-results.util';
 
-/** Sentinel value for the platform default ruleset (maps to `rulesetId: null`). */
-const PLATFORM_DEFAULT_OPTION_ID = '';
-
 export type OasCheckPageResult = {
   ok: boolean;
   problems: CheckProblem[];
@@ -49,11 +42,9 @@ export type OasCheckPageResult = {
   selector: 'app-oas-check-page',
   standalone: true,
   imports: [
-    ReactiveFormsModule,
     WorkspaceShellComponent,
     ButtonComponent,
-    FieldComponent,
-    SelectComponent,
+    ProjectRulesetPickerComponent,
     OpenApiImportModalComponent,
     OasToolLayoutComponent,
     OasYamlEditorComponent,
@@ -63,10 +54,9 @@ export type OasCheckPageResult = {
   styleUrl: './oas-check.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class OasCheckPage implements OnInit {
+export class OasCheckPage {
   private readonly auth = inject(AuthService);
   private readonly oasCheckApi = inject(OasCheckApiService);
-  private readonly rulesetsApi = inject(RulesetsApiService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly editor = viewChild(OasYamlEditorComponent);
 
@@ -75,38 +65,12 @@ export class OasCheckPage implements OnInit {
   protected readonly importOpen = signal(false);
   protected readonly checking = signal(false);
   protected readonly checkError = signal<string | null>(null);
-  protected readonly rulesets = signal<Ruleset[]>([]);
   protected readonly rulesetsLoadFailed = signal(false);
+  protected readonly selectedRulesetId = signal<string | null>(null);
   protected readonly activeSeverityFilter = signal<CheckProblemGroup | null>(null);
   protected readonly severityFilters = CHECK_PROBLEM_SEVERITY_FILTERS;
   protected readonly severityFilterLabel = checkSeverityFilterLabel;
   protected readonly severityFilterTitle = checkSeverityFilterTitle;
-
-  protected readonly rulesetControl = new FormControl(PLATFORM_DEFAULT_OPTION_ID, {
-    nonNullable: true,
-  });
-
-  protected readonly rulesetOptions = computed(() => {
-    const items = this.rulesets();
-    const platform = items.find((item) => item.isPlatformDefault);
-    const catalogue = items
-      .filter((item) => !item.isPlatformDefault)
-      .slice()
-      .sort((left, right) =>
-        left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }),
-      );
-
-    const options: Array<{ id: string; label: string }> = [
-      {
-        id: PLATFORM_DEFAULT_OPTION_ID,
-        label: platform?.name ?? 'Apiora platform default',
-      },
-    ];
-    for (const ruleset of catalogue) {
-      options.push({ id: ruleset.id, label: ruleset.name });
-    }
-    return options;
-  });
 
   protected readonly workspaceLabel = computed(() => {
     const token = this.auth.token();
@@ -123,27 +87,15 @@ export class OasCheckPage implements OnInit {
     return enrichCheckProblemsWithYamlLines(result.problems, this.yaml());
   });
 
-  constructor() {
-    this.rulesetControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
-      if (this.yaml().trim()) {
-        this.check();
-      }
-    });
+  protected onRulesetLoadFailed(failed: boolean): void {
+    this.rulesetsLoadFailed.set(failed);
   }
 
-  ngOnInit(): void {
-    this.rulesetsApi
-      .listWorkspace()
-      .pipe(
-        catchError(() => {
-          this.rulesetsLoadFailed.set(true);
-          return of({ items: [] as Ruleset[] });
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((response) => {
-        this.rulesets.set(response.items);
-      });
+  protected onRulesetChange(nextId: string | null): void {
+    this.selectedRulesetId.set(nextId);
+    if (this.yaml().trim()) {
+      this.check();
+    }
   }
 
   protected check(): void {
@@ -166,8 +118,7 @@ export class OasCheckPage implements OnInit {
       return;
     }
 
-    const selected = this.rulesetControl.getRawValue();
-    const rulesetId = selected.trim() ? selected : null;
+    const rulesetId = this.selectedRulesetId();
 
     this.checking.set(true);
     this.checkError.set(null);

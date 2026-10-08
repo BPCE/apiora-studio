@@ -15,7 +15,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SpinnerComponent, ToastService } from '@apiora/angular-ui';
 import { catchError, map, of } from 'rxjs';
 
-import type { Ruleset } from '@apiora/contracts';
+import { PLATFORM_DEFAULT_PRESET, type Ruleset } from '@apiora/contracts';
+
+import {
+  partitionRulesetOptions,
+  platformDefaultRuleset,
+} from '../../../../core/rulesets/partition-ruleset-options';
 import { RulesetsApiService } from '../../../../core/rulesets/rulesets-api.service';
 import { ProjectsService } from '../../services/projects.service';
 
@@ -34,22 +39,24 @@ export class ProjectRulesetPickerComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject(ElementRef<HTMLElement>);
 
-  readonly projectId = input.required<string>();
+  /** When set, selection is persisted on the project. When omitted, only emits. */
+  readonly projectId = input<string | null>(null);
   readonly activeRulesetId = input<string | null>(null);
 
   readonly activeRulesetIdChange = output<string | null>();
+  readonly loadFailedChange = output<boolean>();
 
   protected readonly rulesets = signal<Ruleset[]>([]);
   protected readonly saving = signal(false);
   protected readonly loadFailed = signal(false);
   protected readonly menuOpen = signal(false);
 
-  protected readonly catalogueRulesets = computed(() =>
-    this.rulesets().filter((item) => !item.isPlatformDefault),
+  protected readonly partitioned = computed(() =>
+    partitionRulesetOptions(this.rulesets()),
   );
 
-  protected readonly platformDefault = computed(
-    () => this.rulesets().find((item) => item.isPlatformDefault) ?? null,
+  protected readonly platformDefault = computed(() =>
+    platformDefaultRuleset(this.rulesets()),
   );
 
   protected readonly selectedLabel = computed(() => {
@@ -60,7 +67,7 @@ export class ProjectRulesetPickerComponent implements OnInit {
         return match.name;
       }
     }
-    return this.platformDefault()?.name ?? 'Platform default';
+    return this.platformDefault()?.name ?? PLATFORM_DEFAULT_PRESET.name;
   });
 
   protected readonly triggerDisabled = computed(
@@ -72,13 +79,20 @@ export class ProjectRulesetPickerComponent implements OnInit {
       .listWorkspace()
       .pipe(
         map((response) => response.items),
-        catchError(() => {
-          this.loadFailed.set(true);
-          return of([] as Ruleset[]);
-        }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((items) => this.rulesets.set(items));
+      .subscribe({
+        next: (items) => {
+          this.rulesets.set(items);
+          this.loadFailed.set(false);
+          this.loadFailedChange.emit(false);
+        },
+        error: () => {
+          this.rulesets.set([]);
+          this.loadFailed.set(true);
+          this.loadFailedChange.emit(true);
+        },
+      });
   }
 
   @HostListener('document:click', ['$event'])
@@ -108,15 +122,30 @@ export class ProjectRulesetPickerComponent implements OnInit {
     this.menuOpen.update((open) => !open);
   }
 
-  protected isSelected(rulesetId: string | null): boolean {
-    return (this.activeRulesetId() ?? null) === rulesetId;
+  protected isSelected(ruleset: Ruleset): boolean {
+    const activeId = this.activeRulesetId() ?? null;
+    const platform = this.platformDefault();
+    if (activeId === null) {
+      return platform !== null && ruleset.id === platform.id;
+    }
+    return activeId === ruleset.id;
   }
 
-  protected selectRuleset(nextId: string | null, label: string): void {
+  /** Platform default persists as null; other rulesets use their UUID. */
+  protected selectionIdFor(ruleset: Ruleset): string | null {
+    const platform = this.platformDefault();
+    if (platform && ruleset.id === platform.id) {
+      return null;
+    }
+    return ruleset.id;
+  }
+
+  protected selectRuleset(ruleset: Ruleset): void {
     if (this.saving()) {
       return;
     }
 
+    const nextId = this.selectionIdFor(ruleset);
     const currentId = this.activeRulesetId() ?? null;
     this.menuOpen.set(false);
 
@@ -124,9 +153,15 @@ export class ProjectRulesetPickerComponent implements OnInit {
       return;
     }
 
+    const projectId = this.projectId();
+    if (!projectId) {
+      this.activeRulesetIdChange.emit(nextId);
+      return;
+    }
+
     this.saving.set(true);
     this.projectsService
-      .update(this.projectId(), { activeRulesetId: nextId })
+      .update(projectId, { activeRulesetId: nextId })
       .pipe(
         catchError(() => {
           this.toast.show('Could not update ruleset. Try again.', {
@@ -142,7 +177,7 @@ export class ProjectRulesetPickerComponent implements OnInit {
           return;
         }
         this.activeRulesetIdChange.emit(project.activeRulesetId ?? null);
-        this.toast.show(`Ruleset set to “${label}”. Lint is refreshing…`, {
+        this.toast.show(`Ruleset set to “${ruleset.name}”. Lint is refreshing…`, {
           variant: 'success',
         });
       });

@@ -296,7 +296,7 @@ export class ProjectEndpointsPage implements OnInit {
   protected projectId = '';
 
   private autoSaveEnabled = false;
-  /** After hydrate, ignore form→session until the user edits (avoids dump on open). */
+  /** After hydrate, ignore form->session until the user edits (avoids dump on open). */
   private allowFormSessionExport = false;
   private lintFocusTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -753,7 +753,7 @@ export class ProjectEndpointsPage implements OnInit {
       documentTag: applied.snapshots.specExtras.documentTag,
     });
     this.infoSnapshot.set(applied.info);
-    // Paste locks the contract; keep form→session gated until a real endpoints edit.
+    // Paste locks the contract; keep form->session gated until a real endpoints edit.
     this.allowFormSessionExport = false;
     this.formRevision.update((revision) => revision + 1);
 

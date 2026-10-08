@@ -104,15 +104,14 @@ export const WORKSPACE_HUB_CARDS: WorkspaceHubCard[] = [
     action: 'coming-soon',
     comingSoonKey: 'trainings',
   },
-  // AI Assistant — not developed yet
-  // {
-  //   icon: 'ph-fill ph-sparkle',
-  //   title: 'AI Assistant',
-  //   subtitle: 'Generate APIs from prompts',
-  //   tone: 'fuchsia',
-  //   action: 'coming-soon',
-  //   comingSoonKey: 'ai-assistant',
-  // },
+  {
+    icon: 'ph-fill ph-sparkle',
+    title: 'AI Assistant',
+    subtitle: 'Generate APIs from prompts',
+    tone: 'fuchsia',
+    action: 'coming-soon',
+    comingSoonKey: 'ai-assistant',
+  },
 ];
 
 export const WORKSPACE_QUICK_ACTIONS: WorkspaceQuickAction[] = [

@@ -7,6 +7,7 @@ import {
   RulesetNotFoundError,
   RulesetValidationError,
 } from '@modules/ruleset/domain/errors/ruleset.error';
+import { assertRulesetMutable } from '@modules/ruleset/domain/helpers/assert-ruleset-mutable';
 import { importRulesetFromGit } from '@modules/ruleset/domain/helpers/import-ruleset-from-source';
 import { withRulesetOperationLock } from '@modules/ruleset/domain/helpers/ruleset-operation-lock';
 
@@ -35,6 +36,8 @@ export class SyncRulesetUseCase {
     if (!existing) {
       throw new RulesetNotFoundError(id);
     }
+
+    assertRulesetMutable(existing, 'synced');
 
     if (!existing.git?.repoUrl || !existing.git.ref) {
       throw new RulesetValidationError(

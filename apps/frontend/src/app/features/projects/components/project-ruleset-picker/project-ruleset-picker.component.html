@@ -39,37 +39,39 @@
     >
       <p class="project-ruleset-picker__menu-head">Choose ruleset</p>
 
-      <button
-        type="button"
-        class="project-ruleset-picker__option"
-        role="option"
-        [attr.aria-selected]="isSelected(null)"
-        [class.project-ruleset-picker__option--active]="isSelected(null)"
-        (click)="selectRuleset(null, platformDefault()?.name ?? 'Platform default')"
-      >
-        <span class="project-ruleset-picker__option-body">
-          <span class="project-ruleset-picker__option-name">
-            {{ platformDefault()?.name ?? 'Platform default' }}
-          </span>
-          <span class="project-ruleset-picker__option-meta">Platform default</span>
-        </span>
-        @if (isSelected(null)) {
-          <i class="ph ph-check project-ruleset-picker__check" aria-hidden="true"></i>
-        }
-      </button>
-
-      @if (catalogueRulesets().length > 0) {
-        <div class="project-ruleset-picker__divider" aria-hidden="true"></div>
-      }
-
-      @for (ruleset of catalogueRulesets(); track ruleset.id) {
+      @for (ruleset of partitioned().presets; track ruleset.id) {
         <button
           type="button"
           class="project-ruleset-picker__option"
           role="option"
-          [attr.aria-selected]="isSelected(ruleset.id)"
-          [class.project-ruleset-picker__option--active]="isSelected(ruleset.id)"
-          (click)="selectRuleset(ruleset.id, ruleset.name)"
+          [attr.aria-selected]="isSelected(ruleset)"
+          [class.project-ruleset-picker__option--active]="isSelected(ruleset)"
+          (click)="selectRuleset(ruleset)"
+        >
+          <span class="project-ruleset-picker__option-body">
+            <span class="project-ruleset-picker__option-name">{{ ruleset.name }}</span>
+            @if (ruleset.description) {
+              <span class="project-ruleset-picker__option-meta">{{ ruleset.description }}</span>
+            }
+          </span>
+          @if (isSelected(ruleset)) {
+            <i class="ph ph-check project-ruleset-picker__check" aria-hidden="true"></i>
+          }
+        </button>
+      }
+
+      @if (partitioned().customs.length > 0) {
+        <div class="project-ruleset-picker__divider" aria-hidden="true"></div>
+      }
+
+      @for (ruleset of partitioned().customs; track ruleset.id) {
+        <button
+          type="button"
+          class="project-ruleset-picker__option"
+          role="option"
+          [attr.aria-selected]="isSelected(ruleset)"
+          [class.project-ruleset-picker__option--active]="isSelected(ruleset)"
+          (click)="selectRuleset(ruleset)"
         >
           <span class="project-ruleset-picker__option-body">
             <span class="project-ruleset-picker__option-name">{{ ruleset.name }}</span>
@@ -79,7 +81,7 @@
               <span class="project-ruleset-picker__option-meta">{{ ruleset.description }}</span>
             }
           </span>
-          @if (isSelected(ruleset.id)) {
+          @if (isSelected(ruleset)) {
             <i class="ph ph-check project-ruleset-picker__check" aria-hidden="true"></i>
           }
         </button>

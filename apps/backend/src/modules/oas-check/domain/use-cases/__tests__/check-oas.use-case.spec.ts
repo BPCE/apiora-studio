@@ -20,8 +20,8 @@ describe('[UNIT] CheckOasUseCase', () => {
 
   const platformDefault = {
     id: '11111111-1111-4111-8111-111111111111',
-    name: 'Apiora platform default',
-    slug: 'apiora-platform-default',
+    name: 'Business API (default)',
+    slug: 'bpce-business-api',
     description: '',
     source: 'builtin' as const,
     isPlatformDefault: true,

@@ -56,6 +56,21 @@ describe('[UNIT] DeleteRulesetUseCase', () => {
     expect(rulesetPort.deleteById.mock.calls).toHaveLength(0);
   });
 
+  it('rejects deleting any builtin ruleset', async () => {
+    rulesetPort.findById.mockResolvedValue({
+      ...uploaded,
+      name: 'Universal',
+      slug: 'bpce-universal',
+      source: 'builtin',
+      isPlatformDefault: false,
+    });
+
+    await expect(useCase.execute(uploaded.id)).rejects.toBeInstanceOf(
+      RulesetValidationError,
+    );
+    expect(rulesetPort.deleteById.mock.calls).toHaveLength(0);
+  });
+
   it('rejects deleting a ruleset still selected by projects', async () => {
     rulesetPort.findById.mockResolvedValue(uploaded);
     activeRulesetUsagePort.listProjectsUsing.mockResolvedValue([

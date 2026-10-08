@@ -48,6 +48,7 @@ import {
   type AdminSortDir,
 } from '../../shared/admin-list-query.util';
 
+import { partitionRulesetOptions } from '../../../../core/rulesets/partition-ruleset-options';
 import { RulesetsCatalogService } from '../../../../core/rulesets/rulesets-catalog.service';
 import {
   RULESET_DESCRIPTION_MAX,
@@ -117,9 +118,10 @@ export class AdminRulesetsPage implements OnInit {
         query,
       );
     });
+    const { presets, customs } = partitionRulesetOptions(filtered);
     const key = this.sortKey();
     const dir = this.sortDir();
-    return [...filtered].sort((left, right) => {
+    const sortedCustoms = [...customs].sort((left, right) => {
       if (key === 'syncedAt') {
         return compareByDate(
           left.git?.syncedAt ?? left.updatedAt,
@@ -129,6 +131,7 @@ export class AdminRulesetsPage implements OnInit {
       }
       return compareByName(left.name, right.name, dir);
     });
+    return [...presets, ...sortedCustoms];
   });
   protected readonly totalPages = computed(() =>
     adminTotalPages(this.filteredRulesets().length, this.pageSize()),
@@ -161,6 +164,10 @@ export class AdminRulesetsPage implements OnInit {
   protected readonly drawerOpen = computed(() => this.drawerMode() !== null);
 
   protected readonly isCreateMode = computed(() => this.drawerMode() === 'create');
+  protected readonly drawerIsReadonly = computed(() => {
+    const ruleset = this.drawerRuleset();
+    return Boolean(ruleset && this.isBuiltinRuleset(ruleset));
+  });
   protected readonly isDrawerBusy = computed(
     () => this.savingDrawer() || this.syncingDrawer(),
   );
@@ -279,7 +286,10 @@ export class AdminRulesetsPage implements OnInit {
   }
 
   protected canSync(ruleset: Ruleset): boolean {
-    return Boolean(ruleset.git?.repoUrl && ruleset.git.ref);
+    return (
+      !this.isBuiltinRuleset(ruleset) &&
+      Boolean(ruleset.git?.repoUrl && ruleset.git.ref)
+    );
   }
 
   protected drawerNameError(): string {
@@ -353,6 +363,7 @@ export class AdminRulesetsPage implements OnInit {
     this.showDrawerValidation.set(false);
     this.drawerRulesetId.set(null);
     this.drawerMode.set('create');
+    this.drawerForm.enable({ emitEvent: false });
     this.drawerForm.reset({
       name: '',
       description: '',
@@ -371,6 +382,7 @@ export class AdminRulesetsPage implements OnInit {
     this.showDrawerValidation.set(false);
     this.drawerRulesetId.set(ruleset.id);
     this.drawerMode.set('edit');
+    this.drawerForm.enable({ emitEvent: false });
     this.drawerForm.setValue({
       name: ruleset.name,
       description: ruleset.description,
@@ -382,6 +394,9 @@ export class AdminRulesetsPage implements OnInit {
     });
     this.applyRepoUrlValidators(Boolean(ruleset.git?.repoUrl));
     this.applyGitTokenValidators('public', false);
+    if (this.isBuiltinRuleset(ruleset)) {
+      this.drawerForm.disable({ emitEvent: false });
+    }
   }
 
   protected onRowKeydown(event: KeyboardEvent, ruleset: Ruleset): void {
@@ -416,7 +431,7 @@ export class AdminRulesetsPage implements OnInit {
   }
 
   protected submitDrawer(): void {
-    if (this.isDrawerBusy()) {
+    if (this.isDrawerBusy() || this.drawerIsReadonly()) {
       return;
     }
 
@@ -590,9 +605,13 @@ export class AdminRulesetsPage implements OnInit {
     this.askDelete(ruleset);
   }
 
+  protected isBuiltinRuleset(ruleset: Ruleset): boolean {
+    return ruleset.source === 'builtin' || ruleset.isPlatformDefault;
+  }
+
   protected askDelete(ruleset: Ruleset): void {
-    if (ruleset.isPlatformDefault) {
-      this.toast.show('The platform default ruleset cannot be deleted.', {
+    if (this.isBuiltinRuleset(ruleset)) {
+      this.toast.show('Built-in platform rulesets cannot be deleted.', {
         variant: 'warning',
       });
       return;

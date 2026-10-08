@@ -22,7 +22,7 @@ export const ProjectSchema = z
       .nullable()
       .meta({
         description:
-          'Selected Spectral ruleset from the admin catalogue. Null uses the platform default at lint time.',
+          'Selected Spectral ruleset from the admin catalogue. Null uses the Business API platform default at lint time.',
       }),
     createdAt: dateTimeField(),
     updatedAt: dateTimeField(),

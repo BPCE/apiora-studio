@@ -2,7 +2,7 @@
   position: relative;
   display: inline-flex;
   min-width: 0;
-  max-width: 14rem;
+  max-width: 16rem;
 }
 
 .project-ruleset-picker__trigger {
@@ -85,7 +85,7 @@
 }
 
 .project-ruleset-picker__value {
-  max-width: 8.5rem;
+  max-width: 11rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -109,9 +109,11 @@
   position: absolute;
   top: calc(100% + 0.35rem);
   right: 0;
-  z-index: 40;
-  min-width: 15rem;
-  max-width: min(20rem, 80vw);
+  left: auto;
+  z-index: 50;
+  min-width: max(100%, 16rem);
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 2rem));
   max-height: min(18rem, 50vh);
   overflow: auto;
   overscroll-behavior: contain;

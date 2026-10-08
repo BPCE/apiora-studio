@@ -45,8 +45,8 @@ const sampleLint: ProjectLintResponse = {
 
 const sampleRuleset: Ruleset = {
   id: 'r1',
-  name: 'Apiora platform default',
-  slug: 'apiora-platform-default',
+  name: 'Business API (default)',
+  slug: 'bpce-business-api',
   description: '',
   source: 'builtin',
   isPlatformDefault: true,
@@ -122,7 +122,7 @@ describe('WorkspaceLinterPage', () => {
     expect(listWorkspace).toHaveBeenCalled();
     expect(page.rows()[0]?.project.title).toBe('Payments API');
     expect(fixture.nativeElement.textContent).toContain('Ruleset');
-    expect(fixture.nativeElement.textContent).toContain('Platform default');
+    expect(fixture.nativeElement.textContent).toContain('Business API (default)');
   });
 
   it('navigates to OAS Check', () => {

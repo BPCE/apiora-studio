@@ -249,7 +249,7 @@ export class ProjectSecurityPage implements OnInit {
   protected projectId = '';
 
   private autoSaveEnabled = false;
-  /** After hydrate, ignore form→session until the user edits Security (avoids dump on open). */
+  /** After hydrate, ignore form->session until the user edits Security (avoids dump on open). */
   private allowFormSessionExport = false;
   private lintFocusTimer: ReturnType<typeof setTimeout> | null = null;
 

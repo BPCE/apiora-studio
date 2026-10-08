@@ -19,7 +19,7 @@ export const CheckOasRequestSchema = z
       .optional()
       .meta({
         description:
-          'Catalogue ruleset id. Null/omitted uses the platform default (same as the project journey linter).',
+          'Catalogue ruleset id. Null/omitted uses the Business API platform default (same as the project journey linter).',
       }),
   })
   .strict();

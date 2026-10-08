@@ -381,7 +381,7 @@ export class ProjectModelingPage implements OnInit {
   });
   protected projectId = '';
   private autoSaveEnabled = false;
-  /** After hydrate, ignore form→session until the user edits (avoids dump on open). */
+  /** After hydrate, ignore form->session until the user edits (avoids dump on open). */
   private allowFormSessionExport = false;
   private lintFocusTimer: ReturnType<typeof setTimeout> | null = null;
   private explorerResizerTeardown: (() => void) | null = null;

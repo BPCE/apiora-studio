@@ -4,6 +4,7 @@ import type { AppConfigPort } from '@shared/ports/app-config.port';
 import type { StoragePort } from '@shared/ports/storage.port';
 import type { MockProxy } from 'jest-mock-extended';
 
+import { RulesetValidationError } from '@modules/ruleset/domain/errors/ruleset.error';
 import { UpdateRulesetUseCase } from '@modules/ruleset/domain/use-cases/update-ruleset.use-case';
 
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
@@ -87,6 +88,21 @@ describe('[UNIT] UpdateRulesetUseCase', () => {
     );
     storagePort.readText.mockResolvedValue('extends:\n  - spectral:oas\n');
     useCase = new UpdateRulesetUseCase(rulesetPort, storagePort, appConfig);
+  });
+
+  it('rejects updating a builtin ruleset', async () => {
+    rulesetPort.findById.mockResolvedValue({
+      ...existingRuleset,
+      source: 'builtin',
+      isPlatformDefault: true,
+      slug: 'bpce-business-api',
+    });
+
+    await expect(
+      useCase.execute(existingRuleset.id, { name: 'Renamed' }),
+    ).rejects.toBeInstanceOf(RulesetValidationError);
+    expect(rulesetPort.update.mock.calls).toHaveLength(0);
+    expect(importRulesetFromGit).not.toHaveBeenCalled();
   });
 
   it('updates metadata without cloning Git again', async () => {

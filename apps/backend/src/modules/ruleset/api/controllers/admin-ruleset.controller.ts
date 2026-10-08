@@ -115,7 +115,8 @@ export class AdminRulesetController {
   @Patch(':rulesetId')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Update a ruleset metadata and/or re-import from Git source',
+    summary:
+      'Update a ruleset metadata and/or re-import from Git (builtins cannot be updated)',
   })
   @ApiParam({ name: 'rulesetId', format: 'uuid' })
   @ApiOkResponse({ type: RulesetDetailResponseDto })
@@ -139,7 +140,8 @@ export class AdminRulesetController {
   @Post(':rulesetId/sync')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Re-sync a Git-backed ruleset from its stored repository source',
+    summary:
+      'Re-sync a Git-backed ruleset from its stored repository (builtins cannot be synced)',
   })
   @ApiParam({ name: 'rulesetId', format: 'uuid' })
   @ApiOkResponse({ type: RulesetDetailResponseDto })
@@ -161,7 +163,7 @@ export class AdminRulesetController {
   @Delete(':rulesetId')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
-    summary: 'Delete a ruleset (platform default cannot be deleted)',
+    summary: 'Delete a ruleset (builtins cannot be deleted)',
   })
   @ApiParam({ name: 'rulesetId', format: 'uuid' })
   @ApiNoContentResponse()

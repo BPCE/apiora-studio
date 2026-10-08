@@ -1,38 +1,33 @@
 import { rulesetGitToColumns } from './ruleset-git-columns.mapper';
 
 import type { PersistRulesetUpdateModel } from '@modules/ruleset/domain/models/persist-ruleset-update.model';
-import type { CreateRulesetEntity } from '@modules/ruleset/spi/entities/ruleset.entity';
-
-type UpdateRulesetEntity = Partial<
-  Pick<
-    CreateRulesetEntity,
-    | 'name'
-    | 'slug'
-    | 'description'
-    | 'storageKey'
-    | 'repoUrl'
-    | 'ref'
-    | 'entryPath'
-    | 'commitSha'
-    | 'syncedAt'
-  >
-> & {
-  updatedAt: Date;
-};
+import type { UpdateRulesetEntity } from '@modules/ruleset/spi/entities/ruleset.entity';
 
 export class UpdateRulesetEntityMapper {
   static toEntity(model: PersistRulesetUpdateModel): UpdateRulesetEntity {
-    return {
-      ...(model.name !== undefined ? { name: model.name } : {}),
-      ...(model.slug !== undefined ? { slug: model.slug } : {}),
-      ...(model.description !== undefined
-        ? { description: model.description }
-        : {}),
-      ...(model.storageKey !== undefined
-        ? { storageKey: model.storageKey }
-        : {}),
-      ...(model.git !== undefined ? rulesetGitToColumns(model.git) : {}),
+    const entity: UpdateRulesetEntity = {
       updatedAt: new Date(),
     };
+
+    if (model.name !== undefined) {
+      entity.name = model.name;
+    }
+    if (model.slug !== undefined) {
+      entity.slug = model.slug;
+    }
+    if (model.description !== undefined) {
+      entity.description = model.description;
+    }
+    if (model.storageKey !== undefined) {
+      entity.storageKey = model.storageKey;
+    }
+    if (model.isPlatformDefault !== undefined) {
+      entity.isPlatformDefault = model.isPlatformDefault;
+    }
+    if (model.git !== undefined) {
+      Object.assign(entity, rulesetGitToColumns(model.git));
+    }
+
+    return entity;
   }
 }

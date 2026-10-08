@@ -12,8 +12,8 @@ import { buildRulesetCatalogPrefix } from '@common/utils/ruleset-storage-key.uti
 import {
   RulesetConflictError,
   RulesetNotFoundError,
-  RulesetValidationError,
 } from '@modules/ruleset/domain/errors/ruleset.error';
+import { assertRulesetMutable } from '@modules/ruleset/domain/helpers/assert-ruleset-mutable';
 import { formatRulesetInUseMessage } from '@modules/ruleset/domain/helpers/format-ruleset-in-use-message';
 import { withRulesetOperationLock } from '@modules/ruleset/domain/helpers/ruleset-operation-lock';
 
@@ -38,11 +38,7 @@ export class DeleteRulesetUseCase {
       throw new RulesetNotFoundError(id);
     }
 
-    if (existing.isPlatformDefault) {
-      throw new RulesetValidationError(
-        'The platform default ruleset cannot be deleted',
-      );
-    }
+    assertRulesetMutable(existing, 'deleted');
 
     const projectsUsing =
       await this.activeRulesetUsagePort.listProjectsUsing(id);

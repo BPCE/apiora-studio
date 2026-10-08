@@ -18,6 +18,7 @@ type AdminRulesetsTestApi = {
   drawerOpen(): boolean;
   savingDrawer(): boolean;
   syncingDrawer(): boolean;
+  filteredRulesets(): Ruleset[];
   openCreateDrawer(): void;
   openDrawer(ruleset: Ruleset): void;
   closeDrawer(): void;
@@ -202,5 +203,61 @@ describe('AdminRulesetsPage Git import', () => {
     });
     syncResult.complete();
     expect(page.syncingDrawer()).toBe(false);
+  });
+
+  it('pins Business API -> Universal -> Main before customs regardless of syncedAt', () => {
+    const stamp = (iso: string) => ({
+      createdAt: iso,
+      updatedAt: iso,
+      git: {
+        repoUrl: 'https://git.example.com/org/rules.git',
+        ref: 'main',
+        entryPath: '.spectral.yml',
+        commitSha: 'abc123',
+        syncedAt: iso,
+      },
+    });
+    rulesets.set([
+      {
+        ...ruleset,
+        id: 'main',
+        name: 'Main',
+        slug: 'bpce-main',
+        source: 'builtin',
+        ...stamp('2026-10-08T12:00:00.000Z'),
+      },
+      {
+        ...ruleset,
+        id: 'custom',
+        name: 'adidas',
+        slug: 'adidas',
+        ...stamp('2026-10-08T13:00:00.000Z'),
+      },
+      {
+        ...ruleset,
+        id: 'universal',
+        name: 'Universal',
+        slug: 'bpce-universal',
+        source: 'builtin',
+        ...stamp('2026-10-08T11:00:00.000Z'),
+      },
+      {
+        ...ruleset,
+        id: 'business',
+        name: 'Business API (default)',
+        slug: 'bpce-business-api',
+        source: 'builtin',
+        isPlatformDefault: true,
+        ...stamp('2026-10-08T10:00:00.000Z'),
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(page.filteredRulesets().map((item) => item.slug)).toEqual([
+      'bpce-business-api',
+      'bpce-universal',
+      'bpce-main',
+      'adidas',
+    ]);
   });
 });

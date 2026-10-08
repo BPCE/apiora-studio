@@ -14,6 +14,7 @@ import {
   RulesetNotFoundError,
   RulesetValidationError,
 } from '@modules/ruleset/domain/errors/ruleset.error';
+import { assertRulesetMutable } from '@modules/ruleset/domain/helpers/assert-ruleset-mutable';
 import { importRulesetFromGit } from '@modules/ruleset/domain/helpers/import-ruleset-from-source';
 import { resolveRulesetGitSource } from '@modules/ruleset/domain/helpers/resolve-ruleset-git-source';
 import { withRulesetOperationLock } from '@modules/ruleset/domain/helpers/ruleset-operation-lock';
@@ -45,6 +46,8 @@ export class UpdateRulesetUseCase {
     if (!existing) {
       throw new RulesetNotFoundError(id);
     }
+
+    assertRulesetMutable(existing, 'updated');
 
     let nextSlug: string | undefined;
     if (model.name !== undefined && model.name !== existing.name) {

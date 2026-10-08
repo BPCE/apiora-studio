@@ -99,11 +99,15 @@
                 (click)="$event.stopPropagation()"
                 (change)="onRulesetChange(row, $event)"
               >
-                <option value="">{{ platformDefaultLabel() }}</option>
-                @for (ruleset of rulesets(); track ruleset.id) {
-                  @if (!ruleset.isPlatformDefault) {
-                    <option [value]="ruleset.id">{{ ruleset.name }}</option>
-                  }
+                @for (ruleset of partitionedRulesets().presets; track ruleset.id) {
+                  <option
+                    [value]="ruleset.isPlatformDefault || ruleset.id === platformDefault()?.id ? '' : ruleset.id"
+                  >
+                    {{ ruleset.name }}
+                  </option>
+                }
+                @for (ruleset of partitionedRulesets().customs; track ruleset.id) {
+                  <option [value]="ruleset.id">{{ ruleset.name }}</option>
                 }
               </select>
             </label>

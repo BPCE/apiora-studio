@@ -5,7 +5,7 @@ import { ConfigService } from '@nestjs/config';
 
 import type { AppConfigPort } from '@shared/ports/app-config.port';
 
-import { configSchema } from './validate-env';
+import { parseAppConfig } from './validate-env';
 
 import type { AppConfig } from './validate-env';
 
@@ -18,7 +18,7 @@ export class ConfigurationService
 
   constructor() {
     super();
-    this.env = configSchema.parse(process.env);
+    this.env = parseAppConfig(process.env);
   }
 
   get port(): number {
@@ -69,16 +69,30 @@ export class ConfigurationService
     return this.env.APIORA_RULESET_PATH;
   }
 
-  get defaultRulesetUrl(): string | undefined {
-    return this.env.DEFAULT_RULESET_URL;
-  }
-
+  /**
+   * Repo URL for the platform ruleset cache.
+   * Present when `rulesetPath` is unset (guaranteed by `parseAppConfig`).
+   */
   get defaultRulesetRepoUrl(): string | undefined {
     return this.env.DEFAULT_RULESET_REPO_URL;
   }
 
   get defaultRulesetRef(): string {
     return this.env.DEFAULT_RULESET_REF;
+  }
+
+  /** Local YAML override, or Git repo used to seed/sync platform builtins. */
+  get rulesetSource():
+    | { kind: 'path'; path: string }
+    | { kind: 'repo'; repoUrl: string; ref: string } {
+    if (typeof this.env.APIORA_RULESET_PATH === 'string') {
+      return { kind: 'path', path: this.env.APIORA_RULESET_PATH };
+    }
+    return {
+      kind: 'repo',
+      repoUrl: this.env.DEFAULT_RULESET_REPO_URL,
+      ref: this.env.DEFAULT_RULESET_REF,
+    };
   }
 
   get rulesetCacheDir(): string {

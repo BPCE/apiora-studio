@@ -2,7 +2,7 @@ import DOMPurify from 'dompurify';
 import MarkdownIt from 'markdown-it';
 import multimdTable from 'markdown-it-multimd-table';
 
-/** Repo README paths like `./apps/frontend/public/img/x.png` → served as `/img/x.png`. */
+/** Repo README paths like `./apps/frontend/public/img/x.png` -> served as `/img/x.png`. */
 const PUBLIC_ASSET_PREFIX = /^(?:\.\/)?apps\/frontend\/public\//;
 
 const rewriteGuidelineAssetUrl = (url: string): string => {
