@@ -1,0 +1,24 @@
+.confirm-dialog__lead {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--apiora-color-text-muted);
+}
+
+.confirm-dialog__detail {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgb(254 202 202);
+  border-radius: 0.5rem;
+  background: rgb(254 242 242);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgb(185 28 28);
+  word-break: break-all;
+}
+
+:host-context(.dark) .confirm-dialog__detail {
+  border-color: rgb(127 29 29 / 50%);
+  background: rgb(69 10 10 / 35%);
+  color: rgb(252 165 165);
+}

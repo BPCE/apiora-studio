@@ -1,0 +1,33 @@
+<apiora-modal
+  [open]="open()"
+  size="sm"
+  [labelledBy]="titleId()"
+  [closeOnBackdrop]="!confirming()"
+  [closeOnEscape]="!confirming()"
+  (closed)="onClosed()"
+>
+  <apiora-modal-header [titleId]="titleId()" [showClose]="!confirming()" (close)="onClosed()">
+    {{ title() }}
+    <i class="ph ph-x" apioraModalCloseIcon aria-hidden="true"></i>
+  </apiora-modal-header>
+
+  <apiora-modal-body>
+    <p class="confirm-dialog__lead">{{ lead() }}</p>
+    @if (detail()) {
+      <div class="confirm-dialog__detail">{{ detail() }}</div>
+    }
+  </apiora-modal-body>
+
+  <apiora-modal-footer>
+    <apiora-button
+      type="button"
+      [variant]="confirmVariant()"
+      size="sm"
+      [disabled]="confirming()"
+      [loading]="confirming()"
+      (clicked)="confirmed.emit()"
+    >
+      {{ confirmButtonLabel() }}
+    </apiora-button>
+  </apiora-modal-footer>
+</apiora-modal>

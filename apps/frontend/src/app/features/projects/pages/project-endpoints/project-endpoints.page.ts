@@ -18,6 +18,7 @@ import { catchError, EMPTY, of } from 'rxjs';
 import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
+import { ConfirmDialogComponent } from '../../../../shared/confirm-dialog/confirm-dialog.component';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
 import {
   EndpointDetailComponent,
@@ -127,6 +128,7 @@ const LIST_SPLIT_CSS_VAR = '--endpoints-list-width';
     SplitPanelComponent,
     EndpointsListComponent,
     EndpointDetailComponent,
+    ConfirmDialogComponent,
   ],
   templateUrl: './project-endpoints.page.html',
   styleUrl: './project-endpoints.page.scss',
@@ -184,6 +186,11 @@ export class ProjectEndpointsPage implements OnInit {
     pickStudioExtensionSnapshots(createEmptyProjectSpecSnapshots()),
   );
   protected readonly selectedEndpointId = signal<string | null>(null);
+  protected readonly deleteEndpointModalOpen = signal(false);
+  protected readonly endpointPendingDelete = signal<{
+    id: string;
+    label: string;
+  } | null>(null);
 
   protected readonly project = signal<Project | null>(null);
   protected readonly specVersion = signal('3.0.3');
@@ -429,9 +436,22 @@ export class ProjectEndpointsPage implements OnInit {
   protected removeEndpoint(id: string): void {
     const ep = this.endpointsDoc().endpoints.find((e) => e.id === id);
     const label = ep ? `${ep.method} ${this.httpBaseLabel()}${ep.path}` : 'this endpoint';
-    if (!window.confirm(`Delete ${label}? This cannot be undone.`)) {
+    this.endpointPendingDelete.set({ id, label });
+    this.deleteEndpointModalOpen.set(true);
+  }
+
+  protected closeDeleteEndpointModal(): void {
+    this.deleteEndpointModalOpen.set(false);
+    this.endpointPendingDelete.set(null);
+  }
+
+  protected confirmRemoveEndpoint(): void {
+    const pending = this.endpointPendingDelete();
+    if (!pending) {
       return;
     }
+    const { id } = pending;
+    this.closeDeleteEndpointModal();
 
     this.patchEndpointsDoc((doc) => ({
       ...doc,
