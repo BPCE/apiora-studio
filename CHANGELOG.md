@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/BPCE/apiora-studio/compare/v0.24.3...v0.25.0) (2026-10-08)
+
+
+### Features
+
+* **rulesets:** seed three BPCE platform presets from one repo ([#119](https://github.com/BPCE/apiora-studio/issues/119)) ([0330ef4](https://github.com/BPCE/apiora-studio/commit/0330ef41ac1dddf5ef342623d31eed8fd080724b))
+
 ## [0.24.3](https://github.com/BPCE/apiora-studio/compare/v0.24.2...v0.24.3) (2026-10-06)
 
 
