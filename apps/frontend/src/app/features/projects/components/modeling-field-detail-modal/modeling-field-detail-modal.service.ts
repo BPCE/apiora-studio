@@ -168,7 +168,6 @@ export class ModelingFieldDetailModalService {
       return;
     }
 
-    // Keep local draft while the user is editing; do not overwrite from the tree.
     if (this.fieldBaseline && current.field && !modelingFieldsEqual(this.fieldBaseline, current.field)) {
       return;
     }

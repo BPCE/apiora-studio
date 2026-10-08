@@ -98,7 +98,6 @@ export class GuidelineAdapter implements GuidelinePort {
       sql`, `,
     );
 
-    // One statement: atomic, no N round-trips, safe on a single pg connection.
     await db.execute(sql`
       UPDATE ${guidelinesTable} AS g
       SET position = v.position

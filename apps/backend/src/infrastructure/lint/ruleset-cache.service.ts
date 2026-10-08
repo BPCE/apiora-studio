@@ -64,7 +64,7 @@ export class RulesetCacheService implements OnModuleInit, RulesetCachePort {
       getDefaultRulesetOverlayPath();
       return;
     } catch {
-      // overlay path not registered yet, continue with sync
+      // continue with sync
     }
 
     this.logger.log(`Syncing default ruleset cache to ${cacheDir}...`);

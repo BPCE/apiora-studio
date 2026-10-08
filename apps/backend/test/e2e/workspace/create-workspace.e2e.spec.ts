@@ -49,7 +49,6 @@ describe('[E2E] POST /v1/workspaces - create workspace', () => {
       expect(response.body.status).toBe('active');
       expect(response.body.createdAt).toBeDefined();
       expect(response.body.updatedAt).toBeDefined();
-      // Critical: a hashed credential must never appear on the response body.
       expect(response.body.password).toBeUndefined();
       expect(response.body.passwordHash).toBeUndefined();
     });

@@ -97,7 +97,6 @@ export class SwaggerPreviewComponent implements AfterViewInit {
     const scrollLeft = host.scrollLeft;
     const generation = ++this.renderGeneration;
 
-    // First paint: no freeze needed (nothing on screen yet).
     const hasContent = host.childElementCount > 0;
     if (hasContent) {
       this.showFreeze(host, scrollTop, scrollLeft);
@@ -145,7 +144,6 @@ export class SwaggerPreviewComponent implements AfterViewInit {
       return;
     }
 
-    // Host is cleared under the freeze overlay so the user never sees a white frame.
     host.innerHTML = '';
     this.swaggerUi = null;
 
@@ -154,7 +152,6 @@ export class SwaggerPreviewComponent implements AfterViewInit {
       domNode: host,
       spec: spec as unknown as Record<string, unknown>,
       deepLinking: false,
-      // Keep Models open so schema edits stay near the same scroll region.
       defaultModelsExpandDepth: 1,
       defaultModelExpandDepth: 2,
       docExpansion: 'list',
