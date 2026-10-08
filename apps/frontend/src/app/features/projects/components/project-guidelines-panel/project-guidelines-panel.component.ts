@@ -39,11 +39,42 @@ export class ProjectGuidelinesPanelComponent implements OnInit {
 
   protected readonly activeGuidelineId = signal<string | null>(null);
   protected readonly fullscreenGuideline = signal<Guideline | null>(null);
+  protected readonly searchQuery = signal('');
+  protected readonly searchFocused = signal(false);
+  protected readonly suggestionHighlight = signal(-1);
+  protected readonly suggestionsListId = 'project-guidelines-search-suggestions';
 
   protected readonly isLoading = this.catalog.isLoading;
   protected readonly loadError = this.catalog.error;
   protected readonly hasLoaded = this.catalog.hasLoaded;
   protected readonly guidelines = this.catalog.guidelines;
+
+  protected readonly visibleGuidelines = computed(() => {
+    const query = this.searchQuery().trim().toLowerCase();
+    const items = this.guidelines();
+    if (!query) {
+      return items;
+    }
+    return items.filter(
+      (item) =>
+        item.title.toLowerCase().includes(query) ||
+        item.content.toLowerCase().includes(query),
+    );
+  });
+
+  protected readonly suggestions = computed(() => {
+    const query = this.searchQuery().trim().toLowerCase();
+    if (!query) {
+      return [] as Guideline[];
+    }
+    return this.guidelines()
+      .filter((item) => item.title.toLowerCase().includes(query))
+      .slice(0, 8);
+  });
+
+  protected readonly suggestionsOpen = computed(
+    () => this.searchFocused() && this.suggestions().length > 0,
+  );
 
   protected readonly fullscreenHtml = computed<SafeHtml>(() => {
     const guideline = this.fullscreenGuideline();
@@ -58,19 +89,19 @@ export class ProjectGuidelinesPanelComponent implements OnInit {
     if (!id) {
       return -1;
     }
-    return this.guidelines().findIndex((item) => item.id === id);
+    return this.visibleGuidelines().findIndex((item) => item.id === id);
   });
 
   protected readonly fullscreenCanPrevious = computed(() => this.fullscreenIndex() > 0);
 
   protected readonly fullscreenCanNext = computed(() => {
     const index = this.fullscreenIndex();
-    return index >= 0 && index < this.guidelines().length - 1;
+    return index >= 0 && index < this.visibleGuidelines().length - 1;
   });
 
   protected readonly fullscreenPositionLabel = computed(() => {
     const index = this.fullscreenIndex();
-    const total = this.guidelines().length;
+    const total = this.visibleGuidelines().length;
     if (index < 0 || total === 0) {
       return '—';
     }
@@ -122,6 +153,78 @@ export class ProjectGuidelinesPanelComponent implements OnInit {
     this.catalog.reload().subscribe();
   }
 
+  protected onSearchInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.searchQuery.set(value);
+    this.suggestionHighlight.set(this.suggestions().length > 0 ? 0 : -1);
+  }
+
+  protected onSearchFocus(): void {
+    this.searchFocused.set(true);
+    if (this.suggestions().length > 0 && this.suggestionHighlight() < 0) {
+      this.suggestionHighlight.set(0);
+    }
+  }
+
+  protected onSearchBlur(): void {
+    window.setTimeout(() => {
+      this.searchFocused.set(false);
+      this.suggestionHighlight.set(-1);
+    }, 120);
+  }
+
+  protected onSearchKeydown(event: KeyboardEvent): void {
+    const items = this.suggestions();
+    if (event.key === 'Escape') {
+      if (this.searchQuery().trim()) {
+        event.preventDefault();
+        this.clearSearch();
+      }
+      return;
+    }
+
+    if (items.length === 0) {
+      return;
+    }
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.suggestionHighlight.update((index) =>
+        index < 0 ? 0 : Math.min(index + 1, items.length - 1),
+      );
+      return;
+    }
+
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.suggestionHighlight.update((index) =>
+        index <= 0 ? items.length - 1 : index - 1,
+      );
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      const highlighted = items[this.suggestionHighlight()] ?? items[0];
+      if (highlighted) {
+        event.preventDefault();
+        this.selectSuggestion(highlighted);
+      }
+    }
+  }
+
+  protected clearSearch(): void {
+    this.searchQuery.set('');
+    this.suggestionHighlight.set(-1);
+  }
+
+  protected selectSuggestion(guideline: Guideline, event?: Event): void {
+    event?.preventDefault();
+    this.searchQuery.set(guideline.title);
+    this.searchFocused.set(false);
+    this.suggestionHighlight.set(-1);
+    this.openGuideline(guideline.id);
+  }
+
   protected guidelineHtml(content: string): SafeHtml {
     return this.sanitizer.bypassSecurityTrustHtml(renderGuidelineMarkdown(content));
   }
@@ -139,6 +242,11 @@ export class ProjectGuidelinesPanelComponent implements OnInit {
     if (opening) {
       afterNextRender(() => this.scrollGuidelineIntoView(id), { injector: this.injector });
     }
+  }
+
+  private openGuideline(id: string): void {
+    this.activeGuidelineId.set(id);
+    afterNextRender(() => this.scrollGuidelineIntoView(id), { injector: this.injector });
   }
 
   protected enterFullscreen(guideline: Guideline, event: Event): void {
@@ -166,14 +274,14 @@ export class ProjectGuidelinesPanelComponent implements OnInit {
     if (index <= 0) {
       return;
     }
-    const previous = this.guidelines()[index - 1];
+    const previous = this.visibleGuidelines()[index - 1];
     if (previous) {
       this.openFullscreenGuideline(previous);
     }
   }
 
   protected showNextFullscreen(): void {
-    const items = this.guidelines();
+    const items = this.visibleGuidelines();
     const index = this.fullscreenIndex();
     if (index < 0 || index >= items.length - 1) {
       return;

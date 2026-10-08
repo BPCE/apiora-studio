@@ -1,6 +1,60 @@
-<p class="project-guidelines-panel__lead">
-  Workspace API design rules. Expand a topic to read it.
-</p>
+<div class="project-guidelines-panel__toolbar">
+  <p class="project-guidelines-panel__lead">
+    Workspace API design rules. Expand a topic to read it.
+  </p>
+  <div class="project-guidelines-panel__search">
+    <label class="sr-only" for="project-guidelines-search">Search guidelines</label>
+    <div class="project-guidelines-panel__search-combo">
+      <i class="ph ph-magnifying-glass project-guidelines-panel__search-icon" aria-hidden="true"></i>
+      <input
+        id="project-guidelines-search"
+        type="search"
+        role="combobox"
+        class="project-guidelines-panel__search-input"
+        placeholder="Search guidelines…"
+        autocomplete="off"
+        aria-autocomplete="list"
+        [attr.aria-expanded]="suggestionsOpen()"
+        [attr.aria-controls]="suggestionsListId"
+        [value]="searchQuery()"
+        (input)="onSearchInput($event)"
+        (focus)="onSearchFocus()"
+        (blur)="onSearchBlur()"
+        (keydown)="onSearchKeydown($event)"
+      />
+      @if (searchQuery()) {
+        <button
+          type="button"
+          class="project-guidelines-panel__search-clear"
+          (mousedown)="$event.preventDefault()"
+          (click)="clearSearch()"
+          aria-label="Clear search"
+          title="Clear"
+        >
+          <i class="ph ph-x" aria-hidden="true"></i>
+        </button>
+      }
+      @if (suggestionsOpen()) {
+        <ul [id]="suggestionsListId" class="project-guidelines-panel__suggestions" role="listbox">
+          @for (item of suggestions(); track item.id; let index = $index) {
+            <li role="option" [attr.aria-selected]="index === suggestionHighlight()">
+              <button
+                type="button"
+                class="project-guidelines-panel__suggestion"
+                [class.project-guidelines-panel__suggestion--active]="
+                  index === suggestionHighlight()
+                "
+                (mousedown)="selectSuggestion(item, $event)"
+              >
+                {{ item.title }}
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </div>
+</div>
 
 @if (isLoading() && !hasLoaded()) {
   <div class="project-guidelines-panel__empty" aria-busy="true">
@@ -26,9 +80,15 @@
     <p class="project-guidelines-panel__empty-title">No guidelines yet</p>
     <p>Published guidelines will appear here.</p>
   </div>
+} @else if (visibleGuidelines().length === 0) {
+  <div class="project-guidelines-panel__empty">
+    <i class="ph ph-magnifying-glass project-guidelines-panel__empty-icon" aria-hidden="true"></i>
+    <p class="project-guidelines-panel__empty-title">No matching guidelines</p>
+    <p>Try another title or keyword.</p>
+  </div>
 } @else {
   <div #listRef class="project-guidelines-panel__list" role="list">
-    @for (guideline of guidelines(); track guideline.id) {
+    @for (guideline of visibleGuidelines(); track guideline.id) {
       <div
         class="project-guidelines-panel__item"
         role="listitem"
