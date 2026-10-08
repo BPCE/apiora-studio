@@ -215,4 +215,15 @@
       </aside>
     </apiora-split-panel>
   }
+
+  <app-confirm-dialog
+    [open]="deleteEndpointModalOpen()"
+    title="Delete endpoint"
+    titleId="delete-endpoint-modal-title"
+    lead="This action cannot be undone."
+    [detail]="endpointPendingDelete()?.label ?? ''"
+    confirmButtonLabel="Delete endpoint"
+    (closed)="closeDeleteEndpointModal()"
+    (confirmed)="confirmRemoveEndpoint()"
+  />
 </app-workspace-shell>
