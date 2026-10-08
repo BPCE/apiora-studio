@@ -56,11 +56,7 @@ describe('[E2E] POST /v1/auth/login', () => {
         .expect(200);
 
       expect(typeof response.body.token).toBe('string');
-      // JWT has three dot-separated segments.
       expect(response.body.token.split('.')).toHaveLength(3);
-
-      // The response is intentionally minimal: workspace details belong in the token claims
-      // or in a dedicated /workspaces/me endpoint, not in the auth response.
       expect(Object.keys(response.body)).toEqual(['token']);
     });
 

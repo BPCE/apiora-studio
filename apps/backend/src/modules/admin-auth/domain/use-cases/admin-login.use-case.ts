@@ -30,8 +30,6 @@ export class AdminLoginUseCase {
     const submittedEmail = normalizeEmail(model.email);
     const expectedEmail = normalizeEmail(this.appConfig.adminEmail);
 
-    // Compare the password hash regardless of the email match to keep the response
-    // time constant and avoid leaking which field was wrong.
     const isPasswordValid = await this.passwordHasher.compare(
       model.password,
       this.appConfig.adminPasswordHash,

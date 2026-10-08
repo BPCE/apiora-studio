@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-// Canonical bcrypt hash: $2a$/$2b$/$2y$, 2-digit cost, then 53 chars of base64-like salt+hash.
 const BCRYPT_HASH_REGEX = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
 
 const baseConfigSchema = z.object({
@@ -83,7 +82,6 @@ const configSchemaInternal = baseConfigSchema
     }
 
     if (!repoUrl) {
-      // Unreachable after superRefine; keeps the AppConfig union sound for TypeScript.
       throw new Error(
         'DEFAULT_RULESET_REPO_URL is required unless APIORA_RULESET_PATH is set.',
       );

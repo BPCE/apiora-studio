@@ -32,7 +32,6 @@ export class AuthService {
       .pipe(
         map((response) => AuthResponseSchema.parse(response)),
         tap((response) => {
-          // Drop previous workspace editor caches before adopting the new token.
           this.projectClientState.clear();
           this.setToken(response.token);
         }),

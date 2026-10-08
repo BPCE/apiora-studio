@@ -129,7 +129,6 @@ export class WorkspaceShellComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    // Prefetch independently of project/spec/lint so guidelines are ready when the aside opens.
     this.guidelinesCatalog.ensureLoaded();
     this.loadResumeProject();
   }

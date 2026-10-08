@@ -38,7 +38,6 @@ async function setAceYaml(page: Page, yaml: string): Promise<void> {
     editor.setValue(text, -1);
   }, yaml);
 
-  // Debounce apply + allow Angular to hydrate forms from YAML.
   await page.waitForTimeout(800);
 }
 
@@ -167,7 +166,6 @@ test.describe('OpenAPI contract sync', () => {
       await page.locator(step.nav).click();
       await expect(page).toHaveURL(step.url);
       await expect(page.locator(step.ready).first()).toBeVisible({ timeout: 20_000 });
-      // Allow hydrate + debounce (formRevision / saveRevision) to settle without rewriting.
       await page.waitForTimeout(1100);
 
       await openCodeEditor(page);

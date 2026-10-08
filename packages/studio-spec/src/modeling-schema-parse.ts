@@ -137,7 +137,6 @@ export function tryParseModelFromSchema(name: string, schema: unknown): Modeling
 
   const propertiesRaw = record['properties'];
   if (!propertiesRaw || typeof propertiesRaw !== 'object' || Array.isArray(propertiesRaw)) {
-    // Empty object schema (optionally with title/description/xml extras).
     if (record['type'] === 'object') {
       return {
         id: createModelingModelId(),

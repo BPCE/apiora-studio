@@ -370,7 +370,6 @@ export class ProjectPathsPage implements OnInit {
 
   private loadProject(projectId: string): void {
     const warm = tryReadWarmProjectWorkspace(projectId, this.specSession, this.workspaceStore);
-    // Warm tab-switch: never block navigation with the full-page overlay.
     this.loading.set(!warm);
     this.loadIsLarge.set(false);
     this.autoSaveEnabled = false;

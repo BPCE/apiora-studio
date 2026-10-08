@@ -38,7 +38,6 @@ export class BusyProgressOverlayComponent {
   constructor() {
     effect(() => {
       if (this.open()) {
-        // Track message list changes while open so large/small variants can swap mid-flight.
         this.messages();
         this.startRotation();
         document.body.style.overflow = 'hidden';

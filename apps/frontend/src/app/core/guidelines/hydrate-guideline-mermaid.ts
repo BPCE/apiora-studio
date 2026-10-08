@@ -22,7 +22,6 @@ export const hydrateGuidelineMermaid = async (root: ParentNode): Promise<void> =
 
   for (const [index, node] of nodes.entries()) {
     const source = node.textContent?.trim() ?? '';
-    // Mark before await so overlapping hydrations skip the same nodes.
     node.dataset['guidelineMermaidReady'] = '1';
     if (!source) {
       continue;
