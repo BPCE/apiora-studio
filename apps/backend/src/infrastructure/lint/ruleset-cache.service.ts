@@ -29,7 +29,8 @@ export class RulesetCacheService implements OnModuleInit, RulesetCachePort {
 
   /** Re-sync when the cache directory was removed (e.g. manual delete while the app is running). */
   async ensureReady(): Promise<void> {
-    if (this.configurationService.rulesetPath) {
+    const source = this.configurationService.rulesetSource;
+    if (source.kind === 'path') {
       this.logger.log(
         'Skipping default ruleset cache sync (APIORA_RULESET_PATH override is set)',
       );
@@ -37,18 +38,11 @@ export class RulesetCacheService implements OnModuleInit, RulesetCachePort {
     }
 
     const cacheDir = this.configurationService.rulesetCacheDir;
-    const repoUrl = this.configurationService.defaultRulesetRepoUrl?.trim();
-    if (!repoUrl) {
-      throw new Error(
-        'DEFAULT_RULESET_REPO_URL is required unless APIORA_RULESET_PATH is set',
-      );
-    }
-
     const syncOptions = {
       cacheDir,
       apioraNeedsRulesetPath: APIORA_NEEDS_RULESET_PATH,
-      repoUrl,
-      ref: this.configurationService.defaultRulesetRef,
+      repoUrl: source.repoUrl,
+      ref: source.ref,
       defaultEntryFile: PLATFORM_DEFAULT_PRESET.entryFile,
       requiredEntryFiles: PLATFORM_RULESET_ENTRY_FILES,
     };

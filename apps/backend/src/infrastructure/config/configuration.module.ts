@@ -3,7 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_CONFIG_PORT } from '@shared/tokens/port.tokens';
 
 import { ConfigurationService } from './configuration.service';
-import { configSchema } from './validate-env';
+import { parseAppConfig } from './validate-env';
 
 @Global()
 @Module({
@@ -14,7 +14,8 @@ import { configSchema } from './validate-env';
       // (+ generated DATABASE_URL); do not pull .env.secrets over those values.
       ignoreEnvFile: process.env.NODE_ENV === 'test',
       envFilePath: ['.env.secrets', '.env'],
-      validate: (env) => configSchema.parse(env),
+      validate: (env) =>
+        parseAppConfig(env) as unknown as Record<string, unknown>,
     }),
   ],
   providers: [
