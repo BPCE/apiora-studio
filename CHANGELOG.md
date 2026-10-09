@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.1](https://github.com/BPCE/apiora-studio/compare/v0.26.0...v0.26.1) (2026-10-09)
+
+
+### Bug Fixes
+
+* **studio:** replace Swagger defer flash with spinners ([#126](https://github.com/BPCE/apiora-studio/issues/126)) ([85efa2c](https://github.com/BPCE/apiora-studio/commit/85efa2c9f00b10c09b7efaa735aeda8d93a6d6c5))
+
 ## [0.26.0](https://github.com/BPCE/apiora-studio/compare/v0.25.1...v0.26.0) (2026-10-08)
 
 
