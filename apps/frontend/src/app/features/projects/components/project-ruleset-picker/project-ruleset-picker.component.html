@@ -20,15 +20,11 @@
       <span class="project-ruleset-picker__eyebrow">Ruleset</span>
       <span class="project-ruleset-picker__value">{{ selectedLabel() }}</span>
     </span>
-    @if (saving()) {
-      <apiora-spinner size="sm" label="Updating ruleset" />
-    } @else {
-      <i
-        class="ph ph-caret-down project-ruleset-picker__caret"
-        [class.project-ruleset-picker__caret--open]="menuOpen()"
-        aria-hidden="true"
-      ></i>
-    }
+    <i
+      class="ph ph-caret-down project-ruleset-picker__caret"
+      [class.project-ruleset-picker__caret--open]="menuOpen()"
+      aria-hidden="true"
+    ></i>
   </button>
 
   @if (menuOpen()) {

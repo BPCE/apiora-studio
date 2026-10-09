@@ -49,6 +49,11 @@
         <div #loadMoreSentinel class="project-linter-panel__load-sentinel" aria-hidden="true"></div>
       }
     </div>
+  } @else if (isLintPending()) {
+    <div class="project-linter-panel__pending" role="status" aria-live="polite" aria-busy="true">
+      <i class="ph ph-spinner project-linter-panel__spinner" aria-hidden="true"></i>
+      <p class="project-linter-panel__empty">{{ emptyMessage() }}</p>
+    </div>
   } @else if (emptyMessage()) {
     <p class="project-linter-panel__empty">{{ emptyMessage() }}</p>
   }

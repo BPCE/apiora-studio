@@ -35,11 +35,7 @@
     </div>
 
     <div oasToolEnd class="oas-edit__preview">
-      @defer (on idle) {
-        <app-swagger-preview class="oas-edit__swagger" [spec]="preview().spec" />
-      } @placeholder {
-        <p class="oas-edit__preview-placeholder">Preparing Swagger preview…</p>
-      }
+      <app-swagger-preview class="oas-edit__swagger" [spec]="preview().spec" />
     </div>
   </app-oas-tool-layout>
 </app-workspace-shell>
