@@ -35,6 +35,8 @@ Install from the repository root **[README](../../README.md)**. Solo API: `pnpm 
 | `JWT_SECRET` | Workspace tokens (min. 32 chars, in `.env.secrets`) |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD_HASH` | Single admin in `.env.secrets` (`pnpm admin:hash-password`) |
 | `APIORA_STORAGE_ROOT` | Root folder for project `spec.yaml` files (default `./.storage`) |
+| `DEFAULT_RULESET_REPO_URL` / `DEFAULT_RULESET_REF` | Git clone used to seed Business API / Universal / Main builtins |
+| `GIT_SSL_NO_VERIFY` | Optional last resort if the Git host uses a corporate/self-signed cert. **Affects only `git` (libcurl), not Node.js HTTPS.** Prefer mounting the CA — see [INSTALL.md](../../INSTALL.md#corporate-git-tls-ruleset-clone) |
 
 Secrets live in `.env.secrets`. Generate the admin hash from the root [README](../../README.md).
 

@@ -65,13 +65,13 @@ Same env files, then:
 pnpm docker:up
 ```
 
-App: http://localhost:8080 · API: http://localhost:3000/v1. Stop with `pnpm docker:down`. Extra commands and corporate proxy: **[INSTALL.md](./INSTALL.md)**.
+App: http://localhost:8080 · API: http://localhost:3000/v1. Stop with `pnpm docker:down`. Extra commands, corporate proxy, and Git TLS (`GIT_SSL_NO_VERIFY` for ruleset clone only): **[INSTALL.md](./INSTALL.md)**.
 
 ## Next
 
 | | |
 |--|--|
-| Commands, Docker, proxy | [INSTALL.md](./INSTALL.md) |
+| Commands, Docker, proxy, Git TLS | [INSTALL.md](./INSTALL.md) |
 | First-use walkthrough | [Getting started](./docs/guides/01-getting-started.md) |
 | Contribute | [CONTRIBUTING.md](./CONTRIBUTING.md) |
 | Product and architecture | [docs/](./docs/README.md) |

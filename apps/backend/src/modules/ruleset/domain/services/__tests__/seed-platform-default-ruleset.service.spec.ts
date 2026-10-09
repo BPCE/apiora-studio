@@ -1,0 +1,125 @@
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  PLATFORM_DEFAULT_PRESET,
+  PLATFORM_RULESET_ENTRY_FILES,
+} from '@apiora/contracts';
+import { mock, mockReset } from 'jest-mock-extended';
+
+import type { AppConfigPort } from '@shared/ports/app-config.port';
+import type { RulesetCachePort } from '@shared/ports/ruleset-cache.port';
+import type { StoragePort } from '@shared/ports/storage.port';
+import type { MockProxy } from 'jest-mock-extended';
+
+import { SeedPlatformDefaultRulesetService } from '@modules/ruleset/domain/services/seed-platform-default-ruleset.service';
+
+import type { RulesetModel } from '@modules/ruleset/domain/models/ruleset.model';
+import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
+
+describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
+  const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
+  const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
+  const appConfig: MockProxy<AppConfigPort> = mock<AppConfigPort>();
+  const rulesetCache: MockProxy<RulesetCachePort> = mock<RulesetCachePort>();
+
+  let storageRoot: string;
+  let cacheDir: string;
+  let service: SeedPlatformDefaultRulesetService;
+
+  const legacy: RulesetModel = {
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    name: 'Apiora platform default',
+    slug: 'apiora-platform-default',
+    description: 'Legacy single platform default',
+    source: 'builtin',
+    isPlatformDefault: true,
+    storageKey:
+      'catalog/rulesets-global/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/ruleset.yaml',
+    git: null,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+  };
+
+  beforeEach(async () => {
+    mockReset(rulesetPort);
+    mockReset(storagePort);
+    mockReset(appConfig);
+    mockReset(rulesetCache);
+
+    storageRoot = await mkdtemp(join(tmpdir(), 'apiora-seed-storage-'));
+    cacheDir = await mkdtemp(join(tmpdir(), 'apiora-seed-cache-'));
+    await mkdir(join(cacheDir, 'rulesets'), { recursive: true });
+    for (const entryFile of PLATFORM_RULESET_ENTRY_FILES) {
+      await writeFile(join(cacheDir, 'rulesets', entryFile), 'rules: {}\n');
+    }
+    await writeFile(join(cacheDir, 'apiora-needs-ruleset.yaml'), 'rules: {}\n');
+
+    Object.defineProperty(appConfig, 'rulesetPath', {
+      value: undefined,
+      configurable: true,
+    });
+    Object.defineProperty(appConfig, 'storageRoot', {
+      value: storageRoot,
+      configurable: true,
+    });
+    Object.defineProperty(appConfig, 'rulesetCacheDir', {
+      value: cacheDir,
+      configurable: true,
+    });
+    rulesetCache.ensureReady.mockResolvedValue(undefined);
+
+    service = new SeedPlatformDefaultRulesetService(
+      rulesetPort,
+      storagePort,
+      appConfig,
+      rulesetCache,
+    );
+  });
+
+  it('migrates apiora-platform-default instead of inserting a second platform default', async () => {
+    const migrated: RulesetModel = {
+      ...legacy,
+      name: PLATFORM_DEFAULT_PRESET.name,
+      slug: PLATFORM_DEFAULT_PRESET.slug,
+      description: PLATFORM_DEFAULT_PRESET.description,
+    };
+
+    rulesetPort.findBySlug.mockImplementation((slug) => {
+      if (slug === 'apiora-platform-default') {
+        return Promise.resolve(legacy);
+      }
+      return Promise.resolve(null);
+    });
+    rulesetPort.update.mockResolvedValue(migrated);
+    rulesetPort.insert.mockImplementation((model) =>
+      Promise.resolve({
+        ...model,
+        git: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }),
+    );
+
+    await service.onModuleInit();
+
+    expect(rulesetPort.update.mock.calls).toContainEqual([
+      legacy.id,
+      {
+        name: PLATFORM_DEFAULT_PRESET.name,
+        slug: PLATFORM_DEFAULT_PRESET.slug,
+        description: PLATFORM_DEFAULT_PRESET.description,
+        isPlatformDefault: true,
+      },
+    ]);
+    expect(
+      rulesetPort.insert.mock.calls.some(
+        ([model]) => model.isPlatformDefault === true,
+      ),
+    ).toBe(false);
+    expect(
+      rulesetPort.insert.mock.calls.map(([model]) => model.slug).sort(),
+    ).toEqual(['bpce-main', 'bpce-universal']);
+  });
+});
