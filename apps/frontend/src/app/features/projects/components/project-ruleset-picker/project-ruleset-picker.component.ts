@@ -12,7 +12,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { SpinnerComponent, ToastService } from '@apiora/angular-ui';
+import { ToastService } from '@apiora/angular-ui';
 import { catchError, map, of } from 'rxjs';
 
 import { PLATFORM_DEFAULT_PRESET, type Ruleset } from '@apiora/contracts';
@@ -27,7 +27,6 @@ import { ProjectsService } from '../../services/projects.service';
 @Component({
   selector: 'app-project-ruleset-picker',
   standalone: true,
-  imports: [SpinnerComponent],
   templateUrl: './project-ruleset-picker.component.html',
   styleUrl: './project-ruleset-picker.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

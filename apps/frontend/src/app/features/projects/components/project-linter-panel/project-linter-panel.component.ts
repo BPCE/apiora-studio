@@ -63,6 +63,7 @@ export class ProjectLinterPanelComponent {
   readonly activeRulesetIdChange = output<string | null>();
 
   protected readonly lint = signal<ProjectLintResponse | null>(null);
+  protected readonly lintWaitTimedOut = signal(false);
   protected readonly activeSeverityFilter = signal<LinterSeverityFilter | null>(null);
   protected readonly visibleCount = signal(LINT_ISSUES_BATCH_SIZE);
   protected readonly severityFilters = LINTER_SEVERITY_FILTERS;
@@ -150,7 +151,7 @@ export class ProjectLinterPanelComponent {
 
   protected readonly isLintPending = computed(() => {
     const lint = this.lint();
-    return Boolean(lint && !lint.lintedAt);
+    return Boolean(lint && !lint.lintedAt && !this.lintWaitTimedOut());
   });
 
   protected emptyMessage(): string {
@@ -160,6 +161,9 @@ export class ProjectLinterPanelComponent {
     }
 
     if (!lint.lintedAt) {
+      if (this.lintWaitTimedOut()) {
+        return 'Spectral lint is still running on the server. Switch tabs or come back shortly to refresh.';
+      }
       return 'Spectral lint is running. Results will appear shortly.';
     }
 
@@ -285,13 +289,14 @@ export class ProjectLinterPanelComponent {
   }
 
   private clearPendingLint(): void {
+    this.lintWaitTimedOut.set(false);
     this.lint.set(PENDING_PROJECT_LINT_RESPONSE);
     this.lintBadge.setCount(0);
     this.issueCountChange.emit(0);
   }
 
   private fetchLint(projectId: string): void {
-    this.lint.set(PENDING_PROJECT_LINT_RESPONSE);
+    this.lintWaitTimedOut.set(false);
     this.projectsService
       .getLint(projectId)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -311,6 +316,7 @@ export class ProjectLinterPanelComponent {
   }
 
   private refreshLintAfterSave(projectId: string): void {
+    this.lintWaitTimedOut.set(false);
     this.pollLintUntilReady(projectId);
   }
 
@@ -331,13 +337,27 @@ export class ProjectLinterPanelComponent {
         }, true),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe();
+      .subscribe({
+        complete: () => {
+          if (generation !== this.pollGeneration) {
+            return;
+          }
+          const lint = this.lint();
+          if (lint && !lint.lintedAt) {
+            this.lintWaitTimedOut.set(true);
+          }
+        },
+      });
   }
 
   private applyLint(response: ProjectLintResponse): void {
     const current = this.lint();
     if (this.shouldKeepStaleLint(current, response)) {
       return;
+    }
+
+    if (response.lintedAt) {
+      this.lintWaitTimedOut.set(false);
     }
 
     this.lint.set(response);
