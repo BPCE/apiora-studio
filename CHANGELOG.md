@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.2](https://github.com/BPCE/apiora-studio/compare/v0.26.1...v0.26.2) (2026-10-09)
+
+
+### Bug Fixes
+
+* **rulesets:** migrate legacy platform default on preset seed ([#128](https://github.com/BPCE/apiora-studio/issues/128)) ([1144296](https://github.com/BPCE/apiora-studio/commit/11442965dfb51cd5ad3511bf5c80fb39ad5a46e3))
+
 ## [0.26.1](https://github.com/BPCE/apiora-studio/compare/v0.26.0...v0.26.1) (2026-10-09)
 
 
