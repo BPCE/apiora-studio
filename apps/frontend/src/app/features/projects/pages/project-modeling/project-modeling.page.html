@@ -486,16 +486,10 @@
         </div>
 
         @if (swaggerAsideTab() === 'swagger') {
-          @defer (on idle) {
-            <app-swagger-preview
-              class="project-modeling__swagger"
-              [spec]="previewSpec()"
-            />
-          } @placeholder {
-            <div class="project-modeling__aside-panel project-modeling__swagger-placeholder" aria-busy="true">
-              Preparing Swagger preview…
-            </div>
-          }
+          <app-swagger-preview
+            class="project-modeling__swagger"
+            [spec]="previewSpec()"
+          />
         }
         @if (swaggerAsideTab() === 'guidelines') {
           <div class="project-modeling__aside-panel project-modeling__guidelines-panel">

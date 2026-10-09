@@ -46,6 +46,7 @@ export class SwaggerPreviewComponent implements AfterViewInit {
   private swaggerBundle: SwaggerUiBundle | null = null;
   private swaggerUi: SwaggerUiInstance | null = null;
   private readonly bundleReady = signal(false);
+  protected readonly loading = signal(true);
   private lastRenderedJson = '';
   private scrollRestoreTimers: ReturnType<typeof setTimeout>[] = [];
   private freezeReleaseTimer: ReturnType<typeof setTimeout> | null = null;
@@ -85,6 +86,7 @@ export class SwaggerPreviewComponent implements AfterViewInit {
 
     const json = JSON.stringify(spec);
     if (json === this.lastRenderedJson) {
+      this.loading.set(false);
       return;
     }
     const remountForTags =
@@ -107,6 +109,7 @@ export class SwaggerPreviewComponent implements AfterViewInit {
       this.mountSwagger(host, spec, scrollTop, scrollLeft, generation);
     }
 
+    this.loading.set(false);
     this.scheduleScrollRestore(host, scrollTop, scrollLeft, generation);
   }
 

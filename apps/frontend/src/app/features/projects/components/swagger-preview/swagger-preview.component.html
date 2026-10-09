@@ -1,4 +1,10 @@
-<div class="swagger-preview">
+<div class="swagger-preview" [attr.aria-busy]="loading() ? true : null">
+  @if (loading()) {
+    <div class="swagger-preview__loader" role="status" aria-live="polite">
+      <i class="ph ph-spinner swagger-preview__spinner" aria-hidden="true"></i>
+      <span class="sr-only">Loading Swagger preview</span>
+    </div>
+  }
   <div class="swagger-preview__host" #host></div>
   <div class="swagger-preview__freeze" #freeze aria-hidden="true"></div>
 </div>

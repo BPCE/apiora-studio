@@ -148,6 +148,11 @@ export class ProjectLinterPanelComponent {
     return this.lint()?.diagnostics ?? [];
   }
 
+  protected readonly isLintPending = computed(() => {
+    const lint = this.lint();
+    return Boolean(lint && !lint.lintedAt);
+  });
+
   protected emptyMessage(): string {
     const lint = this.lint();
     if (!lint) {
@@ -155,7 +160,7 @@ export class ProjectLinterPanelComponent {
     }
 
     if (!lint.lintedAt) {
-      return 'Spectral lint runs after each spec save. Results will appear here shortly.';
+      return 'Spectral lint is running. Results will appear shortly.';
     }
 
     if (lint.diagnostics.length === 0) {
@@ -286,6 +291,7 @@ export class ProjectLinterPanelComponent {
   }
 
   private fetchLint(projectId: string): void {
+    this.lint.set(PENDING_PROJECT_LINT_RESPONSE);
     this.projectsService
       .getLint(projectId)
       .pipe(takeUntilDestroyed(this.destroyRef))

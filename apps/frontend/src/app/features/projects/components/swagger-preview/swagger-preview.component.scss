@@ -13,6 +13,41 @@ app-swagger-preview .swagger-preview {
   overflow: hidden;
 }
 
+app-swagger-preview .swagger-preview__loader {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  pointer-events: none;
+}
+
+app-swagger-preview .swagger-preview__spinner {
+  font-size: 1.5rem;
+  color: rgb(192 38 211);
+  animation: swagger-preview-spin 0.8s linear infinite;
+}
+
+@keyframes swagger-preview-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+app-swagger-preview .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 app-swagger-preview .swagger-preview__host {
   height: 100%;
   min-height: 0;
