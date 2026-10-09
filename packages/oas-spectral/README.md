@@ -85,6 +85,7 @@ Backend env:
 | `DEFAULT_RULESET_REPO_URL` | Git clone URL of the BPCE guidelines rulesets repo (**required** unless `APIORA_RULESET_PATH` is set) |
 | `DEFAULT_RULESET_REF` | Branch or tag (default: `main`) |
 | `APIORA_RULESET_PATH` | Optional override: seed a single local YAML as Business API instead of cloning |
+| `GIT_SSL_NO_VERIFY` | Optional last resort for corporate/self-signed Git hosts. **Git/libcurl only** (not Node.js TLS). Prefer installing the CA. See [INSTALL.md](../../INSTALL.md#corporate-git-tls-ruleset-clone). |
 
 Cache directory: `$APIORA_STORAGE_ROOT/rulesets-cache/` (generated overlay for Business API + synced `rulesets/` tree).
 

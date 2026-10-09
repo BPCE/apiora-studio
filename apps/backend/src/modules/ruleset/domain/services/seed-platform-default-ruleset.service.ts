@@ -27,6 +27,9 @@ import type { RulesetModel } from '../models/ruleset.model';
 
 const OVERLAY_FILE = 'apiora-default-ruleset.yaml';
 
+/** Pre-presets catalogue row from older Apiora releases. */
+const LEGACY_PLATFORM_DEFAULT_SLUG = 'apiora-platform-default';
+
 @Injectable()
 export class SeedPlatformDefaultRulesetService implements OnModuleInit {
   private readonly logger = new Logger(SeedPlatformDefaultRulesetService.name);
@@ -66,7 +69,11 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
   }
 
   private async ensurePreset(preset: PlatformRulesetPreset): Promise<void> {
-    const existing = await this.rulesetPort.findBySlug(preset.slug);
+    let existing = await this.rulesetPort.findBySlug(preset.slug);
+    if (!existing && preset.isPlatformDefault) {
+      existing = await this.adoptLegacyPlatformDefault(preset);
+    }
+
     if (existing) {
       await this.refreshPresetBundle(existing, preset);
       return;
@@ -84,6 +91,31 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
       storageKey: `${buildRulesetCatalogPrefix(id)}/${OVERLAY_FILE}`,
     });
     this.logger.log(`Seeded platform preset ${preset.slug} (${id})`);
+  }
+
+  /** Reuse pre-presets `apiora-platform-default` so `rulesets_one_platform_default` is not violated. */
+  private async adoptLegacyPlatformDefault(
+    preset: PlatformRulesetPreset,
+  ): Promise<RulesetModel | null> {
+    const legacy =
+      (await this.rulesetPort.findBySlug(LEGACY_PLATFORM_DEFAULT_SLUG)) ??
+      (await this.rulesetPort.findPlatformDefault());
+
+    if (!legacy || legacy.slug === preset.slug) {
+      return legacy;
+    }
+
+    const updated = await this.rulesetPort.update(legacy.id, {
+      name: preset.name,
+      slug: preset.slug,
+      description: preset.description,
+      isPlatformDefault: true,
+    });
+
+    this.logger.log(
+      `Migrated legacy platform default “${legacy.slug}” -> ${preset.slug} (${legacy.id})`,
+    );
+    return updated;
   }
 
   private async refreshPresetBundle(

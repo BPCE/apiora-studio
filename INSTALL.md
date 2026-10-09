@@ -61,6 +61,22 @@ pnpm install
 
 Use `pnpm config set strict-ssl false` only as a last resort when TLS to the mirror fails.
 
+## Corporate Git TLS (ruleset clone)
+
+At startup the API **clones** `DEFAULT_RULESET_REPO_URL` with the system `git` CLI (HTTPS + libcurl/OpenSSL), then seeds the Business API / Universal / Main builtins. Admin ruleset import/sync uses the same path.
+
+If the Git host uses a **corporate or self-signed certificate** that is not in the container/OS trust store, clone fails with e.g. `SSL certificate … self-signed certificate in certificate chain`.
+
+**Preferred fix:** install the corporate CA (or full chain) into the image/host trust store and restart the API.
+
+**Last resort** — set on the **backend** process (e.g. in `apps/backend/.env`, also picked up by Compose `env_file`):
+
+```bash
+GIT_SSL_NO_VERIFY=true
+```
+
+This is a **Git** environment variable (libcurl). It disables TLS verification only for `git` invocations (ruleset cache clone and catalogue sync). It does **not** disable Node.js certificate checks (`fetch`, HTTP clients, database drivers, etc.). Prefer a proper CA mount in production; do not confuse this with `NODE_TLS_REJECT_UNAUTHORIZED=0`.
+
 ## Layout
 
 ```text
