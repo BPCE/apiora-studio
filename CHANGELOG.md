@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.3](https://github.com/BPCE/apiora-studio/compare/v0.26.2...v0.26.3) (2026-10-09)
+
+
+### Bug Fixes
+
+* **oas-check:** keep large-spec Spectral checks responsive ([#130](https://github.com/BPCE/apiora-studio/issues/130)) ([2325dfa](https://github.com/BPCE/apiora-studio/commit/2325dfaec5c311406e63395daccf7009e83d0e01))
+
 ## [0.26.2](https://github.com/BPCE/apiora-studio/compare/v0.26.1...v0.26.2) (2026-10-09)
 
 
