@@ -4,6 +4,10 @@ export {
   resetSpectralRunnerForTests,
   type LintOpenApiOptions,
 } from './lint-openapi';
+export {
+  lintOpenApiContentOffThread,
+  lintOpenApiFileOffThread,
+} from './lint-openapi-off-thread';
 
 export { getDefaultRulesetRef } from './constants';
 export {

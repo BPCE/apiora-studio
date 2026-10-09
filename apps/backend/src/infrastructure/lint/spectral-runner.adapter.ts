@@ -1,6 +1,6 @@
 import {
-  lintOpenApiContent,
-  lintOpenApiFile,
+  lintOpenApiContentOffThread,
+  lintOpenApiFileOffThread,
   resolveDefaultRulesetRef,
 } from '@apiora/oas-spectral';
 import { Injectable } from '@nestjs/common';
@@ -29,7 +29,7 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
   ): Promise<SpectralDiagnosticModel[]> {
     const diagnostics = await this.runLint(
       async (rulesetRef) =>
-        lintOpenApiFile(specFilePath, {
+        lintOpenApiFileOffThread(specFilePath, {
           attachPositions: false,
           rulesetRef,
         }),
@@ -46,7 +46,7 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
     const attachPositions = options?.attachPositions !== false;
     const diagnostics = await this.runLint(
       async (rulesetRef) =>
-        lintOpenApiContent(content, {
+        lintOpenApiContentOffThread(content, {
           attachPositions,
           rulesetRef,
         }),

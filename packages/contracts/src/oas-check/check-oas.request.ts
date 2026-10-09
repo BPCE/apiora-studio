@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 import { uuidField } from '../common/openapi';
 
-/** Soft ceiling aligned with Express body limits for pasted OpenAPI YAML. */
-export const OAS_CHECK_CONTENT_MAX_CHARS = 2_000_000;
+/** Soft ceiling aligned with Express `HTTP_REQUEST_BODY_LIMIT` (15mb), same as project import. */
+export const OAS_CHECK_CONTENT_MAX_CHARS = 12_000_000;
 
 export const CheckOasRequestSchema = z
   .object({

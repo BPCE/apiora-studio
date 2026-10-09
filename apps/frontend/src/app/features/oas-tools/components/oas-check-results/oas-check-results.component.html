@@ -1,4 +1,9 @@
-@if (idle()) {
+@if (loading()) {
+  <div class="oas-check-results oas-check-results--pending" role="status" aria-live="polite" aria-busy="true">
+    <i class="ph ph-spinner oas-check-results__spinner" aria-hidden="true"></i>
+    <p class="oas-check-results__pending-copy">{{ loadingMessage() }}</p>
+  </div>
+} @else if (idle()) {
   <div class="oas-check-results oas-check-results--idle">
     <i class="ph ph-check-circle oas-check-results__hero-icon" aria-hidden="true"></i>
     <apiora-empty-state description='Edit the spec on the left, then click "Check".' />
@@ -13,16 +18,16 @@
   <p class="oas-check-results__filter-empty">No issues for this severity.</p>
 } @else {
   <div class="oas-check-results">
-    @if (grouped(); as groupedProblems) {
+    @if (groupedTotals(); as totals) {
       @for (group of groups; track group.id) {
-        @if (groupedProblems[group.id].length > 0) {
+        @if (totals[group.id].length > 0) {
           <section class="oas-check-results__section oas-check-results__section--{{ group.id }}">
             <h3 class="oas-check-results__section-title">
               <i class="ph {{ group.icon }}" aria-hidden="true"></i>
-              {{ group.label }} ({{ groupedProblems[group.id].length }})
+              {{ group.label }} ({{ totals[group.id].length }})
             </h3>
             <apiora-problem-list>
-              @for (problem of groupedProblems[group.id]; track problem.code + (problem.path ?? '') + $index) {
+              @for (problem of groupedVisible()?.[group.id] ?? []; track problem.code + (problem.path ?? '') + $index) {
                 <apiora-problem-item
                   [severity]="checkProblemToUiSeverity(problem.severity)"
                   [message]="problem.message"
@@ -35,6 +40,9 @@
           </section>
         }
       }
+    }
+    @if (hasMoreProblems()) {
+      <div #loadMoreSentinel class="oas-check-results__load-sentinel" aria-hidden="true"></div>
     }
   </div>
 }

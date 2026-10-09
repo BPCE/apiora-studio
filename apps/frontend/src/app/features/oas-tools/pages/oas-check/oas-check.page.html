@@ -39,11 +39,9 @@
     </div>
 
     <div oasToolEndActions class="oas-tool__action-row oas-check__end-actions">
-      @if (checking()) {
-        <span class="oas-check__status" aria-live="polite">Checking…</span>
-      } @else if (checkError(); as error) {
+      @if (checkError(); as error) {
         <span class="oas-check__status oas-check__status--error" role="alert">{{ error }}</span>
-      } @else if (summary(); as counts) {
+      } @else if (!checking() && summary(); as counts) {
         <div
           class="oas-check__filters"
           role="toolbar"
@@ -78,6 +76,12 @@
       oasToolEnd
       [problems]="locatedProblems()"
       [severityFilter]="activeSeverityFilter()"
+      [loading]="checking()"
+      [loadingMessage]="
+        largeCheckPending()
+          ? 'Spectral check is running on a large spec. Results will appear shortly.'
+          : 'Spectral check is running. Results will appear shortly.'
+      "
       (problemActivate)="onProblemActivate($event)"
     />
   </app-oas-tool-layout>

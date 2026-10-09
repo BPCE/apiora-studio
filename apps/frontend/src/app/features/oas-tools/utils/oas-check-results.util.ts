@@ -34,14 +34,27 @@ export function filterCheckProblems(
   return problems.filter((problem) => problem.severity === severity);
 }
 
+/** Soft ceiling — full pointer scans on huge YAML freeze the browser tab. */
+export const OAS_CHECK_LINE_ENRICH_MAX_YAML_CHARS = 100_000;
+export const OAS_CHECK_LINE_ENRICH_MAX_PROBLEMS = 250;
+
 /** Refine L1 / missing lines from the JSON pointer when the YAML source is available. */
 export function enrichCheckProblemsWithYamlLines(
   problems: CheckProblem[],
   yaml: string,
 ): CheckProblem[] {
-  if (!yaml.trim()) {
+  if (!yaml.trim() || problems.length === 0) {
     return problems;
   }
+
+  if (
+    yaml.length >= OAS_CHECK_LINE_ENRICH_MAX_YAML_CHARS ||
+    problems.length > OAS_CHECK_LINE_ENRICH_MAX_PROBLEMS
+  ) {
+    return problems;
+  }
+
+  const lines = yaml.split(/\r?\n/);
 
   return problems.map((problem) => {
     if (problem.line != null && problem.line > 1) {
@@ -51,7 +64,7 @@ export function enrichCheckProblemsWithYamlLines(
       return problem;
     }
 
-    const zeroBased = yamlLineForPointer(yaml, problem.path);
+    const zeroBased = yamlLineForPointer(lines, problem.path);
     if (zeroBased == null) {
       return problem;
     }

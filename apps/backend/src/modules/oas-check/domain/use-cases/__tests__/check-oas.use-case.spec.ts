@@ -58,7 +58,7 @@ describe('[UNIT] CheckOasUseCase', () => {
     expect(spectralRunnerPort.lintContent.mock.calls[0]?.[1]).toEqual({
       rulesetFilePath:
         '/tmp/storage/catalog/rulesets-global/platform/.spectral.yml',
-      attachPositions: true,
+      attachPositions: false,
     });
     expect(result.ok).toBe(false);
     expect(result.rulesetId).toBe(platformDefault.id);

@@ -163,12 +163,23 @@ const locatePointer = (
  * paths that Spectral resolved through refs still map to an editor line.
  */
 export const yamlLineForPointer = (
-  rawYaml: string,
+  rawYamlOrLines: string | readonly string[],
   jsonPointer: string,
 ): number | null => {
-  if (!rawYaml || !jsonPointer || jsonPointer === '#') {
+  if (!jsonPointer || jsonPointer === '#') {
     return null;
   }
 
-  return locatePointer(rawYaml.split(/\r?\n/), jsonPointer, new Set());
+  const lines =
+    typeof rawYamlOrLines === 'string'
+      ? rawYamlOrLines
+        ? rawYamlOrLines.split(/\r?\n/)
+        : []
+      : rawYamlOrLines;
+
+  if (lines.length === 0) {
+    return null;
+  }
+
+  return locatePointer(lines as string[], jsonPointer, new Set());
 };
