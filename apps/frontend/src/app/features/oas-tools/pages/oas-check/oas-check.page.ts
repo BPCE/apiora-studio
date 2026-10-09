@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,6 +24,7 @@ import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-she
 import { OasCheckResultsComponent } from '../../components/oas-check-results/oas-check-results.component';
 import { OasToolLayoutComponent } from '../../components/oas-tool-layout/oas-tool-layout.component';
 import { OasYamlEditorComponent } from '../../components/oas-yaml-editor/oas-yaml-editor.component';
+import { LARGE_OPENAPI_IMPORT_CHARS } from '../../../projects/utils/openapi-import-size.util';
 import {
   CHECK_PROBLEM_SEVERITY_FILTERS,
   checkSeverityFilterLabel,
@@ -79,6 +81,10 @@ export class OasCheckPage {
 
   protected readonly summary = computed(() => this.result()?.summary ?? null);
 
+  protected readonly largeCheckPending = computed(
+    () => this.checking() && this.yaml().length >= LARGE_OPENAPI_IMPORT_CHARS,
+  );
+
   protected readonly locatedProblems = computed(() => {
     const result = this.result();
     if (!result) {
@@ -123,6 +129,7 @@ export class OasCheckPage {
     this.checking.set(true);
     this.checkError.set(null);
     this.activeSeverityFilter.set(null);
+    this.result.set(null);
 
     this.oasCheckApi
       .check({ content, rulesetId })
@@ -137,10 +144,10 @@ export class OasCheckPage {
             rulesetId: response.rulesetId,
           });
         },
-        error: () => {
+        error: (error: unknown) => {
           this.checking.set(false);
           this.result.set(null);
-          this.checkError.set('Could not run Spectral check. Try again.');
+          this.checkError.set(resolveOasCheckErrorMessage(error));
         },
       });
   }
@@ -171,6 +178,29 @@ export class OasCheckPage {
   }
 
   protected onProblemActivate(problem: CheckProblem): void {
-    this.editor()?.focusLocation(problem.line, problem.column);
+    let target = problem;
+    if ((problem.line == null || problem.line <= 1) && problem.path) {
+      const [enriched] = enrichCheckProblemsWithYamlLines([problem], this.yaml());
+      if (enriched) {
+        target = enriched;
+      }
+    }
+    this.editor()?.focusLocation(target.line, target.column);
   }
 }
+
+const resolveOasCheckErrorMessage = (error: unknown): string => {
+  if (error instanceof HttpErrorResponse) {
+    const body = error.error as { message?: unknown } | null;
+    if (typeof body?.message === 'string' && body.message.trim()) {
+      return body.message.trim();
+    }
+    if (Array.isArray(body?.message) && body.message.length > 0) {
+      const first = body.message.find((item): item is string => typeof item === 'string');
+      if (first?.trim()) {
+        return first.trim();
+      }
+    }
+  }
+  return 'Could not run Spectral check. Try again.';
+};

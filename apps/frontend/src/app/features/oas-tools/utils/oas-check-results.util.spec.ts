@@ -56,6 +56,21 @@ describe('oas-check-results.util', () => {
     expect(enriched[0]?.line).toBe(6);
   });
 
+  it('skips line enrichment on large YAML to keep the UI responsive', () => {
+    const largeYaml = `${'x: 1\n'.repeat(60_000)}paths:\n  /a:\n    get:\n      responses:\n        "200":\n          description: ok\n`;
+    const input = [
+      {
+        severity: 'warn' as const,
+        code: 'x',
+        message: 'msg',
+        path: '#/paths/~1a/get',
+        line: 1,
+        column: 1,
+      },
+    ];
+    expect(enrichCheckProblemsWithYamlLines(input, largeYaml)).toEqual(input);
+  });
+
   it('treats errors and warnings as blocking', () => {
     expect(hasBlockingCheckProblems(PROBLEMS)).toBe(true);
     expect(hasBlockingCheckProblems(PROBLEMS.filter((problem) => problem.severity === 'info'))).toBe(

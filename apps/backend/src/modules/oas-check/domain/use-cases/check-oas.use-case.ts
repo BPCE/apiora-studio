@@ -38,7 +38,7 @@ export class CheckOasUseCase {
     const diagnostics = filterOasCheckDiagnostics(
       await this.spectralRunnerPort.lintContent(model.content, {
         rulesetFilePath,
-        attachPositions: true,
+        attachPositions: false,
       }),
     );
 

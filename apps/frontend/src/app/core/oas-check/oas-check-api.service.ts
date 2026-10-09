@@ -13,6 +13,30 @@ export class OasCheckApiService {
   check(body: CheckOasRequest): Observable<CheckOasResponse> {
     return this.http
       .post<unknown>(`${API_BASE_URL}/oas/check`, body)
-      .pipe(map((res) => CheckOasResponseSchema.parse(res)));
+      .pipe(map((res) => parseCheckOasResponse(res)));
   }
 }
+
+/**
+ * Avoid Zod-walking every problem on large Spectral payloads — that freezes the UI thread.
+ * Fall back to the schema for unexpected shapes.
+ */
+export const parseCheckOasResponse = (res: unknown): CheckOasResponse => {
+  if (isCheckOasResponse(res)) {
+    return res;
+  }
+  return CheckOasResponseSchema.parse(res);
+};
+
+const isCheckOasResponse = (res: unknown): res is CheckOasResponse => {
+  if (!res || typeof res !== 'object') {
+    return false;
+  }
+  const candidate = res as Partial<CheckOasResponse>;
+  return (
+    typeof candidate.ok === 'boolean' &&
+    candidate.summary != null &&
+    typeof candidate.summary === 'object' &&
+    Array.isArray(candidate.problems)
+  );
+};
