@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 import { countField, uuidField } from '../common/openapi';
 
+/** Max problems returned in an OAS Check HTTP response (summary stays complete). */
+export const OAS_CHECK_PROBLEMS_RETURN_MAX = 2_000;
+
 export const OasCheckProblemSchema = z.object({
   severity: z.enum(['error', 'warn', 'info']).meta({ example: 'error' }),
   code: z.string().meta({ example: 'operation-operationId' }),
@@ -28,6 +31,11 @@ export const CheckOasResponseSchema = z.object({
   }),
   summary: OasCheckSummarySchema,
   problems: z.array(OasCheckProblemSchema),
+  problemsTruncated: z.boolean().meta({
+    description:
+      'True when `problems` is a sample of the full result; `summary` still reflects every issue.',
+    example: false,
+  }),
   rulesetId: uuidField().nullable(),
 });
 

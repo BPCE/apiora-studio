@@ -1,10 +1,17 @@
+import {
+  OAS_CHECK_CONTENT_MAX_LINES,
+  OAS_CHECK_CONTENT_TOO_LARGE_MESSAGE,
+} from '@apiora/contracts';
 import { mock, mockReset } from 'jest-mock-extended';
 
 import type { AppConfigPort } from '@shared/ports/app-config.port';
 import type { SpectralRunnerPort } from '@shared/ports/spectral-runner.port';
 import type { MockProxy } from 'jest-mock-extended';
 
-import { OasCheckRulesetNotFoundError } from '@modules/oas-check/domain/errors/oas-check.error';
+import {
+  OasCheckRulesetNotFoundError,
+  OasCheckValidationError,
+} from '@modules/oas-check/domain/errors/oas-check.error';
 import { CheckOasUseCase } from '@modules/oas-check/domain/use-cases/check-oas.use-case';
 
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
@@ -63,6 +70,7 @@ describe('[UNIT] CheckOasUseCase', () => {
     expect(result.ok).toBe(false);
     expect(result.rulesetId).toBe(platformDefault.id);
     expect(result.summary).toEqual({ error: 1, warn: 0, info: 0 });
+    expect(result.problemsTruncated).toBe(false);
     expect(result.problems[0]?.line).toBe(10);
   });
 
@@ -76,6 +84,22 @@ describe('[UNIT] CheckOasUseCase', () => {
       }),
     ).rejects.toBeInstanceOf(OasCheckRulesetNotFoundError);
     expect(spectralRunnerPort.lintContent.mock.calls).toEqual([]);
+  });
+
+  it('rejects documents above the OAS Check size ceiling', async () => {
+    const content = `${'x\n'.repeat(OAS_CHECK_CONTENT_MAX_LINES + 1)}`;
+
+    await expect(
+      useCase.execute({
+        content,
+        rulesetId: null,
+      }),
+    ).rejects.toMatchObject({
+      name: OasCheckValidationError.name,
+      message: OAS_CHECK_CONTENT_TOO_LARGE_MESSAGE,
+    });
+    expect(spectralRunnerPort.lintContent.mock.calls).toEqual([]);
+    expect(rulesetPort.findPlatformDefault.mock.calls).toEqual([]);
   });
 
   it('drops Apiora needs / journey diagnostics from OAS Check results', async () => {

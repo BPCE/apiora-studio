@@ -12,6 +12,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 
+import { LARGE_OPENAPI_IMPORT_CHARS } from '../../../projects/utils/openapi-import-size.util';
 import { ensureAceEditorLoaded, ACE_EDITOR_BASE_PATH } from '../../../projects/utils/editor/ace-editor.loader';
 
 type AceEditorInstance = {
@@ -41,6 +42,7 @@ type AceEditorInstance = {
   };
   session: {
     setUseWrapMode: (flag: boolean) => void;
+    setUseWorker: (flag: boolean) => void;
     setMode: (mode: string) => void;
     getLine: (row: number) => string;
     on: (event: string, callback: () => void) => void;
@@ -51,6 +53,8 @@ type AceGlobal = {
   edit: (element: string | HTMLElement) => AceEditorInstance;
   config: { set: (key: string, value: string) => void };
 };
+
+const YAML_CHANGE_DEBOUNCE_MS = 200;
 
 @Component({
   selector: 'app-oas-yaml-editor',
@@ -75,6 +79,7 @@ export class OasYamlEditorComponent implements AfterViewInit, OnDestroy {
   private resizeObserver: ResizeObserver | null = null;
   private muteEvents = false;
   private initStarted = false;
+  private changeTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     effect(() => {
@@ -94,6 +99,10 @@ export class OasYamlEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.changeTimer != null) {
+      clearTimeout(this.changeTimer);
+      this.changeTimer = null;
+    }
     this.themeObserver?.disconnect();
     this.themeObserver = null;
     this.resizeObserver?.disconnect();
@@ -113,8 +122,8 @@ export class OasYamlEditorComponent implements AfterViewInit, OnDestroy {
     const lineText = this.editor.session.getLine(row) ?? '';
     const endCol = Math.max(col + 1, lineText.length);
 
-    this.editor.gotoLine(line, col, true);
-    this.editor.scrollToLine(row, true, true, () => undefined);
+    this.editor.gotoLine(line, col, false);
+    this.editor.scrollToLine(row, true, false, () => undefined);
     this.editor.selection.setSelectionRange(
       {
         start: { row, column: col },
@@ -140,19 +149,10 @@ export class OasYamlEditorComponent implements AfterViewInit, OnDestroy {
 
       ace.config.set('basePath', ACE_EDITOR_BASE_PATH);
       this.editor = ace.edit(this.aceMountRef().nativeElement);
-      this.editor.setOptions({
-        fontSize: 12,
-        showPrintMargin: false,
-        tabSize: 2,
-        useSoftTabs: true,
-        wrap: false,
-        showLineNumbers: true,
-        showGutter: true,
-        highlightActiveLine: true,
-        scrollPastEnd: 0.35,
-      });
+      this.applyEditorOptions(this.yaml().length);
       this.editor.renderer.setPadding(8);
       this.editor.session.setUseWrapMode(false);
+      this.editor.session.setUseWorker(false);
       this.editor.session.setMode('ace/mode/yaml');
       this.applyTheme();
 
@@ -160,7 +160,16 @@ export class OasYamlEditorComponent implements AfterViewInit, OnDestroy {
         if (this.muteEvents || !this.editor) {
           return;
         }
-        this.yamlChange.emit(this.editor.getValue());
+        if (this.changeTimer != null) {
+          clearTimeout(this.changeTimer);
+        }
+        this.changeTimer = setTimeout(() => {
+          this.changeTimer = null;
+          if (!this.editor || this.muteEvents) {
+            return;
+          }
+          this.yamlChange.emit(this.editor.getValue());
+        }, YAML_CHANGE_DEBOUNCE_MS);
       });
 
       this.themeObserver = new MutationObserver(() => this.applyTheme());
@@ -181,10 +190,32 @@ export class OasYamlEditorComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  private applyEditorOptions(charCount: number): void {
+    if (!this.editor) {
+      return;
+    }
+    const large = charCount >= LARGE_OPENAPI_IMPORT_CHARS;
+    this.editor.setOptions({
+      fontSize: 12,
+      showPrintMargin: false,
+      tabSize: 2,
+      useSoftTabs: true,
+      wrap: false,
+      showLineNumbers: true,
+      showGutter: true,
+      highlightActiveLine: !large,
+      highlightGutterLine: !large,
+      animatedScroll: false,
+      scrollPastEnd: large ? 0 : 0.35,
+      useWorker: false,
+    });
+  }
+
   private writeYaml(text: string): void {
     if (!this.editor) {
       return;
     }
+    this.applyEditorOptions(text.length);
     this.muteEvents = true;
     this.editor.setValue(text, -1);
     this.muteEvents = false;

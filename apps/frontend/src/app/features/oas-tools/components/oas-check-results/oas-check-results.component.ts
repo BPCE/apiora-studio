@@ -47,6 +47,10 @@ export class OasCheckResultsComponent {
   private loadMoreObserver: IntersectionObserver | null = null;
 
   readonly problems = input<CheckProblem[] | null>(null);
+  readonly summary = input<{ error: number; warn: number; info: number } | null>(
+    null,
+  );
+  readonly problemsTruncated = input(false);
   readonly severityFilter = input<CheckProblemGroup | null>(null);
   readonly loading = input(false);
   readonly loadingMessage = input('Spectral check is running. Results will appear shortly.');
@@ -91,12 +95,37 @@ export class OasCheckResultsComponent {
     return problems ? groupCheckProblems(problems) : null;
   });
 
+  protected readonly sectionCount = computed(() => {
+    const summary = this.summary();
+    const totals = this.groupedTotals();
+    return (groupId: CheckProblemGroup): number => {
+      if (this.problemsTruncated() && summary && this.severityFilter() == null) {
+        return summary[groupId];
+      }
+      return totals?.[groupId].length ?? 0;
+    };
+  });
+
+  protected readonly truncatedNotice = computed(() => {
+    if (!this.problemsTruncated()) {
+      return null;
+    }
+    const summary = this.summary();
+    const problems = this.problems();
+    if (!summary || !problems) {
+      return null;
+    }
+    const total = summary.error + summary.warn + summary.info;
+    return `Showing ${problems.length.toLocaleString()} of ${total.toLocaleString()} issues. Counts above stay complete.`;
+  });
+
   protected readonly success = computed(() => {
     const problems = this.problems();
     return (
       problems != null &&
       this.severityFilter() == null &&
-      !hasBlockingCheckProblems(problems)
+      !hasBlockingCheckProblems(problems) &&
+      (this.summary()?.error ?? 0) === 0
     );
   });
 

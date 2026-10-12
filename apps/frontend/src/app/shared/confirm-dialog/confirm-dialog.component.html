@@ -7,12 +7,22 @@
   (closed)="onClosed()"
 >
   <apiora-modal-header [titleId]="titleId()" [showClose]="!confirming()" (close)="onClosed()">
-    {{ title() }}
+    <span class="confirm-dialog__title" [class.confirm-dialog__title--danger]="tone() === 'danger'">
+      @if (tone() === 'danger') {
+        <i class="ph ph-warning-circle confirm-dialog__tone-icon" aria-hidden="true"></i>
+      }
+      {{ title() }}
+    </span>
     <i class="ph ph-x" apioraModalCloseIcon aria-hidden="true"></i>
   </apiora-modal-header>
 
   <apiora-modal-body>
-    <p class="confirm-dialog__lead">{{ lead() }}</p>
+    <p
+      class="confirm-dialog__lead"
+      [class.confirm-dialog__lead--danger]="tone() === 'danger'"
+    >
+      {{ lead() }}
+    </p>
     @if (detail()) {
       <div class="confirm-dialog__detail">{{ detail() }}</div>
     }

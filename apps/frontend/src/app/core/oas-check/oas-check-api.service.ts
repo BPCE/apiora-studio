@@ -23,7 +23,10 @@ export class OasCheckApiService {
  */
 export const parseCheckOasResponse = (res: unknown): CheckOasResponse => {
   if (isCheckOasResponse(res)) {
-    return res;
+    return {
+      ...res,
+      problemsTruncated: res.problemsTruncated === true,
+    };
   }
   return CheckOasResponseSchema.parse(res);
 };
@@ -33,10 +36,19 @@ const isCheckOasResponse = (res: unknown): res is CheckOasResponse => {
     return false;
   }
   const candidate = res as Partial<CheckOasResponse>;
-  return (
-    typeof candidate.ok === 'boolean' &&
-    candidate.summary != null &&
-    typeof candidate.summary === 'object' &&
-    Array.isArray(candidate.problems)
-  );
+  if (
+    typeof candidate.ok !== 'boolean' ||
+    candidate.summary == null ||
+    typeof candidate.summary !== 'object' ||
+    !Array.isArray(candidate.problems)
+  ) {
+    return false;
+  }
+  if (
+    candidate.problemsTruncated != null &&
+    typeof candidate.problemsTruncated !== 'boolean'
+  ) {
+    return false;
+  }
+  return true;
 };

@@ -7,6 +7,7 @@ export class CheckOasResponseMapper {
       ok: model.ok,
       summary: model.summary,
       problems: model.problems,
+      problemsTruncated: model.problemsTruncated,
       rulesetId: model.rulesetId,
     };
   }

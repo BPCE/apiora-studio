@@ -45,15 +45,6 @@
   text-align: right;
 }
 
-.oas-check__status {
-  font-size: 0.6875rem;
-  color: var(--apiora-color-text-secondary);
-}
-
-.oas-check__status--error {
-  color: rgb(185 28 28);
-}
-
 .oas-check__end-actions {
   display: flex;
   flex-wrap: wrap;

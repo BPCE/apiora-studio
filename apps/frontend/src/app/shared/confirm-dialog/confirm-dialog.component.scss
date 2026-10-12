@@ -1,8 +1,28 @@
+.confirm-dialog__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.confirm-dialog__title--danger {
+  color: rgb(185 28 28);
+}
+
+.confirm-dialog__tone-icon {
+  flex-shrink: 0;
+  font-size: 1.125rem;
+  color: rgb(220 38 38);
+}
+
 .confirm-dialog__lead {
   margin: 0;
   font-size: 0.8125rem;
   line-height: 1.5;
   color: var(--apiora-color-text-muted);
+}
+
+.confirm-dialog__lead--danger {
+  color: var(--apiora-color-text-secondary);
 }
 
 .confirm-dialog__detail {
@@ -15,6 +35,14 @@
   font-weight: 600;
   color: rgb(185 28 28);
   word-break: break-all;
+}
+
+:host-context(.dark) .confirm-dialog__title--danger {
+  color: rgb(252 165 165);
+}
+
+:host-context(.dark) .confirm-dialog__tone-icon {
+  color: rgb(248 113 113);
 }
 
 :host-context(.dark) .confirm-dialog__detail {
