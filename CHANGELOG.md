@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.4](https://github.com/BPCE/apiora-studio/compare/v0.26.3...v0.26.4) (2026-10-12)
+
+
+### Bug Fixes
+
+* **oas-check:** reject oversized specs and harden large-check UX ([#132](https://github.com/BPCE/apiora-studio/issues/132)) ([5192216](https://github.com/BPCE/apiora-studio/commit/51922162ab12a73746e181b2262094a477d3dd2e))
+
 ## [0.26.3](https://github.com/BPCE/apiora-studio/compare/v0.26.2...v0.26.3) (2026-10-09)
 
 
