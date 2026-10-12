@@ -15,5 +15,6 @@ export interface OasCheckResultModel {
     info: number;
   };
   problems: OasCheckProblemModel[];
+  problemsTruncated: boolean;
   rulesetId: string | null;
 }

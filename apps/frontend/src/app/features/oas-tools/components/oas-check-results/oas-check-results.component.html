@@ -18,16 +18,19 @@
   <p class="oas-check-results__filter-empty">No issues for this severity.</p>
 } @else {
   <div class="oas-check-results">
-    @if (groupedTotals(); as totals) {
+    @if (truncatedNotice(); as notice) {
+      <p class="oas-check-results__truncated" role="status">{{ notice }}</p>
+    }
+    @if (groupedVisible(); as visible) {
       @for (group of groups; track group.id) {
-        @if (totals[group.id].length > 0) {
+        @if (sectionCount()(group.id) > 0) {
           <section class="oas-check-results__section oas-check-results__section--{{ group.id }}">
             <h3 class="oas-check-results__section-title">
               <i class="ph {{ group.icon }}" aria-hidden="true"></i>
-              {{ group.label }} ({{ totals[group.id].length }})
+              {{ group.label }} ({{ sectionCount()(group.id) }})
             </h3>
             <apiora-problem-list>
-              @for (problem of groupedVisible()?.[group.id] ?? []; track problem.code + (problem.path ?? '') + $index) {
+              @for (problem of visible[group.id]; track problem.code + (problem.path ?? '') + $index) {
                 <apiora-problem-item
                   [severity]="checkProblemToUiSeverity(problem.severity)"
                   [message]="problem.message"

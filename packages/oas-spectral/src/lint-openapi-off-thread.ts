@@ -1,6 +1,7 @@
-import { Worker } from 'node:worker_threads';
+import { readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 
 import type { OpenApiDiagnostic } from '@apiora/oas-diagnostics';
 
@@ -18,6 +19,26 @@ const resolveWorkerPath = (): string => {
   const selfPath = fileURLToPath(import.meta.url);
   const ext = selfPath.endsWith('.cjs') ? '.cjs' : '.js';
   return join(dirname(selfPath), `lint-openapi-worker${ext}`);
+};
+
+const readDiagnosticsPayload = async (
+  message: Extract<LintOpenApiWorkerResult, { ok: true }>,
+): Promise<OpenApiDiagnostic[]> => {
+  if ('diagnostics' in message) {
+    return message.diagnostics;
+  }
+
+  const diagnosticsPath = message.diagnosticsPath;
+  try {
+    const raw = await readFile(diagnosticsPath, 'utf8');
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      throw new Error('Spectral worker diagnostics file is not an array');
+    }
+    return parsed as OpenApiDiagnostic[];
+  } finally {
+    await rm(dirname(diagnosticsPath), { recursive: true, force: true });
+  }
 };
 
 const runWorkerJob = (
@@ -41,11 +62,15 @@ const runWorkerJob = (
     };
 
     worker.once('message', (message: LintOpenApiWorkerResult) => {
-      if (message.ok) {
-        finish(undefined, message.diagnostics);
+      if (!message.ok) {
+        finish(new Error(message.message));
         return;
       }
-      finish(new Error(message.message));
+      void readDiagnosticsPayload(message).then(
+        (diagnostics) => finish(undefined, diagnostics),
+        (error: unknown) =>
+          finish(error instanceof Error ? error : new Error(String(error))),
+      );
     });
     worker.once('error', (error) => {
       finish(error);

@@ -41,6 +41,7 @@ describe('OasCheckPage', () => {
             message: 'Operation must have operationId.',
           },
         ],
+        problemsTruncated: false,
         rulesetId: '11111111-1111-4111-8111-111111111111',
       }),
     );

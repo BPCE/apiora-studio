@@ -27,6 +27,7 @@ export class ConfirmDialogComponent {
   readonly titleId = input('confirm-dialog-title');
   readonly lead = input.required<string>();
   readonly detail = input('');
+  readonly tone = input<'default' | 'danger'>('default');
   readonly confirming = input(false);
   readonly confirmButtonLabel = input('Confirm');
   readonly confirmVariant = input<'danger' | 'primary'>('danger');

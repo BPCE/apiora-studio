@@ -1,4 +1,9 @@
-import { filterOasCheckDiagnostics } from '@apiora/oas-diagnostics';
+import {
+  isOasCheckContentTooLarge,
+  OAS_CHECK_CONTENT_TOO_LARGE_MESSAGE,
+  OAS_CHECK_PROBLEMS_RETURN_MAX,
+} from '@apiora/contracts';
+import { isApioraCustomLintCode } from '@apiora/oas-diagnostics';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   APP_CONFIG_PORT,
@@ -10,7 +15,11 @@ import type { AppConfigPort } from '@shared/ports/app-config.port';
 import type { SpectralRunnerPort } from '@shared/ports/spectral-runner.port';
 
 import { buildRulesetFilePath } from '@common/utils/build-ruleset-file-path.util';
-import { OasCheckRulesetNotFoundError } from '@modules/oas-check/domain/errors/oas-check.error';
+import {
+  OasCheckRulesetNotFoundError,
+  OasCheckValidationError,
+} from '@modules/oas-check/domain/errors/oas-check.error';
+import { truncateOasCheckProblems } from '@modules/oas-check/domain/helpers/truncate-oas-check-problems';
 
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 import type { CheckOasModel } from '../models/check-oas.model';
@@ -31,43 +40,65 @@ export class CheckOasUseCase {
   ) {}
 
   async execute(model: CheckOasModel): Promise<OasCheckResultModel> {
+    if (isOasCheckContentTooLarge(model.content)) {
+      throw new OasCheckValidationError(OAS_CHECK_CONTENT_TOO_LARGE_MESSAGE);
+    }
+
     const { rulesetId, rulesetFilePath } = await this.resolveRuleset(
       model.rulesetId,
     );
 
-    const diagnostics = filterOasCheckDiagnostics(
-      await this.spectralRunnerPort.lintContent(model.content, {
+    const diagnostics = await this.spectralRunnerPort.lintContent(
+      model.content,
+      {
         rulesetFilePath,
         attachPositions: false,
-      }),
+      },
     );
 
-    const problems: OasCheckProblemModel[] = diagnostics
-      .filter(
-        (item): item is typeof item & { severity: 'error' | 'warn' | 'info' } =>
-          item.severity === 'error' ||
-          item.severity === 'warn' ||
-          item.severity === 'info',
-      )
-      .map((item) => ({
-        severity: item.severity,
-        code: item.code,
-        message: item.message,
-        path: item.path || undefined,
-        line: item.line,
-        column: item.column,
-      }));
-
-    const summary = {
-      error: problems.filter((item) => item.severity === 'error').length,
-      warn: problems.filter((item) => item.severity === 'warn').length,
-      info: problems.filter((item) => item.severity === 'info').length,
+    const summary = { error: 0, warn: 0, info: 0 };
+    const buckets: Record<'error' | 'warn' | 'info', OasCheckProblemModel[]> = {
+      error: [],
+      warn: [],
+      info: [],
     };
+    const sampleCap = OAS_CHECK_PROBLEMS_RETURN_MAX;
+
+    for (const item of diagnostics) {
+      if (isApioraCustomLintCode(item.code)) {
+        continue;
+      }
+      if (
+        item.severity !== 'error' &&
+        item.severity !== 'warn' &&
+        item.severity !== 'info'
+      ) {
+        continue;
+      }
+      summary[item.severity] += 1;
+      if (buckets[item.severity].length < sampleCap) {
+        buckets[item.severity].push({
+          severity: item.severity,
+          code: item.code,
+          message: item.message,
+          path: item.path || undefined,
+          line: item.line,
+          column: item.column,
+        });
+      }
+    }
+
+    const totalProblems = summary.error + summary.warn + summary.info;
+    const { problems } = truncateOasCheckProblems(
+      [...buckets.error, ...buckets.warn, ...buckets.info],
+      sampleCap,
+    );
 
     return {
       ok: summary.error === 0,
       summary,
       problems,
+      problemsTruncated: totalProblems > problems.length,
       rulesetId,
     };
   }

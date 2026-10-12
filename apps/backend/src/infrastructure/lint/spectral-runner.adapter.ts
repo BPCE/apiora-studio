@@ -1,3 +1,7 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import {
   lintOpenApiContentOffThread,
   lintOpenApiFileOffThread,
@@ -15,6 +19,9 @@ import type {
 import { ConfigurationService } from '@infrastructure/config/configuration.service';
 import { RulesetCacheService } from '@infrastructure/lint/ruleset-cache.service';
 import { applyStudioLintPolicy } from '@infrastructure/lint/studio-lint-diagnostics.util';
+
+/** Prefer file lint (same path as project journey) above this size to avoid workerData clones. */
+const LINT_CONTENT_TEMP_FILE_CHARS = 256_000;
 
 @Injectable()
 export class SpectralRunnerAdapter implements SpectralRunnerPort {
@@ -44,6 +51,20 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
     options?: SpectralLintContentOptions,
   ): Promise<SpectralDiagnosticModel[]> {
     const attachPositions = options?.attachPositions !== false;
+
+    if (content.length >= LINT_CONTENT_TEMP_FILE_CHARS && !attachPositions) {
+      const dir = await mkdtemp(join(tmpdir(), 'apiora-oas-lint-'));
+      const filePath = join(dir, 'spec.yaml');
+      try {
+        await writeFile(filePath, content, 'utf8');
+        return this.lintFile(filePath, {
+          rulesetFilePath: options?.rulesetFilePath,
+        });
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    }
+
     const diagnostics = await this.runLint(
       async (rulesetRef) =>
         lintOpenApiContentOffThread(content, {
@@ -70,10 +91,10 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
       await this.rulesetCacheService.ensureReady();
     }
 
-    const rulesetRef = cataloguePath
-      ? ({ kind: 'file', path: cataloguePath } as const)
-      : resolveDefaultRulesetRef(this.configurationService.rulesetPath);
+    if (cataloguePath) {
+      return run({ kind: 'file', path: cataloguePath });
+    }
 
-    return run(rulesetRef);
+    return run(resolveDefaultRulesetRef(this.configurationService.rulesetPath));
   }
 }

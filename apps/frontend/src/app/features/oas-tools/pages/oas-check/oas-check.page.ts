@@ -10,11 +10,16 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ButtonComponent } from '@apiora/angular-ui';
+import {
+  isOasCheckContentTooLarge,
+  OAS_CHECK_CONTENT_TOO_LARGE_MESSAGE,
+} from '@apiora/contracts';
 import type { CheckProblem } from '@apiora/oas-diagnostics';
 
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
 import { OasCheckApiService } from '../../../../core/oas-check/oas-check-api.service';
+import { ConfirmDialogComponent } from '../../../../shared/confirm-dialog/confirm-dialog.component';
 import {
   OpenApiImportModalComponent,
   type OpenApiImportResult,
@@ -37,6 +42,7 @@ export type OasCheckPageResult = {
   ok: boolean;
   problems: CheckProblem[];
   summary: { error: number; warn: number; info: number };
+  problemsTruncated: boolean;
   rulesetId: string | null;
 };
 
@@ -46,6 +52,7 @@ export type OasCheckPageResult = {
   imports: [
     WorkspaceShellComponent,
     ButtonComponent,
+    ConfirmDialogComponent,
     ProjectRulesetPickerComponent,
     OpenApiImportModalComponent,
     OasToolLayoutComponent,
@@ -118,9 +125,18 @@ export class OasCheckPage {
           },
         ],
         summary: { error: 1, warn: 0, info: 0 },
+        problemsTruncated: false,
         rulesetId: null,
       });
       this.checkError.set(null);
+      return;
+    }
+
+    if (isOasCheckContentTooLarge(content)) {
+      this.checking.set(false);
+      this.activeSeverityFilter.set(null);
+      this.result.set(null);
+      this.checkError.set(OAS_CHECK_CONTENT_TOO_LARGE_MESSAGE);
       return;
     }
 
@@ -141,6 +157,7 @@ export class OasCheckPage {
             ok: response.ok,
             problems: response.problems,
             summary: response.summary,
+            problemsTruncated: response.problemsTruncated === true,
             rulesetId: response.rulesetId,
           });
         },
@@ -159,6 +176,10 @@ export class OasCheckPage {
     this.activeSeverityFilter.set(null);
   }
 
+  protected closeCheckError(): void {
+    this.checkError.set(null);
+  }
+
   protected toggleSeverityFilter(severity: CheckProblemGroup): void {
     this.activeSeverityFilter.update((current) => (current === severity ? null : severity));
   }
@@ -174,7 +195,15 @@ export class OasCheckPage {
   protected onImported(imported: OpenApiImportResult): void {
     this.yaml.set(imported.yaml);
     this.importOpen.set(false);
-    this.check();
+    if (isOasCheckContentTooLarge(imported.yaml)) {
+      this.checking.set(false);
+      this.result.set(null);
+      this.activeSeverityFilter.set(null);
+      this.checkError.set(OAS_CHECK_CONTENT_TOO_LARGE_MESSAGE);
+      return;
+    }
+    // Let Ace paint larger documents before posting the Spectral payload.
+    setTimeout(() => this.check(), 0);
   }
 
   protected onProblemActivate(problem: CheckProblem): void {

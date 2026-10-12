@@ -39,9 +39,7 @@
     </div>
 
     <div oasToolEndActions class="oas-tool__action-row oas-check__end-actions">
-      @if (checkError(); as error) {
-        <span class="oas-check__status oas-check__status--error" role="alert">{{ error }}</span>
-      } @else if (!checking() && summary(); as counts) {
+      @if (!checking() && !checkError() && summary(); as counts) {
         <div
           class="oas-check__filters"
           role="toolbar"
@@ -75,6 +73,8 @@
     <app-oas-check-results
       oasToolEnd
       [problems]="locatedProblems()"
+      [summary]="summary()"
+      [problemsTruncated]="result()?.problemsTruncated === true"
       [severityFilter]="activeSeverityFilter()"
       [loading]="checking()"
       [loadingMessage]="
@@ -94,3 +94,17 @@
   (closed)="closeImport()"
   (imported)="onImported($event)"
 />
+
+@if (checkError(); as error) {
+  <app-confirm-dialog
+    [open]="true"
+    title="Cannot check this document"
+    titleId="oas-check-error-title"
+    tone="danger"
+    [lead]="error"
+    confirmButtonLabel="OK"
+    confirmVariant="primary"
+    (closed)="closeCheckError()"
+    (confirmed)="closeCheckError()"
+  />
+}
