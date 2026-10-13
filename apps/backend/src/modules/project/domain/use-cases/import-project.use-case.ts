@@ -1,4 +1,8 @@
 import {
+  isOpenApiStudioContentTooLarge,
+  OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
+} from '@apiora/contracts';
+import {
   detectSpecIdentity,
   parseOpenApiInfoFieldsFromYaml,
   validateProjectSpecYaml,
@@ -55,6 +59,12 @@ export class ImportProjectUseCase {
 
   async execute(model: ImportProjectModel): Promise<ImportProjectResult> {
     this.validateProjectType(model.projectType);
+
+    if (isOpenApiStudioContentTooLarge(model.content)) {
+      throw new ProjectValidationError(
+        OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
+      );
+    }
 
     const yaml = this.normalizeToYaml(model.content);
     const validation = validateProjectSpecYaml(yaml);

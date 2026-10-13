@@ -1,19 +1,30 @@
 import { z } from 'zod';
 
+import {
+  countOpenApiContentLines,
+  OPENAPI_STUDIO_CONTENT_MAX_CHARS,
+  OPENAPI_STUDIO_CONTENT_MAX_LINES,
+  OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
+} from '../common/openapi-content-size';
 import { uuidField } from '../common/openapi';
 
 const IMPORT_CONTENT_EXAMPLE =
   'openapi: 3.0.3\ninfo:\n  title: Payments API\n  version: 1.0.0\npaths: {}\n';
 
-/** Soft ceiling aligned with Express `HTTP_REQUEST_BODY_LIMIT` (15mb). */
-export const IMPORT_PROJECT_CONTENT_MAX_CHARS = 12_000_000;
+/** Soft ceiling aligned with OAS Check / studio OpenAPI size guard. */
+export const IMPORT_PROJECT_CONTENT_MAX_CHARS = OPENAPI_STUDIO_CONTENT_MAX_CHARS;
+export const IMPORT_PROJECT_CONTENT_MAX_LINES = OPENAPI_STUDIO_CONTENT_MAX_LINES;
+export const IMPORT_PROJECT_CONTENT_TOO_LARGE_MESSAGE =
+  OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE;
 
 export const ImportProjectRequestSchema = z
   .object({
     content: z
       .string()
       .min(1)
-      .max(IMPORT_PROJECT_CONTENT_MAX_CHARS)
+      .max(IMPORT_PROJECT_CONTENT_MAX_CHARS, {
+        message: IMPORT_PROJECT_CONTENT_TOO_LARGE_MESSAGE,
+      })
       .meta({
         example: IMPORT_CONTENT_EXAMPLE,
         description:
@@ -35,6 +46,15 @@ export const ImportProjectRequestSchema = z
           'When set, replace the existing project spec (same workspace). When omitted, create a new project.',
       }),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    if (countOpenApiContentLines(value.content) > IMPORT_PROJECT_CONTENT_MAX_LINES) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['content'],
+        message: IMPORT_PROJECT_CONTENT_TOO_LARGE_MESSAGE,
+      });
+    }
+  });
 
 export type ImportProjectRequest = z.input<typeof ImportProjectRequestSchema>;

@@ -16,6 +16,10 @@ import {
   ModalHeaderComponent,
 } from '@apiora/angular-ui';
 import {
+  isOpenApiStudioContentTooLarge,
+  OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
+} from '@apiora/contracts';
+import {
   isOpenApiImportFileName,
   normalizeOpenApiImportToYaml,
 } from '@apiora/studio-spec';
@@ -158,6 +162,13 @@ export class OpenApiImportModalComponent {
         this.ready.set(false);
         this.fileName.set(file.name);
         this.error.set(normalized.error);
+        return;
+      }
+      if (isOpenApiStudioContentTooLarge(normalized.yaml)) {
+        this.importYaml = '';
+        this.ready.set(false);
+        this.fileName.set(file.name);
+        this.error.set(OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE);
         return;
       }
       this.importYaml = normalized.yaml;

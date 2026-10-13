@@ -1,3 +1,7 @@
+import {
+  OPENAPI_STUDIO_CONTENT_MAX_LINES,
+  OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
+} from '@apiora/contracts';
 import { mock, mockReset } from 'jest-mock-extended';
 
 import type { StoragePort } from '@shared/ports/storage.port';
@@ -85,6 +89,19 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
     expect(projectLintScheduler.schedule.mock.calls).toEqual([
       [created.workspaceId, created.id],
     ]);
+  });
+
+  it('rejects documents above the studio OpenAPI size ceiling', async () => {
+    const model = buildImportModel({
+      content: `${'x\n'.repeat(OPENAPI_STUDIO_CONTENT_MAX_LINES + 1)}`,
+    });
+
+    await expect(useCase.execute(model)).rejects.toMatchObject({
+      name: ProjectValidationError.name,
+      message: OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
+    });
+    expect(projectPort.create.mock.calls).toEqual([]);
+    expect(storagePort.writeText.mock.calls).toEqual([]);
   });
 
   it('normalizes JSON content to YAML on create', async () => {
