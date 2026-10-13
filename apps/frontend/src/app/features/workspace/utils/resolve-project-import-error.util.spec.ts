@@ -1,3 +1,5 @@
+import '@angular/compiler';
+
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
@@ -21,6 +23,16 @@ describe('resolveProjectImportError', () => {
     const error = new HttpErrorResponse({
       status: 500,
       error: 'request entity too large',
+    });
+
+    expect(resolveProjectImportError(error)).toBe(PROJECT_IMPORT_TOO_LARGE_MESSAGE);
+  });
+
+  it('maps nginx HTML 502 bodies to the friendly too-large message', () => {
+    const error = new HttpErrorResponse({
+      status: 502,
+      error:
+        '<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n',
     });
 
     expect(resolveProjectImportError(error)).toBe(PROJECT_IMPORT_TOO_LARGE_MESSAGE);
