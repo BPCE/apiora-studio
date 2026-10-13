@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.5](https://github.com/BPCE/apiora-studio/compare/v0.26.4...v0.26.5) (2026-10-13)
+
+
+### Bug Fixes
+
+* **studio:** reject oversized OpenAPI imports ([#134](https://github.com/BPCE/apiora-studio/issues/134)) ([4f7860a](https://github.com/BPCE/apiora-studio/commit/4f7860a366e8aa2cc7ac88a8a77b5e5d1350d16b))
+
 ## [0.26.4](https://github.com/BPCE/apiora-studio/compare/v0.26.3...v0.26.4) (2026-10-12)
 
 
