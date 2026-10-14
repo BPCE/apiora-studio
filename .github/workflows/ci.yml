@@ -35,12 +35,21 @@ jobs:
       revision: ${{ github.sha }}
       version: pr-${{ github.event.number }}
 
+  application-sboms:
+    name: Application SBOMs and licenses
+    permissions:
+      contents: read
+    uses: ./.github/workflows/application-sbom.yml
+    with:
+      revision: ${{ github.sha }}
+
   quality-gate:
     name: Quality gate
     if: ${{ always() }}
     needs:
       - quality
       - images
+      - application-sboms
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -48,10 +57,12 @@ jobs:
         env:
           QUALITY_RESULT: ${{ needs.quality.result }}
           IMAGES_RESULT: ${{ needs.images.result }}
+          SBOMS_RESULT: ${{ needs.application-sboms.result }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           if [[ "$QUALITY_RESULT" != "success" ]] \
+            || [[ "$SBOMS_RESULT" != "success" ]] \
             || [[ "$EVENT_NAME" == "pull_request" && "$IMAGES_RESULT" != "success" ]]; then
-            echo "::error::Required checks failed: quality=$QUALITY_RESULT, images=$IMAGES_RESULT"
+            echo "::error::Required checks failed: quality=$QUALITY_RESULT, images=$IMAGES_RESULT, sboms=$SBOMS_RESULT"
             exit 1
           fi

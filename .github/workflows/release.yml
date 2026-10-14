@@ -70,11 +70,23 @@ jobs:
       revision: ${{ needs.release.outputs.release_sha }}
       full: true
 
+  application-sboms:
+    name: Inventory release dependencies and check licenses
+    needs:
+      - release
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/application-sbom.yml
+    with:
+      revision: ${{ needs.release.outputs.release_sha }}
+
   publish-images:
     name: Validate and publish both images
     needs:
       - release
       - release-quality
+      - application-sboms
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
       contents: read
@@ -130,6 +142,7 @@ jobs:
       - publish-images
       - publish-backend-sbom
       - publish-frontend-sbom
+      - application-sboms
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
       actions: read
@@ -149,11 +162,12 @@ jobs:
       FRONTEND_DIGEST: ${{ needs.publish-images.outputs.frontend_digest }}
       BACKEND_SHA256: ${{ needs.publish-backend-sbom.outputs.sbom_sha256 }}
       FRONTEND_SHA256: ${{ needs.publish-frontend-sbom.outputs.sbom_sha256 }}
+      APPLICATION_MANIFEST_SHA256: ${{ needs.application-sboms.outputs.manifest_sha256 }}
     steps:
       - name: Download immutable SBOM artifacts
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          artifact-ids: ${{ needs.publish-backend-sbom.outputs.artifact_id }},${{ needs.publish-frontend-sbom.outputs.artifact_id }}
+          artifact-ids: ${{ needs.publish-backend-sbom.outputs.artifact_id }},${{ needs.publish-frontend-sbom.outputs.artifact_id }},${{ needs.application-sboms.outputs.artifact_id }}
           path: ${{ runner.temp }}/release-assets
           merge-multiple: true
           digest-mismatch: error
@@ -170,14 +184,15 @@ jobs:
           printf '%s  %s\n' \
             "$BACKEND_SHA256" "apiora-studio-backend-$VERSION.spdx.json" \
             "$FRONTEND_SHA256" "apiora-studio-frontend-$VERSION.spdx.json" \
+            "$APPLICATION_MANIFEST_SHA256" application-SHA256SUMS \
             | sha256sum --check --strict
+          sha256sum --check --strict application-SHA256SUMS
 
       - name: Attach and verify SBOM release assets
         run: |
           set -euo pipefail
-          for component in backend frontend; do
-            filename="apiora-studio-$component-$VERSION.spdx.json"
-            path="$RUNNER_TEMP/release-assets/$filename"
+          for path in "$RUNNER_TEMP/release-assets/"*; do
+            filename="$(basename "$path")"
             checksum="$(sha256sum "$path" | cut -d ' ' -f 1)"
             size="$(stat --format='%s' "$path")"
             assets="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100")"

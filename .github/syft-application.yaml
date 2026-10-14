@@ -1,0 +1,8 @@
+default-catalogers:
+  - javascript-package-cataloger
+compliance:
+  missing-version: drop
+javascript:
+  search-remote-licenses: false
+license:
+  content: all

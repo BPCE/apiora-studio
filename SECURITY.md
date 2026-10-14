@@ -15,6 +15,30 @@ We will acknowledge reports as soon as we can and keep you informed of the statu
 
 Security fixes are applied on the latest released version of Apiora Studio (`main` and the current GitHub release). Older tags are not patched separately.
 
+## CI inventories and release checks
+
+Every pull request builds and scans both container images with Grype. HIGH and CRITICAL vulnerabilities block the checks, including findings without a fix. Scanner errors also fail the job. A release repeats the quality checks and dependency inventory for its exact commit; neither image is published until those checks and both image scans succeed. Publication uses the locally scanned images without rebuilding them. The GitHub release becomes public after its assets and image tags have been verified.
+
+Syft produces five SPDX 2.3 inventories for each release:
+
+| Inventory | Scope |
+| --- | --- |
+| `apiora-studio-backend-production.spdx.json` | Backend production dependencies, including transitive and workspace packages, isolated with `pnpm deploy --prod` |
+| `apiora-studio-frontend-production.spdx.json` | Frontend production dependencies before bundling, including transitive and workspace packages |
+| `apiora-studio-tooling.spdx.json` | Installed `devDependencies` of the workspace and their transitive dependencies, from a fresh `pnpm install --dev` |
+| `apiora-studio-backend-VERSION.spdx.json` | Published backend image, scanned by immutable digest, including OS and runtime components |
+| `apiora-studio-frontend-VERSION.spdx.json` | Published frontend image, scanned by immutable digest, including Nginx and OS components |
+
+Application and tooling inventories record the Git commit as their source version. They describe installed dependency packages, not the exact subset of JavaScript retained by the bundler. Production and tooling can share a transitive package. The tooling inventory covers packages declared as development dependencies; it does not represent every binary on the CI runner or the production dependencies of separately delivered documentation/Storybook applications.
+
+The application catalog uses installed package manifests rather than the full monorepo lockfile, so production inventories do not absorb unrelated development dependencies. Syft's native missing-version filter excludes incomplete nested manifests such as RxJS subpath declarations; their enclosing versioned package remains inventoried. License metadata comes from local packages, with remote enrichment disabled. Missing license information remains visible as `NOASSERTION`.
+
+Grype scans both production application SBOMs with the same HIGH/CRITICAL threshold as the images. This also covers frontend dependencies whose npm metadata is no longer present in the final Nginx image. The JSON vulnerability reports are retained alongside the SBOMs.
+
+Trivy reads these application SBOMs to produce license reports. Production checks permit only the explicit permissive license list in [`.github/license-policy.yaml`](./.github/license-policy.yaml). Known restrictive licenses and unknown or missing licenses block publication. SPDX alternatives and conjunctions are evaluated by Trivy; an expression containing an unknown license requires review. A permissive license missing from the list must be reviewed and added explicitly. Tooling license findings are reported without blocking, while failures to generate its inventory or report still fail CI. This license policy applies to application packages; image SBOMs retain the separate OS/runtime license inventory.
+
+SBOMs and JSON license reports remain available as workflow artifacts for 30 days, including when the license checks fail. Successful releases attach the application reports, their checksum manifest, and both image SBOMs. Allowing a license does not discharge attribution, copyright, NOTICE, or other distribution obligations; this check is not a complete legal compliance assessment.
+
 ## Operational notes
 
 - Never commit `.env` or `.env.secrets`. Use the committed `.env.example` / `.env.secrets.example` files as templates.
