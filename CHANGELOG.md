@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.6](https://github.com/BPCE/apiora-studio/compare/v0.26.5...v0.26.6) (2026-10-15)
+
+
+### Bug Fixes
+
+* **lint:** bound Spectral concurrency and add k6 load harness ([#137](https://github.com/BPCE/apiora-studio/issues/137)) ([369e405](https://github.com/BPCE/apiora-studio/commit/369e405a1227db17af5940fbcf9ddf07bef3ff94))
+
 ## [0.26.5](https://github.com/BPCE/apiora-studio/compare/v0.26.4...v0.26.5) (2026-10-13)
 
 
