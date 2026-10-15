@@ -1,6 +1,6 @@
 # Spectral lint design
 
-> **Note:** Target architecture for rulesets, module extraction, BullMQ, and collaborative consensus is in **[ADR 04](./04-lint-ruleset-consensus-adr.md)** (Proposed, PO review). This document describes the **current V1 implementation**.
+> **Note:** Target architecture for rulesets, module extraction, BullMQ, and collaborative consensus is in **[ADR 04](./04-lint-ruleset-consensus-adr.md)** (Proposed, PO review). Engine migration (Spectral → Vacuum) is in **[ADR 05](./05-adr-vacuum-lint-engine.md)** (Proposed). This document describes the **current V1 Spectral implementation**.
 
 > Continuity document: decisions and coding order to resume work without chat history.  
 > Current API state: [API Implemented](./02-api-implemented.md). Checkboxes: [V1 Roadmap](./01-v1-roadmap.md) section 3.
