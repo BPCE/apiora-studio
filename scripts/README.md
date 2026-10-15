@@ -4,6 +4,15 @@ Utility scripts for local development and stress testing.
 
 YAML fixtures written under `scripts/` are **gitignored**. Keep the generators in the repo and regenerate locally when needed.
 
+## k6 lint load test (prod-like Docker)
+
+See **[k6/README.md](./k6/README.md)** for:
+
+1. `pnpm docker:up:loadtest` (Compose overlay: 2 CPU / 2 GiB on backend)
+2. `k6 run … scripts/k6/lint-load.js` (10 VUs PUT `/spec` + poll `/lint`)
+
+Do not run against production.
+
 ## Small lists fixture
 
 `generate-orders-with-lists.py` builds a short OpenAPI 3.0 contract to test array modeling:
