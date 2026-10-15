@@ -41,6 +41,9 @@ const readDiagnosticsPayload = async (
   }
 };
 
+/** Kill hung Spectral workers (large rulesets / pathological specs). */
+const SPECTRAL_WORKER_TIMEOUT_MS = 120_000;
+
 const runWorkerJob = (
   job: LintOpenApiWorkerJob,
 ): Promise<OpenApiDiagnostic[]> =>
@@ -53,6 +56,7 @@ const runWorkerJob = (
         return;
       }
       settled = true;
+      clearTimeout(timeout);
       void worker.terminate();
       if (error) {
         reject(error);
@@ -60,6 +64,14 @@ const runWorkerJob = (
       }
       resolve(diagnostics ?? []);
     };
+
+    const timeout = setTimeout(() => {
+      finish(
+        new Error(
+          `Spectral worker timed out after ${SPECTRAL_WORKER_TIMEOUT_MS}ms`,
+        ),
+      );
+    }, SPECTRAL_WORKER_TIMEOUT_MS);
 
     worker.once('message', (message: LintOpenApiWorkerResult) => {
       if (!message.ok) {
@@ -81,7 +93,6 @@ const runWorkerJob = (
       }
     });
   });
-
 /**
  * Runs Spectral off the Nest/main event loop so large contracts do not freeze the API.
  * Falls back in-process when the worker bundle is missing (e.g. source-only test runs).
