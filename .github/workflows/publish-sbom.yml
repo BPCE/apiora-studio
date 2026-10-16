@@ -21,15 +21,12 @@ on:
         type: string
     secrets:
       registry_token:
-        description: Token allowed to pull from and publish to GitHub Container Registry
+        description: Token allowed to pull from GitHub Container Registry
         required: true
     outputs:
       artifact_id:
         description: Identifier of the uploaded SBOM workflow artifact
         value: ${{ jobs.publish.outputs.artifact_id }}
-      sbom_filename:
-        description: Filename of the SPDX JSON SBOM
-        value: ${{ jobs.publish.outputs.sbom_filename }}
       sbom_sha256:
         description: SHA-256 checksum of the SPDX JSON SBOM
         value: ${{ jobs.publish.outputs.sbom_sha256 }}
@@ -45,16 +42,16 @@ jobs:
     name: Generate and upload SBOM
     permissions:
       contents: read
-      packages: write
+      packages: read
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
-      sbom_filename: ${{ steps.metadata.outputs.sbom_filename }}
       sbom_sha256: ${{ steps.validate.outputs.sbom_sha256 }}
+    env:
+      SBOM_FILENAME: apiora-studio-${{ inputs.component }}-${{ inputs.version }}.spdx.json
     steps:
       - name: Validate SBOM metadata
-        id: metadata
         env:
           COMPONENT: ${{ inputs.component }}
           DIGEST: ${{ inputs.digest }}
@@ -63,83 +60,34 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [[ "$COMPONENT" != "backend" && "$COMPONENT" != "frontend" ]]; then
-            echo "::error::Unsupported component: $COMPONENT"
-            exit 1
-          fi
-          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::Invalid stable release version: $VERSION"
-            exit 1
-          fi
-          if [[ ! "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "::error::Invalid image digest: $DIGEST"
+          if [[ ! "$COMPONENT" =~ ^(backend|frontend)$ ]] \
+            || [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
+            || [[ ! "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] \
+            || [[ "$IMAGE" != "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/apiora-studio-$COMPONENT" ]]; then
+            echo "::error::Invalid SBOM image, digest, component or version."
             exit 1
           fi
 
-          expected_image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/apiora-studio-$COMPONENT"
-          if [[ "$IMAGE" != "$expected_image" ]]; then
-            echo "::error::Unexpected image for $COMPONENT: $IMAGE"
-            exit 1
-          fi
-
-          sbom_filename="apiora-studio-$COMPONENT-$VERSION.spdx.json"
-          artifact_name="release-sbom-$COMPONENT-$VERSION-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          sbom_path="$RUNNER_TEMP/$sbom_filename"
-
-          printf 'artifact_name=%s\n' "$artifact_name" >> "$GITHUB_OUTPUT"
-          printf 'sbom_filename=%s\n' "$sbom_filename" >> "$GITHUB_OUTPUT"
-          printf 'sbom_path=%s\n' "$sbom_path" >> "$GITHUB_OUTPUT"
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+      - name: Generate SPDX JSON SBOM with Syft
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
+        env:
+          SYFT_PLATFORM: linux/amd64
+          SYFT_SOURCE_NAME: ${{ inputs.image }}
+          SYFT_SOURCE_VERSION: ${{ inputs.version }}
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.registry_token }}
-
-      - name: Install verified Syft
-        env:
-          SYFT_SHA256: bf7b29ff57f06da30918266a0e1c2885a8f99784798d1bdb1628886aa015d788
-          SYFT_VERSION: 1.50.0
-        run: |
-          set -euo pipefail
-
-          archive="$RUNNER_TEMP/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
-          install_dir="$RUNNER_TEMP/syft-bin"
-          mkdir -p "$install_dir"
-
-          curl --fail --location --proto '=https' --tlsv1.2 \
-            --retry 3 --retry-all-errors \
-            --output "$archive" \
-            "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
-
-          printf '%s  %s\n' "$SYFT_SHA256" "$archive" | sha256sum --check --strict
-          tar --extract --gzip --file "$archive" --directory "$install_dir" syft
-          chmod 0755 "$install_dir/syft"
-          "$install_dir/syft" version --output json \
-            | jq --exit-status --arg version "$SYFT_VERSION" '.version == $version'
-          printf '%s\n' "$install_dir" >> "$GITHUB_PATH"
-
-      - name: Generate SPDX JSON SBOM
-        env:
-          DIGEST: ${{ inputs.digest }}
-          IMAGE: ${{ inputs.image }}
-          SBOM_PATH: ${{ steps.metadata.outputs.sbom_path }}
-          SYFT_CHECK_FOR_APP_UPDATE: "false"
-          VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-
-          syft scan "registry:$IMAGE@$DIGEST" \
-            --platform linux/amd64 \
-            --source-name "$IMAGE" \
-            --source-version "$VERSION" \
-            --output "spdx-json@2.3=$SBOM_PATH"
+          image: ${{ inputs.image }}@${{ inputs.digest }}
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ secrets.registry_token }}
+          syft-version: v1.50.0
+          format: spdx-json@2.3
+          output-file: ${{ runner.temp }}/${{ env.SBOM_FILENAME }}
+          upload-artifact: false
+          upload-release-assets: false
 
       - name: Validate SPDX JSON SBOM
         id: validate
         env:
-          SBOM_PATH: ${{ steps.metadata.outputs.sbom_path }}
+          SBOM_PATH: ${{ runner.temp }}/${{ env.SBOM_FILENAME }}
         run: |
           set -euo pipefail
 
@@ -159,20 +107,13 @@ jobs:
           fi
 
           sbom_sha256="$(sha256sum "$SBOM_PATH" | cut -d ' ' -f 1)"
-          if [[ ! "$sbom_sha256" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::Unable to compute the SBOM checksum."
-            exit 1
-          fi
           printf 'sbom_sha256=%s\n' "$sbom_sha256" >> "$GITHUB_OUTPUT"
-
-      # GitHub Artifact Attestations are unavailable on the BPCE private-org plan
-      # until the repository is public. SBOMs are still attached to the GitHub Release.
 
       - name: Upload SBOM workflow artifact
         id: upload
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: ${{ steps.metadata.outputs.artifact_name }}
-          path: ${{ steps.metadata.outputs.sbom_path }}
+          name: release-sbom-${{ inputs.component }}-${{ inputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/${{ env.SBOM_FILENAME }}
           if-no-files-found: error
           retention-days: 7

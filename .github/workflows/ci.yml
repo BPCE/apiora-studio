@@ -18,73 +18,51 @@ concurrency:
 
 jobs:
   quality:
-    name: Affected quality checks
+    name: Quality checks
     permissions:
       contents: read
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      CI: "true"
-      NODE_VERSION: "24"
-      TURBO_TELEMETRY_DISABLED: "1"
-      TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-      TURBO_SCM_HEAD: ${{ github.sha }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+    uses: ./.github/workflows/quality.yml
+    with:
+      revision: ${{ github.sha }}
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-        with:
-          version: 11.24.0
-          run_install: false
+  images:
+    name: Container images
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/container-images.yml
+    with:
+      revision: ${{ github.sha }}
+      version: pr-${{ github.event.number }}
 
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
-      - name: Restore Turborepo cache
-        id: turbo-cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ runner.arch }}-node-${{ env.NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml', 'turbo.json') }}-${{ github.sha }}
-          restore-keys: |
-            turbo-${{ runner.os }}-${{ runner.arch }}-node-${{ env.NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml', 'turbo.json') }}-
-            turbo-${{ runner.os }}-${{ runner.arch }}-node-${{ env.NODE_VERSION }}-
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Run affected quality checks
-        run: pnpm exec turbo run lint typecheck test build --affected --cache=local:rw --output-logs=new-only
-
-      - name: Save Turborepo cache
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.turbo-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ runner.arch }}-node-${{ env.NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml', 'turbo.json') }}-${{ github.sha }}
+  application-sboms:
+    name: Application SBOMs and licenses
+    permissions:
+      contents: read
+    uses: ./.github/workflows/application-sbom.yml
+    with:
+      revision: ${{ github.sha }}
 
   quality-gate:
     name: Quality gate
     if: ${{ always() }}
     needs:
       - quality
+      - images
+      - application-sboms
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Verify required jobs
         env:
           QUALITY_RESULT: ${{ needs.quality.result }}
+          IMAGES_RESULT: ${{ needs.images.result }}
+          SBOMS_RESULT: ${{ needs.application-sboms.result }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [ "$QUALITY_RESULT" != "success" ]; then
-            echo "::error::Affected quality checks finished with status: $QUALITY_RESULT"
+          if [[ "$QUALITY_RESULT" != "success" ]] \
+            || [[ "$SBOMS_RESULT" != "success" ]] \
+            || [[ "$EVENT_NAME" == "pull_request" && "$IMAGES_RESULT" != "success" ]]; then
+            echo "::error::Required checks failed: quality=$QUALITY_RESULT, images=$IMAGES_RESULT, sboms=$SBOMS_RESULT"
             exit 1
           fi

@@ -1,0 +1,182 @@
+name: Container images
+
+on:
+  workflow_call:
+    inputs:
+      revision:
+        description: Git revision to build and scan
+        required: true
+        type: string
+      version:
+        description: Version recorded in image labels
+        required: true
+        type: string
+      publish:
+        description: Publish both images after successful validation
+        type: boolean
+        default: false
+    secrets:
+      registry_token:
+        description: Token allowed to publish to GitHub Container Registry
+        required: false
+    outputs:
+      backend_image:
+        description: Fully qualified backend image name
+        value: ${{ jobs.images.outputs.backend_image }}
+      backend_digest:
+        description: Immutable digest of the published backend image
+        value: ${{ jobs.images.outputs.backend_digest }}
+      frontend_image:
+        description: Fully qualified frontend image name
+        value: ${{ jobs.images.outputs.frontend_image }}
+      frontend_digest:
+        description: Immutable digest of the published frontend image
+        value: ${{ jobs.images.outputs.frontend_digest }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  images:
+    name: Build and scan both images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      BACKEND_IMAGE: ghcr.io/bpce/apiora-studio-backend
+      FRONTEND_IMAGE: ghcr.io/bpce/apiora-studio-frontend
+      IMAGE_TAG: build-${{ github.run_id }}-${{ github.run_attempt }}
+    outputs:
+      backend_image: ${{ env.BACKEND_IMAGE }}
+      backend_digest: ${{ steps.push-backend.outputs.digest }}
+      frontend_image: ${{ env.FRONTEND_IMAGE }}
+      frontend_digest: ${{ steps.push-frontend.outputs.digest }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        id: builder
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
+
+      - name: Build backend image locally
+        id: build-backend
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          target: runtime
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: false
+          load: true
+          tags: ${{ env.BACKEND_IMAGE }}:${{ env.IMAGE_TAG }}
+          labels: |
+            org.opencontainers.image.title=Apiora Studio Backend
+            org.opencontainers.image.description=Backend API and database migration runner for Apiora Studio
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.revision=${{ inputs.revision }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=Apache-2.0
+          cache-from: type=gha,scope=release-backend-amd64
+          cache-to: type=gha,mode=max,scope=release-backend-amd64
+
+      - name: Build frontend image locally
+        id: build-frontend
+        if: ${{ !cancelled() && steps.builder.outcome == 'success' }}
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a
+        with:
+          context: .
+          file: apps/frontend/Dockerfile
+          target: runtime
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: false
+          load: true
+          tags: ${{ env.FRONTEND_IMAGE }}:${{ env.IMAGE_TAG }}
+          labels: |
+            org.opencontainers.image.title=Apiora Studio Frontend
+            org.opencontainers.image.description=Web application and reverse proxy for Apiora Studio
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.revision=${{ inputs.revision }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=Apache-2.0
+          cache-from: type=gha,scope=release-frontend-amd64
+          cache-to: type=gha,mode=max,scope=release-frontend-amd64
+
+      - name: Scan backend image
+        id: scan-backend
+        if: ${{ !cancelled() && steps.build-backend.outcome == 'success' }}
+        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439
+        env:
+          GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
+        with:
+          image: docker:${{ env.BACKEND_IMAGE }}:${{ env.IMAGE_TAG }}
+          grype-version: v0.120.1
+          severity-cutoff: high
+          output-format: json
+
+      - name: Scan frontend image
+        id: scan-frontend
+        if: ${{ !cancelled() && steps.build-frontend.outcome == 'success' }}
+        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439
+        env:
+          GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
+        with:
+          image: docker:${{ env.FRONTEND_IMAGE }}:${{ env.IMAGE_TAG }}
+          grype-version: v0.120.1
+          severity-cutoff: high
+          output-format: json
+
+      - name: Retain backend vulnerability report
+        if: ${{ always() && steps.scan-backend.outputs.json != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: image-scan-backend-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.scan-backend.outputs.json }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Retain frontend vulnerability report
+        if: ${{ always() && steps.scan-frontend.outputs.json != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: image-scan-frontend-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.scan-frontend.outputs.json }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Log in to GitHub Container Registry after validation
+        if: ${{ inputs.publish }}
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.registry_token }}
+
+      - name: Publish scanned backend image
+        id: push-backend
+        if: ${{ inputs.publish }}
+        env:
+          TAG: ${{ env.BACKEND_IMAGE }}:${{ env.IMAGE_TAG }}
+        run: |
+          set -euo pipefail
+          docker push "$TAG"
+          digest="$(docker buildx imagetools inspect "$TAG" --format '{{json .Manifest}}' | jq -er '.digest')"
+          printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Publish scanned frontend image
+        id: push-frontend
+        if: ${{ inputs.publish }}
+        env:
+          TAG: ${{ env.FRONTEND_IMAGE }}:${{ env.IMAGE_TAG }}
+        run: |
+          set -euo pipefail
+          docker push "$TAG"
+          digest="$(docker buildx imagetools inspect "$TAG" --format '{{json .Manifest}}' | jq -er '.digest')"
+          printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"

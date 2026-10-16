@@ -11,10 +11,6 @@ defaults:
   run:
     shell: bash
 
-env:
-  GH_API_VERSION: "2026-03-10"
-  REGISTRY: ghcr.io
-
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -33,86 +29,73 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
       version: ${{ steps.release.outputs.version }}
-      major: ${{ steps.release.outputs.major }}
-      minor: ${{ steps.release.outputs.minor }}
-      patch: ${{ steps.release.outputs.patch }}
+      release_id: ${{ steps.release.outputs.id }}
       release_sha: ${{ steps.release.outputs.sha }}
-      short_sha: ${{ steps.image-metadata.outputs.short_sha }}
     steps:
       - name: Manage release pull request and draft release
         id: release
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-      - name: Prepare image metadata
-        id: image-metadata
+      - name: Validate release metadata
         if: ${{ steps.release.outputs.release_created == 'true' }}
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
-          RELEASE_MAJOR: ${{ steps.release.outputs.major }}
-          RELEASE_MINOR: ${{ steps.release.outputs.minor }}
-          RELEASE_PATCH: ${{ steps.release.outputs.patch }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
           RELEASE_TAG: ${{ steps.release.outputs.tag_name }}
           RELEASE_SHA: ${{ steps.release.outputs.sha }}
         run: |
-          if [[ ! "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-            || [[ ! "$RELEASE_MAJOR" =~ ^[0-9]+$ ]] \
-            || [[ ! "$RELEASE_MINOR" =~ ^[0-9]+$ ]] \
-            || [[ ! "$RELEASE_PATCH" =~ ^[0-9]+$ ]] \
-            || [[ "$RELEASE_VERSION" != "$RELEASE_MAJOR.$RELEASE_MINOR.$RELEASE_PATCH" ]] \
-            || [[ "$RELEASE_TAG" != "v$RELEASE_VERSION" ]]; then
+          set -euo pipefail
+          if [[ ! "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
+            || [[ "$RELEASE_TAG" != "v$RELEASE_VERSION" ]] \
+            || [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] \
+            || [[ ! "$RELEASE_ID" =~ ^[0-9]+$ ]]; then
             echo "::error::Release Please returned inconsistent release metadata."
             exit 1
           fi
 
-          if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::Release Please returned an invalid Git SHA."
-            exit 1
-          fi
-
-          printf 'short_sha=%s\n' "${RELEASE_SHA:0:12}" >> "$GITHUB_OUTPUT"
-
-  publish-backend:
-    name: Publish backend image
+  release-quality:
+    name: Validate release commit
     needs:
       - release
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
       contents: read
-      packages: write
-    uses: ./.github/workflows/publish-image.yml
+    uses: ./.github/workflows/quality.yml
     with:
-      image: ghcr.io/bpce/apiora-studio-backend
-      dockerfile: apps/backend/Dockerfile
-      title: Apiora Studio Backend
-      description: Backend API and database migration runner for Apiora Studio
-      cache_scope: release-backend-amd64
-      version: ${{ needs.release.outputs.version }}
-      release_sha: ${{ needs.release.outputs.release_sha }}
-    secrets:
-      registry_token: ${{ secrets.GITHUB_TOKEN }}
+      revision: ${{ needs.release.outputs.release_sha }}
+      full: true
 
-  publish-frontend:
-    name: Publish frontend image
+  application-sboms:
+    name: Inventory release dependencies and check licenses
     needs:
       - release
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
       contents: read
-      packages: write
-    uses: ./.github/workflows/publish-image.yml
+    uses: ./.github/workflows/application-sbom.yml
     with:
-      image: ghcr.io/bpce/apiora-studio-frontend
-      dockerfile: apps/frontend/Dockerfile
-      title: Apiora Studio Frontend
-      description: Web application and reverse proxy for Apiora Studio
-      cache_scope: release-frontend-amd64
+      revision: ${{ needs.release.outputs.release_sha }}
+
+  publish-images:
+    name: Validate and publish both images
+    needs:
+      - release
+      - release-quality
+      - application-sboms
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/container-images.yml
+    with:
+      revision: ${{ needs.release.outputs.release_sha }}
       version: ${{ needs.release.outputs.version }}
-      release_sha: ${{ needs.release.outputs.release_sha }}
+      publish: true
     secrets:
       registry_token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -120,16 +103,16 @@ jobs:
     name: Publish backend SBOM
     needs:
       - release
-      - publish-backend
+      - publish-images
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
       contents: read
-      packages: write
+      packages: read
     uses: ./.github/workflows/publish-sbom.yml
     with:
       component: backend
-      image: ${{ needs.publish-backend.outputs.image }}
-      digest: ${{ needs.publish-backend.outputs.digest }}
+      image: ${{ needs.publish-images.outputs.backend_image }}
+      digest: ${{ needs.publish-images.outputs.backend_digest }}
       version: ${{ needs.release.outputs.version }}
     secrets:
       registry_token: ${{ secrets.GITHUB_TOKEN }}
@@ -138,563 +121,178 @@ jobs:
     name: Publish frontend SBOM
     needs:
       - release
-      - publish-frontend
+      - publish-images
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
       contents: read
-      packages: write
+      packages: read
     uses: ./.github/workflows/publish-sbom.yml
     with:
       component: frontend
-      image: ${{ needs.publish-frontend.outputs.image }}
-      digest: ${{ needs.publish-frontend.outputs.digest }}
+      image: ${{ needs.publish-images.outputs.frontend_image }}
+      digest: ${{ needs.publish-images.outputs.frontend_digest }}
       version: ${{ needs.release.outputs.version }}
     secrets:
       registry_token: ${{ secrets.GITHUB_TOKEN }}
 
-  publish-release-assets:
-    name: Attach SBOMs to draft release
+  finalize-release:
+    name: Attach SBOMs, tag images and publish release
     needs:
       - release
+      - publish-images
       - publish-backend-sbom
       - publish-frontend-sbom
+      - application-sboms
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
       actions: read
       contents: write
+      packages: write
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RELEASE_ID: ${{ needs.release.outputs.release_id }}
+      RELEASE_TAG: ${{ needs.release.outputs.tag_name }}
+      RELEASE_SHA: ${{ needs.release.outputs.release_sha }}
+      VERSION: ${{ needs.release.outputs.version }}
+      BACKEND_IMAGE: ${{ needs.publish-images.outputs.backend_image }}
+      BACKEND_DIGEST: ${{ needs.publish-images.outputs.backend_digest }}
+      FRONTEND_IMAGE: ${{ needs.publish-images.outputs.frontend_image }}
+      FRONTEND_DIGEST: ${{ needs.publish-images.outputs.frontend_digest }}
+      BACKEND_SHA256: ${{ needs.publish-backend-sbom.outputs.sbom_sha256 }}
+      FRONTEND_SHA256: ${{ needs.publish-frontend-sbom.outputs.sbom_sha256 }}
+      APPLICATION_MANIFEST_SHA256: ${{ needs.application-sboms.outputs.manifest_sha256 }}
     steps:
       - name: Download immutable SBOM artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          artifact-ids: ${{ needs.publish-backend-sbom.outputs.artifact_id }},${{ needs.publish-frontend-sbom.outputs.artifact_id }}
+          artifact-ids: ${{ needs.publish-backend-sbom.outputs.artifact_id }},${{ needs.publish-frontend-sbom.outputs.artifact_id }},${{ needs.application-sboms.outputs.artifact_id }}
           path: ${{ runner.temp }}/release-assets
           merge-multiple: true
           digest-mismatch: error
 
-      - name: Validate and attach SBOM assets
-        env:
-          BACKEND_FILENAME: ${{ needs.publish-backend-sbom.outputs.sbom_filename }}
-          BACKEND_SHA256: ${{ needs.publish-backend-sbom.outputs.sbom_sha256 }}
-          FRONTEND_FILENAME: ${{ needs.publish-frontend-sbom.outputs.sbom_filename }}
-          FRONTEND_SHA256: ${{ needs.publish-frontend-sbom.outputs.sbom_sha256 }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_SHA: ${{ needs.release.outputs.release_sha }}
-          RELEASE_TAG: ${{ needs.release.outputs.tag_name }}
-          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+      - name: Verify draft release, commit and SBOM checksums
         run: |
           set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > "$RUNNER_TEMP/release.json"
+          jq --exit-status --arg tag "$RELEASE_TAG" \
+            '.draft == true and .prerelease == false and .tag_name == $tag' \
+            "$RUNNER_TEMP/release.json" > /dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq '.sha')" = "$RELEASE_SHA"
+          cd "$RUNNER_TEMP/release-assets"
+          printf '%s  %s\n' \
+            "$BACKEND_SHA256" "apiora-studio-backend-$VERSION.spdx.json" \
+            "$FRONTEND_SHA256" "apiora-studio-frontend-$VERSION.spdx.json" \
+            "$APPLICATION_MANIFEST_SHA256" application-SHA256SUMS \
+            | sha256sum --check --strict
+          sha256sum --check --strict application-SHA256SUMS
 
-          assets_dir="$RUNNER_TEMP/release-assets"
-          backend_path="$assets_dir/$BACKEND_FILENAME"
-          frontend_path="$assets_dir/$FRONTEND_FILENAME"
-
-          validate_sbom() {
-            local path="$1"
-            local expected_filename="$2"
-            local expected_sha256="$3"
-
-            if [[ ! "$expected_filename" =~ ^apiora-studio-(backend|frontend)-[0-9]+\.[0-9]+\.[0-9]+\.spdx\.json$ ]] \
-              || [[ ! "$expected_sha256" =~ ^[0-9a-f]{64}$ ]] \
-              || [[ "$(basename "$path")" != "$expected_filename" ]] \
-              || [[ ! -f "$path" ]]; then
-              echo "::error::Invalid SBOM artifact metadata for $expected_filename."
-              exit 1
-            fi
-
-            jq --exit-status '
-              .spdxVersion == "SPDX-2.3"
-              and .SPDXID == "SPDXRef-DOCUMENT"
-              and .dataLicense == "CC0-1.0"
-              and (.packages | type == "array" and length > 0)
-            ' "$path" > /dev/null
-
-            local size
+      - name: Attach and verify SBOM release assets
+        run: |
+          set -euo pipefail
+          for path in "$RUNNER_TEMP/release-assets/"*; do
+            filename="$(basename "$path")"
+            checksum="$(sha256sum "$path" | cut -d ' ' -f 1)"
             size="$(stat --format='%s' "$path")"
-            if (( size == 0 || size > 16777216 )); then
-              echo "::error::Invalid SBOM size for $expected_filename: $size bytes."
-              exit 1
+            assets="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100")"
+            asset="$(jq --compact-output --arg name "$filename" '
+              [.[][] | select(.name == $name)]
+              | if length <= 1 then .[0] else error("duplicate release asset") end
+            ' <<< "$assets")"
+
+            if [[ "$(jq -r '.state' <<< "$asset")" == "starter" ]]; then
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$(jq -r '.id' <<< "$asset")"
+              asset=null
+            fi
+            if [[ "$asset" == "null" ]]; then
+              gh release upload "$RELEASE_TAG" "$path" --repo "$GITHUB_REPOSITORY"
             fi
 
-            local actual_sha256
-            actual_sha256="$(sha256sum "$path" | cut -d ' ' -f 1)"
-            if [[ "$actual_sha256" != "$expected_sha256" ]]; then
-              echo "::error::SBOM checksum mismatch for $expected_filename."
-              exit 1
-            fi
-          }
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" \
+              | jq --exit-status --arg name "$filename" --arg digest "sha256:$checksum" --argjson size "$size" '
+                  [.[][] | select(.name == $name)]
+                  | length == 1 and (.[0] | .state == "uploaded" and .digest == $digest and .size == $size)
+                ' > /dev/null
+          done
 
-          get_release() {
-            local releases
-            releases="$(gh api --paginate --slurp \
-              -H 'Accept: application/vnd.github+json' \
-              -H "X-GitHub-Api-Version: $GH_API_VERSION" \
-              "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
-            jq --compact-output --exit-status --arg tag "$RELEASE_TAG" '
-              [.[][] | select(.tag_name == $tag)]
-              | if length == 1 then .[0]
-                else error("expected exactly one release for tag " + $tag)
-                end
-            ' <<< "$releases"
-          }
-
-          get_assets() {
-            gh api --paginate --slurp \
-              -H 'Accept: application/vnd.github+json' \
-              -H "X-GitHub-Api-Version: $GH_API_VERSION" \
-              "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100"
-          }
-
-          assert_remote_asset() {
-            local path="$1"
-            local name="$2"
-            local expected_sha256="$3"
-            local expected_digest="sha256:$expected_sha256"
-            local expected_size
-            expected_size="$(stat --format='%s' "$path")"
-
-            local assets matches count state remote_digest remote_size
-            assets="$(get_assets)"
-            matches="$(jq --compact-output --arg name "$name" \
-              '[.[][] | select(.name == $name)]' <<< "$assets")"
-            count="$(jq --raw-output 'length' <<< "$matches")"
-            if [[ "$count" != "1" ]]; then
-              echo "::error::Expected exactly one uploaded release asset named $name."
-              exit 1
-            fi
-
-            state="$(jq --raw-output '.[0].state' <<< "$matches")"
-            remote_digest="$(jq --raw-output '.[0].digest // empty' <<< "$matches")"
-            remote_size="$(jq --raw-output '.[0].size' <<< "$matches")"
-            if [[ "$state" != "uploaded" || "$remote_digest" != "$expected_digest" \
-              || "$remote_size" != "$expected_size" ]]; then
-              echo "::error::Uploaded release asset $name does not match the local SBOM."
-              exit 1
-            fi
-          }
-
-          upload_asset() {
-            local path="$1"
-            local name="$2"
-            local expected_sha256="$3"
-            local expected_digest="sha256:$expected_sha256"
-            local expected_size
-            expected_size="$(stat --format='%s' "$path")"
-
-            local assets matches count state remote_digest remote_size asset_id
-            assets="$(get_assets)"
-            matches="$(jq --compact-output --arg name "$name" \
-              '[.[][] | select(.name == $name)]' <<< "$assets")"
-            count="$(jq --raw-output 'length' <<< "$matches")"
-
-            case "$count" in
-              0)
-                ;;
-              1)
-                state="$(jq --raw-output '.[0].state' <<< "$matches")"
-                remote_digest="$(jq --raw-output '.[0].digest // empty' <<< "$matches")"
-                remote_size="$(jq --raw-output '.[0].size' <<< "$matches")"
-                asset_id="$(jq --raw-output '.[0].id' <<< "$matches")"
-
-                if [[ "$state" == "uploaded" && "$remote_digest" == "$expected_digest" \
-                  && "$remote_size" == "$expected_size" ]]; then
-                  return
-                fi
-                if [[ "$state" == "starter" && "$asset_id" =~ ^[0-9]+$ ]]; then
-                  gh api --method DELETE --silent \
-                    "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id"
-                else
-                  echo "::error::Existing release asset $name differs from the generated SBOM."
-                  exit 1
-                fi
-                ;;
-              *)
-                echo "::error::Multiple release assets are named $name."
-                exit 1
-                ;;
-            esac
-
-            gh release upload "$RELEASE_TAG" "$path" --repo "$GITHUB_REPOSITORY"
-            assert_remote_asset "$path" "$name" "$expected_sha256"
-          }
-
-          validate_sbom "$backend_path" "$BACKEND_FILENAME" "$BACKEND_SHA256"
-          validate_sbom "$frontend_path" "$FRONTEND_FILENAME" "$FRONTEND_SHA256"
-
-          if [[ "$BACKEND_FILENAME" != "apiora-studio-backend-$RELEASE_VERSION.spdx.json" \
-            || "$FRONTEND_FILENAME" != "apiora-studio-frontend-$RELEASE_VERSION.spdx.json" ]]; then
-            echo "::error::SBOM filenames do not match the release version."
-            exit 1
-          fi
-
-          tag_sha="$(gh api \
-            -H 'Accept: application/vnd.github+json' \
-            -H "X-GitHub-Api-Version: $GH_API_VERSION" \
-            "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq '.sha')"
-          if [[ "$tag_sha" != "$RELEASE_SHA" ]]; then
-            echo "::error::Release tag $RELEASE_TAG does not point to the expected commit."
-            exit 1
-          fi
-
-          release_json="$(get_release)"
-          release_id="$(jq --raw-output '.id' <<< "$release_json")"
-          if [[ ! "$release_id" =~ ^[0-9]+$ ]] \
-            || [[ "$(jq --raw-output '.draft' <<< "$release_json")" != "true" ]] \
-            || [[ "$(jq --raw-output '.prerelease' <<< "$release_json")" != "false" ]]; then
-            echo "::error::Expected an unpublished stable draft release."
-            exit 1
-          fi
-
-          upload_asset "$backend_path" "$BACKEND_FILENAME" "$BACKEND_SHA256"
-          upload_asset "$frontend_path" "$FRONTEND_FILENAME" "$FRONTEND_SHA256"
-          assert_remote_asset "$backend_path" "$BACKEND_FILENAME" "$BACKEND_SHA256"
-          assert_remote_asset "$frontend_path" "$FRONTEND_FILENAME" "$FRONTEND_SHA256"
-
-  tag-release-images:
-    name: Verify and tag release images
-    needs:
-      - release
-      - publish-backend
-      - publish-frontend
-      - publish-release-assets
-    if: ${{ needs.release.outputs.release_created == 'true' }}
-    permissions:
-      # contents:write is required so GITHUB_TOKEN can see draft releases
-      # (contents:read hides drafts → `gh release view` / tag lookup 404).
-      contents: write
-      packages: write
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish image tags
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MAJOR: ${{ needs.release.outputs.major }}
-          MINOR: ${{ needs.release.outputs.minor }}
-          PATCH: ${{ needs.release.outputs.patch }}
-          RELEASE_SHA: ${{ needs.release.outputs.release_sha }}
-          RELEASE_TAG: ${{ needs.release.outputs.tag_name }}
-          VERSION: ${{ needs.release.outputs.version }}
-          SHORT_SHA: ${{ needs.release.outputs.short_sha }}
-          BACKEND_IMAGE: ${{ needs.publish-backend.outputs.image }}
-          FRONTEND_IMAGE: ${{ needs.publish-frontend.outputs.image }}
-          BACKEND_DIGEST: ${{ needs.publish-backend.outputs.digest }}
-          FRONTEND_DIGEST: ${{ needs.publish-frontend.outputs.digest }}
+      - name: Verify and publish image tags without rebuilding
         run: |
           set -euo pipefail
-
-          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
-            || [[ ! "$MAJOR" =~ ^(0|[1-9][0-9]*)$ ]] \
-            || [[ ! "$MINOR" =~ ^(0|[1-9][0-9]*)$ ]] \
-            || [[ ! "$PATCH" =~ ^(0|[1-9][0-9]*)$ ]] \
-            || [[ "$VERSION" != "$MAJOR.$MINOR.$PATCH" ]] \
-            || [[ "$RELEASE_TAG" != "v$VERSION" ]] \
-            || [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::Invalid stable release version: $VERSION"
-            exit 1
-          fi
-          if [[ ! "$SHORT_SHA" =~ ^[0-9a-f]{12}$ ]]; then
-            echo "::error::Invalid short release SHA: $SHORT_SHA"
-            exit 1
+          tags=("$VERSION" "sha-${RELEASE_SHA:0:12}" "${VERSION%.*}" latest)
+          major="${VERSION%%.*}"
+          if [[ "$major" != "0" ]]; then
+            tags+=("$major")
           fi
 
-          resolve_digest() {
-            local reference="$1"
-            docker buildx imagetools inspect "$reference" --format '{{json .Manifest}}' \
-              | jq -er '.digest'
-          }
-
-          validate_digest() {
-            local digest="$1"
-            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-              echo "::error::Invalid image digest: $digest"
-              exit 1
-            fi
-          }
-
-          is_missing_manifest_error() {
-            grep -Eqi 'manifest unknown|name unknown|unexpected status.*404|: not found$' "$1"
-          }
-
-          ensure_tag_is_available() {
-            local reference="$1"
-            local expected_digest="$2"
-            local current_digest
-            local error_file
-            error_file="$(mktemp)"
-
-            if current_digest="$(resolve_digest "$reference" 2>"$error_file")"; then
-              rm -f "$error_file"
-              if [[ "$current_digest" != "$expected_digest" ]]; then
-                echo "::error::$reference already points to a different digest."
+          for source in "$BACKEND_IMAGE@$BACKEND_DIGEST" "$FRONTEND_IMAGE@$FRONTEND_DIGEST"; do
+            image="${source%@*}"
+            digest="${source#*@}"
+            for tag in "${tags[@]}"; do
+              reference="$image:$tag"
+              if current_digest="$(docker buildx imagetools inspect "$reference" --format '{{json .Manifest}}' \
+                2> "$RUNNER_TEMP/inspect-error" | jq -er '.digest')"; then
+                if [[ "$current_digest" == "$digest" ]]; then
+                  continue
+                fi
+                if [[ "$tag" == "$VERSION" || "$tag" == sha-* ]]; then
+                  echo "::error::Refusing to overwrite immutable tag $reference."
+                  exit 1
+                fi
+                current_version="$(docker buildx imagetools inspect "$image@$current_digest" --format '{{json .Image}}' \
+                  | jq -er '(."linux/amd64" // .).config.Labels["org.opencontainers.image.version"]')"
+                if [[ ! "$current_version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
+                  || [[ "$current_version" == "$VERSION" ]] \
+                  || [[ "$(printf '%s\n' "$current_version" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]]; then
+                  echo "::error::Refusing to move $reference from $current_version to $VERSION."
+                  exit 1
+                fi
+              elif ! grep -Eqi 'manifest unknown|name unknown|unexpected status.*404|: not found$' "$RUNNER_TEMP/inspect-error"; then
+                cat "$RUNNER_TEMP/inspect-error" >&2
                 exit 1
               fi
-              return
-            fi
+            done
+          done
 
-            if is_missing_manifest_error "$error_file"; then
-              rm -f "$error_file"
-              return
-            fi
+          for source in "$BACKEND_IMAGE@$BACKEND_DIGEST" "$FRONTEND_IMAGE@$FRONTEND_DIGEST"; do
+            image="${source%@*}"
+            digest="${source#*@}"
+            tag_args=()
+            for tag in "${tags[@]}"; do
+              tag_args+=(--tag "$image:$tag")
+            done
+            docker buildx imagetools create --prefer-index=false "${tag_args[@]}" "$source"
+            for tag in "${tags[@]}"; do
+              actual_digest="$(docker buildx imagetools inspect "$image:$tag" --format '{{json .Manifest}}' | jq -er '.digest')"
+              test "$actual_digest" = "$digest"
+            done
+          done
 
-            cat "$error_file" >&2
-            rm -f "$error_file"
-            echo "::error::Unable to determine whether $reference already exists."
-            exit 1
-          }
-
-          assert_tag_digest() {
-            local reference="$1"
-            local expected_digest="$2"
-            local actual_digest
-            actual_digest="$(resolve_digest "$reference")"
-            if [[ "$actual_digest" != "$expected_digest" ]]; then
-              echo "::error::$reference does not resolve to the expected digest."
-              exit 1
-            fi
-          }
-
-          compare_versions() {
-            local left="$1"
-            local right="$2"
-            local left_major left_minor left_patch right_major right_minor right_patch
-
-            if [[ ! "$left" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
-              || [[ ! "$right" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-              echo "::error::Cannot compare invalid stable versions: $left and $right"
-              exit 1
-            fi
-
-            IFS='.' read -r left_major left_minor left_patch <<< "$left"
-            IFS='.' read -r right_major right_minor right_patch <<< "$right"
-            if (( 10#$left_major != 10#$right_major )); then
-              (( 10#$left_major > 10#$right_major )) && return 1 || return 2
-            fi
-            if (( 10#$left_minor != 10#$right_minor )); then
-              (( 10#$left_minor > 10#$right_minor )) && return 1 || return 2
-            fi
-            if (( 10#$left_patch != 10#$right_patch )); then
-              (( 10#$left_patch > 10#$right_patch )) && return 1 || return 2
-            fi
-            return 0
-          }
-
-          promote_alias() {
-            local reference="$1"
-            local image="$2"
-            local expected_digest="$3"
-            local current_digest current_version comparison error_file
-            error_file="$(mktemp)"
-
-            if current_digest="$(resolve_digest "$reference" 2>"$error_file")"; then
-              rm -f "$error_file"
-              if [[ "$current_digest" == "$expected_digest" ]]; then
-                return
-              fi
-
-              current_version="$(docker buildx imagetools inspect "$reference" \
-                --format '{{json .Image}}' | jq -er '
-                  if has("linux/amd64")
-                  then .["linux/amd64"].config.Labels["org.opencontainers.image.version"]
-                  else .config.Labels["org.opencontainers.image.version"]
-                  end
-                ')"
-              set +e
-              compare_versions "$current_version" "$VERSION"
-              comparison=$?
-              set -e
-              if (( comparison == 0 || comparison == 1 )); then
-                echo "::error::Refusing to move $reference from version $current_version to $VERSION."
-                exit 1
-              fi
-            elif is_missing_manifest_error "$error_file"; then
-              rm -f "$error_file"
-            else
-              cat "$error_file" >&2
-              rm -f "$error_file"
-              echo "::error::Unable to inspect existing alias $reference."
-              exit 1
-            fi
-
-            docker buildx imagetools create --prefer-index=false \
-              --tag "$reference" "$image@$expected_digest"
-            assert_tag_digest "$reference" "$expected_digest"
-          }
-
-          validate_digest "$BACKEND_DIGEST"
-          validate_digest "$FRONTEND_DIGEST"
-
-          expected_prefix="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/apiora-studio"
-          if [[ "$BACKEND_IMAGE" != "$expected_prefix-backend" \
-            || "$FRONTEND_IMAGE" != "$expected_prefix-frontend" ]]; then
-            echo "::error::Unexpected release image names."
-            exit 1
-          fi
-
-          tag_sha="$(gh api \
-            -H 'Accept: application/vnd.github+json' \
-            -H "X-GitHub-Api-Version: $GH_API_VERSION" \
-            "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq '.sha')"
-          if [[ "$tag_sha" != "$RELEASE_SHA" ]]; then
-            echo "::error::Release tag $RELEASE_TAG does not point to the expected commit."
-            exit 1
-          fi
-
-          # List releases (includes drafts). Do not use GET /releases/tags/{tag}:
-          # that endpoint 404s for unpublished draft releases.
-          releases="$(gh api --paginate --slurp \
-            -H 'Accept: application/vnd.github+json' \
-            -H "X-GitHub-Api-Version: $GH_API_VERSION" \
-            "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
-          release_json="$(jq --compact-output --exit-status --arg tag "$RELEASE_TAG" '
-            [.[][] | select(.tag_name == $tag)]
-            | if length == 1 then .[0]
-              else error("expected exactly one release for tag " + $tag)
-              end
-          ' <<< "$releases")"
-          if [[ "$(jq --raw-output '.draft' <<< "$release_json")" != "true" ]] \
-            || [[ "$(jq --raw-output '.prerelease' <<< "$release_json")" != "false" ]]; then
-            echo "::error::Expected an unpublished stable draft release."
-            exit 1
-          fi
-
-          # Artifact attestation verification is deferred until the repository is public
-          # and GitHub Artifact Attestations are enabled for the BPCE organization.
-
-          ensure_tag_is_available "$BACKEND_IMAGE:$VERSION" "$BACKEND_DIGEST"
-          ensure_tag_is_available "$BACKEND_IMAGE:sha-$SHORT_SHA" "$BACKEND_DIGEST"
-          ensure_tag_is_available "$FRONTEND_IMAGE:$VERSION" "$FRONTEND_DIGEST"
-          ensure_tag_is_available "$FRONTEND_IMAGE:sha-$SHORT_SHA" "$FRONTEND_DIGEST"
-
-          docker buildx imagetools create --prefer-index=false \
-            --tag "$BACKEND_IMAGE:$VERSION" \
-            --tag "$BACKEND_IMAGE:sha-$SHORT_SHA" \
-            "$BACKEND_IMAGE@$BACKEND_DIGEST"
-          docker buildx imagetools create --prefer-index=false \
-            --tag "$FRONTEND_IMAGE:$VERSION" \
-            --tag "$FRONTEND_IMAGE:sha-$SHORT_SHA" \
-            "$FRONTEND_IMAGE@$FRONTEND_DIGEST"
-
-          assert_tag_digest "$BACKEND_IMAGE:$VERSION" "$BACKEND_DIGEST"
-          assert_tag_digest "$BACKEND_IMAGE:sha-$SHORT_SHA" "$BACKEND_DIGEST"
-          assert_tag_digest "$FRONTEND_IMAGE:$VERSION" "$FRONTEND_DIGEST"
-          assert_tag_digest "$FRONTEND_IMAGE:sha-$SHORT_SHA" "$FRONTEND_DIGEST"
-
-          promote_alias "$BACKEND_IMAGE:$MAJOR.$MINOR" "$BACKEND_IMAGE" "$BACKEND_DIGEST"
-          promote_alias "$FRONTEND_IMAGE:$MAJOR.$MINOR" "$FRONTEND_IMAGE" "$FRONTEND_DIGEST"
-
-          if [[ "$MAJOR" != "0" ]]; then
-            promote_alias "$BACKEND_IMAGE:$MAJOR" "$BACKEND_IMAGE" "$BACKEND_DIGEST"
-            promote_alias "$FRONTEND_IMAGE:$MAJOR" "$FRONTEND_IMAGE" "$FRONTEND_DIGEST"
-          fi
-
-          promote_alias "$BACKEND_IMAGE:latest" "$BACKEND_IMAGE" "$BACKEND_DIGEST"
-          promote_alias "$FRONTEND_IMAGE:latest" "$FRONTEND_IMAGE" "$FRONTEND_DIGEST"
-
-  publish-github-release:
-    name: Publish GitHub release
-    needs:
-      - release
-      - publish-backend-sbom
-      - publish-frontend-sbom
-      - publish-release-assets
-      - tag-release-images
-    if: ${{ needs.release.outputs.release_created == 'true' }}
-    permissions:
-      contents: write
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: Verify and publish release
-        env:
-          BACKEND_FILENAME: ${{ needs.publish-backend-sbom.outputs.sbom_filename }}
-          BACKEND_SHA256: ${{ needs.publish-backend-sbom.outputs.sbom_sha256 }}
-          FRONTEND_FILENAME: ${{ needs.publish-frontend-sbom.outputs.sbom_filename }}
-          FRONTEND_SHA256: ${{ needs.publish-frontend-sbom.outputs.sbom_sha256 }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_SHA: ${{ needs.release.outputs.release_sha }}
-          RELEASE_TAG: ${{ needs.release.outputs.tag_name }}
+      - name: Publish release with image links
         run: |
           set -euo pipefail
-
-          releases="$(gh api --paginate --slurp \
-            -H 'Accept: application/vnd.github+json' \
-            -H "X-GitHub-Api-Version: $GH_API_VERSION" \
-            "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
-          release_json="$(jq --compact-output --exit-status --arg tag "$RELEASE_TAG" '
-            [.[][] | select(.tag_name == $tag)]
-            | if length == 1 then .[0]
-              else error("expected exactly one release for tag " + $tag)
-              end
-          ' <<< "$releases")"
-          release_id="$(jq --raw-output '.id' <<< "$release_json")"
-
-          if [[ ! "$release_id" =~ ^[0-9]+$ ]] \
-            || [[ "$(jq --raw-output '.prerelease' <<< "$release_json")" != "false" ]]; then
-            echo "::error::Expected a stable GitHub release."
-            exit 1
-          fi
-
-          tag_sha="$(gh api \
-            -H 'Accept: application/vnd.github+json' \
-            -H "X-GitHub-Api-Version: $GH_API_VERSION" \
-            "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq '.sha')"
-          if [[ "$tag_sha" != "$RELEASE_SHA" ]]; then
-            echo "::error::Release tag $RELEASE_TAG does not point to the expected commit."
-            exit 1
-          fi
-
-          assets="$(gh api --paginate --slurp \
-            -H 'Accept: application/vnd.github+json' \
-            -H "X-GitHub-Api-Version: $GH_API_VERSION" \
-            "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100")"
-
-          assert_asset() {
-            local name="$1"
-            local expected_sha256="$2"
-            local matches
-            matches="$(jq --compact-output --arg name "$name" \
-              '[.[][] | select(.name == $name)]' <<< "$assets")"
-            if [[ "$(jq --raw-output 'length' <<< "$matches")" != "1" ]] \
-              || [[ "$(jq --raw-output '.[0].state' <<< "$matches")" != "uploaded" ]] \
-              || [[ "$(jq --raw-output '.[0].digest // empty' <<< "$matches")" != "sha256:$expected_sha256" ]]; then
-              echo "::error::Release asset $name is missing or invalid."
-              exit 1
-            fi
-          }
-
-          assert_asset "$BACKEND_FILENAME" "$BACKEND_SHA256"
-          assert_asset "$FRONTEND_FILENAME" "$FRONTEND_SHA256"
-
-          if [[ "$(jq --raw-output '.draft' <<< "$release_json")" == "false" ]]; then
-            echo "Release $RELEASE_TAG is already public with the expected assets."
-            exit 0
-          fi
-          if [[ "$(jq --raw-output '.draft' <<< "$release_json")" != "true" ]]; then
-            echo "::error::Unexpected draft state for release $RELEASE_TAG."
-            exit 1
-          fi
-
-          gh release edit "$RELEASE_TAG" \
-            --repo "$GITHUB_REPOSITORY" \
-            --draft=false \
-            --latest
-
-          if [[ "$(gh api \
-            -H 'Accept: application/vnd.github+json' \
-            -H "X-GitHub-Api-Version: $GH_API_VERSION" \
-            "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq '.draft')" != "false" ]]; then
-            echo "::error::GitHub release $RELEASE_TAG was not published."
-            exit 1
-          fi
+          {
+            jq --raw-output '.body // ""' "$RUNNER_TEMP/release.json"
+            printf '\n## Container images\n\n'
+            printf '| Component | Package | Version |\n| --- | --- | --- |\n'
+            printf '| Backend | [GHCR](%s/%s/pkgs/container/apiora-studio-backend) | `%s:%s` |\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$BACKEND_IMAGE" "$VERSION"
+            printf '| Frontend | [GHCR](%s/%s/pkgs/container/apiora-studio-frontend) | `%s:%s` |\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$FRONTEND_IMAGE" "$VERSION"
+            printf '\n### Pull by immutable digest\n\n```sh\n'
+            printf 'docker pull %s@%s\n' "$BACKEND_IMAGE" "$BACKEND_DIGEST" "$FRONTEND_IMAGE" "$FRONTEND_DIGEST"
+            printf '```\n'
+          } > "$RUNNER_TEMP/release-notes.md"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+            --field body=@"$RUNNER_TEMP/release-notes.md" --field draft=false --raw-field make_latest=true \
+            | jq --exit-status '.draft == false' > /dev/null
