@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.7](https://github.com/BPCE/apiora-studio/compare/v0.26.6...v0.26.7) (2026-10-16)
+
+
+### Bug Fixes
+
+* **security:** update vulnerable dependencies and container runtimes ([95521d2](https://github.com/BPCE/apiora-studio/commit/95521d20a1ea59ca73dc1919de2d728a86b36027))
+
 ## [0.26.6](https://github.com/BPCE/apiora-studio/compare/v0.26.5...v0.26.6) (2026-10-15)
 
 
