@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24.18.0-alpine3.24@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd AS node-runtime
+FROM node:24.22.0-alpine3.24@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS node-runtime
 
 FROM node-runtime AS base
 
@@ -15,6 +15,7 @@ RUN npm install --global pnpm@11.24.0 \
 FROM base AS deps
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY patches ./patches
 COPY packages/contracts/package.json ./packages/contracts/
 COPY packages/oas-diagnostics/package.json ./packages/oas-diagnostics/
 COPY packages/oas-parser/package.json ./packages/oas-parser/
@@ -41,7 +42,7 @@ RUN pnpm --filter @apiora/oas-diagnostics build \
 RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
   pnpm deploy --filter @apiora/backend --prod /prod/backend
 
-FROM alpine:3.24@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b AS runtime
+FROM alpine:3.24@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6 AS runtime
 
 ENV NODE_ENV=production
 ENV PORT=3000
@@ -51,9 +52,11 @@ ENV HOME=/home/node
 WORKDIR /app
 
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-runtime /usr/local/LICENSE /usr/local/share/licenses/node/LICENSE
 
 # Git is required to cache the public ruleset repository on first startup.
-RUN apk add --no-cache ca-certificates git libstdc++ \
+RUN apk upgrade --no-cache \
+  && apk add --no-cache ca-certificates git libstdc++ \
   && addgroup --gid 1000 node \
   && adduser --disabled-password --gecos "" --home /home/node --ingroup node --uid 1000 node \
   && mkdir -p /data \
