@@ -59,6 +59,9 @@ overrides:
   webpack-dev-server@5: 5.2.6
   ws@8: 8.21.3
 
+patchedDependencies:
+  khroma@2.1.0: 5fd7af5f1d2ed51a0f8bacb06298488036ee556a7885f75c7ed8e9e9aa14d9a7
+
 importers:
 
   .:
@@ -23953,7 +23956,7 @@ snapshots:
     dependencies:
       json-buffer: 3.0.1
 
-  khroma@2.1.0: {}
+  khroma@2.1.0(patch_hash=5fd7af5f1d2ed51a0f8bacb06298488036ee556a7885f75c7ed8e9e9aa14d9a7): {}
 
   kind-of@6.0.3: {}
 
@@ -24475,7 +24478,7 @@ snapshots:
       es-toolkit: 1.47.1
       fastdom: 1.0.12
       katex: 0.16.47
-      khroma: 2.1.0
+      khroma: 2.1.0(patch_hash=5fd7af5f1d2ed51a0f8bacb06298488036ee556a7885f75c7ed8e9e9aa14d9a7)
       marked: 16.4.2
       roughjs: 4.6.6
       stylis: 4.4.0

@@ -13,6 +13,7 @@ RUN npm install --global pnpm@11.24.0 \
 FROM base AS deps
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY patches ./patches
 COPY packages/contracts/package.json ./packages/contracts/
 COPY packages/design-tokens/package.json ./packages/design-tokens/
 COPY packages/angular-ui/package.json ./packages/angular-ui/
@@ -64,6 +65,7 @@ ENV NGINX_ENVSUBST_FILTER=^(API_UPSTREAM|DOCS_URL)$
 
 COPY apps/frontend/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /workspace/apps/frontend/dist/frontend/browser /usr/share/nginx/html
+COPY --from=build /workspace/apps/frontend/dist/frontend/3rdpartylicenses.txt /usr/share/nginx/html/3rdpartylicenses.txt
 
 USER 101
 

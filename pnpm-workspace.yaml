@@ -88,3 +88,6 @@ overrides:
   'webpack-dev-middleware': 7.4.6
   'webpack-dev-server@5': 5.2.6
   'ws@8': 8.21.3
+
+patchedDependencies:
+  khroma@2.1.0: patches/khroma@2.1.0.patch

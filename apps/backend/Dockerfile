@@ -15,6 +15,7 @@ RUN npm install --global pnpm@11.24.0 \
 FROM base AS deps
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY patches ./patches
 COPY packages/contracts/package.json ./packages/contracts/
 COPY packages/oas-diagnostics/package.json ./packages/oas-diagnostics/
 COPY packages/oas-parser/package.json ./packages/oas-parser/
@@ -51,6 +52,7 @@ ENV HOME=/home/node
 WORKDIR /app
 
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-runtime /usr/local/LICENSE /usr/local/share/licenses/node/LICENSE
 
 # Git is required to cache the public ruleset repository on first startup.
 RUN apk upgrade --no-cache \

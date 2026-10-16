@@ -1,5 +1,6 @@
 license:
-  notice: []
+  notice:
+    - OFL-1.1
   unencumbered: []
   permissive:
     - 0BSD
