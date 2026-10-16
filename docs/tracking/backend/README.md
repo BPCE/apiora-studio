@@ -8,7 +8,8 @@ The studio frontend is **wired to the REST API** (projects, spec, lint). Flows a
 | 1   | [V1 Roadmap](./01-v1-roadmap.md)                                     | Checkbox roadmap by phase                       |
 | 2   | [API Implemented](./02-api-implemented.md)                           | Detailed route and storage inventory            |
 | 3   | [Lint Spectral Design](./03-lint-spectral-design.md)                 | Lint worker design (scheduler, PG, scalability) |
-| 4   | [ADR 04: Lint, rulesets, consensus](./04-lint-ruleset-consensus-adr) | **Proposed** target architecture (PO review)    |
+| 4   | [ADR 04: Lint, rulesets, consensus](./04-lint-ruleset-consensus-adr.md) | **Proposed** target architecture (PO review) |
+| 5   | [ADR 05: Vacuum lint engine](./05-adr-vacuum-lint-engine.md)         | **Proposed** replace Spectral runtime with Vacuum (Go) |
 
 ## Quick status (September 2026)
 

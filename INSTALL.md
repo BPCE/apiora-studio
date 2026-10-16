@@ -39,6 +39,7 @@ Root Compose builds `DATABASE_URL` from `POSTGRES_*`. For host-based `pnpm dev`,
 | `pnpm dev:back` / `dev:front` | API only / frontend only |
 | `pnpm db:setup` | Postgres (Docker) + schema |
 | `pnpm docker:up` / `docker:down` | Full container stack |
+| `pnpm docker:up:loadtest` | Same stack + backend CPU/RAM limits (see `compose.loadtest.yaml`, `scripts/k6/`) |
 | `pnpm build` | Workspace packages |
 | `pnpm test:back` / `test:front` | Unit tests |
 | `pnpm lint:back` / `lint:front` | ESLint |

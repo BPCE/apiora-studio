@@ -243,5 +243,6 @@ These items need an explicit PO choice before implementation of collaboration.
 ## References
 
 - Current implementation: [03-lint-spectral-design](./03-lint-spectral-design.md)
+- Lint engine migration: [ADR 05: Vacuum](./05-adr-vacuum-lint-engine.md)
 - Backend roadmap: `apps/backend/docs/07-backend-roadmap.md`
 - Planned admin routes: `apps/backend/docs/03-api-auth-workspace.md`

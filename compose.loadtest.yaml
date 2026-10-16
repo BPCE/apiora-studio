@@ -1,0 +1,12 @@
+# Overlay: prod-like CPU/RAM limits for local Spectral load tests.
+# Usage:
+#   docker compose --env-file apps/backend/.env --env-file apps/backend/.env.secrets \
+#     -f compose.yaml -f compose.loadtest.yaml up --detach --build
+#
+# Defaults mimic a stiffened prod pod (2 CPU / 2Gi). Override via env if needed:
+#   LOADTEST_BACKEND_CPUS=0.5 LOADTEST_BACKEND_MEMORY=1g ...
+
+services:
+  backend:
+    cpus: ${LOADTEST_BACKEND_CPUS:-2.0}
+    mem_limit: ${LOADTEST_BACKEND_MEMORY:-2g}
