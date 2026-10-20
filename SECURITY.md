@@ -19,7 +19,7 @@ Security fixes are applied on the latest released version of Apiora Studio (`mai
 
 Every pull request builds and scans both container images with Grype. HIGH and CRITICAL vulnerabilities block the checks, including findings without a fix. Scanner errors also fail the job. A release repeats the quality checks and dependency inventory for its exact commit; neither image is published until those checks and both image scans succeed. Publication uses the locally scanned images without rebuilding them. The GitHub release becomes public after its assets and image tags have been verified.
 
-Syft produces five SPDX 2.3 inventories for each release:
+Syft produces five SPDX 2.3 inventories for each release, the first 3 are generated for each PR :
 
 | Inventory | Scope |
 | --- | --- |
