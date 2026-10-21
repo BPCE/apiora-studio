@@ -43,6 +43,10 @@ The bundled Plus Jakarta Sans font is accepted under [OFL-1.1](https://openfontl
 
 SBOMs and JSON license reports remain available as workflow artifacts for 30 days, including when the license checks fail. Successful releases attach the application reports, their checksum manifest, and both image SBOMs. Allowing a license does not discharge attribution, copyright, NOTICE, or other distribution obligations; this check is not a complete legal compliance assessment.
 
+![pr_workflow_diagram](./.github/workflows_diagrams/pr_workflow_diagram.png)
+
+![release_workflow_diagram](./.github/workflows_diagrams/release_workflow_diagram.png)
+
 ## Operational notes
 
 - Never commit `.env` or `.env.secrets`. Use the committed `.env.example` / `.env.secrets.example` files as templates.
