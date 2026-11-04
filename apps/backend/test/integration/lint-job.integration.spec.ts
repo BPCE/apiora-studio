@@ -160,6 +160,66 @@ describe('Lint job PostgreSQL foundations (isolated container)', () => {
     return job;
   };
 
+  it('stores exact immutable snapshot references and rejects incomplete references', async () => {
+    const reference = {
+      bucket: 'test-snapshots',
+      key: `projects/${input.projectId}/snapshots/${'d'.repeat(64)}.yaml`,
+      versionId: 's3-version-1',
+      bytes: 42,
+    };
+    await pool.query(
+      `INSERT INTO project_spec_revisions
+        (project_id,revision,content_hash,snapshot_bucket,snapshot_key,snapshot_version_id,snapshot_bytes)
+       VALUES ($1,3,$2,$3,$4,$5,$6)`,
+      [
+        input.projectId,
+        'd'.repeat(64),
+        reference.bucket,
+        reference.key,
+        reference.versionId,
+        reference.bytes,
+      ],
+    );
+    const stored = await pool.query(
+      'SELECT * FROM project_spec_revisions WHERE project_id=$1 AND revision=3',
+      [input.projectId],
+    );
+    expect(stored.rows[0]).toMatchObject({
+      content_hash: 'd'.repeat(64),
+      snapshot_bucket: reference.bucket,
+      snapshot_key: reference.key,
+      snapshot_version_id: reference.versionId,
+      snapshot_bytes: reference.bytes,
+    });
+    for (const [bucket, key, version, bytes] of [
+      ['bucket', null, null, 42],
+      [null, null, 'version', null],
+      ['bucket', 'key', null, -1],
+      ['bucket', 'key', '', 42],
+      ['bucket', 'key', null, null],
+    ]) {
+      await expect(
+        pool.query(
+          `INSERT INTO project_spec_revisions
+          (project_id,revision,content_hash,snapshot_bucket,snapshot_key,snapshot_version_id,snapshot_bytes)
+         VALUES ($1,4,$2,$3,$4,$5,$6)`,
+          [input.projectId, 'e'.repeat(64), bucket, key, version, bytes],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+    }
+    await expect(
+      pool.query(
+        `UPDATE project_spec_revisions SET snapshot_key='changed' WHERE project_id=$1 AND revision=3`,
+        [input.projectId],
+      ),
+    ).rejects.toMatchObject({ code: '55000' });
+    const legacy = await pool.query(
+      'SELECT snapshot_key FROM project_spec_revisions WHERE project_id=$1 AND revision=1',
+      [input.projectId],
+    );
+    expect(legacy.rows[0]).toEqual({ snapshot_key: null });
+  });
+
   it('applies additive migrations twice and preserves historical diagnostics', () => {
     expect(legacyAfterMigration).toMatchObject({
       diagnostics,
