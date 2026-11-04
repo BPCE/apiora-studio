@@ -1,6 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   APP_CONFIG_PORT,
+  RULESET_BUNDLE_PORT,
+  RULESET_VERSION_PORT,
   SPEC_REVISION_PORT,
   SPEC_SNAPSHOT_PORT,
 } from '@shared/tokens/port.tokens';
@@ -8,8 +10,16 @@ import {
 import type { AppConfigPort } from '@shared/ports/app-config.port';
 
 import { ProjectValidationError } from '../errors/project.error';
-import { SpecSavePreconditionRequiredError } from '../ports/spec-revision.port';
+import {
+  SpecRevisionConflictError,
+  SpecSavePreconditionRequiredError,
+} from '../ports/spec-revision.port';
 
+import type {
+  PromotionLease,
+  RulesetBundlePort,
+  RulesetVersionPort,
+} from '@modules/ruleset/domain/ports/ruleset-version.port';
 import type { PersistProjectLintModel } from '../models/persist-project-lint.model';
 import type { SaveProjectSpecModel } from '../models/save-project-spec.model';
 import type { SpecRevisionPort } from '../ports/spec-revision.port';
@@ -35,6 +45,12 @@ export class ProjectSpecRevisionService {
     @Inject(SPEC_REVISION_PORT) private readonly revisions: SpecRevisionPort,
     @Inject(SPEC_SNAPSHOT_PORT) private readonly snapshots: SpecSnapshotPort,
     @Inject(APP_CONFIG_PORT) private readonly config: AppConfigPort,
+    @Optional()
+    @Inject(RULESET_VERSION_PORT)
+    private readonly versions?: RulesetVersionPort,
+    @Optional()
+    @Inject(RULESET_BUNDLE_PORT)
+    private readonly bundles?: RulesetBundlePort,
   ) {}
 
   enabledFor(projectId: string): boolean {
@@ -45,8 +61,39 @@ export class ProjectSpecRevisionService {
     state: PersistProjectLintModel,
     revision: bigint,
     generation: bigint,
+    versionId?: string,
+    promotionLease?: PromotionLease,
   ) {
-    return this.revisions.publishLegacy(state, revision, generation);
+    return this.revisions.publishLegacy(
+      state,
+      revision,
+      generation,
+      versionId,
+      promotionLease,
+    );
+  }
+
+  async assertLegacyWriteCurrent(workspaceId: string, projectId: string) {
+    if (await this.current(workspaceId, projectId))
+      throw new SpecRevisionConflictError(
+        'Specification storage changed the save protocol; reload before retrying',
+      );
+  }
+
+  beginLegacyFile(projectId: string, versionId: string) {
+    return this.revisions.beginLegacyFile(projectId, versionId);
+  }
+
+  async activeBundle(projectId: string) {
+    const version = await this.versions?.activeForProject(projectId);
+    return version && this.bundles
+      ? {
+          versionId: version.id,
+          rulesetId: version.rulesetId,
+          hash: version.bundleHash,
+          bytes: await this.bundles.read(version),
+        }
+      : null;
   }
 
   async current(workspaceId: string, projectId: string) {
@@ -69,10 +116,6 @@ export class ProjectSpecRevisionService {
       );
     // A migrated project must never fall back to the filesystem if activation is disabled later.
     const version = this.config.lintRulesetVersionId;
-    if (!version)
-      throw new SpecSavePreconditionRequiredError(
-        'An immutable ruleset version must be configured',
-      );
     const input = {
       ...model,
       saveRequestId: model.saveRequestId,

@@ -87,6 +87,10 @@ export class SaveProjectSpecUseCase {
     );
     await this.storagePort.writeText(storageKey, model.content);
     await this.syncProjectMetadataFromSpec(project, metadataPatch);
+    await this.specRevisions?.assertLegacyWriteCurrent(
+      model.workspaceId,
+      model.projectId,
+    );
     await this.projectLintPort.markPending(model.projectId);
     this.projectLintScheduler.schedule(model.workspaceId, model.projectId);
 

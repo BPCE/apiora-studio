@@ -87,7 +87,9 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
       slug: preset.slug,
       description: preset.description,
       source: 'builtin',
-      isPlatformDefault: preset.isPlatformDefault,
+      isPlatformDefault:
+        preset.isPlatformDefault &&
+        !(await this.rulesetPort.findPlatformDefault()),
       storageKey: `${buildRulesetCatalogPrefix(id)}/${OVERLAY_FILE}`,
     });
     this.logger.log(`Seeded platform preset ${preset.slug} (${id})`);
@@ -97,9 +99,9 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
   private async adoptLegacyPlatformDefault(
     preset: PlatformRulesetPreset,
   ): Promise<RulesetModel | null> {
-    const legacy =
-      (await this.rulesetPort.findBySlug(LEGACY_PLATFORM_DEFAULT_SLUG)) ??
-      (await this.rulesetPort.findPlatformDefault());
+    const legacy = await this.rulesetPort.findBySlug(
+      LEGACY_PLATFORM_DEFAULT_SLUG,
+    );
 
     if (!legacy || legacy.slug === preset.slug) {
       return legacy;
@@ -150,9 +152,7 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
     if (existing.storageKey !== storageKey) {
       updates.storageKey = storageKey;
     }
-    if (existing.isPlatformDefault !== preset.isPlatformDefault) {
-      updates.isPlatformDefault = preset.isPlatformDefault;
-    }
+    // Default selection is administrative state; restart must not undo a promotion.
 
     if (Object.keys(updates).length > 0) {
       await this.rulesetPort.update(existing.id, updates);

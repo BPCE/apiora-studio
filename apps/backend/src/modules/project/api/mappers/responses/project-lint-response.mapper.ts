@@ -13,6 +13,7 @@ export class ProjectLintResponseMapper {
       summary: lint.summary,
       diagnostics: lint.diagnostics,
       rulesetId: lint.rulesetId,
+      ...(lint.stale !== undefined ? { stale: lint.stale } : {}),
     };
   }
 }

@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import { getDb } from '@infrastructure/database/drizzle.client';
+import {
+  effectiveVersionSql,
+  lockCatalogue,
+} from '@infrastructure/database/ruleset-catalogue-lock';
 import {
   projectLintStateTable,
   projectsTable,
@@ -18,33 +22,72 @@ export class ProjectLintAdapter implements ProjectLintPort {
   async findByProjectId(projectId: string): Promise<ProjectLintModel | null> {
     const db = getDb();
     const [row] = await db
-      .select()
+      .select({
+        state: projectLintStateTable,
+        versionId: effectiveVersionSql,
+        specRevision: projectsTable.specRevision,
+      })
       .from(projectLintStateTable)
+      .innerJoin(
+        projectsTable,
+        eq(projectsTable.id, projectLintStateTable.projectId),
+      )
       .where(eq(projectLintStateTable.projectId, projectId))
       .limit(1);
-
-    return row ? ProjectLintDomainMapper.toModel(row) : null;
+    if (!row) return null;
+    const model = ProjectLintDomainMapper.toModel(row.state);
+    if (row.versionId || row.state.publishedRulesetVersionId)
+      model.stale =
+        row.state.publishedRulesetVersionId !== row.versionId ||
+        row.state.publishedSpecRevision !== row.specRevision ||
+        row.state.publishedGeneration !== row.state.requestedGeneration;
+    return model;
   }
 
   async markPending(projectId: string): Promise<ProjectLintModel> {
-    return this.upsert({
-      projectId,
-      lintedAt: new Date(0),
-      hasErrors: false,
-      diagnostics: [],
-      rulesetId: null,
-    });
+    return this.upsert(
+      {
+        projectId,
+        lintedAt: new Date(0),
+        hasErrors: false,
+        diagnostics: [],
+        rulesetId: null,
+      },
+      true,
+    );
   }
 
-  async upsert(state: PersistProjectLintModel): Promise<ProjectLintModel> {
+  async upsert(
+    state: PersistProjectLintModel,
+    invalidate = false,
+  ): Promise<ProjectLintModel> {
     const db = getDb();
     return db.transaction(async (tx) => {
+      await lockCatalogue(tx);
       const [project] = await tx
         .select()
         .from(projectsTable)
         .where(eq(projectsTable.id, state.projectId))
         .for('update');
-      if (project && project.specRevision > 0n) {
+      const [effective] = project
+        ? await tx
+            .select({ id: effectiveVersionSql })
+            .from(projectsTable)
+            .where(eq(projectsTable.id, project.id))
+        : [];
+      if (project && (project.specRevision > 0n || effective?.id)) {
+        await tx
+          .insert(projectLintStateTable)
+          .values({ projectId: project.id, lintedAt: new Date(0) })
+          .onConflictDoNothing();
+        if (invalidate && project.specRevision === 0n)
+          await tx
+            .update(projectLintStateTable)
+            .set({
+              requestedGeneration: sql`${projectLintStateTable.requestedGeneration} + 1`,
+              requestedJobId: null,
+            })
+            .where(eq(projectLintStateTable.projectId, project.id));
         const [existing] = await tx
           .select()
           .from(projectLintStateTable)

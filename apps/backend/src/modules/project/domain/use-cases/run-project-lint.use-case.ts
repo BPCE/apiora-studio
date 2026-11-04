@@ -41,7 +41,7 @@ export class RunProjectLintUseCase {
     @Optional() private readonly specRevisions?: ProjectSpecRevisionService,
   ) {}
 
-  async execute(model: RunProjectLintModel): Promise<void> {
+  async execute(model: RunProjectLintModel): Promise<boolean> {
     const project = await this.projectPort.findById(
       model.workspaceId,
       model.projectId,
@@ -55,14 +55,15 @@ export class RunProjectLintUseCase {
       model.projectId,
     );
     if (snapshot) {
-      const { rulesetId, rulesetFilePath } = await this.resolveRuleset(
-        project.activeRulesetId,
-      );
+      const bundle = await this.specRevisions!.activeBundle(project.id);
+      const { rulesetId, rulesetFilePath } = bundle
+        ? { rulesetId: bundle.rulesetId, rulesetFilePath: undefined }
+        : await this.resolveRuleset(project.activeRulesetId);
       const diagnostics = await this.spectralRunnerPort.lintContent(
         snapshot.content,
-        { rulesetFilePath },
+        bundle ? { rulesetBundle: bundle } : { rulesetFilePath },
       );
-      await this.specRevisions!.publishLegacy(
+      return this.specRevisions!.publishLegacy(
         {
           projectId: project.id,
           lintedAt: new Date(),
@@ -72,11 +73,41 @@ export class RunProjectLintUseCase {
         },
         snapshot.revision,
         snapshot.generation,
+        bundle?.versionId,
       );
-      return;
     }
     if ((project.specRevision ?? 0n) > 0n)
       throw new Error('Current immutable snapshot is missing');
+
+    const bundle = await this.specRevisions?.activeBundle(project.id);
+    if (bundle) {
+      const generation = await this.specRevisions!.beginLegacyFile(
+        project.id,
+        bundle.versionId,
+      );
+      if (generation === null) return false;
+      const diagnostics = await this.spectralRunnerPort.lintFile(
+        buildProjectSpecFilePath(
+          this.appConfig.storageRoot,
+          model.workspaceId,
+          project.id,
+        ),
+        { rulesetBundle: bundle },
+      );
+      return this.specRevisions!.publishLegacy(
+        {
+          projectId: project.id,
+          lintedAt: new Date(),
+          hasErrors: hasLintErrors(diagnostics),
+          diagnostics,
+          rulesetId: bundle.rulesetId,
+        },
+        0n,
+        generation,
+        bundle.versionId,
+        model.promotionLease,
+      );
+    }
 
     const storageKey = buildProjectSpecStorageKey(
       model.workspaceId,
@@ -84,7 +115,7 @@ export class RunProjectLintUseCase {
     );
     const specExists = await this.storagePort.exists(storageKey);
     if (!specExists) {
-      return;
+      return false;
     }
 
     const { rulesetId, rulesetFilePath } = await this.resolveRuleset(
@@ -108,6 +139,7 @@ export class RunProjectLintUseCase {
       diagnostics,
       rulesetId,
     });
+    return true;
   }
 
   private async resolveRuleset(

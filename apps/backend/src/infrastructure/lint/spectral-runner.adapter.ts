@@ -40,7 +40,7 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
           attachPositions: false,
           rulesetRef,
         }),
-      options?.rulesetFilePath,
+      options,
     );
 
     return applyStudioLintPolicy(diagnostics);
@@ -52,7 +52,11 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
   ): Promise<SpectralDiagnosticModel[]> {
     const attachPositions = options?.attachPositions !== false;
 
-    if (content.length >= LINT_CONTENT_TEMP_FILE_CHARS && !attachPositions) {
+    if (
+      !options?.rulesetBundle &&
+      content.length >= LINT_CONTENT_TEMP_FILE_CHARS &&
+      !attachPositions
+    ) {
       const dir = await mkdtemp(join(tmpdir(), 'apiora-oas-lint-'));
       const filePath = join(dir, 'spec.yaml');
       try {
@@ -71,7 +75,7 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
           attachPositions,
           rulesetRef,
         }),
-      options?.rulesetFilePath,
+      options,
     );
 
     return applyStudioLintPolicy(diagnostics);
@@ -81,11 +85,27 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
     run: (
       rulesetRef:
         | ReturnType<typeof resolveDefaultRulesetRef>
-        | { kind: 'file'; path: string },
+        | { kind: 'file'; path: string }
+        | { kind: 'bundle'; path: string; hash: string },
     ) => Promise<SpectralDiagnosticModel[]>,
-    rulesetFilePath?: string,
+    options?: SpectralLintFileOptions,
   ): Promise<SpectralDiagnosticModel[]> {
-    const cataloguePath = rulesetFilePath?.trim();
+    if (options?.rulesetBundle) {
+      const dir = await mkdtemp(join(tmpdir(), 'apiora-ruleset-'));
+      try {
+        const path = join(dir, `${options.rulesetBundle.hash}.json`);
+        await writeFile(path, options.rulesetBundle.bytes, { flag: 'wx' });
+        return await run({
+          kind: 'bundle',
+          path,
+          hash: options.rulesetBundle.hash,
+        });
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    }
+
+    const cataloguePath = options?.rulesetFilePath?.trim();
 
     if (!cataloguePath) {
       await this.rulesetCacheService.ensureReady();

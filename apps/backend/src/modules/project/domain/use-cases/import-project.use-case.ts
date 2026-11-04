@@ -233,6 +233,10 @@ export class ImportProjectUseCase {
       throw new ProjectNotFoundError(input.projectId);
     }
 
+    await this.revisions?.assertLegacyWriteCurrent(
+      input.workspaceId,
+      input.projectId,
+    );
     await this.projectLintPort.markPending(input.projectId);
     this.projectLintScheduler.schedule(input.workspaceId, input.projectId);
 

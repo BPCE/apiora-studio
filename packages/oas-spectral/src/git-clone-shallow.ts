@@ -79,13 +79,35 @@ export const gitCloneShallow = async (
   args.push(repoUrl, targetDir);
 
   try {
-    await execFileAsync('git', args, gitExecOptions);
+    if (/^[0-9a-f]{40}$/i.test(branch)) {
+      await execFileAsync('git', ['init', targetDir], gitExecOptions);
+      await execFileAsync(
+        'git',
+        ['-C', targetDir, 'fetch', '--depth', '1', repoUrl, branch],
+        gitExecOptions,
+      );
+      await execFileAsync(
+        'git',
+        ['-C', targetDir, 'checkout', '--detach', 'FETCH_HEAD'],
+        gitExecOptions,
+      );
+    } else {
+      await execFileAsync('git', args, gitExecOptions);
+    }
     const { stdout } = await execFileAsync(
       'git',
       ['-C', targetDir, 'rev-parse', 'HEAD'],
       gitExecOptions,
     );
-    return stdout.trim();
+    const commit = stdout.trim();
+    if (
+      /^[0-9a-f]{40}$/i.test(branch) &&
+      commit.toLowerCase() !== branch.toLowerCase()
+    )
+      throw new Error(
+        'Resolved Git commit does not match the requested commit',
+      );
+    return commit;
   } catch (error) {
     throw new Error(formatGitCloneError(error, repoUrl, branch || 'HEAD'));
   }

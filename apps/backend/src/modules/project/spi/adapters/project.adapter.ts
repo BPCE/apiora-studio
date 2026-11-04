@@ -1,9 +1,23 @@
+import { randomUUID } from 'node:crypto';
+
 import { Injectable } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
 
 import { getDb } from '@infrastructure/database/drizzle.client';
-import { projectsTable } from '@infrastructure/database/schema';
-import { ProjectSlugAlreadyExistsError } from '@modules/project/domain/errors/project.error';
+import { requestLintInTransaction } from '@infrastructure/database/lint-job.adapter';
+import {
+  effectiveVersionSql,
+  lockCatalogue,
+} from '@infrastructure/database/ruleset-catalogue-lock';
+import {
+  projectsTable,
+  rulesetPromotionsTable,
+  rulesetVersionsTable,
+} from '@infrastructure/database/schema';
+import {
+  ProjectSlugAlreadyExistsError,
+  ProjectValidationError,
+} from '@modules/project/domain/errors/project.error';
 import { CreateProjectEntityMapper } from '@modules/project/spi/mappers/create-project-entity.mapper';
 import { ProjectDomainMapper } from '@modules/project/spi/mappers/project-domain.mapper';
 
@@ -20,12 +34,31 @@ export class ProjectAdapter implements ProjectPort {
   async create(project: PersistProjectModel): Promise<ProjectModel> {
     const db = getDb();
     try {
-      const [createdProject] = await db
-        .insert(projectsTable)
-        .values(CreateProjectEntityMapper.toEntity(project))
-        .returning();
-
-      return ProjectDomainMapper.toModel(createdProject);
+      return await db.transaction(async (tx) => {
+        await lockCatalogue(tx);
+        const [createdProject] = await tx
+          .insert(projectsTable)
+          .values(CreateProjectEntityMapper.toEntity(project))
+          .returning();
+        const [version] = await tx
+          .select({ id: effectiveVersionSql })
+          .from(projectsTable)
+          .where(eq(projectsTable.id, createdProject.id));
+        if (version.id) {
+          const [row] = await tx
+            .select()
+            .from(rulesetVersionsTable)
+            .where(eq(rulesetVersionsTable.id, String(version.id)));
+          await tx.insert(rulesetPromotionsTable).values({
+            rulesetId: row.rulesetId,
+            versionId: row.id,
+            includeImplicit: false,
+            targetProjectId: createdProject.id,
+            reason: 'creation',
+          });
+        }
+        return ProjectDomainMapper.toModel(createdProject);
+      });
     } catch (error) {
       rethrowIfIdentityConflict(error);
     }
@@ -80,26 +113,67 @@ export class ProjectAdapter implements ProjectPort {
   ): Promise<ProjectModel | null> {
     const db = getDb();
     try {
-      const [updatedProject] = await db
-        .update(projectsTable)
-        .set({
-          ...patch,
-          updatedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(projectsTable.workspaceId, workspaceId),
-            eq(projectsTable.id, projectId),
-            Object.keys(patch).some((key) => key !== 'currentStep')
-              ? eq(projectsTable.specRevision, 0n)
-              : undefined,
-          ),
-        )
-        .returning();
-
-      return updatedProject
-        ? ProjectDomainMapper.toModel(updatedProject)
-        : null;
+      return await db.transaction(async (tx) => {
+        await lockCatalogue(tx);
+        const [before] = await tx
+          .select()
+          .from(projectsTable)
+          .where(
+            and(
+              eq(projectsTable.id, projectId),
+              eq(projectsTable.workspaceId, workspaceId),
+            ),
+          )
+          .for('update');
+        if (!before) return null;
+        const metadataChange = Object.keys(patch).some(
+          (key) => !['currentStep', 'activeRulesetId'].includes(key),
+        );
+        if (before.specRevision > 0n && metadataChange) return null;
+        const [updatedProject] = await tx
+          .update(projectsTable)
+          .set({ ...patch, updatedAt: new Date() })
+          .where(eq(projectsTable.id, projectId))
+          .returning();
+        if (
+          patch.activeRulesetId !== undefined &&
+          patch.activeRulesetId !== before.activeRulesetId
+        ) {
+          const [effective] = await tx
+            .select({ id: effectiveVersionSql })
+            .from(projectsTable)
+            .where(eq(projectsTable.id, projectId));
+          if (effective.id) {
+            if (updatedProject.specRevision > 0n)
+              await requestLintInTransaction(tx, {
+                projectId,
+                requestId: randomUUID(),
+                specRevision: updatedProject.specRevision,
+                rulesetVersionId: String(effective.id),
+                engineId: 'spectral-legacy-v1',
+                policyId: 'studio-v1',
+              });
+            else {
+              const [version] = await tx
+                .select()
+                .from(rulesetVersionsTable)
+                .where(eq(rulesetVersionsTable.id, String(effective.id)));
+              await tx.insert(rulesetPromotionsTable).values({
+                rulesetId: version.rulesetId,
+                versionId: version.id,
+                includeImplicit: false,
+                targetProjectId: projectId,
+                reason: 'selection',
+              });
+            }
+          } else if (updatedProject.specRevision > 0n) {
+            throw new ProjectValidationError(
+              'Promote a stored version of the selected ruleset first',
+            );
+          }
+        }
+        return ProjectDomainMapper.toModel(updatedProject);
+      });
     } catch (error) {
       rethrowIfIdentityConflict(error);
     }

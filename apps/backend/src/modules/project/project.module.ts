@@ -14,6 +14,7 @@ import { RulesetModule } from '@modules/ruleset/ruleset.module';
 import { ProjectController } from './api/controllers/project.controller';
 import { ProjectLintSchedulerService } from './domain/services/project-lint-scheduler.service';
 import { ProjectSpecRevisionService } from './domain/services/project-spec-revision.service';
+import { RulesetRelintService } from './domain/services/ruleset-relint.service';
 import { CreateProjectUseCase } from './domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from './domain/use-cases/delete-project.use-case';
 import { GetProjectUseCase } from './domain/use-cases/get-project.use-case';
@@ -31,6 +32,7 @@ import { ProjectLintAdapter } from './spi/adapters/project-lint.adapter';
   imports: [StorageModule, LintModule, RulesetModule],
   controllers: [ProjectController],
   providers: [
+    RulesetRelintService,
     ProjectSpecRevisionService,
     {
       provide: SPEC_REVISION_PORT,

@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { prepareRulesetBundle } from '@apiora/oas-spectral';
 import { mock } from 'jest-mock-extended';
 
 import { SpectralRunnerAdapter } from '@infrastructure/lint/spectral-runner.adapter';
@@ -53,6 +54,19 @@ describe('Legacy Nest Spectral file/content parity (pinned Business BPCE)', () =
     expect(
       enriched.some((d) => d.line !== undefined && d.column !== undefined),
     ).toBe(true);
+    const bundle = await prepareRulesetBundle(
+      resolve(fixture, '../..'),
+      'fixtures/business-bpce/ruleset.yaml',
+    );
+    expect(await runner.lintFile(file, { rulesetBundle: bundle })).toEqual(
+      fromFile,
+    );
+    expect(
+      await runner.lintContent(yaml, {
+        rulesetBundle: bundle,
+        attachPositions: false,
+      }),
+    ).toEqual(fromFile);
     expect(cache.ensureReady.mock.calls).toHaveLength(0);
   });
 });

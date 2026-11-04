@@ -1,4 +1,13 @@
-import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import {
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, relative, resolve } from 'node:path';
 
 import { Injectable } from '@nestjs/common';
@@ -18,7 +27,13 @@ export class LocalFsStorageAdapter implements StoragePort {
   async writeText(key: string, content: string): Promise<void> {
     const filePath = this.resolvePath(key);
     await mkdir(dirname(filePath), { recursive: true });
-    await writeFile(filePath, content, 'utf8');
+    const staging = `${filePath}.${randomUUID()}.tmp`;
+    try {
+      await writeFile(staging, content, { encoding: 'utf8', flag: 'wx' });
+      await rename(staging, filePath);
+    } finally {
+      await rm(staging, { force: true });
+    }
   }
 
   async readText(key: string): Promise<string> {

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   PLATFORM_DEFAULT_PRESET,
   PLATFORM_RULESET_ENTRY_FILES,
+  PLATFORM_RULESET_PRESETS,
 } from '@apiora/contracts';
 import { mock, mockReset } from 'jest-mock-extended';
 
@@ -121,5 +122,30 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
     expect(
       rulesetPort.insert.mock.calls.map(([model]) => model.slug).sort(),
     ).toEqual(['bpce-main', 'bpce-universal']);
+  });
+  it('does not restore preset default flags after an administrative promotion', async () => {
+    rulesetPort.findBySlug.mockImplementation((slug) => {
+      const preset = PLATFORM_RULESET_PRESETS.find(
+        (preset) => preset.slug === slug,
+      );
+      return Promise.resolve(
+        preset
+          ? {
+              ...legacy,
+              name: preset.name,
+              description: preset.description,
+              slug: preset.slug,
+              isPlatformDefault: preset.slug === 'bpce-universal',
+            }
+          : null,
+      );
+    });
+    await service.onModuleInit();
+    expect(
+      rulesetPort.update.mock.calls.every(
+        ([, patch]) => patch.isPlatformDefault === undefined,
+      ),
+    ).toBe(true);
+    expect(rulesetPort.insert.mock.calls).toHaveLength(0);
   });
 });

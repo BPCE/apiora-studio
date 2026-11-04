@@ -32,6 +32,13 @@ export const ProjectLintResponseSchema = z.object({
   lintedAt: dateTimeField().nullable().meta({
     description: 'Epoch when never linted yet (lintedAt = 1970-01-01)',
   }),
+  stale: z
+    .boolean()
+    .optional()
+    .meta({
+      description:
+        'Published diagnostics do not match the effective revision, generation or ruleset version',
+    }),
   hasErrors: z.boolean().meta({ example: true }),
   summary: ProjectLintSummaryResponseSchema,
   diagnostics: z.array(ProjectLintDiagnosticResponseSchema),

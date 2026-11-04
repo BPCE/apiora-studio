@@ -112,7 +112,6 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
       updatedAt: new Date(),
     });
     projectPort.update.mockResolvedValue(updatedProject);
-    projectLintPort.markPending.mockResolvedValue(undefined);
 
     const result = await useCase.execute({
       workspaceId: project.workspaceId,
@@ -123,7 +122,8 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
     expect(projectPort.update.mock.calls[0][2]).toEqual({
       activeRulesetId: rulesetId,
     });
-    expect(projectLintPort.markPending.mock.calls).toEqual([[project.id]]);
+    // The selection adapter owns the durable request; do not erase published diagnostics.
+    expect(projectLintPort.markPending.mock.calls).toHaveLength(0);
     expect(projectLintScheduler.schedule.mock.calls).toEqual([
       [project.workspaceId, project.id],
     ]);

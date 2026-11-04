@@ -27,3 +27,6 @@ export const ACTIVE_RULESET_USAGE_PORT: InjectionToken = Symbol(
 
 export const SPEC_SNAPSHOT_PORT = Symbol('SpecSnapshotPort');
 export const SPEC_REVISION_PORT = Symbol('SpecRevisionPort');
+
+export const RULESET_VERSION_PORT = Symbol('RULESET_VERSION_PORT');
+export const RULESET_BUNDLE_PORT = Symbol('RULESET_BUNDLE_PORT');

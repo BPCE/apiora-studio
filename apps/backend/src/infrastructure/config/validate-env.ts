@@ -74,17 +74,6 @@ export type AppConfig = Omit<
 
 const configSchemaInternal = baseConfigSchema
   .superRefine((env, ctx) => {
-    if (
-      env.APIORA_S3_PROJECT_IDS.length > 0 &&
-      !env.APIORA_LINT_RULESET_VERSION_ID
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['APIORA_LINT_RULESET_VERSION_ID'],
-        message:
-          'A registered immutable ruleset version is required for S3 saves',
-      });
-    }
     const rulesetOverride = env.APIORA_RULESET_PATH?.trim();
     const repoUrl = env.DEFAULT_RULESET_REPO_URL?.trim();
 

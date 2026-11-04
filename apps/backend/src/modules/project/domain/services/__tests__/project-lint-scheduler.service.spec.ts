@@ -18,8 +18,8 @@ describe('[UNIT] ProjectLintSchedulerService', () => {
     resolvers.length = 0;
     runProjectLintUseCase.execute.mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          resolvers.push(resolve);
+        new Promise<boolean>((resolve) => {
+          resolvers.push(() => resolve(true));
         }),
     );
     service = new ProjectLintSchedulerService(runProjectLintUseCase);

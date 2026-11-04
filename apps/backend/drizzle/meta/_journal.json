@@ -99,6 +99,20 @@
       "when": 1793797668392,
       "tag": "0013_spec_save_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1793804466152,
+      "tag": "0014_ruleset_catalogue_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1793807243997,
+      "tag": "0015_relint_retry_isolation",
+      "breakpoints": true
     }
   ]
 }

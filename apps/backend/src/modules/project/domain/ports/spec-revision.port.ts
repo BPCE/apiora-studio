@@ -1,3 +1,4 @@
+import type { PromotionLease } from '@modules/ruleset/domain/ports/ruleset-version.port';
 import type { PersistProjectLintModel } from '../models/persist-project-lint.model';
 import type { SpecSnapshotReference } from './spec-snapshot.port';
 
@@ -7,7 +8,7 @@ export interface SaveSpecInput {
   saveRequestId: string;
   expectedRevision: bigint;
   content: string;
-  rulesetVersionId: string;
+  rulesetVersionId?: string;
 }
 export interface SaveSpecAck {
   revision: bigint;
@@ -20,10 +21,16 @@ export interface CurrentSpecRevision {
   reference: SpecSnapshotReference;
 }
 export interface SpecRevisionPort {
+  beginLegacyFile(
+    projectId: string,
+    rulesetVersionId: string,
+  ): Promise<bigint | null>;
   publishLegacy(
     state: PersistProjectLintModel,
     revision: bigint,
     generation: bigint,
+    rulesetVersionId?: string,
+    promotionLease?: PromotionLease,
   ): Promise<boolean>;
   replay(input: SaveSpecInput): Promise<SaveSpecAck | null>;
   save(

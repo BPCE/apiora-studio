@@ -5,6 +5,7 @@ import { and, asc, eq, lt, sql } from 'drizzle-orm';
 
 import type { drizzle } from 'drizzle-orm/node-postgres';
 
+import { effectiveVersionSql, lockCatalogue } from './ruleset-catalogue-lock';
 import * as schema from './schema';
 
 import type { ProjectLintDiagnosticModel } from '@modules/project/domain/models/project-lint-diagnostic.model';
@@ -29,6 +30,7 @@ const isCurrent = sql`EXISTS (
     AND ${states.requestedJobId} = ${jobs.id}
     AND ${states.requestedGeneration} = ${jobs.generation}
     AND ${projects.specRevision} = ${jobs.specRevision}
+    AND (${effectiveVersionSql} IS NULL OR ${effectiveVersionSql} = ${jobs.rulesetVersionId})
 )`;
 const liveLease = (jobId: string, token: string) =>
   and(
@@ -146,6 +148,7 @@ export class LintJobAdapter implements LintJobPort {
     diagnostics: ProjectLintDiagnosticModel[],
   ): Promise<boolean> {
     return this.db.transaction(async (tx) => {
+      await lockCatalogue(tx);
       const [identity] = await tx
         .select({ projectId: jobs.projectId })
         .from(jobs)
@@ -169,7 +172,12 @@ export class LintJobAdapter implements LintJobPort {
         .where(eq(jobs.id, jobId))
         .for('update');
       if (!state || !job) return false;
+      const [effective] = await tx
+        .select({ id: effectiveVersionSql })
+        .from(projects)
+        .where(eq(projects.id, project.id));
       const current =
+        (!effective.id || effective.id === job.rulesetVersionId) &&
         state.requestedJobId === job.id &&
         state.requestedGeneration === job.generation &&
         project.specRevision === job.specRevision;
@@ -215,6 +223,7 @@ export async function requestLintInTransaction(
   tx: Parameters<Parameters<Database['transaction']>[0]>[0],
   input: LintRequest,
 ) {
+  await lockCatalogue(tx);
   const maxAttempts = input.maxAttempts ?? 5;
   positiveInteger(maxAttempts);
 
@@ -245,6 +254,12 @@ export async function requestLintInTransaction(
     }
     return existing;
   }
+  const [effective] = await tx
+    .select({ id: effectiveVersionSql })
+    .from(projects)
+    .where(eq(projects.id, project.id));
+  if (effective.id && effective.id !== input.rulesetVersionId)
+    throw new Error('Lint ruleset version is not current');
   if (project.specRevision !== input.specRevision)
     throw new Error('Lint revision is not current');
   await tx

@@ -59,16 +59,27 @@ export class UpdateProjectUseCase {
       return project;
     }
 
+    if (patch.activeRulesetId !== undefined) {
+      const selected = await this.projectPort.update(
+        model.workspaceId,
+        model.projectId,
+        {
+          activeRulesetId: patch.activeRulesetId,
+          ...(patch.currentStep ? { currentStep: patch.currentStep } : {}),
+        },
+      );
+      if (!selected) throw new ProjectNotFoundError(project.id);
+      this.projectLintScheduler.schedule(model.workspaceId, model.projectId);
+      if (!patch.title) return selected;
+      // Reuse the title-save path, with the selection already committed and independently fenced.
+      return this.execute({ ...model, activeRulesetId: undefined });
+    }
+
     if (
       ((project.specRevision ?? 0n) > 0n ||
         this.revisions?.enabledFor(project.id)) &&
-      (patch.title || patch.activeRulesetId !== undefined)
+      patch.title
     ) {
-      // Ruleset promotion is not part of this batch; never bypass the registered version.
-      if (patch.activeRulesetId !== undefined)
-        throw new ProjectValidationError(
-          'Ruleset changes on immutable projects require a registered version and promotion',
-        );
       const current = await this.revisions?.read(
         model.workspaceId,
         model.projectId,
@@ -88,7 +99,7 @@ export class UpdateProjectUseCase {
       await this.revisions!.save({
         workspaceId: model.workspaceId,
         projectId: model.projectId,
-        content: updateOpenApiInfoTitleInYaml(content, patch.title!),
+        content: updateOpenApiInfoTitleInYaml(content, patch.title),
         expectedRevision: project.specRevision ?? 0n,
         saveRequestId: randomUUID(),
       });
@@ -128,6 +139,11 @@ export class UpdateProjectUseCase {
       this.projectLintScheduler.schedule(model.workspaceId, model.projectId);
     }
 
+    if (patch.title)
+      await this.revisions?.assertLegacyWriteCurrent(
+        model.workspaceId,
+        model.projectId,
+      );
     return updatedProject;
   }
 

@@ -34,6 +34,13 @@ export class ConfigurationService
     };
   }
 
+  get rulesetGitSource(): { repoUrl: string; ref: string } | undefined {
+    const source = this.rulesetSource;
+    return source.kind === 'repo'
+      ? { repoUrl: source.repoUrl, ref: source.ref }
+      : undefined;
+  }
+
   get s3ProjectIds(): readonly string[] {
     return this.env.APIORA_S3_PROJECT_IDS;
   }
