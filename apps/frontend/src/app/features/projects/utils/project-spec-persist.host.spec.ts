@@ -254,8 +254,7 @@ describe('createProjectSpecPersistHost', () => {
       throwError(() => ({
         status: 409,
         error: {
-          message:
-            'A project with this name, spec version, and document version already exists.',
+          message: 'A project with this name, spec version, and document version already exists.',
         },
       })),
     );
@@ -471,5 +470,22 @@ describe('createProjectSpecPersistHost', () => {
     expect(disabledPrevent).not.toHaveBeenCalled();
     disabledHarness.destroy();
     add.mockRestore();
+  });
+  it('does not apply an old acknowledgement over edits made while saving', () => {
+    const harness = createHarness();
+    applyCodeEditorYaml(harness.session, PROJECT_ID, PASTED_YAML, STUBBY_DUMP);
+    const gate = new Subject<void>();
+    harness.saveSpec.mockImplementation((_id: string, content: string) =>
+      gate.pipe(
+        take(1),
+        map(() => ({ format: 'yaml' as const, content })),
+      ),
+    );
+    harness.host.enqueue();
+    applyCodeEditorYaml(harness.session, PROJECT_ID, PASTED_YAML + '\n# newer edit', STUBBY_DUMP);
+    gate.next();
+    gate.complete();
+    expect(harness.applySaved).not.toHaveBeenCalled();
+    harness.destroy();
   });
 });

@@ -1,8 +1,7 @@
 export const PROJECT_ALREADY_EXISTS_MESSAGE =
   'A project with this name, spec version, and document version already exists.';
 
-export const PROJECT_VERSION_ALREADY_EXISTS_MESSAGE =
-  'This version already exists.';
+export const PROJECT_VERSION_ALREADY_EXISTS_MESSAGE = 'This version already exists.';
 
 export function resolveProjectCreateError(error: unknown): string {
   const message = readHttpErrorMessage(error);
@@ -17,10 +16,9 @@ export function resolveProjectCreateError(error: unknown): string {
   return 'Could not create project. Try again.';
 }
 
-export function resolveProjectSpecPersistError(
-  error: unknown,
-  fallback: string,
-): string {
+export function resolveProjectSpecPersistError(error: unknown, fallback: string): string {
+  if (asHttpError(error)?.status === 412)
+    return 'This specification was changed elsewhere. Your draft is preserved. Reload or resolve the conflict before saving.';
   if (isProjectIdentityConflictError(error)) {
     return PROJECT_VERSION_ALREADY_EXISTS_MESSAGE;
   }
@@ -55,9 +53,7 @@ function readHttpErrorMessage(error: unknown): string {
   return '';
 }
 
-function asHttpError(
-  error: unknown,
-): { status?: number; error?: unknown } | null {
+function asHttpError(error: unknown): { status?: number; error?: unknown } | null {
   if (!error || typeof error !== 'object') {
     return null;
   }

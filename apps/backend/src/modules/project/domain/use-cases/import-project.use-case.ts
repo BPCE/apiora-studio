@@ -5,9 +5,10 @@ import {
 import {
   detectSpecIdentity,
   parseOpenApiInfoFieldsFromYaml,
+  updateOpenApiInfoTitleInYaml,
   validateProjectSpecYaml,
 } from '@apiora/oas-parser';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   PROJECT_LINT_PORT,
   PROJECT_PORT,
@@ -35,6 +36,8 @@ import {
   ProjectNotFoundError,
   ProjectValidationError,
 } from '../errors/project.error';
+import { ProjectSpecRevisionService } from '../services/project-spec-revision.service';
+import { SaveProjectSpecUseCase } from './save-project-spec.use-case';
 
 import type { ProjectType, SpecFamily } from '@common/consts/project.const';
 import type { ImportProjectModel } from '../models/import-project.model';
@@ -55,6 +58,8 @@ export class ImportProjectUseCase {
     @Inject(PROJECT_LINT_PORT)
     private readonly projectLintPort: ProjectLintPort,
     private readonly projectLintScheduler: ProjectLintSchedulerService,
+    @Optional() private readonly saveSpec?: SaveProjectSpecUseCase,
+    @Optional() private readonly revisions?: ProjectSpecRevisionService,
   ) {}
 
   async execute(model: ImportProjectModel): Promise<ImportProjectResult> {
@@ -82,6 +87,8 @@ export class ImportProjectUseCase {
         title,
         yaml,
         specVersion,
+        expectedRevision: model.expectedRevision,
+        saveRequestId: model.saveRequestId,
       });
       return { project, created: false };
     }
@@ -136,6 +143,8 @@ export class ImportProjectUseCase {
   }
 
   private async replaceExisting(input: {
+    expectedRevision?: bigint;
+    saveRequestId?: string;
     workspaceId: string;
     projectId: string;
     title: string;
@@ -150,6 +159,26 @@ export class ImportProjectUseCase {
       throw new ProjectNotFoundError(input.projectId);
     }
 
+    if (
+      (project.specRevision ?? 0n) > 0n ||
+      this.revisions?.enabledFor(project.id)
+    ) {
+      if (!this.saveSpec)
+        throw new ProjectValidationError(
+          'Revision-aware save is not configured',
+        );
+      await this.saveSpec.execute({
+        workspaceId: input.workspaceId,
+        projectId: input.projectId,
+        content: updateOpenApiInfoTitleInYaml(input.yaml, input.title),
+        expectedRevision: input.expectedRevision,
+        saveRequestId: input.saveRequestId,
+      });
+      return (await this.projectPort.findById(
+        input.workspaceId,
+        input.projectId,
+      ))!;
+    }
     const info = parseOpenApiInfoFieldsFromYaml(input.yaml);
     const documentVersion = info.version ?? project.documentVersion;
     const nextTitle =

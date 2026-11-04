@@ -78,12 +78,8 @@ export function createProjectSpecPersistHost(options: {
       return EMPTY;
     }
 
-    const saved$ = persistProjectStepSpec(
-      options.projectsService,
-      project,
-      options.step,
-      content,
-    );
+    const sessionRevision = options.specSession.getRevision();
+    const saved$ = persistProjectStepSpec(options.projectsService, project, options.step, content);
     const chained$ = options.afterPersist
       ? saved$.pipe(switchMap((saved) => options.afterPersist!(saved)))
       : saved$;
@@ -93,16 +89,16 @@ export function createProjectSpecPersistHost(options: {
         if (!options.getProject()) {
           return;
         }
-        options.applySaved(saved);
+        // An older acknowledgement must not overwrite edits made while its request was in flight.
+        if (options.specSession.getRevision() === sessionRevision) options.applySaved(saved);
         lastPersistedYaml = saved.yaml;
         options.lintRefreshToken.update((token) => token + 1);
         options.lintBadge.refresh(options.getProjectId(), options.destroyRef, true);
       }),
       catchError((error) => {
-        options.toast.show(
-          resolveProjectSpecPersistError(error, options.errorMessage),
-          { variant: 'danger' },
-        );
+        options.toast.show(resolveProjectSpecPersistError(error, options.errorMessage), {
+          variant: 'danger',
+        });
         options.onError?.(error);
         return EMPTY;
       }),

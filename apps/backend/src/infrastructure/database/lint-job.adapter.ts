@@ -49,72 +49,7 @@ export class LintJobAdapter implements LintJobPort {
   constructor(private readonly db: Database) {}
 
   async request(input: LintRequest) {
-    const maxAttempts = input.maxAttempts ?? 5;
-    positiveInteger(maxAttempts);
-    return this.db.transaction(async (tx) => {
-      const [project] = await tx
-        .select()
-        .from(projects)
-        .where(eq(projects.id, input.projectId))
-        .for('update');
-      if (!project) throw new Error('Lint project not found');
-      const [existing] = await tx
-        .select()
-        .from(jobs)
-        .where(
-          and(
-            eq(jobs.projectId, input.projectId),
-            eq(jobs.requestId, input.requestId),
-          ),
-        );
-      if (existing) {
-        if (
-          existing.specRevision !== input.specRevision ||
-          existing.rulesetVersionId !== input.rulesetVersionId ||
-          existing.engineId !== input.engineId ||
-          existing.policyId !== input.policyId ||
-          existing.maxAttempts !== maxAttempts
-        ) {
-          throw new Error('Lint request identity conflict');
-        }
-        return existing;
-      }
-      if (project.specRevision !== input.specRevision)
-        throw new Error('Lint revision is not current');
-      await tx
-        .insert(states)
-        .values({ projectId: input.projectId, lintedAt: new Date(0) })
-        .onConflictDoNothing();
-      const [state] = await tx
-        .select()
-        .from(states)
-        .where(eq(states.projectId, input.projectId))
-        .for('update');
-      const [job] = await tx
-        .insert(jobs)
-        .values({
-          ...input,
-          maxAttempts,
-          generation: state.requestedGeneration + 1n,
-        })
-        .returning();
-      await tx
-        .update(states)
-        .set({ requestedGeneration: job.generation, requestedJobId: job.id })
-        .where(eq(states.projectId, input.projectId));
-      // Running work may finish, but its publication will be fenced by the new request.
-      await tx
-        .update(jobs)
-        .set({ status: 'superseded', finishedAt: sql`clock_timestamp()` })
-        .where(
-          and(
-            eq(jobs.projectId, input.projectId),
-            eq(jobs.status, 'queued'),
-            sql`${jobs.id} <> ${job.id}`,
-          ),
-        );
-      return job;
-    });
+    return this.db.transaction((tx) => requestLintInTransaction(tx, input));
   }
 
   async claim(
@@ -273,4 +208,76 @@ export class LintJobAdapter implements LintJobPort {
       return true;
     });
   }
+}
+
+/** Reuses the producer transaction so revision, metadata and request commit together. */
+export async function requestLintInTransaction(
+  tx: Parameters<Parameters<Database['transaction']>[0]>[0],
+  input: LintRequest,
+) {
+  const maxAttempts = input.maxAttempts ?? 5;
+  positiveInteger(maxAttempts);
+
+  const [project] = await tx
+    .select()
+    .from(projects)
+    .where(eq(projects.id, input.projectId))
+    .for('update');
+  if (!project) throw new Error('Lint project not found');
+  const [existing] = await tx
+    .select()
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.projectId, input.projectId),
+        eq(jobs.requestId, input.requestId),
+      ),
+    );
+  if (existing) {
+    if (
+      existing.specRevision !== input.specRevision ||
+      existing.rulesetVersionId !== input.rulesetVersionId ||
+      existing.engineId !== input.engineId ||
+      existing.policyId !== input.policyId ||
+      existing.maxAttempts !== maxAttempts
+    ) {
+      throw new Error('Lint request identity conflict');
+    }
+    return existing;
+  }
+  if (project.specRevision !== input.specRevision)
+    throw new Error('Lint revision is not current');
+  await tx
+    .insert(states)
+    .values({ projectId: input.projectId, lintedAt: new Date(0) })
+    .onConflictDoNothing();
+  const [state] = await tx
+    .select()
+    .from(states)
+    .where(eq(states.projectId, input.projectId))
+    .for('update');
+  const [job] = await tx
+    .insert(jobs)
+    .values({
+      ...input,
+      maxAttempts,
+      generation: state.requestedGeneration + 1n,
+    })
+    .returning();
+  await tx
+    .update(states)
+    .set({ requestedGeneration: job.generation, requestedJobId: job.id })
+    .where(eq(states.projectId, input.projectId));
+  // Running work may finish, but its publication will be fenced by the new request.
+  await tx
+    .update(jobs)
+    .set({ status: 'superseded', finishedAt: sql`clock_timestamp()` })
+    .where(
+      and(
+        eq(jobs.projectId, input.projectId),
+        eq(jobs.status, 'queued'),
+        sql`${jobs.id} <> ${job.id}`,
+      ),
+    );
+  return job;
 }

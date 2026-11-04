@@ -23,7 +23,10 @@ import {
 const yaml =
   '\uFEFFopenapi: 3.0.3\r\n# Écriture exacte 🐝\r\ninfo: {title: "café", version: "1"}\r\npaths: {}\r\n';
 
-describe('Immutable spec snapshots (isolated S3-compatible container)', () => {
+describe.each([
+  { name: 'LocalStack', image: 'localstack/localstack:4.4.0', port: 4566 },
+  { name: 'SeaweedFS', image: 'chrislusf/seaweedfs:4.52', port: 8333 },
+])('Immutable spec snapshots ($name, isolated container)', (provider) => {
   let container: StartedTestContainer | undefined;
   let client: S3Client;
   let adapter: S3SpecSnapshotAdapter;
@@ -46,12 +49,25 @@ describe('Immutable spec snapshots (isolated S3-compatible container)', () => {
     });
 
   beforeAll(async () => {
-    container = await new GenericContainer('localstack/localstack:4.4.0')
-      .withEnvironment({ SERVICES: 's3', AWS_DEFAULT_REGION: 'us-east-1' })
-      .withExposedPorts(4566)
-      .withWaitStrategy(Wait.forLogMessage('Ready.'))
-      .start();
-    endpoint = `http://${container.getHost()}:${container.getMappedPort(4566)}`;
+    const environment: Record<string, string> =
+      provider.name === 'LocalStack'
+        ? { SERVICES: 's3', AWS_DEFAULT_REGION: 'us-east-1' }
+        : {
+            AWS_ACCESS_KEY_ID: credentials.accessKeyId,
+            AWS_SECRET_ACCESS_KEY: credentials.secretAccessKey,
+          };
+    const builder = new GenericContainer(provider.image)
+      .withEnvironment(environment)
+      .withExposedPorts(provider.port)
+      .withWaitStrategy(
+        provider.name === 'LocalStack'
+          ? Wait.forLogMessage('Ready.')
+          : Wait.forHttp('/healthz', provider.port),
+      );
+    if (provider.name === 'SeaweedFS')
+      builder.withCommand(['mini', '-dir=/data']);
+    container = await builder.start();
+    endpoint = `http://${container.getHost()}:${container.getMappedPort(provider.port)}`;
     client = makeClient(endpoint);
     await client.send(new CreateBucketCommand({ Bucket: bucket }));
     adapter = new S3SpecSnapshotAdapter(client, bucket);
@@ -89,6 +105,42 @@ describe('Immutable spec snapshots (isolated S3-compatible container)', () => {
     const next = await adapter.put(projectId, `${yaml}# next\n`);
     expect(next.key).not.toBe(references[0].key);
     expect(await adapter.read(references[0])).toBe(yaml);
+  });
+
+  it('atomically accepts only one of concurrent conditional writes with different bytes', async () => {
+    const key = `races/${randomUUID()}.yaml`;
+    const bodies = Array.from(
+      { length: 12 },
+      (_, index) => `winner: ${index}\n`,
+    );
+    const results = await Promise.allSettled(
+      bodies.map((Body) =>
+        client.send(
+          new PutObjectCommand({
+            Bucket: bucket,
+            Key: key,
+            Body,
+            IfNoneMatch: '*',
+          }),
+        ),
+      ),
+    );
+    const winners = results.flatMap((result, index) =>
+      result.status === 'fulfilled' ? [index] : [],
+    );
+    expect(winners).toHaveLength(1);
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        expect([409, 412]).toContain(
+          (result.reason as { $metadata: { httpStatusCode: number } }).$metadata
+            .httpStatusCode,
+        );
+      }
+    }
+    const stored = await client.send(
+      new GetObjectCommand({ Bucket: bucket, Key: key }),
+    );
+    expect(await stored.Body!.transformToString()).toBe(bodies[winners[0]]);
   });
 
   it('rejects missing objects and never recreates them on read', async () => {

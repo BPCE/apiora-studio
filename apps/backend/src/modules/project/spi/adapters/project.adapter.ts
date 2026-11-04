@@ -90,6 +90,9 @@ export class ProjectAdapter implements ProjectPort {
           and(
             eq(projectsTable.workspaceId, workspaceId),
             eq(projectsTable.id, projectId),
+            Object.keys(patch).some((key) => key !== 'currentStep')
+              ? eq(projectsTable.specRevision, 0n)
+              : undefined,
           ),
         )
         .returning();
@@ -144,7 +147,7 @@ export class ProjectAdapter implements ProjectPort {
   }
 }
 
-function rethrowIfIdentityConflict(error: unknown): never {
+export function rethrowIfIdentityConflict(error: unknown): never {
   if (isIdentityUniqueViolation(error)) {
     throw new ProjectSlugAlreadyExistsError();
   }

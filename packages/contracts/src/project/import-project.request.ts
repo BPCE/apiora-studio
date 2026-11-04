@@ -19,6 +19,7 @@ export const IMPORT_PROJECT_CONTENT_TOO_LARGE_MESSAGE =
 
 export const ImportProjectRequestSchema = z
   .object({
+    saveRequestId: z.string().uuid().optional(),
     content: z
       .string()
       .min(1)

@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
+
 import { updateOpenApiInfoTitleInYaml } from '@apiora/oas-parser';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   PROJECT_LINT_PORT,
   PROJECT_PORT,
@@ -19,6 +21,8 @@ import {
   ProjectNotFoundError,
   ProjectValidationError,
 } from '../errors/project.error';
+import { SpecRevisionConflictError } from '../ports/spec-revision.port';
+import { ProjectSpecRevisionService } from '../services/project-spec-revision.service';
 
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 import type { ProjectModel } from '../models/project.model';
@@ -36,6 +40,7 @@ export class UpdateProjectUseCase {
     @Inject(PROJECT_LINT_PORT)
     private readonly projectLintPort: ProjectLintPort,
     private readonly projectLintScheduler: ProjectLintSchedulerService,
+    @Optional() private readonly revisions?: ProjectSpecRevisionService,
   ) {}
 
   async execute(model: UpdateProjectModel): Promise<ProjectModel> {
@@ -52,6 +57,50 @@ export class UpdateProjectUseCase {
     const patch = await this.buildPatch(model, project);
     if (Object.keys(patch).length === 0) {
       return project;
+    }
+
+    if (
+      ((project.specRevision ?? 0n) > 0n ||
+        this.revisions?.enabledFor(project.id)) &&
+      (patch.title || patch.activeRulesetId !== undefined)
+    ) {
+      // Ruleset promotion is not part of this batch; never bypass the registered version.
+      if (patch.activeRulesetId !== undefined)
+        throw new ProjectValidationError(
+          'Ruleset changes on immutable projects require a registered version and promotion',
+        );
+      const current = await this.revisions?.read(
+        model.workspaceId,
+        model.projectId,
+      );
+      if (
+        (current && current.revision !== (project.specRevision ?? 0n)) ||
+        (!current && (project.specRevision ?? 0n) > 0n)
+      )
+        throw new SpecRevisionConflictError(
+          'Project changed while updating its title',
+        );
+      const content =
+        current?.content ??
+        (await this.storagePort.readText(
+          buildProjectSpecStorageKey(model.workspaceId, model.projectId),
+        ));
+      await this.revisions!.save({
+        workspaceId: model.workspaceId,
+        projectId: model.projectId,
+        content: updateOpenApiInfoTitleInYaml(content, patch.title!),
+        expectedRevision: project.specRevision ?? 0n,
+        saveRequestId: randomUUID(),
+      });
+      this.projectLintScheduler.schedule(model.workspaceId, model.projectId);
+      if (patch.currentStep)
+        await this.projectPort.update(model.workspaceId, model.projectId, {
+          currentStep: patch.currentStep,
+        });
+      return (await this.projectPort.findById(
+        model.workspaceId,
+        model.projectId,
+      ))!;
     }
 
     const updatedProject = await this.projectPort.update(

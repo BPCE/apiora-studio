@@ -1,5 +1,5 @@
 import { hasLintErrors } from '@apiora/oas-diagnostics';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   APP_CONFIG_PORT,
   PROJECT_LINT_PORT,
@@ -18,6 +18,7 @@ import { buildRulesetFilePath } from '@common/utils/build-ruleset-file-path.util
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 
 import { ProjectNotFoundError } from '../errors/project.error';
+import { ProjectSpecRevisionService } from '../services/project-spec-revision.service';
 
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 import type { RunProjectLintModel } from '../models/run-project-lint.model';
@@ -37,6 +38,7 @@ export class RunProjectLintUseCase {
     private readonly spectralRunnerPort: SpectralRunnerPort,
     @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
     @Inject(APP_CONFIG_PORT) private readonly appConfig: AppConfigPort,
+    @Optional() private readonly specRevisions?: ProjectSpecRevisionService,
   ) {}
 
   async execute(model: RunProjectLintModel): Promise<void> {
@@ -47,6 +49,34 @@ export class RunProjectLintUseCase {
     if (!project) {
       throw new ProjectNotFoundError(model.projectId);
     }
+
+    const snapshot = await this.specRevisions?.read(
+      model.workspaceId,
+      model.projectId,
+    );
+    if (snapshot) {
+      const { rulesetId, rulesetFilePath } = await this.resolveRuleset(
+        project.activeRulesetId,
+      );
+      const diagnostics = await this.spectralRunnerPort.lintContent(
+        snapshot.content,
+        { rulesetFilePath },
+      );
+      await this.specRevisions!.publishLegacy(
+        {
+          projectId: project.id,
+          lintedAt: new Date(),
+          hasErrors: hasLintErrors(diagnostics),
+          diagnostics,
+          rulesetId,
+        },
+        snapshot.revision,
+        snapshot.generation,
+      );
+      return;
+    }
+    if ((project.specRevision ?? 0n) > 0n)
+      throw new Error('Current immutable snapshot is missing');
 
     const storageKey = buildProjectSpecStorageKey(
       model.workspaceId,

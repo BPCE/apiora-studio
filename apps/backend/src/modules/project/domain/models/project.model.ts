@@ -6,6 +6,7 @@ import type {
 
 export interface ProjectModel {
   id: string;
+  specRevision?: bigint;
   workspaceId: string;
   title: string;
   slug: string;

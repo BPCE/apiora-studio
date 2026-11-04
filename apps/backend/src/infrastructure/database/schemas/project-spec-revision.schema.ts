@@ -7,6 +7,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -20,6 +21,9 @@ export const projectSpecRevisionsTable = pgTable(
       .references(() => projectsTable.id, { onDelete: 'cascade' }),
     revision: bigint('revision', { mode: 'bigint' }).notNull(),
     contentHash: text('content_hash').notNull(),
+    saveRequestId: uuid('save_request_id'),
+    requestHash: text('request_hash'),
+    expectedRevision: bigint('expected_revision', { mode: 'bigint' }),
     snapshotBucket: text('snapshot_bucket'),
     snapshotKey: text('snapshot_key'),
     snapshotVersionId: text('snapshot_version_id'),
@@ -29,6 +33,18 @@ export const projectSpecRevisionsTable = pgTable(
       .defaultNow(),
   },
   (table) => [
+    unique('project_spec_revisions_save_request').on(
+      table.projectId,
+      table.saveRequestId,
+    ),
+    check(
+      'project_spec_revisions_save_identity',
+      sql`
+      (${table.saveRequestId} IS NULL AND ${table.requestHash} IS NULL AND ${table.expectedRevision} IS NULL)
+      OR (${table.saveRequestId} IS NOT NULL AND ${table.requestHash} IS NOT NULL
+        AND ${table.requestHash} ~ '^[0-9a-f]{64}$' AND ${table.expectedRevision} IS NOT NULL
+        AND ${table.expectedRevision} = ${table.revision} - 1 AND ${table.snapshotKey} IS NOT NULL)`,
+    ),
     primaryKey({ columns: [table.projectId, table.revision] }),
     check(
       'project_spec_revisions_snapshot_reference',

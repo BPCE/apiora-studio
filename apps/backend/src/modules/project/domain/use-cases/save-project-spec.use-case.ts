@@ -1,5 +1,5 @@
 import { validateProjectSpecYaml } from '@apiora/oas-parser';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   PROJECT_LINT_PORT,
   PROJECT_PORT,
@@ -17,6 +17,7 @@ import {
   ProjectNotFoundError,
   ProjectValidationError,
 } from '../errors/project.error';
+import { ProjectSpecRevisionService } from '../services/project-spec-revision.service';
 
 import type { ProjectModel } from '../models/project.model';
 import type { ProjectSpecModel } from '../models/project-spec.model';
@@ -32,6 +33,7 @@ export class SaveProjectSpecUseCase {
     @Inject(PROJECT_LINT_PORT)
     private readonly projectLintPort: ProjectLintPort,
     private readonly projectLintScheduler: ProjectLintSchedulerService,
+    @Optional() private readonly specRevisions?: ProjectSpecRevisionService,
   ) {}
 
   async execute(model: SaveProjectSpecModel): Promise<ProjectSpecModel> {
@@ -46,6 +48,16 @@ export class SaveProjectSpecUseCase {
     const validation = validateProjectSpecYaml(model.content);
     if (!validation.valid) {
       throw new ProjectValidationError(validation.message);
+    }
+
+    if (
+      this.specRevisions &&
+      (this.specRevisions.enabledFor(model.projectId) ||
+        (project.specRevision ?? 0n) > 0n)
+    ) {
+      const saved = await this.specRevisions.save(model);
+      this.projectLintScheduler.schedule(model.workspaceId, model.projectId);
+      return saved;
     }
 
     const metadataPatch = buildProjectMetadataPatchFromSpec(

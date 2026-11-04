@@ -24,3 +24,6 @@ export const RULESET_CACHE_PORT: InjectionToken = Symbol('RULESET_CACHE_PORT');
 export const ACTIVE_RULESET_USAGE_PORT: InjectionToken = Symbol(
   'ACTIVE_RULESET_USAGE_PORT',
 );
+
+export const SPEC_SNAPSHOT_PORT = Symbol('SpecSnapshotPort');
+export const SPEC_REVISION_PORT = Symbol('SpecRevisionPort');

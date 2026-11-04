@@ -1,0 +1,97 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  APP_CONFIG_PORT,
+  SPEC_REVISION_PORT,
+  SPEC_SNAPSHOT_PORT,
+} from '@shared/tokens/port.tokens';
+
+import type { AppConfigPort } from '@shared/ports/app-config.port';
+
+import { ProjectValidationError } from '../errors/project.error';
+import { SpecSavePreconditionRequiredError } from '../ports/spec-revision.port';
+
+import type { PersistProjectLintModel } from '../models/persist-project-lint.model';
+import type { SaveProjectSpecModel } from '../models/save-project-spec.model';
+import type { SpecRevisionPort } from '../ports/spec-revision.port';
+import type { SpecSnapshotPort } from '../ports/spec-snapshot.port';
+
+export const specEtag = (projectId: string, revision: bigint) =>
+  `"${projectId}:${revision}"`;
+
+export function parseSpecRevisionEtag(
+  projectId: string,
+  etag: string | undefined,
+): bigint | undefined {
+  if (etag === undefined) return undefined;
+  const match = /^"([0-9a-f-]{36}):(0|[1-9][0-9]*)"$/i.exec(etag);
+  if (!match || match[1] !== projectId)
+    throw new ProjectValidationError('Invalid If-Match');
+  return BigInt(match[2]);
+}
+
+@Injectable()
+export class ProjectSpecRevisionService {
+  constructor(
+    @Inject(SPEC_REVISION_PORT) private readonly revisions: SpecRevisionPort,
+    @Inject(SPEC_SNAPSHOT_PORT) private readonly snapshots: SpecSnapshotPort,
+    @Inject(APP_CONFIG_PORT) private readonly config: AppConfigPort,
+  ) {}
+
+  enabledFor(projectId: string): boolean {
+    return this.config.s3ProjectIds?.includes(projectId) === true;
+  }
+
+  publishLegacy(
+    state: PersistProjectLintModel,
+    revision: bigint,
+    generation: bigint,
+  ) {
+    return this.revisions.publishLegacy(state, revision, generation);
+  }
+
+  async current(workspaceId: string, projectId: string) {
+    return this.revisions.current(workspaceId, projectId);
+  }
+
+  async read(workspaceId: string, projectId: string) {
+    const current = await this.current(workspaceId, projectId);
+    if (!current) return null;
+    return {
+      ...current,
+      content: await this.snapshots.read(current.reference),
+    };
+  }
+
+  async save(model: SaveProjectSpecModel) {
+    if (!model.saveRequestId || model.expectedRevision === undefined)
+      throw new SpecSavePreconditionRequiredError(
+        'If-Match and saveRequestId are required',
+      );
+    // A migrated project must never fall back to the filesystem if activation is disabled later.
+    const version = this.config.lintRulesetVersionId;
+    if (!version)
+      throw new SpecSavePreconditionRequiredError(
+        'An immutable ruleset version must be configured',
+      );
+    const input = {
+      ...model,
+      saveRequestId: model.saveRequestId,
+      expectedRevision: model.expectedRevision,
+      rulesetVersionId: version,
+    };
+    const existing = await this.revisions.replay(input);
+    const ack =
+      existing ??
+      (await this.revisions.save(
+        input,
+        await this.snapshots.put(model.projectId, model.content),
+      ));
+    return {
+      format: 'yaml' as const,
+      content: model.content,
+      specRevision: ack.revision.toString(),
+      etag: specEtag(model.projectId, ack.revision),
+      lintGeneration: ack.generation.toString(),
+    };
+  }
+}

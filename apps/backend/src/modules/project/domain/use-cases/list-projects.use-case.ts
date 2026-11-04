@@ -39,7 +39,7 @@ export class ListProjectsUseCase {
     workspaceId: string,
     project: ProjectModel,
   ): Promise<ProjectModel> {
-    if (project.description.trim()) {
+    if ((project.specRevision ?? 0n) > 0n || project.description.trim()) {
       return project;
     }
 
