@@ -1,4 +1,8 @@
 import { readFileSync } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { Socket } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parse, stringify } from 'yaml';
@@ -6,6 +10,7 @@ import { filterStudioLintDiagnostics } from '@apiora/oas-diagnostics';
 
 import {
   lintOpenApiContent,
+  lintOpenApiFile,
   resetSpectralRunnerForTests,
 } from './lint-openapi';
 
@@ -85,17 +90,20 @@ const canonical = (
       return left === right ? 0 : left < right ? -1 : 1;
     });
 
+let directory: string;
 const network = vi.spyOn(Socket.prototype, 'connect');
-beforeAll(() => {
+beforeAll(async () => {
+  directory = await mkdtemp(join(tmpdir(), 'apiora-business-parity-'));
   network.mockImplementation(() => {
     throw new Error('Network forbidden in Business reference tests');
   });
 });
-afterAll(() => {
+afterAll(async () => {
   try {
     expect(network).not.toHaveBeenCalled();
   } finally {
     network.mockRestore();
+    await rm(directory, { recursive: true, force: true });
   }
 });
 
@@ -106,6 +114,16 @@ describe('Business BPCE reference', () => {
       const raw = await lintOpenApiContent(yaml, { attachPositions: false });
       expect(raw.some(({ code }) => code === 'spectral-ruleset-runtime')).toBe(
         false,
+      );
+      const file = join(directory, `${name}.yaml`);
+      await writeFile(file, yaml, 'utf8');
+      const fromFile = await lintOpenApiFile(file, { attachPositions: false });
+      expect(fromFile).toEqual(raw);
+      expect(filterStudioLintDiagnostics(fromFile)).toEqual(
+        filterStudioLintDiagnostics(raw),
+      );
+      expect(await lintOpenApiFile(file)).toEqual(
+        await lintOpenApiContent(yaml),
       );
       const studio = filterStudioLintDiagnostics(raw);
       if (name === 'valid') {
@@ -141,4 +159,56 @@ describe('Business BPCE reference', () => {
       ).toEqual(raw);
     });
   }
+  it('separates byte parity from the missing document URI for external references', async () => {
+    const document = parse(validYaml);
+    const name = 'customer-parity-resource.yaml';
+    const resource = join(directory, name);
+    await writeFile(
+      resource,
+      stringify({ Customer: document.components.schemas.Customer }),
+    );
+    const relative = validYaml.replace(
+      '#/components/schemas/Customer',
+      `./${name}#/Customer`,
+    );
+    const file = join(directory, 'relative.yaml');
+    await writeFile(file, relative);
+    const relativeContent = await lintOpenApiContent(relative, {
+      attachPositions: false,
+    });
+    expect(await lintOpenApiFile(file, { attachPositions: false })).toEqual(
+      relativeContent,
+    );
+    // Both APIs run Spectral on a string without a source URI: neither resolves relative to this file.
+    expect(relativeContent.some(({ code }) => code === 'invalid-ref')).toBe(
+      true,
+    );
+    const absolute = validYaml.replace(
+      '#/components/schemas/Customer',
+      `${resource}#/Customer`,
+    );
+    await writeFile(file, absolute);
+    const absoluteContent = await lintOpenApiContent(absolute, {
+      attachPositions: false,
+    });
+    expect(await lintOpenApiFile(file, { attachPositions: false })).toEqual(
+      absoluteContent,
+    );
+    expect(
+      absoluteContent.filter(({ code }) => code === 'invalid-ref'),
+    ).toEqual([]);
+    // The legacy resolver treats file:// as a filesystem path, not a file URI.
+    const fileUri = validYaml.replace(
+      '#/components/schemas/Customer',
+      `${pathToFileURL(resource).href}#/Customer`,
+    );
+    await writeFile(file, fileUri);
+    const uriContent = await lintOpenApiContent(fileUri, {
+      attachPositions: false,
+    });
+    expect(await lintOpenApiFile(file, { attachPositions: false })).toEqual(
+      uriContent,
+    );
+    expect(uriContent.some(({ code }) => code === 'invalid-ref')).toBe(true);
+  });
 });
