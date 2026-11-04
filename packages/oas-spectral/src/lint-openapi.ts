@@ -11,16 +11,24 @@ import { mapSpectralRuntimeErrors } from "./map-spectral-runtime-errors";
 import { resolveRuleset } from "./resolve-ruleset";
 import { rulesetRefKey } from "./ruleset-ref-key";
 import type { RulesetRef } from "./types";
-import { Spectral } from "@stoplight/spectral-core";
+import * as spectralCore from "@stoplight/spectral-core";
+import type { Spectral as SpectralInstance } from "@stoplight/spectral-core";
+
+// Spectral is CommonJS: Node ESM cannot infer its tslib re-exports.
+const { Spectral } =
+  (spectralCore as typeof spectralCore & { default?: typeof spectralCore })
+    .default ?? spectralCore;
 
 export interface LintOpenApiOptions {
   attachPositions?: boolean;
   rulesetRef?: RulesetRef;
 }
 
-const spectralByRulesetKey = new Map<string, Spectral>();
+const spectralByRulesetKey = new Map<string, SpectralInstance>();
 
-const getSpectral = async (rulesetRef: RulesetRef): Promise<Spectral> => {
+const getSpectral = async (
+  rulesetRef: RulesetRef,
+): Promise<SpectralInstance> => {
   const cacheKey = rulesetRefKey(rulesetRef);
   const cached = spectralByRulesetKey.get(cacheKey);
   if (cached) {

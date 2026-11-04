@@ -1,0 +1,445 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Business BPCE reference > apiora-complete: raw and Studio diagnostics remain stable 1`] = `
+{
+  "raw": [
+    {
+      "code": "extensions-authorized",
+      "message": "Only managed extensions are allowed in a contract. (#/x-apiora-needs)",
+      "path": "#/x-apiora-needs",
+      "severity": "error",
+    },
+  ],
+  "studio": [
+    {
+      "code": "extensions-authorized",
+      "message": "Only managed extensions are allowed in a contract. (#/x-apiora-needs)",
+      "path": "#/x-apiora-needs",
+      "severity": "error",
+    },
+  ],
+}
+`;
+
+exports[`Business BPCE reference > apiora-incomplete: raw and Studio diagnostics remain stable 1`] = `
+{
+  "raw": [
+    {
+      "code": "apiora-needs-complete-row-required",
+      "message": "At least one Use case row must have Step, Inputs (source), Outputs (usage), and Goals filled in.",
+      "path": "#/x-apiora-needs/whats",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whats-item-valid",
+      "message": "Each started Use case must have its description filled and at least one complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay empty.",
+      "path": "#/x-apiora-needs/whats/0/rows",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whats-item-valid",
+      "message": "Each started Use case must have its description filled and at least one complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay empty.",
+      "path": "#/x-apiora-needs/whats/0/rows/0/inputs",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whats-item-valid",
+      "message": "Each started Use case must have its description filled and at least one complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay empty.",
+      "path": "#/x-apiora-needs/whats/0/what",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whos-required",
+      "message": "Whos (who?) global must be provided in x-apiora-needs.",
+      "path": "#/x-apiora-needs/whos",
+      "severity": "info",
+    },
+    {
+      "code": "extensions-authorized",
+      "message": "Only managed extensions are allowed in a contract. (#/x-apiora-needs)",
+      "path": "#/x-apiora-needs",
+      "severity": "error",
+    },
+  ],
+  "studio": [
+    {
+      "code": "apiora-needs-complete-row-required",
+      "message": "At least one Use case row must have Step, Inputs (source), Outputs (usage), and Goals filled in.",
+      "path": "#/x-apiora-needs/whats",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whats-item-valid",
+      "message": "Each started Use case must have its description filled and at least one complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay empty.",
+      "path": "#/x-apiora-needs/whats/0/rows",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whats-item-valid",
+      "message": "Each started Use case must have its description filled and at least one complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay empty.",
+      "path": "#/x-apiora-needs/whats/0/rows/0/inputs",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whats-item-valid",
+      "message": "Each started Use case must have its description filled and at least one complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay empty.",
+      "path": "#/x-apiora-needs/whats/0/what",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whos-required",
+      "message": "Whos (who?) global must be provided in x-apiora-needs.",
+      "path": "#/x-apiora-needs/whos",
+      "severity": "info",
+    },
+    {
+      "code": "extensions-authorized",
+      "message": "Only managed extensions are allowed in a contract. (#/x-apiora-needs)",
+      "path": "#/x-apiora-needs",
+      "severity": "error",
+    },
+  ],
+}
+`;
+
+exports[`Business BPCE reference > business: raw and Studio diagnostics remain stable 1`] = `
+{
+  "raw": [
+    {
+      "code": "apiora-needs-complete-row-required",
+      "message": "At least one Use case row must have Step, Inputs (source), Outputs (usage), and Goals filled in.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-what-required",
+      "message": "At least one Use case must describe the need (Use case field filled in).",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whats-item-valid",
+      "message": "Each started Use case must have its description filled and at least one complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay empty.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whos-required",
+      "message": "Whos (who?) global must be provided in x-apiora-needs.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "info-name-not-contain-api",
+      "message": "An API name (info.title) should not contain the word api (#/info/title)",
+      "path": "#/info/title",
+      "severity": "error",
+    },
+    {
+      "code": "info-version",
+      "message": "API Version must comply with SemVer practices (#/info/version)",
+      "path": "#/info/version",
+      "severity": "error",
+    },
+    {
+      "code": "operation-operationId",
+      "message": "Operation must have "operationId".",
+      "path": "#/paths/~1customers/get/operationId",
+      "severity": "error",
+    },
+    {
+      "code": "operation-operationId-format",
+      "message": "operationId should follow the prescribed naming pattern (#/paths/~1customers/get/operationId)",
+      "path": "#/paths/~1customers/get/operationId",
+      "severity": "warn",
+    },
+    {
+      "code": "operation-operationId-get-format",
+      "message": "operationId should begin with get (#/paths/~1customers/get/operationId)",
+      "path": "#/paths/~1customers/get/operationId",
+      "severity": "warn",
+    },
+    {
+      "code": "operation-operationId-length",
+      "message": "operationId should be less than 100 characters (#/paths/~1customers/get/operationId)",
+      "path": "#/paths/~1customers/get/operationId",
+      "severity": "warn",
+    },
+  ],
+  "studio": [
+    {
+      "code": "apiora-needs-complete-row-required",
+      "message": "At least one Use case row must have Step, Inputs (source), Outputs (usage), and Goals filled in.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-what-required",
+      "message": "At least one Use case must describe the need (Use case field filled in).",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whats-item-valid",
+      "message": "Each started Use case must have its description filled and at least one complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay empty.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whos-required",
+      "message": "Whos (who?) global must be provided in x-apiora-needs.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "info-name-not-contain-api",
+      "message": "An API name (info.title) should not contain the word api (#/info/title)",
+      "path": "#/info/title",
+      "severity": "error",
+    },
+    {
+      "code": "info-version",
+      "message": "API Version must comply with SemVer practices (#/info/version)",
+      "path": "#/info/version",
+      "severity": "error",
+    },
+    {
+      "code": "operation-operationId",
+      "message": "Operation must have "operationId".",
+      "path": "#/paths/~1customers/get/operationId",
+      "severity": "error",
+    },
+    {
+      "code": "operation-operationId-format",
+      "message": "operationId should follow the prescribed naming pattern (#/paths/~1customers/get/operationId)",
+      "path": "#/paths/~1customers/get/operationId",
+      "severity": "warn",
+    },
+    {
+      "code": "operation-operationId-get-format",
+      "message": "operationId should begin with get (#/paths/~1customers/get/operationId)",
+      "path": "#/paths/~1customers/get/operationId",
+      "severity": "warn",
+    },
+    {
+      "code": "operation-operationId-length",
+      "message": "operationId should be less than 100 characters (#/paths/~1customers/get/operationId)",
+      "path": "#/paths/~1customers/get/operationId",
+      "severity": "warn",
+    },
+  ],
+}
+`;
+
+exports[`Business BPCE reference > documentation: raw and Studio diagnostics remain stable 1`] = `
+{
+  "raw": [
+    {
+      "code": "apiora-needs-complete-row-required",
+      "message": "At least one Use case row must have Step, Inputs (source), Outputs (usage), and Goals filled in.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-what-required",
+      "message": "At least one Use case must describe the need (Use case field filled in).",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whats-item-valid",
+      "message": "Each started Use case must have its description filled and at least one complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay empty.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whos-required",
+      "message": "Whos (who?) global must be provided in x-apiora-needs.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "docs-description",
+      "message": ""get.description" property must be truthy.",
+      "path": "#/paths/~1customers/get",
+      "severity": "error",
+    },
+    {
+      "code": "info-description-valid-content",
+      "message": "The API's description should not start by sentences such as "this API ...", "this service ..." or talk about "web service" or "API" (#/info/description)",
+      "path": "#/info/description",
+      "severity": "info",
+    },
+  ],
+  "studio": [
+    {
+      "code": "apiora-needs-complete-row-required",
+      "message": "At least one Use case row must have Step, Inputs (source), Outputs (usage), and Goals filled in.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-what-required",
+      "message": "At least one Use case must describe the need (Use case field filled in).",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whats-item-valid",
+      "message": "Each started Use case must have its description filled and at least one complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay empty.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whos-required",
+      "message": "Whos (who?) global must be provided in x-apiora-needs.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "docs-description",
+      "message": ""get.description" property must be truthy.",
+      "path": "#/paths/~1customers/get",
+      "severity": "error",
+    },
+  ],
+}
+`;
+
+exports[`Business BPCE reference > security: raw and Studio diagnostics remain stable 1`] = `
+{
+  "raw": [
+    {
+      "code": "apiora-needs-complete-row-required",
+      "message": "At least one Use case row must have Step, Inputs (source), Outputs (usage), and Goals filled in.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-what-required",
+      "message": "At least one Use case must describe the need (Use case field filled in).",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whats-item-valid",
+      "message": "Each started Use case must have its description filled and at least one complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay empty.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whos-required",
+      "message": "Whos (who?) global must be provided in x-apiora-needs.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "oas3-operation-security-defined",
+      "message": ""customerRecords:WRITE" must be listed among scopes.",
+      "path": "#/paths/~1customers/get/security/0/oauth2CustomerAccess/0",
+      "severity": "error",
+    },
+    {
+      "code": "security-oauth2-scope-missing-reference-oas3",
+      "message": "The scope referenced does not exist in the corresponding security scheme declaration.",
+      "path": "#/paths/~1customers/get/security/0/oauth2CustomerAccess/0",
+      "severity": "error",
+    },
+  ],
+  "studio": [
+    {
+      "code": "apiora-needs-complete-row-required",
+      "message": "At least one Use case row must have Step, Inputs (source), Outputs (usage), and Goals filled in.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-what-required",
+      "message": "At least one Use case must describe the need (Use case field filled in).",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whats-item-valid",
+      "message": "Each started Use case must have its description filled and at least one complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay empty.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whos-required",
+      "message": "Whos (who?) global must be provided in x-apiora-needs.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "oas3-operation-security-defined",
+      "message": ""customerRecords:WRITE" must be listed among scopes.",
+      "path": "#/paths/~1customers/get/security/0/oauth2CustomerAccess/0",
+      "severity": "error",
+    },
+    {
+      "code": "security-oauth2-scope-missing-reference-oas3",
+      "message": "The scope referenced does not exist in the corresponding security scheme declaration.",
+      "path": "#/paths/~1customers/get/security/0/oauth2CustomerAccess/0",
+      "severity": "error",
+    },
+  ],
+}
+`;
+
+exports[`Business BPCE reference > valid: raw and Studio diagnostics remain stable 1`] = `
+{
+  "raw": [
+    {
+      "code": "apiora-needs-complete-row-required",
+      "message": "At least one Use case row must have Step, Inputs (source), Outputs (usage), and Goals filled in.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-what-required",
+      "message": "At least one Use case must describe the need (Use case field filled in).",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whats-item-valid",
+      "message": "Each started Use case must have its description filled and at least one complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay empty.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whos-required",
+      "message": "Whos (who?) global must be provided in x-apiora-needs.",
+      "path": "#",
+      "severity": "info",
+    },
+  ],
+  "studio": [
+    {
+      "code": "apiora-needs-complete-row-required",
+      "message": "At least one Use case row must have Step, Inputs (source), Outputs (usage), and Goals filled in.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-what-required",
+      "message": "At least one Use case must describe the need (Use case field filled in).",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whats-item-valid",
+      "message": "Each started Use case must have its description filled and at least one complete row (Step, Inputs, Outputs, Goals). Unused Use case blocks may stay empty.",
+      "path": "#",
+      "severity": "info",
+    },
+    {
+      "code": "apiora-needs-whos-required",
+      "message": "Whos (who?) global must be provided in x-apiora-needs.",
+      "path": "#",
+      "severity": "info",
+    },
+  ],
+}
+`;

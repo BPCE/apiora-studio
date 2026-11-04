@@ -1,0 +1,68 @@
+#
+# Copyright 2019-2022 Groupe BPCE
+#
+# Licensed under the Apache License, Version 2.0 (the License);
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an AS IS BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+formats: [oas2, oas3]
+
+rules:
+  http-method-allowed:
+    recommended: true
+    description: HTTP method must be GET, POST, PUT, PATCH or DELETE
+    message: "{{description}} ({{path}})"
+    severity: error
+    extensions:
+      since: 2024-01-01
+      justification: "Other methods (HEAD, TRACE, OPTIONS) are either blocked for security reasons or considered useless."
+      tags:
+        - http method
+    given: $.paths.*
+    then:
+      - field: "@key"
+        function: pattern
+        functionOptions:
+          match: "^(parameters|x-.*|post|get|put|patch|delete|summary|description)$"
+
+  http-method-post-only-on-search:
+    recommended: true
+    description: Only post can be used on a /search path
+    message: "{{description}} ({{path}})"
+    severity: error
+    extensions:
+      since: 2024-01-01
+      justification: "A complex search requiring a body must be represented as a POST operation on a /search path. No other HTTP methods may be used."
+      tags:
+        - http method
+    given: $.paths[?(/search$/i.test(@property))]
+    then:
+      - field: "@key"
+        function: pattern
+        functionOptions:
+          match: "^(parameters|x-.*|post|summary|description)$"
+
+  http-method-no-post-on-unit-resource:
+    recommended: true
+    description: Post should not be used on unitary resource /resources/{id}, unless it is for an HTTP-Method-Override
+    message: "{{description}} ({{path}})"
+    severity: warn
+    extensions:
+      since: 2024-01-01
+      justification: "Unitary resources may only be accessed via a GET, PUT or PATCH interaction. POST has no semantic meaning in such a case."
+      tags:
+        - http method
+    given: $.paths[?(/({[a-zA-Z0-9_]+})$/i.test(@property))]
+    then:
+      - field: "@key"
+        function: pattern
+        functionOptions:
+          match: "^(parameters|x-.*|get|put|patch|delete|summary|description)$"

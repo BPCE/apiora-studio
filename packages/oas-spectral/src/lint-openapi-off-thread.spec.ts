@@ -1,6 +1,11 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { threadId } from 'node:worker_threads';
 import { describe, expect, it } from 'vitest';
 
-import { lintOpenApiContentOffThread } from './lint-openapi-off-thread';
+// Use the built public entry: the source wrapper has no adjacent JavaScript worker.
+import { lintOpenApiContentOffThread } from '@apiora/oas-spectral';
 
 const TINY_SPEC = `openapi: 3.0.3
 info:
@@ -10,21 +15,33 @@ paths: {}
 `;
 
 describe('lintOpenApiContentOffThread', () => {
-  it('returns diagnostics without blocking the event loop', async () => {
-    let ticks = 0;
-    const probe = setInterval(() => {
-      ticks += 1;
-    }, 20);
-
+  it('executes the rule in a different worker thread', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'apiora-worker-test-'));
     try {
+      const rulesetPath = join(directory, 'ruleset.mjs');
+      await writeFile(rulesetPath, `
+import { threadId } from 'node:worker_threads';
+export default {
+  rules: {
+    'thread-proof': {
+      given: '$',
+      then: { function: () => [{ message: String(threadId) }] },
+    },
+  },
+};
+`);
       const diagnostics = await lintOpenApiContentOffThread(TINY_SPEC, {
         attachPositions: false,
-        rulesetRef: { kind: 'builtin', id: 'oas-default' },
+        rulesetRef: { kind: 'file', path: rulesetPath },
       });
-      expect(Array.isArray(diagnostics)).toBe(true);
-      expect(ticks).toBeGreaterThan(0);
+      const proof = diagnostics.find((diagnostic) => diagnostic.code === 'thread-proof');
+      expect(proof).toBeDefined();
+      expect(proof?.message).toMatch(/^\d+$/);
+      // Also catches a fallback inside Vitest, even when Vitest itself uses a worker.
+      expect(Number(proof?.message)).not.toBe(threadId);
+      expect(Number(proof?.message)).toBeGreaterThan(0);
     } finally {
-      clearInterval(probe);
+      await rm(directory, { recursive: true, force: true });
     }
   });
 });

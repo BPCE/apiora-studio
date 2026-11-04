@@ -1,0 +1,224 @@
+#
+# Copyright 2019-2022 Groupe BPCE
+#
+# Licensed under the Apache License, Version 2.0 (the License);
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an AS IS BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+formats: ["oas2", "oas3"]
+
+extends:
+  - ./model-integrity-ruleset.mjs
+
+aliases:
+  Schemas:
+    - $.definitions
+    - $.components.schemas
+  Properties:
+    - $..properties
+
+rules:
+  schema-name-uppercamelcase:
+    recommended: true
+    severity: error
+    description: Definition name must be in UpperCamelCase
+    message: "{{description}} ({{path}})"
+    extensions:
+      since: 2024-01-01
+      justification: "Consistent naming convention which clearly makes the distinction."
+      tags:
+        - model
+        - style
+    given: "#Schemas"
+    then:
+      field: "@key"
+      # function: casing not working :-(
+      # Pascal casing definition is too strict and does not even accept HTTP approved headers.
+      # The regex that we have used is a slightly relaxed form.
+      #functionOption:
+      #  type: pascal
+      function: pattern
+      functionOptions:
+        match: "^[A-Z][a-z0-9]+([A-Z][a-z0-9]*)*$"
+
+  schema-name-no-number:
+    recommended: true
+    severity: warn
+    description: Definition name should not contain number
+    message: "{{description}} ({{path}})"
+    extensions:
+      since: 2024-01-01
+      justification: "Ensuring sufficient effort is made to name types appropriately."
+      tags:
+        - model
+        - style
+    given: "#Schemas"
+    then:
+      field: "@key"
+      function: pattern
+      functionOptions:
+        notMatch: "/[0-9]+/i"
+
+  schema-name-no-technical-prefix-suffix:
+    recommended: true
+    severity: error
+    description: Definition name must not contain technical suffix or prefix
+    message: "{{description}} ({{path}})"
+    extensions:
+      since: 2024-01-01
+      justification: "Ensuring sufficient effort is made to name types appropriately."
+      tags:
+        - model
+        - style
+    given: "#Schemas"
+    then:
+      - field: "@key"
+        function: pattern
+        functionOptions:
+          notMatch: "/^.*dto(list|s)?$/i"
+      - field: "@key"
+        function: pattern
+        functionOptions:
+          notMatch: "/^dtos?.*$/i"
+
+  schema-no-type-declaration:
+    recommended: true
+    severity: error
+    description: Schema declaration missing type
+    message: "{{description}} ({{path}})"
+    extensions:
+      since: 2024-10-24
+      justification: "The type field is mandatory in a schema declaration"
+      tags:
+        - model
+        - integrity
+    given: "#Schemas[*]"
+    then:
+      - field: "type"
+        function: truthy
+
+  property-name-lowercamelcase:
+    recommended: true
+    severity: error
+    description: Property name must be in lowerCamelCase or be _links
+    message: "{{description}} {{path}}"
+    extensions:
+      since: 2024-01-01
+      justification: "Naming convention for properties in line with internal practices."
+      tags:
+        - model
+        - style
+        - property
+    given: "#Properties"
+    then:
+      - field: "@key"
+        function: pattern
+        functionOptions:
+          match: "^(_links|[a-z0-9]+([A-Z][a-z0-9]*)*)$"
+
+  property-name-no-number:
+    recommended: true
+    severity: warn
+    description: Property name should not contain numbers
+    message: "{{description}} ({{path}})"
+    extensions:
+      since: 2024-01-01
+      justification: "Ensuring sufficient effort is made to find meaningful terms for properties."
+      tags:
+        - model
+        - style
+        - property
+    given: "#Properties"
+    resolved: false
+    then:
+      - field: "@key"
+        function: pattern
+        functionOptions:
+          notMatch: "/[0-9]+/i"
+
+  property-bad-ref:
+    recommended: true
+    severity: error
+    description: "Integrity issue : Bad reference, should be $ref"
+    message: "{{description}} ({{path}})"
+    extensions:
+      since: 2024-01-01
+      justification: "Manual modification of schema files may inadvertently use ref instead of $ref and cause silent errors."
+      tags:
+        - model
+        - integrity
+        - reference
+    given: "#Properties[*]"
+    then:
+      - field: "ref"
+        function: falsy
+
+  property-name-no-technical-prefix-suffix:
+    recommended: true
+    severity: error
+    description: Property name must not use technical prefix or suffix
+    message: "{{description}} ({{path}})"
+    extensions:
+      since: 2024-01-01
+      justification: "Ensuring sufficient effort is made to find meaningful terms for properties."
+      tags:
+        - model
+        - style
+        - property
+    given: "#Properties"
+    then:
+      - field: "@key"
+        function: pattern
+        functionOptions:
+          notMatch: "/^.*dtos?$/i"
+      - field: "@key"
+        function: pattern
+        functionOptions:
+          notMatch: "/^dtos?.*$/i"
+
+  model-empty-required:
+    recommended: true
+    description: "An object schema definition without any required properties is suspicious."
+    message: "{{description}} ({{path}})"
+    severity: info
+    extensions:
+      since: 2024-01-01
+      justification: "Object Models without required properties provide too little guidance to developers on what properties they can rely on. Note that this rule excludes models using allOf/anyOf/oneOf for complexity reasons."
+      tags:
+        - model
+    given: '#Schemas[?(@.type=="object" && !(@.allOf || @.oneOf || @.anyOf))]'
+    then:
+      - field: required
+        function: truthy
+      - field: required
+        function: length
+        functionOptions:
+          min: 1
+
+  model-remove-composition-operator-oas3:
+    formats: ["oas3"]
+    recommended: true
+    description: "A composition operator with only one entry is useless and should be removed."
+    message: "{{description}} ({{path}})"
+    severity: warn
+    extensions:
+      since: 2025-02-24
+      justification: "Composition operators like allOf, oneOf, anyOf are useless if they only contain one entry. If this occurs, you can remove them to simplify your design."
+      tags:
+        - model
+    given:
+      - "$.components.schemas..allOf"
+      - "$.components.schemas..anyOf"
+      - "$.components.schemas..oneOf"
+    then:
+      - function: length
+        functionOptions:
+          min: 2
