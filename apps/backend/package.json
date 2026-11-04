@@ -22,6 +22,7 @@
     "admin:hash-password": "tsx scripts/hash-admin-password.ts",
     "openapi:generate": "nest build && node dist/src/openapi/cli.js",
     "test": "jest",
+    "test:integration": "jest --config ./test/jest-integration.json",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",

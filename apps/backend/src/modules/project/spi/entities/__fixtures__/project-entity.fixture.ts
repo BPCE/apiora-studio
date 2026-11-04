@@ -6,6 +6,7 @@ export function buildProjectEntity(
   return {
     id: '488870b5-0f9f-4aca-9c65-eb5d96b235cf',
     workspaceId: 'c757faef-c973-4fc0-9ff2-f7f13fed3324',
+    specRevision: 0n,
     title: 'Customer Management API',
     slug: 'customer-management-api',
     description: '',

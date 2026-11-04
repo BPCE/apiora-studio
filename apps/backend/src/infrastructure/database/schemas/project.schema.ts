@@ -1,4 +1,7 @@
+import { sql } from 'drizzle-orm';
 import {
+  bigint,
+  check,
   index,
   pgEnum,
   pgTable,
@@ -39,6 +42,9 @@ export const projectsTable = pgTable(
     workspaceId: uuid('workspace_id')
       .notNull()
       .references(() => workspacesTable.id, { onDelete: 'cascade' }),
+    specRevision: bigint('spec_revision', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
     title: text('title').notNull(),
     slug: text('slug').notNull(),
     description: text('description').notNull().default(''),
@@ -59,6 +65,10 @@ export const projectsTable = pgTable(
       .defaultNow(),
   },
   (table) => [
+    check(
+      'projects_spec_revision_nonnegative',
+      sql`${table.specRevision} >= 0`,
+    ),
     uniqueIndex('projects_workspace_identity_unique').on(
       table.workspaceId,
       table.slug,
