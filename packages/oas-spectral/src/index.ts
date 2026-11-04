@@ -50,3 +50,9 @@ export {
   type BuiltinRulesetId,
   type RulesetRef,
 } from './types';
+
+export {
+  prepareRulesetBundle,
+  loadRulesetBundle,
+  type RulesetBundleManifest,
+} from './ruleset-bundle';

@@ -7,6 +7,7 @@ import * as fs from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 
 import { UnknownBuiltinRulesetError } from './errors';
+import { loadRulesetBundle } from './ruleset-bundle';
 import type { RulesetRef } from './types';
 
 // Use the CommonJS default namespace in native Node ESM as well as CJS.
@@ -37,6 +38,10 @@ export const resolveRuleset = async (
 ): Promise<RulesetInstance> => {
   if (ref.kind === 'builtin') {
     return resolveBuiltinRuleset(ref);
+  }
+
+  if (ref.kind === 'bundle') {
+    return loadRulesetBundle(await fs.promises.readFile(ref.path), ref.hash);
   }
 
   return resolveFileRuleset(ref);

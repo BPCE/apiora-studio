@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Socket } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parse, stringify } from 'yaml';
 import { filterStudioLintDiagnostics } from '@apiora/oas-diagnostics';
+import { prepareRulesetBundle } from './ruleset-bundle';
+import type { RulesetRef } from './types';
 
 import {
   lintOpenApiContent,
@@ -91,12 +93,20 @@ const canonical = (
     });
 
 let directory: string;
+let bundleRef: RulesetRef;
 const network = vi.spyOn(Socket.prototype, 'connect');
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), 'apiora-business-parity-'));
   network.mockImplementation(() => {
     throw new Error('Network forbidden in Business reference tests');
   });
+  const bundle = await prepareRulesetBundle(
+    fileURLToPath(new URL('..', import.meta.url)),
+    'fixtures/business-bpce/ruleset.yaml',
+  );
+  const bundlePath = join(directory, `${bundle.hash}.json`);
+  await writeFile(bundlePath, bundle.bytes);
+  bundleRef = { kind: 'bundle', path: bundlePath, hash: bundle.hash };
 });
 afterAll(async () => {
   try {
@@ -124,6 +134,14 @@ describe('Business BPCE reference', () => {
       );
       expect(await lintOpenApiFile(file)).toEqual(
         await lintOpenApiContent(yaml),
+      );
+      const bundled = await lintOpenApiContent(yaml, {
+        attachPositions: false,
+        rulesetRef: bundleRef,
+      });
+      expect(bundled).toEqual(raw);
+      expect(filterStudioLintDiagnostics(bundled)).toEqual(
+        filterStudioLintDiagnostics(raw),
       );
       const studio = filterStudioLintDiagnostics(raw);
       if (name === 'valid') {

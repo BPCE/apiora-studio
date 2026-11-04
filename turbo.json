@@ -25,6 +25,10 @@
       "dependsOn": ["^build"],
       "outputs": []
     },
+    "@apiora/oas-spectral#test": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
     "test": {
       "dependsOn": ["^build"],
       "outputs": []
