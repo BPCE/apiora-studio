@@ -7,8 +7,6 @@ import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-k
 import { promotionRequestId } from '@modules/ruleset/domain/helpers/promotion-request-id';
 
 import { SpecRevisionConflictError } from '../ports/spec-revision.port';
-import { RunProjectLintUseCase } from '../use-cases/run-project-lint.use-case';
-import { ProjectLintSchedulerService } from './project-lint-scheduler.service';
 import { ProjectSpecRevisionService } from './project-spec-revision.service';
 
 import type {
@@ -26,8 +24,6 @@ export class RulesetRelintService {
     @Inject(RULESET_VERSION_PORT) private readonly versions: RulesetVersionPort,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
     private readonly revisions: ProjectSpecRevisionService,
-    private readonly scheduler: ProjectLintSchedulerService,
-    private readonly runLegacy: RunProjectLintUseCase,
   ) {}
   onModuleInit() {
     this.timer = setInterval(() => {
@@ -51,14 +47,8 @@ export class RulesetRelintService {
   }
 
   async processOnce(leaseMs = 30000) {
-    try {
-      const event = await this.versions.claimPromotion(leaseMs);
-      if (event) await this.processPromotion(event, leaseMs);
-    } finally {
-      // A failed conversion/lease must not stop redispatch of already committed jobs.
-      for (const project of await this.versions.pendingLegacy())
-        this.scheduler.schedule(project.workspaceId, project.id);
-    }
+    const event = await this.versions.claimPromotion(leaseMs);
+    if (event) await this.processPromotion(event, leaseMs);
   }
 
   private async processPromotion(event: RulesetPromotion, leaseMs: number) {
@@ -93,20 +83,6 @@ export class RulesetRelintService {
             !(await this.versions.activeForProject(project.id))
           )
             continue;
-          if (!this.revisions.enabledFor(project.id)) {
-            // Scan pages only enqueue targeted work; one failed filesystem analysis cannot block the scan.
-            if (
-              event.targetProjectId &&
-              (await this.runLegacy.execute({
-                workspaceId: project.workspaceId,
-                projectId: project.id,
-                promotionLease: event,
-              }))
-            )
-              return; // Filesystem publication and targeted completion committed atomically.
-            else deferred.push(project.id);
-            continue;
-          }
           const content = await this.storage.readText(
             buildProjectSpecStorageKey(project.workspaceId, project.id),
           );

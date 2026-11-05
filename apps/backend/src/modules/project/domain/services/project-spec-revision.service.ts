@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   APP_CONFIG_PORT,
@@ -5,9 +7,14 @@ import {
   RULESET_VERSION_PORT,
   SPEC_REVISION_PORT,
   SPEC_SNAPSHOT_PORT,
+  STORAGE_PORT,
 } from '@shared/tokens/port.tokens';
 
+import type { ShadowAnalysis } from '@apiora/lint-persistence';
 import type { AppConfigPort } from '@shared/ports/app-config.port';
+import type { StoragePort } from '@shared/ports/storage.port';
+
+import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 
 import { ProjectValidationError } from '../errors/project.error';
 import {
@@ -51,6 +58,9 @@ export class ProjectSpecRevisionService {
     @Optional()
     @Inject(RULESET_BUNDLE_PORT)
     private readonly bundles?: RulesetBundlePort,
+    @Optional()
+    @Inject(STORAGE_PORT)
+    private readonly legacyStorage?: StoragePort,
   ) {}
 
   enabledFor(projectId: string): boolean {
@@ -63,6 +73,7 @@ export class ProjectSpecRevisionService {
     generation: bigint,
     versionId?: string,
     promotionLease?: PromotionLease,
+    analysis?: ShadowAnalysis & { snapshotHash: string; bundleHash: string },
   ) {
     return this.revisions.publishLegacy(
       state,
@@ -70,6 +81,7 @@ export class ProjectSpecRevisionService {
       generation,
       versionId,
       promotionLease,
+      analysis,
     );
   }
 
@@ -107,6 +119,28 @@ export class ProjectSpecRevisionService {
       ...current,
       content: await this.snapshots.read(current.reference),
     };
+  }
+
+  async ensureSnapshot(
+    workspaceId: string,
+    projectId: string,
+    content?: string,
+  ) {
+    if (await this.current(workspaceId, projectId)) return;
+    const yaml =
+      content ??
+      (await this.legacyStorage?.readText(
+        buildProjectSpecStorageKey(workspaceId, projectId),
+      ));
+    if (yaml === undefined)
+      throw new Error('Legacy specification is unavailable for migration');
+    return this.save({
+      workspaceId,
+      projectId,
+      content: yaml,
+      expectedRevision: 0n,
+      saveRequestId: randomUUID(),
+    });
   }
 
   async save(model: SaveProjectSpecModel) {

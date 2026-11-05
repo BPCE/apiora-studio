@@ -16,14 +16,13 @@ import type { StoragePort } from '@shared/ports/storage.port';
 import { buildProjectSpecFilePath } from '@common/utils/build-project-spec-file-path.util';
 import { buildRulesetFilePath } from '@common/utils/build-ruleset-file-path.util';
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
+import { ProjectNotFoundError } from '@modules/project/domain/errors/project.error';
+import { ProjectSpecRevisionService } from '@modules/project/domain/services/project-spec-revision.service';
 
-import { ProjectNotFoundError } from '../errors/project.error';
-import { ProjectSpecRevisionService } from '../services/project-spec-revision.service';
-
+import type { RunProjectLintModel } from '@modules/project/domain/models/run-project-lint.model';
+import type { ProjectPort } from '@modules/project/domain/ports/project.port';
+import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint.port';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
-import type { RunProjectLintModel } from '../models/run-project-lint.model';
-import type { ProjectPort } from '../ports/project.port';
-import type { ProjectLintPort } from '../ports/project-lint.port';
 
 @Injectable()
 export class RunProjectLintUseCase {
@@ -59,10 +58,16 @@ export class RunProjectLintUseCase {
       const { rulesetId, rulesetFilePath } = bundle
         ? { rulesetId: bundle.rulesetId, rulesetFilePath: undefined }
         : await this.resolveRuleset(project.activeRulesetId);
-      const diagnostics = await this.spectralRunnerPort.lintContent(
-        snapshot.content,
-        bundle ? { rulesetBundle: bundle } : { rulesetFilePath },
-      );
+      const analysis = bundle
+        ? await this.spectralRunnerPort.lintContentAnalysis(snapshot.content, {
+            rulesetBundle: bundle,
+          })
+        : undefined;
+      const diagnostics =
+        analysis?.studio ??
+        (await this.spectralRunnerPort.lintContent(snapshot.content, {
+          rulesetFilePath,
+        }));
       return this.specRevisions!.publishLegacy(
         {
           projectId: project.id,
@@ -74,6 +79,14 @@ export class RunProjectLintUseCase {
         snapshot.revision,
         snapshot.generation,
         bundle?.versionId,
+        undefined,
+        analysis && bundle
+          ? {
+              ...analysis,
+              snapshotHash: snapshot.reference.contentHash,
+              bundleHash: bundle.hash,
+            }
+          : undefined,
       );
     }
     if ((project.specRevision ?? 0n) > 0n)

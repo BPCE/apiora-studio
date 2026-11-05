@@ -47,7 +47,7 @@ import { S3SpecSnapshotAdapter } from './s3-spec-snapshot.adapter';
       useExisting: LocalFsStorageAdapter,
     },
   ],
-  exports: [STORAGE_PORT, SPEC_SNAPSHOT_PORT, RULESET_BUNDLE_PORT],
+  exports: [STORAGE_PORT, SPEC_SNAPSHOT_PORT, RULESET_BUNDLE_PORT, S3Client],
 })
 export class StorageModule {
   constructor(private readonly client: S3Client) {}

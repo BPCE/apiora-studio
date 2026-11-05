@@ -1,8 +1,11 @@
 /* eslint-disable max-lines -- Keep catalogue and recovery scenarios on the same isolated PostgreSQL/S3 setup. */
+import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 
 import { filterStudioLintDiagnostics } from '@apiora/oas-diagnostics';
 import { gitCloneShallow, lintOpenApiContent } from '@apiora/oas-spectral';
@@ -11,40 +14,71 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { VersioningType } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { CHECK_JOB_PORT } from '@shared/tokens/port.tokens';
+import {
+  APP_CONFIG_PORT,
+  PROJECT_LINT_PORT,
+  PROJECT_PORT,
+  RULESET_PORT,
+  SPECTRAL_RUNNER_PORT,
+  STORAGE_PORT,
+} from '@shared/tokens/port.tokens';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { mock } from 'jest-mock-extended';
 import * as pg from 'pg';
+import request from 'supertest';
 import { GenericContainer, Wait } from 'testcontainers';
 
+import type { OpenApiDiagnostic } from '@apiora/oas-diagnostics';
 import type * as spectral from '@apiora/oas-spectral';
 import type { AppConfigPort } from '@shared/ports/app-config.port';
 import type { StoragePort } from '@shared/ports/storage.port';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { StartedTestContainer } from 'testcontainers';
 
+import { ZodValidationPipe } from '@common/pipes/zod-validation.pipe';
+import { ConfigurationService } from '@infrastructure/config/configuration.service';
 import * as connection from '@infrastructure/database/drizzle.client';
 import { LintJobAdapter } from '@infrastructure/database/lint-job.adapter';
 import { RulesetVersionAdapter } from '@infrastructure/database/ruleset-version.adapter';
 import * as schema from '@infrastructure/database/schema';
 import { SpecRevisionAdapter } from '@infrastructure/database/spec-revision.adapter';
-import { SpectralRunnerAdapter } from '@infrastructure/lint/spectral-runner.adapter';
+import { CheckJobAdapter } from '@infrastructure/lint/check-job.adapter';
+import { LintTransitionService } from '@infrastructure/lint/lint-transition.service';
+import { ShadowLintProducerService } from '@infrastructure/lint/shadow-lint-producer.service';
 import { S3RulesetBundleAdapter } from '@infrastructure/storage/s3-ruleset-bundle.adapter';
 import { S3SpecSnapshotAdapter } from '@infrastructure/storage/s3-spec-snapshot.adapter';
+import { OasCheckController } from '@modules/oas-check/api/controllers/oas-check.controller';
+import { summarizeOasDiagnostics } from '@modules/oas-check/domain/helpers/summarize-oas-diagnostics';
+import { CheckOasUseCase } from '@modules/oas-check/domain/use-cases/check-oas.use-case';
+import { ProjectController } from '@modules/project/api/controllers/project.controller';
 import { ProjectSpecRevisionService } from '@modules/project/domain/services/project-spec-revision.service';
-import { RulesetRelintService } from '@modules/project/domain/services/ruleset-relint.service';
+import { RulesetRelintService as PrimaryRelintService } from '@modules/project/domain/services/ruleset-relint.service';
+import { CreateProjectUseCase } from '@modules/project/domain/use-cases/create-project.use-case';
+import { DeleteProjectUseCase } from '@modules/project/domain/use-cases/delete-project.use-case';
+import { GetProjectUseCase } from '@modules/project/domain/use-cases/get-project.use-case';
+import { GetProjectLintUseCase } from '@modules/project/domain/use-cases/get-project-lint.use-case';
 import { GetProjectSpecUseCase } from '@modules/project/domain/use-cases/get-project-spec.use-case';
-import { RunProjectLintUseCase } from '@modules/project/domain/use-cases/run-project-lint.use-case';
-import { SaveProjectSpecUseCase } from '@modules/project/domain/use-cases/save-project-spec.use-case';
+import { ImportProjectUseCase } from '@modules/project/domain/use-cases/import-project.use-case';
+import { ListProjectsUseCase } from '@modules/project/domain/use-cases/list-projects.use-case';
+import { SaveProjectSpecUseCase as PrimarySaveProjectSpecUseCase } from '@modules/project/domain/use-cases/save-project-spec.use-case';
+import { UpdateProjectUseCase } from '@modules/project/domain/use-cases/update-project.use-case';
 import { ProjectAdapter } from '@modules/project/spi/adapters/project.adapter';
 import { ProjectLintAdapter } from '@modules/project/spi/adapters/project-lint.adapter';
 import { RulesetCatalogueService } from '@modules/ruleset/domain/services/ruleset-catalogue.service';
 
-import type { ConfigurationService } from '@infrastructure/config/configuration.service';
+import { ProjectLintSchedulerService } from '../support/legacy/project-lint-scheduler.service';
+import { RulesetRelintService } from '../support/legacy/ruleset-relint.service';
+import { RunProjectLintUseCase } from '../support/legacy/run-project-lint.use-case';
+import { SaveProjectSpecUseCase } from '../support/legacy/save-project-spec.use-case';
+import { SpectralRunnerAdapter } from '../support/legacy/spectral-runner.adapter';
+
 import type { RulesetCacheService } from '@infrastructure/lint/ruleset-cache.service';
 import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint.port';
-import type { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 
 jest.mock('@apiora/oas-spectral', () => ({
@@ -122,10 +156,10 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
     await pool.query('TRUNCATE workspaces, rulesets CASCADE');
     bucket = `bundles-${randomUUID()}`;
     await client.send(new CreateBucketCommand({ Bucket: bucket }));
-    versions = new RulesetVersionAdapter(db);
+    versions = new RulesetVersionAdapter(db, 'spectral-legacy-v1');
     bundles = new S3RulesetBundleAdapter(client, bucket);
     snapshots = new S3SpecSnapshotAdapter(client, bucket);
-    revisions = new SpecRevisionAdapter(db);
+    revisions = new SpecRevisionAdapter(db, 'spectral-legacy-v1');
     jobs = new LintJobAdapter(db);
     catalogue = new RulesetCatalogueService(
       mock<RulesetPort>(),
@@ -204,7 +238,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
     service: ProjectSpecRevisionService,
   ) {
     return new RunProjectLintUseCase(
-      new ProjectAdapter(),
+      new ProjectAdapter({ linterEngineId: 'spectral-legacy-v1' }),
       new ProjectLintAdapter(),
       storage,
       new SpectralRunnerAdapter(
@@ -463,9 +497,13 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
     );
     await catalogue.promote(otherId, b.id);
     await Promise.all([
-      new ProjectAdapter().update(p.workspaceId, p.id, {
-        activeRulesetId: otherId,
-      }),
+      new ProjectAdapter({ linterEngineId: 'spectral-legacy-v1' }).update(
+        p.workspaceId,
+        p.id,
+        {
+          activeRulesetId: otherId,
+        },
+      ),
       save(p, 1n),
     ]);
     const job = (
@@ -476,9 +514,13 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
     ).rows[0];
     expect(job.ruleset_version_id).toBe(b.id);
     await catalogue.promote(otherId, b.id, true);
-    await new ProjectAdapter().update(p.workspaceId, p.id, {
-      activeRulesetId: null,
-    });
+    await new ProjectAdapter({ linterEngineId: 'spectral-legacy-v1' }).update(
+      p.workspaceId,
+      p.id,
+      {
+        activeRulesetId: null,
+      },
+    );
     expect((await versions.activeForProject(p.id))!.id).toBe(b.id);
     const event = (
       await pool.query(
@@ -487,7 +529,9 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
       )
     ).rows[0];
     expect(event.include_implicit).toBe(true);
-    const created = await new ProjectAdapter().create({
+    const created = await new ProjectAdapter({
+      linterEngineId: 'spectral-legacy-v1',
+    }).create({
       workspaceId: p.workspaceId,
       title: 'New project',
       slug: 'new-project',
@@ -529,7 +573,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
       await catalogue.promote(rulesetId, a.id);
     });
     const saveUseCase = new SaveProjectSpecUseCase(
-      new ProjectAdapter(),
+      new ProjectAdapter({ linterEngineId: 'spectral-legacy-v1' }),
       storage,
       mock<ProjectLintPort>(),
       mock<ProjectLintSchedulerService>(),
@@ -866,14 +910,14 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
       ).rowCount,
     ).toBe(0);
     const spec = await new GetProjectSpecUseCase(
-      new ProjectAdapter(),
+      new ProjectAdapter({ linterEngineId: 'spectral-legacy-v1' }),
       storage,
       service,
     ).execute(legacy.workspaceId, legacy.id);
-    expect(spec.etag).toBeUndefined();
+    expect(spec.etag).toBe(`"${legacy.id}:0"`);
     await expect(
       new SaveProjectSpecUseCase(
-        new ProjectAdapter(),
+        new ProjectAdapter({ linterEngineId: 'spectral-legacy-v1' }),
         storage,
         new ProjectLintAdapter(),
         scheduler,
@@ -934,5 +978,753 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
     expect(
       (await new ProjectLintAdapter().findByProjectId(p.id))!.diagnostics,
     ).toEqual([]);
+  });
+  it('keeps legacy publication authorized while a shadow from another engine exists', async () => {
+    const a = await sync();
+    await catalogue.promote(rulesetId, a.id);
+    const p = await project();
+    const saved = await save(p);
+    const shadow = await jobs.requestShadow(
+      saved.jobId,
+      'spectral-piscina-v1:' + 'a'.repeat(64),
+    );
+    expect(shadow!.publicationMode).toBe('shadow');
+    expect(
+      await revisions.publishLegacy(
+        {
+          projectId: p.id,
+          lintedAt: new Date(),
+          diagnostics,
+          hasErrors: false,
+          rulesetId,
+        },
+        1n,
+        saved.generation,
+        a.id,
+      ),
+    ).toBe(true);
+    expect(
+      (await new ProjectLintAdapter().findByProjectId(p.id))!.diagnostics,
+    ).toEqual(diagnostics);
+  });
+
+  it('retains complete legacy publication when a newer analysis is degraded, and fences old generations', async () => {
+    await writeFile(
+      join(root, 'functions/check.mjs'),
+      "export default value => { if (value.info.title === 'Broken') throw new Error('injected rule failure'); return [{message:'A'}]; };",
+    );
+    const version = await sync();
+    await catalogue.promote(rulesetId, version.id);
+    const p = await project();
+    const runner = fileRunner(mock<StoragePort>(), revisionService([p.id]));
+    const first = await save(p);
+    expect(
+      await runner.execute({ workspaceId: p.workspaceId, projectId: p.id }),
+    ).toBe(true);
+    const published = (
+      await pool.query('SELECT * FROM project_lint_state WHERE project_id=$1', [
+        p.id,
+      ])
+    ).rows[0];
+    const content = yaml.replace('title: Test', 'title: Broken');
+    const second = await revisions.save(
+      {
+        projectId: p.id,
+        workspaceId: p.workspaceId,
+        saveRequestId: randomUUID(),
+        expectedRevision: 1n,
+        content,
+      },
+      await snapshots.put(p.id, content),
+    );
+    const requested = (
+      await pool.query('SELECT * FROM project_lint_state WHERE project_id=$1', [
+        p.id,
+      ])
+    ).rows[0];
+    expect(requested.diagnostics).toEqual(published.diagnostics);
+    expect(
+      await runner.execute({ workspaceId: p.workspaceId, projectId: p.id }),
+    ).toBe(false);
+    const degraded = (
+      await pool.query('SELECT * FROM lint_jobs WHERE id=$1', [second.jobId])
+    ).rows[0];
+    expect(degraded).toMatchObject({
+      status: 'degraded',
+      result_quality: 'degraded',
+      result_diagnostics: expect.any(Array),
+      result_raw_diagnostics: expect.any(Array),
+    });
+    expect(degraded.result_raw_diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'spectral-ruleset-runtime' }),
+      ]),
+    );
+    expect(degraded.finished_at).toBeInstanceOf(Date);
+    expect(
+      (
+        await pool.query(
+          'SELECT * FROM project_lint_state WHERE project_id=$1',
+          [p.id],
+        )
+      ).rows[0],
+    ).toEqual(requested);
+    expect(requested.requested_generation).toBe(second.generation.toString());
+    expect(requested.requested_job_id).toBe(second.jobId);
+    expect(requested.published_generation).toBe(first.generation.toString());
+    expect(requested.published_job_id).toBe(first.jobId);
+    const third = await save(p, 2n);
+    const pending = (
+      await pool.query('SELECT * FROM project_lint_state WHERE project_id=$1', [
+        p.id,
+      ])
+    ).rows[0];
+    for (const [revision, generation] of [
+      [1n, first.generation],
+      [2n, second.generation],
+    ] as const) {
+      expect(
+        await revisions.publishLegacy(
+          {
+            projectId: p.id,
+            lintedAt: new Date(),
+            hasErrors: false,
+            diagnostics,
+            rulesetId,
+          },
+          revision,
+          generation,
+          version.id,
+        ),
+      ).toBe(false);
+    }
+    expect(pending.requested_generation).toBe(third.generation.toString());
+    expect(
+      (
+        await pool.query(
+          'SELECT * FROM project_lint_state WHERE project_id=$1',
+          [p.id],
+        )
+      ).rows[0],
+    ).toEqual(pending);
+    expect(
+      (
+        await pool.query('SELECT status FROM lint_jobs WHERE id=$1', [
+          second.jobId,
+        ])
+      ).rows[0].status,
+    ).toBe('degraded');
+  });
+  it('counts equal diagnostics with different positions as different in the shadow report', async () => {
+    const version = await sync();
+    await catalogue.promote(rulesetId, version.id);
+    const p = await project();
+    const saved = await save(p);
+    expect(
+      await fileRunner(mock<StoragePort>(), revisionService([p.id])).execute({
+        workspaceId: p.workspaceId,
+        projectId: p.id,
+      }),
+    ).toBe(true);
+    const published = (
+      await pool.query('SELECT * FROM project_lint_state WHERE project_id=$1', [
+        p.id,
+      ])
+    ).rows[0];
+    const primary = (
+      await pool.query(
+        'SELECT result_raw_diagnostics, result_diagnostics FROM lint_jobs WHERE id=$1',
+        [saved.jobId],
+      )
+    ).rows[0] as {
+      result_raw_diagnostics: OpenApiDiagnostic[];
+      result_diagnostics: OpenApiDiagnostic[];
+    };
+    const engineId = 'spectral-piscina-v1:' + 'a'.repeat(64);
+    await jobs.requestShadow(saved.jobId, engineId);
+    const claimed = (await jobs.claim('positions-test', engineId, 5000, {
+      publicationMode: 'shadow',
+      protocolVersion: 1,
+      policyId: 'studio-v1',
+    }))!;
+    const shifted = (items: OpenApiDiagnostic[]) =>
+      items.map((item) => ({ ...item, line: (item.line ?? 0) + 1 }));
+    expect(
+      await jobs.finishShadow(claimed, {
+        quality: 'complete',
+        raw: shifted(primary.result_raw_diagnostics),
+        studio: shifted(primary.result_diagnostics),
+      }),
+    ).toBe(true);
+    const report = await jobs.compareShadows(engineId, [p.id]);
+    expect(report.counts).toEqual({
+      identical: 0,
+      different: 1,
+      notComparable: 0,
+      unhealthy: 0,
+    });
+    expect(report.comparisons[0]).toMatchObject({
+      status: 'different',
+      raw: { identical: true, positions: { status: 'different' } },
+      studio: { identical: true, positions: { status: 'different' } },
+    });
+    expect(
+      (
+        await pool.query(
+          'SELECT * FROM project_lint_state WHERE project_id=$1',
+          [p.id],
+        )
+      ).rows[0],
+    ).toEqual(published);
+  });
+  it('compares the six BPCE references through NestJS saves and legacy scheduling, PostgreSQL, S3 and the shadow CLI', async () => {
+    const cli = resolve(__dirname, '../../../linter/dist/main.js');
+    const exec = promisify(execFile);
+    const engineId = (
+      await exec(process.execPath, [cli, '--engine-id'])
+    ).stdout.trim();
+    const referencesUrl = pathToFileURL(
+      resolve(
+        __dirname,
+        '../../../../packages/oas-spectral/fixtures/business-reference-cases.ts',
+      ),
+    ).href;
+    const cases = JSON.parse(
+      (
+        await exec(process.execPath, [
+          '--input-type=module',
+          '-e',
+          `import { businessReferenceCases } from ${JSON.stringify(referencesUrl)}; console.log(JSON.stringify(businessReferenceCases));`,
+        ])
+      ).stdout,
+    ) as Record<string, string>;
+    const version = await catalogue.synchronizeDirectory(
+      rulesetId,
+      resolve(__dirname, '../../../../packages/oas-spectral'),
+      'fixtures/business-bpce/ruleset.yaml',
+    );
+    await catalogue.promote(rulesetId, version.id);
+    const p = await project(),
+      excluded = await project();
+    await save(excluded);
+    const service = revisionService([p.id]);
+    expect(
+      await new ShadowLintProducerService(
+        mock<ConfigurationService>({
+          shadowEngineId: engineId,
+          shadowProjectIds: [],
+        }),
+      ).processOnce(),
+    ).toBe(0);
+    const configuration = mock<ConfigurationService>({
+      shadowEngineId: engineId,
+      shadowProjectIds: [p.id],
+    });
+    const module = await Test.createTestingModule({
+      providers: [
+        SaveProjectSpecUseCase,
+        RunProjectLintUseCase,
+        ProjectLintSchedulerService,
+        ShadowLintProducerService,
+        { provide: ConfigurationService, useValue: configuration },
+        { provide: ProjectSpecRevisionService, useValue: service },
+        {
+          provide: PROJECT_PORT,
+          useValue: new ProjectAdapter({
+            linterEngineId: 'spectral-legacy-v1',
+          }),
+        },
+        { provide: PROJECT_LINT_PORT, useValue: new ProjectLintAdapter() },
+        { provide: STORAGE_PORT, useValue: mock<StoragePort>() },
+        { provide: RULESET_PORT, useValue: mock<RulesetPort>() },
+        {
+          provide: APP_CONFIG_PORT,
+          useValue: mock<AppConfigPort>({ storageRoot: root }),
+        },
+        {
+          provide: SPECTRAL_RUNNER_PORT,
+          useValue: new SpectralRunnerAdapter(
+            configuration,
+            mock<RulesetCacheService>(),
+          ),
+        },
+      ],
+    }).compile();
+    await module.init();
+    const daemonEnv = {
+      ...process.env,
+      DATABASE_URL: postgres.getConnectionUri(),
+      APIORA_LINTER_SHADOW_ENGINE_ID: engineId,
+      APIORA_S3_BUCKET: bucket,
+      APIORA_S3_ENDPOINT: `http://${s3.getHost()}:${s3.getMappedPort(8333)}`,
+      APIORA_S3_ACCESS_KEY_ID: 'test-access',
+      APIORA_S3_SECRET_ACCESS_KEY: 'test-secret-key',
+      APIORA_LINTER_POLL_MS: '20',
+      APIORA_LINTER_THREADS: '1',
+    };
+    const child = spawn(process.execPath, [cli, '--consume-shadow'], {
+      env: daemonEnv,
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    let stderr = '';
+    child.stderr.on('data', (data: Buffer) => {
+      stderr = (stderr + data.toString()).slice(-4000);
+    });
+    const exited = new Promise<void>((done, reject) => {
+      child.once('exit', () => done());
+      child.once('error', reject);
+    });
+    const waitFor = async (check: () => Promise<boolean>) => {
+      const deadline = Date.now() + 15000;
+      while (!(await check())) {
+        if (child.exitCode !== null || Date.now() > deadline)
+          throw new Error(`Shadow comparison timed out: ${stderr}`);
+        await new Promise((done) => setTimeout(done, 30));
+      }
+    };
+    try {
+      let revision = 0n;
+      for (const content of Object.values(cases)) {
+        const saved = await module.get(SaveProjectSpecUseCase).execute({
+          projectId: p.id,
+          workspaceId: p.workspaceId,
+          saveRequestId: randomUUID(),
+          expectedRevision: revision,
+          content,
+        });
+        revision = BigInt(saved.specRevision!);
+        await module.get(ShadowLintProducerService).processOnce();
+        await waitFor(async () => {
+          const report = await jobs.compareShadows(engineId, [p.id]);
+          return report.counts.identical === Number(revision);
+        });
+        const published = (
+          await pool.query(
+            'SELECT * FROM project_lint_state WHERE project_id=$1',
+            [p.id],
+          )
+        ).rows[0] as Record<string, unknown>;
+        expect(published.published_engine_id).toBe('spectral-legacy-v1');
+        expect(published.published_spec_revision).toBe(revision.toString());
+        const report = JSON.parse(
+          (
+            await exec(process.execPath, [cli, '--compare', p.id], {
+              env: daemonEnv,
+            })
+          ).stdout,
+        ) as { counts: Record<string, number> };
+        expect(report.counts).toEqual({
+          identical: Number(revision),
+          different: 0,
+          notComparable: 0,
+          unhealthy: 0,
+        });
+        expect(
+          (
+            await pool.query(
+              'SELECT * FROM project_lint_state WHERE project_id=$1',
+              [p.id],
+            )
+          ).rows[0],
+        ).toEqual(published);
+      }
+      expect(Number(revision)).toBe(6);
+      expect(
+        (
+          await pool.query(
+            "SELECT count(*)::int AS count FROM lint_jobs WHERE project_id=$1 AND publication_mode='shadow'",
+            [excluded.id],
+          )
+        ).rows[0].count,
+      ).toBe(0);
+      const report = await jobs.compareShadows(engineId, [p.id]);
+      console.log(
+        'BPCE legacy/Piscina comparison:',
+        JSON.stringify({
+          counts: report.counts,
+          cases: Object.keys(cases),
+          positions: report.comparisons.map((r) =>
+            'raw' in r ? r.raw?.positions.status : null,
+          ),
+        }),
+      );
+    } finally {
+      child.kill('SIGTERM');
+      const force = setTimeout(() => child.kill('SIGKILL'), 5000);
+      try {
+        await exited;
+      } finally {
+        clearTimeout(force);
+        await module.close();
+      }
+    }
+  });
+  it('serves project and standalone analyses exclusively through the primary Piscina daemon', async () => {
+    const cli = resolve(__dirname, '../../../linter/dist/main.js');
+    const exec = promisify(execFile);
+    const engineId = (
+      await exec(process.execPath, [cli, '--engine-id'])
+    ).stdout.trim();
+    const referencesUrl = pathToFileURL(
+      resolve(
+        __dirname,
+        '../../../../packages/oas-spectral/fixtures/business-reference-cases.ts',
+      ),
+    ).href;
+    const cases = JSON.parse(
+      (
+        await exec(process.execPath, [
+          '--input-type=module',
+          '-e',
+          `import { businessReferenceCases } from ${JSON.stringify(referencesUrl)}; console.log(JSON.stringify(businessReferenceCases));`,
+        ])
+      ).stdout,
+    ) as Record<string, string>;
+    const version = await catalogue.synchronizeDirectory(
+      rulesetId,
+      resolve(__dirname, '../../../../packages/oas-spectral'),
+      'fixtures/business-bpce/ruleset.yaml',
+    );
+    await catalogue.promote(rulesetId, version.id);
+    const p = await project();
+    const configuration = mock<ConfigurationService>({
+      linterEngineId: engineId,
+      s3: { bucket },
+    });
+    const checkJobs = new CheckJobAdapter(client, configuration);
+    const primaryRevisions = new SpecRevisionAdapter(db, engineId);
+    const service = new ProjectSpecRevisionService(
+      primaryRevisions,
+      snapshots,
+      mock<AppConfigPort>(),
+      versions,
+      bundles,
+    );
+    const projects = new ProjectAdapter({ linterEngineId: engineId });
+    const lint = new ProjectLintAdapter();
+    const saveUseCase = new PrimarySaveProjectSpecUseCase(projects, service);
+    const module = await Test.createTestingModule({
+      controllers: [ProjectController, OasCheckController],
+      providers: [
+        CheckOasUseCase,
+        { provide: CHECK_JOB_PORT, useValue: checkJobs },
+        { provide: PrimarySaveProjectSpecUseCase, useValue: saveUseCase },
+        {
+          provide: GetProjectLintUseCase,
+          useValue: new GetProjectLintUseCase(projects, lint),
+        },
+        ...[
+          CreateProjectUseCase,
+          ImportProjectUseCase,
+          ListProjectsUseCase,
+          GetProjectUseCase,
+          GetProjectSpecUseCase,
+          UpdateProjectUseCase,
+          DeleteProjectUseCase,
+        ].map((provide) => ({ provide, useValue: {} })),
+      ],
+    }).compile();
+    const app = module.createNestApplication();
+    app.enableVersioning({ type: VersioningType.URI });
+    app.useGlobalPipes(new ZodValidationPipe());
+    app.use(
+      (
+        req: { headers: Record<string, string>; jwt?: unknown },
+        _res: unknown,
+        next: () => void,
+      ) => {
+        req.jwt = {
+          role: 'workspace',
+          sub: req.headers['x-workspace-id'] ?? p.workspaceId,
+        };
+        next();
+      },
+    );
+    await app.init();
+    const http = app.getHttpServer();
+    const daemonEnv = {
+      ...process.env,
+      DATABASE_URL: postgres.getConnectionUri(),
+      APIORA_LINTER_ENGINE_ID: engineId,
+      APIORA_S3_BUCKET: bucket,
+      APIORA_S3_ENDPOINT: `http://${s3.getHost()}:${s3.getMappedPort(8333)}`,
+      APIORA_S3_ACCESS_KEY_ID: 'test-access',
+      APIORA_S3_SECRET_ACCESS_KEY: 'test-secret-key',
+      APIORA_LINTER_POLL_MS: '20',
+      APIORA_LINTER_THREADS: '1',
+    };
+    let child: ReturnType<typeof spawn> | undefined;
+    let exited: Promise<void> | undefined;
+    const start = () => {
+      child = spawn(process.execPath, [cli, '--consume'], {
+        env: daemonEnv,
+        stdio: ['ignore', 'ignore', 'pipe'],
+      });
+      exited = new Promise<void>((done, reject) => {
+        child!.once('exit', () => done());
+        child!.once('error', reject);
+      });
+    };
+    const stop = async () => {
+      if (!child) return;
+      child.kill('SIGTERM');
+      const timer = setTimeout(() => child?.kill('SIGKILL'), 5000);
+      try {
+        await exited;
+      } finally {
+        clearTimeout(timer);
+        child = undefined;
+      }
+    };
+    const until = async (check: () => Promise<boolean>) => {
+      const end = Date.now() + 15000;
+      while (!(await check())) {
+        if (Date.now() > end) throw new Error('Primary daemon timed out');
+        await new Promise((r) => setTimeout(r, 30));
+      }
+    };
+    try {
+      let revision = 0;
+      const referenceRunner = new SpectralRunnerAdapter(
+        mock<ConfigurationService>(),
+        mock<RulesetCacheService>(),
+      );
+      const bundle = {
+        bytes: await bundles.read(version),
+        hash: version.bundleHash,
+      };
+      for (const content of Object.values(cases)) {
+        const saved = await request(http)
+          .put(`/v1/projects/${p.id}/spec`)
+          .set('If-Match', `"${p.id}:${revision}"`)
+          .send({ content, saveRequestId: randomUUID() })
+          .expect(200);
+        revision++;
+        expect(saved.body.specRevision).toBe(String(revision));
+        if (!child) {
+          const pending = await request(http)
+            .get(`/v1/projects/${p.id}/lint`)
+            .expect(200);
+          expect(pending.body.status).toBe('queued');
+          start();
+        }
+        await until(
+          async () =>
+            (
+              await pool.query(
+                'SELECT published_spec_revision FROM project_lint_state WHERE project_id=$1',
+                [p.id],
+              )
+            ).rows[0].published_spec_revision === String(revision),
+        );
+        const response = await request(http)
+          .get(`/v1/projects/${p.id}/lint`)
+          .expect(200);
+        expect(response.body).toMatchObject({
+          status: 'succeeded',
+          quality: 'complete',
+          stale: false,
+        });
+        const expected = await referenceRunner.lintContentAnalysis(content, {
+          rulesetBundle: bundle,
+        });
+        const job = (
+          await pool.query(
+            'SELECT j.* FROM lint_jobs j JOIN project_lint_state s ON s.published_job_id=j.id WHERE s.project_id=$1',
+            [p.id],
+          )
+        ).rows[0];
+        expect(job.engine_id).toBe(engineId);
+        expect(job.publication_mode).toBe('primary');
+        expect(job.result_raw_diagnostics).toEqual(expected.raw);
+        expect(job.result_diagnostics).toEqual(expected.studio);
+      }
+      await stop();
+      const before = (
+        await pool.query(
+          'SELECT * FROM project_lint_state WHERE project_id=$1',
+          [p.id],
+        )
+      ).rows[0];
+      const projectCount = (await pool.query('SELECT count(*) FROM projects'))
+        .rows[0].count;
+      const body = { content: cases.valid, requestId: randomUUID() };
+      const ticket = (
+        await request(http).post('/v1/oas/check').send(body).expect(202)
+      ).body;
+      expect(ticket).toMatchObject({
+        status: 'queued',
+        quality: null,
+        result: null,
+      });
+      expect(
+        (await request(http).post('/v1/oas/check').send(body).expect(202)).body
+          .jobId,
+      ).toBe(ticket.jobId);
+      await request(http)
+        .get(`/v1/oas/check/${ticket.jobId}`)
+        .set('x-workspace-id', randomUUID())
+        .expect(404);
+      expect(
+        (await pool.query('SELECT count(*) FROM projects')).rows[0].count,
+      ).toBe(projectCount);
+      start();
+      await until(
+        async () =>
+          (await request(http).get(`/v1/oas/check/${ticket.jobId}`)).body
+            .status === 'succeeded',
+      );
+      const result = (
+        await request(http).get(`/v1/oas/check/${ticket.jobId}`).expect(200)
+      ).body;
+      const expected = await referenceRunner.lintContentAnalysis(cases.valid, {
+        rulesetBundle: bundle,
+      });
+      expect(result.quality).toBe('complete');
+      expect(result.result).toEqual(
+        summarizeOasDiagnostics(expected.studio, rulesetId),
+      );
+      expect(
+        (
+          await pool.query(
+            'SELECT * FROM project_lint_state WHERE project_id=$1',
+            [p.id],
+          )
+        ).rows[0],
+      ).toEqual(before);
+      await stop();
+      await pool.query(
+        "UPDATE lint_jobs SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",
+        [ticket.jobId],
+      );
+      await request(http).get(`/v1/oas/check/${ticket.jobId}`).expect(410);
+      await checkJobs.cleanup();
+      await request(http).get(`/v1/oas/check/${ticket.jobId}`).expect(404);
+      console.log(
+        'Primary Piscina BPCE parity:',
+        JSON.stringify({
+          identical: revision,
+          different: 0,
+          standalone: 'complete',
+          projectCountUnchanged: true,
+        }),
+      );
+    } finally {
+      await stop();
+      await app.close();
+    }
+  });
+  it('transitions an existing legacy job once without removing its historical publication', async () => {
+    const version = await sync();
+    await catalogue.promote(rulesetId, version.id);
+    const p = await project();
+    const saved = await save(p);
+    const before = (
+      await pool.query('SELECT * FROM project_lint_state WHERE project_id=$1', [
+        p.id,
+      ])
+    ).rows[0];
+    const engineId = 'spectral-piscina-v1:' + 'a'.repeat(64);
+    const transition = new LintTransitionService(
+      mock<ConfigurationService>({ linterEngineId: engineId }),
+    );
+    await transition.processOnce();
+    await transition.processOnce();
+    const rows = (
+      await pool.query(
+        'SELECT * FROM lint_jobs WHERE project_id=$1 ORDER BY generation',
+        [p.id],
+      )
+    ).rows;
+    expect(rows).toHaveLength(2);
+    expect(rows[0].status).toBe('superseded');
+    expect(rows[1].engine_id).toBe(engineId);
+    expect(rows[1].generation).toBe('2');
+    const after = (
+      await pool.query('SELECT * FROM project_lint_state WHERE project_id=$1', [
+        p.id,
+      ])
+    ).rows[0];
+    expect(after.diagnostics).toEqual(before.diagnostics);
+    expect(after.published_generation).toBe(before.published_generation);
+    expect(
+      await revisions.publishLegacy(
+        {
+          projectId: p.id,
+          lintedAt: new Date(),
+          hasErrors: false,
+          diagnostics,
+          rulesetId,
+        },
+        1n,
+        saved.generation,
+        version.id,
+      ),
+    ).toBe(false);
+  });
+  it('converts filesystem projects into primary requests and durably retries an inaccessible file', async () => {
+    const version = await sync();
+    await catalogue.promote(rulesetId, version.id);
+    const good = await project();
+    const unavailable = await project();
+    const engineId = 'spectral-piscina-v1:' + 'a'.repeat(64);
+    const primaryVersions = new RulesetVersionAdapter(db, engineId);
+    const primaryRevisions = new SpecRevisionAdapter(db, engineId);
+    const storage = mock<StoragePort>();
+    storage.readText.mockImplementation((key) =>
+      key.includes(unavailable.id)
+        ? Promise.reject(new Error('file unavailable'))
+        : Promise.resolve(yaml),
+    );
+    const service = new ProjectSpecRevisionService(
+      primaryRevisions,
+      snapshots,
+      mock<AppConfigPort>({ s3ProjectIds: [] }),
+      primaryVersions,
+      bundles,
+    );
+    const worker = new PrimaryRelintService(primaryVersions, storage, service);
+    await worker.processOnce();
+    expect(
+      (await primaryRevisions.current(good.workspaceId, good.id))?.revision,
+    ).toBe(1n);
+    expect(
+      await primaryRevisions.current(unavailable.workspaceId, unavailable.id),
+    ).toBeNull();
+    expect(
+      (
+        await pool.query(
+          'SELECT engine_id FROM lint_jobs WHERE project_id=$1',
+          [good.id],
+        )
+      ).rows,
+    ).toEqual([{ engine_id: engineId }]);
+    const deferred = (
+      await pool.query(
+        'SELECT * FROM ruleset_promotions WHERE target_project_id=$1 AND completed_at IS NULL',
+        [unavailable.id],
+      )
+    ).rows;
+    expect(deferred).toHaveLength(1);
+    storage.readText.mockResolvedValue(yaml);
+    // Resume the same durable page/retry after interruption, without a memory scheduler.
+    const resumed = new PrimaryRelintService(primaryVersions, storage, service);
+    await pool.query(
+      'UPDATE ruleset_promotions SET available_at=clock_timestamp() WHERE target_project_id=$1',
+      [unavailable.id],
+    );
+    for (let i = 0; i < 3; i++) await resumed.processOnce();
+    expect(
+      (await primaryRevisions.current(unavailable.workspaceId, unavailable.id))
+        ?.revision,
+    ).toBe(1n);
+    expect(
+      (
+        await pool.query(
+          'SELECT engine_id FROM lint_jobs WHERE project_id=$1',
+          [unavailable.id],
+        )
+      ).rows,
+    ).toEqual([{ engine_id: engineId }]);
   });
 });

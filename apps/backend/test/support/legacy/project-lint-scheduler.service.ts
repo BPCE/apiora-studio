@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import type { OnModuleDestroy } from '@nestjs/common';
 
-import { RunProjectLintUseCase } from '../use-cases/run-project-lint.use-case';
+import { RunProjectLintUseCase } from './run-project-lint.use-case';
 
 /** Coalesce rapid PUT /spec saves before Spectral starts. */
 const LINT_DEBOUNCE_MS = 1_500;

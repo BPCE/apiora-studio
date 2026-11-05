@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { RULESET_PORT, RULESET_VERSION_PORT } from '@shared/tokens/port.tokens';
 
+import { ConfigurationService } from '@infrastructure/config/configuration.service';
 import { getDb } from '@infrastructure/database/drizzle.client';
 import { RulesetVersionAdapter } from '@infrastructure/database/ruleset-version.adapter';
 import { StorageModule } from '@infrastructure/storage/storage.module';
@@ -24,7 +25,9 @@ import { RulesetCatalogueService } from './domain/services/ruleset-catalogue.ser
     RulesetCatalogueService,
     {
       provide: RULESET_VERSION_PORT,
-      useFactory: () => new RulesetVersionAdapter(getDb()),
+      inject: [ConfigurationService],
+      useFactory: (config: ConfigurationService) =>
+        new RulesetVersionAdapter(getDb(), config.linterEngineId),
     },
     CreateRulesetUseCase,
     DeleteRulesetUseCase,

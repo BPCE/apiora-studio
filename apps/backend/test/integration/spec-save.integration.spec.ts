@@ -46,8 +46,8 @@ import { ProjectDomainMapper } from '@modules/project/spi/mappers/project-domain
 import type { SaveProjectSpecModel } from '@modules/project/domain/models/save-project-spec.model';
 import type { ProjectPort } from '@modules/project/domain/ports/project.port';
 import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint.port';
-import type { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
+import type { ProjectLintSchedulerService } from '../support/legacy/project-lint-scheduler.service';
 
 const yaml =
   'openapi: 3.0.3\ninfo: {title: Saved, version: 1.0.0}\npaths: {}\n';
@@ -98,7 +98,7 @@ describe('Revision-aware autosave (real isolated PostgreSQL and S3)', () => {
     });
     await client.send(new CreateBucketCommand({ Bucket: 'autosave-test' }));
     snapshots = new S3SpecSnapshotAdapter(client, 'autosave-test');
-    adapter = new SpecRevisionAdapter(db);
+    adapter = new SpecRevisionAdapter(db, 'spectral-legacy-v1');
   });
 
   afterAll(async () => {
@@ -158,13 +158,7 @@ describe('Revision-aware autosave (real isolated PostgreSQL and S3)', () => {
       s3ProjectIds: [projectId],
       lintRulesetVersionId: rulesetVersionId,
     });
-    save = new SaveProjectSpecUseCase(
-      projectPort,
-      storage,
-      lint,
-      scheduler,
-      service,
-    );
+    save = new SaveProjectSpecUseCase(projectPort, service);
     get = new GetProjectSpecUseCase(projectPort, storage, service);
     input = {
       workspaceId,
@@ -213,9 +207,7 @@ describe('Revision-aware autosave (real isolated PostgreSQL and S3)', () => {
     });
     expect(storage.writeText.mock.calls).toHaveLength(0);
     expect(lint.markPending.mock.calls).toHaveLength(0);
-    expect(scheduler.schedule.mock.calls).toEqual([
-      [input.workspaceId, input.projectId],
-    ]);
+    expect(scheduler.schedule.mock.calls).toHaveLength(0);
   });
 
   it('accepts only one of two concurrent saves from the same revision', async () => {
@@ -650,8 +642,6 @@ describe('Revision-aware autosave (real isolated PostgreSQL and S3)', () => {
       projectPort,
       storage,
       mock<RulesetPort>(),
-      lint,
-      scheduler,
       service,
     );
     await update.execute({
@@ -662,14 +652,7 @@ describe('Revision-aware autosave (real isolated PostgreSQL and S3)', () => {
     expect(
       (await get.execute(input.workspaceId, input.projectId)).content,
     ).toContain('Renamed');
-    const importer = new ImportProjectUseCase(
-      projectPort,
-      storage,
-      lint,
-      scheduler,
-      save,
-      service,
-    );
+    const importer = new ImportProjectUseCase(projectPort, service, save);
     const replacement = {
       workspaceId: input.workspaceId,
       projectId: input.projectId,

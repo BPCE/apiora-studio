@@ -8,6 +8,8 @@ export class ProjectLintResponseMapper {
     const neverLinted = lint.lintedAt.getTime() === NEVER_LINTED_EPOCH_MS;
 
     return {
+      ...(lint.status ? { status: lint.status } : {}),
+      ...(lint.quality !== undefined ? { quality: lint.quality } : {}),
       lintedAt: neverLinted ? null : lint.lintedAt.toISOString(),
       hasErrors: lint.hasErrors,
       summary: lint.summary,

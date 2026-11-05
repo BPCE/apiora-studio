@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
 
+import type { ShadowAnalysis } from '@apiora/lint-persistence';
 import type { drizzle } from 'drizzle-orm/node-postgres';
 
 import { ProjectNotFoundError } from '@modules/project/domain/errors/project.error';
@@ -51,7 +52,10 @@ export const LEGACY_LINT_ENGINE_ID = 'spectral-legacy-v1';
 export const STUDIO_LINT_POLICY_ID = 'studio-v1';
 
 export class SpecRevisionAdapter implements SpecRevisionPort {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    private readonly engineId: string,
+  ) {}
 
   replay(input: SaveSpecInput): Promise<SaveSpecAck | null> {
     return replaySave(this.db, input);
@@ -140,7 +144,7 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
           requestId: input.saveRequestId,
           specRevision: revision,
           rulesetVersionId: versionId,
-          engineId: LEGACY_LINT_ENGINE_ID,
+          engineId: this.engineId,
           policyId: STUDIO_LINT_POLICY_ID,
         });
         return { revision, generation: job.generation, jobId: job.id };
@@ -187,6 +191,7 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
     generation: bigint,
     rulesetVersionId?: string,
     promotionLease?: PromotionLease,
+    analysis?: ShadowAnalysis & { snapshotHash: string; bundleHash: string },
   ) {
     return this.db.transaction(async (tx) => {
       await lockCatalogue(tx);
@@ -219,6 +224,7 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
         .where(
           and(
             eq(jobs.projectId, state.projectId),
+            eq(jobs.publicationMode, 'primary'),
             or(
               ne(jobs.engineId, LEGACY_LINT_ENGINE_ID),
               ne(jobs.policyId, STUDIO_LINT_POLICY_ID),
@@ -228,6 +234,7 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
         .limit(1);
       if (v2Request) return false;
       if (revision === 0n) {
+        if (analysis?.quality === 'degraded') return false;
         const [effective] = await tx
           .select({ id: effectiveVersionSql })
           .from(projects)
@@ -303,15 +310,45 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
         (rulesetVersionId && rulesetVersionId !== job.rulesetVersionId)
       )
         return false;
+      if (analysis) {
+        const [revisionRow] = await tx
+          .select()
+          .from(revisions)
+          .where(
+            and(
+              eq(revisions.projectId, job.projectId),
+              eq(revisions.revision, job.specRevision),
+            ),
+          );
+        const [versionRow] = await tx
+          .select()
+          .from(versions)
+          .where(eq(versions.id, job.rulesetVersionId));
+        if (
+          !rulesetVersionId ||
+          revisionRow?.contentHash !== analysis.snapshotHash ||
+          versionRow?.bundleHash !== analysis.bundleHash
+        )
+          return false;
+      }
       // Only a pinned bundle actually executed by the legacy worker can succeed.
       // A mutable legacy run closes the unexecuted durable request as superseded.
       await tx
         .update(jobs)
         .set({
-          status: rulesetVersionId ? 'succeeded' : 'superseded',
+          status: rulesetVersionId
+            ? analysis?.quality === 'degraded'
+              ? 'degraded'
+              : 'succeeded'
+            : 'superseded',
+          resultQuality: analysis?.quality ?? null,
+          resultDiagnostics: analysis?.studio ?? null,
+          resultRawDiagnostics: analysis?.raw ?? null,
           finishedAt: sql`clock_timestamp()`,
         })
         .where(eq(jobs.id, job.id));
+      // Keep the attempt for investigation, without replacing the last complete publication.
+      if (analysis?.quality === 'degraded') return false;
       await tx
         .update(states)
         .set({
@@ -400,6 +437,8 @@ async function replaySave(
       ),
     );
   if (!existing) return null;
+  if (existing.generation === null)
+    throw new Error('Save job is not a project request');
   if (existing.requestHash !== requestHash(input))
     throw new SpecSaveIdentityConflictError(
       'Save identity reused with different content or precondition',

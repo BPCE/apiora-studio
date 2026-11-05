@@ -1,3 +1,4 @@
+import { isProjectLintPending } from '../utils/lint/core/project-lint-display.util';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { ProjectLintResponse } from '@apiora/contracts';
@@ -54,7 +55,7 @@ export class ProjectLintBadgeService {
             return;
           }
           this.applyResponse(response);
-          if (!response.lintedAt) {
+          if (isProjectLintPending(response)) {
             this.pollUntilReady(projectId, destroyRef, generation);
           }
         });
@@ -64,11 +65,7 @@ export class ProjectLintBadgeService {
     this.pollUntilReady(projectId, destroyRef, generation);
   }
 
-  private pollUntilReady(
-    projectId: string,
-    destroyRef: DestroyRef,
-    generation: number,
-  ): void {
+  private pollUntilReady(projectId: string, destroyRef: DestroyRef, generation: number): void {
     from(PROJECT_LINT_POLL_DELAYS_MS)
       .pipe(
         concatMap((delayMs) =>
@@ -87,7 +84,7 @@ export class ProjectLintBadgeService {
             return false;
           }
           this.applyResponse(response);
-          return !response.lintedAt;
+          return isProjectLintPending(response);
         }, true),
         takeUntilDestroyed(destroyRef),
       )

@@ -117,3 +117,7 @@ export const sortLintDiagnosticsByDefaultSeverity = (
 
   return sorted;
 };
+
+export function isProjectLintPending(lint: ProjectLintResponse): boolean {
+  return lint.status ? lint.status === 'queued' || lint.status === 'running' : !lint.lintedAt;
+}

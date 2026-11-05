@@ -42,13 +42,10 @@ export class GetProjectSpecUseCase {
     const snapshot = await this.revisions?.read(workspaceId, projectId);
     if ((project.specRevision ?? 0n) > 0n && !snapshot)
       throw new ProjectSpecNotFoundError(projectId);
-    const metadata =
-      this.revisions?.enabledFor(projectId) || snapshot
-        ? {
-            specRevision: (snapshot?.revision ?? 0n).toString(),
-            etag: specEtag(projectId, snapshot?.revision ?? 0n),
-          }
-        : {};
+    const metadata = {
+      specRevision: (snapshot?.revision ?? 0n).toString(),
+      etag: specEtag(projectId, snapshot?.revision ?? 0n),
+    };
     if (snapshot)
       return {
         format,

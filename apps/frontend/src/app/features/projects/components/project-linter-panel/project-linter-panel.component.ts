@@ -1,3 +1,4 @@
+import { isProjectLintPending } from '../../utils/lint/core/project-lint-display.util';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -151,8 +152,19 @@ export class ProjectLinterPanelComponent {
 
   protected readonly isLintPending = computed(() => {
     const lint = this.lint();
-    return Boolean(lint && !lint.lintedAt && !this.lintWaitTimedOut());
+    return Boolean(lint && isProjectLintPending(lint) && !this.lintWaitTimedOut());
   });
+
+  protected lintStatusMessage(): string {
+    const lint = this.lint();
+    if (lint?.status === 'degraded')
+      return 'The latest analysis is partial. Previous complete diagnostics are retained.';
+    if (lint?.status === 'failed')
+      return 'The latest analysis failed. Previous complete diagnostics are retained.';
+    if (lint?.lintedAt && isProjectLintPending(lint))
+      return 'Analysis in progress. Showing the previous complete diagnostics.';
+    return '';
+  }
 
   protected emptyMessage(): string {
     const lint = this.lint();
@@ -160,6 +172,8 @@ export class ProjectLinterPanelComponent {
       return '';
     }
 
+    if (lint.status === 'degraded' || lint.status === 'failed') return this.lintStatusMessage();
+    if (lint.status === 'idle') return 'No analysis has been requested yet.';
     if (!lint.lintedAt) {
       if (this.lintWaitTimedOut()) {
         return 'Spectral lint is still running on the server. Switch tabs or come back shortly to refresh.';
@@ -303,7 +317,7 @@ export class ProjectLinterPanelComponent {
       .subscribe({
         next: (response) => {
           this.applyLint(response);
-          if (!response.lintedAt) {
+          if (isProjectLintPending(response)) {
             this.pollLintUntilReady(projectId);
           }
         },
@@ -333,7 +347,7 @@ export class ProjectLinterPanelComponent {
             return false;
           }
           this.applyLint(response);
-          return !response.lintedAt;
+          return isProjectLintPending(response);
         }, true),
         takeUntilDestroyed(this.destroyRef),
       )
@@ -343,7 +357,7 @@ export class ProjectLinterPanelComponent {
             return;
           }
           const lint = this.lint();
-          if (lint && !lint.lintedAt) {
+          if (lint && isProjectLintPending(lint)) {
             this.lintWaitTimedOut.set(true);
           }
         },
@@ -370,8 +384,6 @@ export class ProjectLinterPanelComponent {
     current: ProjectLintResponse | null,
     response: ProjectLintResponse,
   ): boolean {
-    return Boolean(
-      current?.lintedAt && !response.lintedAt && response.diagnostics.length === 0,
-    );
+    return Boolean(current?.lintedAt && !response.lintedAt && response.diagnostics.length === 0);
   }
 }

@@ -1,3 +1,5 @@
+import type { ShadowAnalysis } from '@apiora/lint-persistence';
+
 import type { PromotionLease } from '@modules/ruleset/domain/ports/ruleset-version.port';
 import type { PersistProjectLintModel } from '../models/persist-project-lint.model';
 import type { SpecSnapshotReference } from './spec-snapshot.port';
@@ -31,6 +33,7 @@ export interface SpecRevisionPort {
     generation: bigint,
     rulesetVersionId?: string,
     promotionLease?: PromotionLease,
+    analysis?: ShadowAnalysis & { snapshotHash: string; bundleHash: string },
   ): Promise<boolean>;
   replay(input: SaveSpecInput): Promise<SaveSpecAck | null>;
   save(

@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { prepareRulesetBundle } from '@apiora/oas-spectral';
 import { mock } from 'jest-mock-extended';
 
-import { SpectralRunnerAdapter } from '@infrastructure/lint/spectral-runner.adapter';
+import { SpectralRunnerAdapter } from '../support/legacy/spectral-runner.adapter';
 
 import type { ConfigurationService } from '@infrastructure/config/configuration.service';
 import type { RulesetCacheService } from '@infrastructure/lint/ruleset-cache.service';

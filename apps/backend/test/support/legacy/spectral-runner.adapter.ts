@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import {
   lintOpenApiContentOffThread,
+  lintOpenApiContentResultOffThread,
   lintOpenApiFileOffThread,
   resolveDefaultRulesetRef,
 } from '@apiora/oas-spectral';
@@ -79,6 +80,23 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
     );
 
     return applyStudioLintPolicy(diagnostics);
+  }
+
+  async lintContentAnalysis(
+    content: string,
+    options: SpectralLintContentOptions,
+  ) {
+    // The same legacy off-thread runner, with quality and pre-filter diagnostics retained.
+    let quality: 'complete' | 'degraded' = 'degraded';
+    const raw = await this.runLint(async (rulesetRef) => {
+      const result = await lintOpenApiContentResultOffThread(content, {
+        attachPositions: options.attachPositions !== false,
+        rulesetRef,
+      });
+      quality = result.quality;
+      return result.diagnostics;
+    }, options);
+    return { quality, raw, studio: applyStudioLintPolicy(raw) };
   }
 
   private async runLint(

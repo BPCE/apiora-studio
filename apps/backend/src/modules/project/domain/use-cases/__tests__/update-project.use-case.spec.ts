@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/unbound-method -- Assertions inspect jest-mock-extended spies, without invoking detached methods. */
 import { mock, mockReset } from 'jest-mock-extended';
 
 import type { StoragePort } from '@shared/ports/storage.port';
@@ -13,7 +14,7 @@ import { UpdateProjectUseCase } from '@modules/project/domain/use-cases/update-p
 
 import type { ProjectPort } from '@modules/project/domain/ports/project.port';
 import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint.port';
-import type { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
+import type { ProjectSpecRevisionService } from '@modules/project/domain/services/project-spec-revision.service';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 
 describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
@@ -22,8 +23,8 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
   const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
   const projectLintPort: MockProxy<ProjectLintPort> = mock<ProjectLintPort>();
-  const projectLintScheduler: MockProxy<ProjectLintSchedulerService> =
-    mock<ProjectLintSchedulerService>();
+  const projectLintScheduler: MockProxy<ProjectSpecRevisionService> =
+    mock<ProjectSpecRevisionService>();
 
   beforeEach(() => {
     mockReset(projectPort);
@@ -35,7 +36,6 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
       projectPort,
       storagePort,
       rulesetPort,
-      projectLintPort,
       projectLintScheduler,
     );
   });
@@ -47,7 +47,9 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
       slug: 'payments-api',
     });
 
-    projectPort.findById.mockResolvedValue(project);
+    projectPort.findById
+      .mockResolvedValueOnce(project)
+      .mockResolvedValue(updatedProject);
     projectPort.findByIdentity.mockResolvedValue(null);
     projectPort.update.mockResolvedValue(updatedProject);
     storagePort.exists.mockResolvedValue(true);
@@ -62,14 +64,15 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
       title: 'Payments API',
     });
 
-    expect(projectPort.update.mock.calls[0][2]).toEqual({
-      title: 'Payments API',
-      slug: 'payments-api',
-    });
-    expect(storagePort.writeText.mock.calls).toHaveLength(1);
-    expect(storagePort.writeText.mock.calls[0][1]).toContain(
-      'title: Payments API',
+    expect(projectPort.update).not.toHaveBeenCalled();
+    expect(projectLintScheduler.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: project.id,
+        expectedRevision: 0n,
+        content: expect.stringContaining('title: Payments API'),
+      }),
     );
+    expect(storagePort.writeText).not.toHaveBeenCalled();
     expect(result).toEqual(updatedProject);
   });
 
@@ -124,7 +127,7 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
     });
     // The selection adapter owns the durable request; do not erase published diagnostics.
     expect(projectLintPort.markPending.mock.calls).toHaveLength(0);
-    expect(projectLintScheduler.schedule.mock.calls).toEqual([
+    expect(projectLintScheduler.ensureSnapshot.mock.calls).toEqual([
       [project.workspaceId, project.id],
     ]);
     expect(result.activeRulesetId).toBe(rulesetId);

@@ -7,6 +7,7 @@ import {
   lockCatalogue,
 } from '@infrastructure/database/ruleset-catalogue-lock';
 import {
+  lintJobsTable,
   projectLintStateTable,
   projectsTable,
 } from '@infrastructure/database/schema';
@@ -26,16 +27,26 @@ export class ProjectLintAdapter implements ProjectLintPort {
         state: projectLintStateTable,
         versionId: effectiveVersionSql,
         specRevision: projectsTable.specRevision,
+        status: lintJobsTable.status,
+        quality: lintJobsTable.resultQuality,
       })
       .from(projectLintStateTable)
       .innerJoin(
         projectsTable,
         eq(projectsTable.id, projectLintStateTable.projectId),
       )
+      .leftJoin(
+        lintJobsTable,
+        eq(lintJobsTable.id, projectLintStateTable.requestedJobId),
+      )
       .where(eq(projectLintStateTable.projectId, projectId))
       .limit(1);
     if (!row) return null;
     const model = ProjectLintDomainMapper.toModel(row.state);
+    model.status =
+      row.status ?? (row.state.lintedAt.getTime() > 0 ? 'succeeded' : 'idle');
+    model.quality = row.quality;
+
     if (row.versionId || row.state.publishedRulesetVersionId)
       model.stale =
         row.state.publishedRulesetVersionId !== row.versionId ||

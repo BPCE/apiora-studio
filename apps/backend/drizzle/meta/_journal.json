@@ -120,6 +120,13 @@
       "when": 1793869199291,
       "tag": "0016_shadow_lint_consumer",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1793890623624,
+      "tag": "0017_standalone_lint_checks",
+      "breakpoints": true
     }
   ]
 }

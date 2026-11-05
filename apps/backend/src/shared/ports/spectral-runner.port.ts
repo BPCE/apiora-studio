@@ -1,3 +1,5 @@
+import type { ShadowAnalysis } from '@apiora/lint-persistence';
+
 export type SpectralSeverity = 'error' | 'warn' | 'info' | 'hint';
 
 export interface SpectralLintFileOptions {
@@ -21,6 +23,11 @@ export interface SpectralDiagnosticModel {
 }
 
 export interface SpectralRunnerPort {
+  lintContentAnalysis(
+    content: string,
+    options: SpectralLintContentOptions,
+  ): Promise<ShadowAnalysis>;
+
   lintFile(
     specFilePath: string,
     options?: SpectralLintFileOptions,

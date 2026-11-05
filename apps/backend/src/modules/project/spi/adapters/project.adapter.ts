@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { APP_CONFIG_PORT } from '@shared/tokens/port.tokens';
 import { and, desc, eq } from 'drizzle-orm';
+
+import type { AppConfigPort } from '@shared/ports/app-config.port';
 
 import { getDb } from '@infrastructure/database/drizzle.client';
 import { requestLintInTransaction } from '@infrastructure/database/lint-job.adapter';
@@ -31,6 +34,17 @@ const PROJECT_IDENTITY_UNIQUE_CONSTRAINT = 'projects_workspace_identity_unique';
 
 @Injectable()
 export class ProjectAdapter implements ProjectPort {
+  constructor(
+    @Optional()
+    @Inject(APP_CONFIG_PORT)
+    private readonly config?: Pick<AppConfigPort, 'linterEngineId'>,
+  ) {}
+  private engineId() {
+    if (!this.config?.linterEngineId)
+      throw new Error('Lint engine identity is required');
+    return this.config.linterEngineId;
+  }
+
   async create(project: PersistProjectModel): Promise<ProjectModel> {
     const db = getDb();
     try {
@@ -150,7 +164,7 @@ export class ProjectAdapter implements ProjectPort {
                 requestId: randomUUID(),
                 specRevision: updatedProject.specRevision,
                 rulesetVersionId: String(effective.id),
-                engineId: 'spectral-legacy-v1',
+                engineId: this.engineId(),
                 policyId: 'studio-v1',
               });
             else {

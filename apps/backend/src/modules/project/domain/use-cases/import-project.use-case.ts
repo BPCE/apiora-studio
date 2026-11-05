@@ -8,15 +8,9 @@ import {
   updateOpenApiInfoTitleInYaml,
   validateProjectSpecYaml,
 } from '@apiora/oas-parser';
-import { Inject, Injectable, Optional } from '@nestjs/common';
-import {
-  PROJECT_LINT_PORT,
-  PROJECT_PORT,
-  STORAGE_PORT,
-} from '@shared/tokens/port.tokens';
+import { Inject, Injectable } from '@nestjs/common';
+import { PROJECT_PORT } from '@shared/tokens/port.tokens';
 import { parse, stringify } from 'yaml';
-
-import type { StoragePort } from '@shared/ports/storage.port';
 
 import {
   DEFAULT_PROJECT_DOCUMENT_VERSION,
@@ -27,23 +21,20 @@ import {
   SPEC_FAMILIES,
   SUPPORTED_CREATE_PROJECT_TYPES,
 } from '@common/consts/project.const';
-import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 import { slugify } from '@common/utils/slugify.util';
 import { ensureProjectIdentityAvailable } from '@modules/project/domain/helpers/ensure-project-identity-available';
-import { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
+import { ProjectSpecRevisionService as SnapshotProducer } from '@modules/project/domain/services/project-spec-revision.service';
 
 import {
   ProjectNotFoundError,
   ProjectValidationError,
 } from '../errors/project.error';
-import { ProjectSpecRevisionService } from '../services/project-spec-revision.service';
 import { SaveProjectSpecUseCase } from './save-project-spec.use-case';
 
 import type { ProjectType, SpecFamily } from '@common/consts/project.const';
 import type { ImportProjectModel } from '../models/import-project.model';
 import type { ProjectModel } from '../models/project.model';
 import type { ProjectPort } from '../ports/project.port';
-import type { ProjectLintPort } from '../ports/project-lint.port';
 
 export interface ImportProjectResult {
   project: ProjectModel;
@@ -54,12 +45,8 @@ export interface ImportProjectResult {
 export class ImportProjectUseCase {
   constructor(
     @Inject(PROJECT_PORT) private readonly projectPort: ProjectPort,
-    @Inject(STORAGE_PORT) private readonly storagePort: StoragePort,
-    @Inject(PROJECT_LINT_PORT)
-    private readonly projectLintPort: ProjectLintPort,
-    private readonly projectLintScheduler: ProjectLintSchedulerService,
-    @Optional() private readonly saveSpec?: SaveProjectSpecUseCase,
-    @Optional() private readonly revisions?: ProjectSpecRevisionService,
+    private readonly snapshotProducer: SnapshotProducer,
+    private readonly saveSpec: SaveProjectSpecUseCase,
   ) {}
 
   async execute(model: ImportProjectModel): Promise<ImportProjectResult> {
@@ -132,12 +119,11 @@ export class ImportProjectUseCase {
       currentStep: DEFAULT_PROJECT_STEP,
     });
 
-    const storageKey = buildProjectSpecStorageKey(
+    await this.snapshotProducer.ensureSnapshot(
       project.workspaceId,
       project.id,
+      input.yaml,
     );
-    await this.storagePort.writeText(storageKey, input.yaml);
-    this.projectLintScheduler.schedule(project.workspaceId, project.id);
 
     return project;
   }
@@ -159,88 +145,17 @@ export class ImportProjectUseCase {
       throw new ProjectNotFoundError(input.projectId);
     }
 
-    if (
-      (project.specRevision ?? 0n) > 0n ||
-      this.revisions?.enabledFor(project.id)
-    ) {
-      if (!this.saveSpec)
-        throw new ProjectValidationError(
-          'Revision-aware save is not configured',
-        );
-      await this.saveSpec.execute({
-        workspaceId: input.workspaceId,
-        projectId: input.projectId,
-        content: updateOpenApiInfoTitleInYaml(input.yaml, input.title),
-        expectedRevision: input.expectedRevision,
-        saveRequestId: input.saveRequestId,
-      });
-      return (await this.projectPort.findById(
-        input.workspaceId,
-        input.projectId,
-      ))!;
-    }
-    const info = parseOpenApiInfoFieldsFromYaml(input.yaml);
-    const documentVersion = info.version ?? project.documentVersion;
-    const nextTitle =
-      input.title !== project.title ? input.title : project.title;
-    const nextSlug =
-      input.title !== project.title ? slugify(input.title) : project.slug;
-    const nextSpecVersion = input.specVersion;
-
-    await ensureProjectIdentityAvailable(this.projectPort, {
+    await this.saveSpec.execute({
       workspaceId: input.workspaceId,
-      slug: nextSlug,
-      specVersion: nextSpecVersion,
-      documentVersion,
-      excludeProjectId: project.id,
+      projectId: input.projectId,
+      content: updateOpenApiInfoTitleInYaml(input.yaml, input.title),
+      expectedRevision: input.expectedRevision,
+      saveRequestId: input.saveRequestId,
     });
-
-    const storageKey = buildProjectSpecStorageKey(
+    return (await this.projectPort.findById(
       input.workspaceId,
       input.projectId,
-    );
-    await this.storagePort.writeText(storageKey, input.yaml);
-
-    const patch: {
-      title?: string;
-      slug?: string;
-      specVersion?: string;
-      documentVersion?: string;
-    } = {};
-    if (nextTitle !== project.title) {
-      patch.title = nextTitle;
-      if (nextSlug !== project.slug) {
-        patch.slug = nextSlug;
-      }
-    }
-    if (nextSpecVersion !== project.specVersion) {
-      patch.specVersion = nextSpecVersion;
-    }
-    if (documentVersion !== project.documentVersion) {
-      patch.documentVersion = documentVersion;
-    }
-
-    const updated =
-      Object.keys(patch).length > 0
-        ? await this.projectPort.update(
-            input.workspaceId,
-            input.projectId,
-            patch,
-          )
-        : project;
-
-    if (!updated) {
-      throw new ProjectNotFoundError(input.projectId);
-    }
-
-    await this.revisions?.assertLegacyWriteCurrent(
-      input.workspaceId,
-      input.projectId,
-    );
-    await this.projectLintPort.markPending(input.projectId);
-    this.projectLintScheduler.schedule(input.workspaceId, input.projectId);
-
-    return updated;
+    ))!;
   }
 
   private normalizeToYaml(content: string): string {

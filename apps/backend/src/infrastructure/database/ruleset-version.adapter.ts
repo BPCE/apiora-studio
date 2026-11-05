@@ -51,7 +51,10 @@ function toVersion(row: typeof versions.$inferSelect): RulesetVersion | null {
 }
 
 export class RulesetVersionAdapter implements RulesetVersionPort {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    private readonly engineId: string,
+  ) {}
   async register(input: Omit<RulesetVersion, 'id'>) {
     const rows = await this.db
       .insert(versions)
@@ -373,7 +376,7 @@ export class RulesetVersionAdapter implements RulesetVersionPort {
             requestId,
             specRevision: project.specRevision,
             rulesetVersionId: String(effective.id),
-            engineId: 'spectral-legacy-v1',
+            engineId: this.engineId,
             policyId: 'studio-v1',
           });
       }
