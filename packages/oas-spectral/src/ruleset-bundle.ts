@@ -276,3 +276,5 @@ export async function loadRulesetBundle(
     return content;
   });
 }
+
+export { runtime as getSpectralRuntimeVersions };

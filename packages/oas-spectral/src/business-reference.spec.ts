@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parse, stringify } from 'yaml';
 import { filterStudioLintDiagnostics } from '@apiora/oas-diagnostics';
 import { prepareRulesetBundle } from './ruleset-bundle';
+import { businessReferenceCases } from '../fixtures/business-reference-cases';
 import type { RulesetRef } from './types';
 
 import {
@@ -16,64 +16,8 @@ import {
   resetSpectralRunnerForTests,
 } from './lint-openapi';
 
-const validYaml = readFileSync(
-  new URL('../fixtures/business-bpce/valid.yaml', import.meta.url),
-  'utf8',
-);
-const completeNeeds = {
-  apioraNeedsVersion: 1,
-  whos: 'Customer service agents',
-  whats: [
-    {
-      what: 'Read customer records',
-      rows: [
-        {
-          how: 'Read',
-          inputs: 'Identifier',
-          outputs: 'Record',
-          goal: 'Resolve request',
-        },
-      ],
-    },
-  ],
-};
-const cases = {
-  valid: validYaml,
-  business: (() => {
-    const spec = parse(validYaml);
-    spec.info.title = 'Customer API';
-    spec.info.version = 'invalid';
-    spec.paths['/customers'].get.operationId = '';
-    return stringify(spec);
-  })(),
-  security: (() => {
-    const spec = parse(validYaml);
-    spec.paths['/customers'].get.security = [
-      { oauth2CustomerAccess: ['customerRecords:WRITE'] },
-    ];
-    return stringify(spec);
-  })(),
-  documentation: (() => {
-    const spec = parse(validYaml);
-    spec.info.description = 'This API provides customer records.';
-    delete spec.paths['/customers'].get.summary;
-    delete spec.paths['/customers'].get.description;
-    return stringify(spec);
-  })(),
-  'apiora-complete': (() => {
-    const spec = parse(validYaml);
-    spec['x-apiora-needs'] = completeNeeds;
-    return stringify(spec);
-  })(),
-  'apiora-incomplete': (() => {
-    const spec = parse(validYaml);
-    // Same incomplete journey shape already covered by resolve-ruleset.spec.ts.
-    spec['x-apiora-needs'] = structuredClone(completeNeeds);
-    spec['x-apiora-needs'].whos = '';
-    spec['x-apiora-needs'].whats[0].rows[0].inputs = '';
-    return stringify(spec);
-  })(),
-};
+const cases = businessReferenceCases;
+const validYaml = cases.valid;
 
 // Same fields as the backend HTTP diagnostics, without incidental YAML positions.
 const canonical = (
