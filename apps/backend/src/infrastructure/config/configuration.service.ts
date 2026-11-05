@@ -21,6 +21,23 @@ export class ConfigurationService
     this.env = parseAppConfig(process.env);
   }
 
+  get linterEngineId(): string {
+    const id = this.env.APIORA_LINTER_ENGINE_ID;
+    if (!id)
+      throw new Error(
+        'APIORA_LINTER_ENGINE_ID is required; legacy lint is disabled',
+      );
+    return id;
+  }
+
+  get shadowProjectIds(): readonly string[] {
+    return this.env.APIORA_LINTER_SHADOW_PROJECT_IDS;
+  }
+
+  get shadowEngineId(): string | undefined {
+    return this.env.APIORA_LINTER_SHADOW_ENGINE_ID;
+  }
+
   get s3() {
     return {
       endpoint: this.env.APIORA_S3_ENDPOINT,

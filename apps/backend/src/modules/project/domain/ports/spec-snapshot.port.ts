@@ -8,5 +8,7 @@ export interface SpecSnapshotPort {
   read(reference: SpecSnapshotReference): Promise<string>;
 }
 
-export class SnapshotNotFoundError extends Error {}
-export class SnapshotIntegrityError extends Error {}
+export {
+  SnapshotIntegrityError,
+  SnapshotNotFoundError,
+} from '@apiora/lint-storage';

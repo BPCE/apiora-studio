@@ -1,3 +1,4 @@
+import { SHADOW_ENGINE_ID_PATTERN } from '@apiora/lint-persistence';
 import { z } from 'zod';
 
 const BCRYPT_HASH_REGEX = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
@@ -19,6 +20,24 @@ const baseConfigSchema = z.object({
         .filter(Boolean),
     )
     .pipe(z.array(z.string().uuid())),
+  APIORA_LINTER_SHADOW_PROJECT_IDS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.string().uuid())),
+  APIORA_LINTER_ENGINE_ID: z
+    .string()
+    .regex(SHADOW_ENGINE_ID_PATTERN)
+    .optional(),
+  APIORA_LINTER_SHADOW_ENGINE_ID: z
+    .string()
+    .regex(SHADOW_ENGINE_ID_PATTERN)
+    .optional(),
   APIORA_LINT_RULESET_VERSION_ID: z.string().uuid().optional(),
   PORT: z.coerce.number().default(3000),
 

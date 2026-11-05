@@ -6,6 +6,7 @@
  * (JWT secret, DB URL, CORS, default ruleset git URLs, etc.).
  */
 export interface AppConfigPort {
+  readonly linterEngineId?: string;
   readonly s3ProjectIds?: readonly string[];
   readonly lintRulesetVersionId?: string;
   readonly rulesetGitSource?: { repoUrl: string; ref: string };

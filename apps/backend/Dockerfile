@@ -16,6 +16,8 @@ FROM base AS deps
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY patches ./patches
+COPY packages/lint-storage/package.json ./packages/lint-storage/
+COPY packages/lint-persistence/package.json ./packages/lint-persistence/
 COPY packages/contracts/package.json ./packages/contracts/
 COPY packages/oas-diagnostics/package.json ./packages/oas-diagnostics/
 COPY packages/oas-parser/package.json ./packages/oas-parser/
@@ -27,6 +29,8 @@ RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
 
 FROM deps AS build
 
+COPY packages/lint-storage ./packages/lint-storage
+COPY packages/lint-persistence ./packages/lint-persistence
 COPY packages/contracts ./packages/contracts
 COPY packages/oas-diagnostics ./packages/oas-diagnostics
 COPY packages/oas-parser ./packages/oas-parser
@@ -37,6 +41,8 @@ RUN pnpm --filter @apiora/oas-diagnostics build \
   && pnpm --filter @apiora/oas-parser build \
   && pnpm --filter @apiora/oas-spectral build \
   && pnpm --filter @apiora/contracts build \
+  && pnpm --filter @apiora/lint-storage build \
+  && pnpm --filter @apiora/lint-persistence build \
   && pnpm --filter @apiora/backend build
 
 RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
