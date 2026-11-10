@@ -18,6 +18,8 @@ import { SeedPlatformDefaultRulesetService } from '@modules/ruleset/domain/servi
 
 import type { RulesetModel } from '@modules/ruleset/domain/models/ruleset.model';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
+import type { RulesetVersionPort } from '../../ports/ruleset-version.port';
+import type { RulesetCatalogueService } from '../ruleset-catalogue.service';
 
 describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
@@ -25,6 +27,8 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
   const appConfig: MockProxy<AppConfigPort> = mock<AppConfigPort>();
   const rulesetCache: MockProxy<RulesetCachePort> = mock<RulesetCachePort>();
 
+  const versions = mock<RulesetVersionPort>();
+  const catalogue = mock<RulesetCatalogueService>({ versions });
   let storageRoot: string;
   let cacheDir: string;
   let service: SeedPlatformDefaultRulesetService;
@@ -44,6 +48,9 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
   };
 
   beforeEach(async () => {
+    mockReset(versions);
+    mockReset(catalogue);
+    versions.activeForRuleset.mockResolvedValue(null);
     mockReset(rulesetPort);
     mockReset(storagePort);
     mockReset(appConfig);
@@ -76,6 +83,7 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
       storagePort,
       appConfig,
       rulesetCache,
+      catalogue,
     );
   });
 
@@ -123,6 +131,7 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
       rulesetPort.insert.mock.calls.map(([model]) => model.slug).sort(),
     ).toEqual(['bpce-main', 'bpce-universal']);
   });
+
   it('does not restore preset default flags after an administrative promotion', async () => {
     rulesetPort.findBySlug.mockImplementation((slug) => {
       const preset = PLATFORM_RULESET_PRESETS.find(
@@ -147,5 +156,22 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
       ),
     ).toBe(true);
     expect(rulesetPort.insert.mock.calls).toHaveLength(0);
+  });
+
+  it('does not touch files or initialize versions that are already active', async () => {
+    rulesetPort.findBySlug.mockResolvedValue(legacy);
+    versions.activeForRuleset.mockResolvedValue({ id: 'active' } as never);
+    await service.onModuleInit();
+    expect(catalogue.initializeLocal.mock.calls).toHaveLength(0);
+    expect(rulesetCache.ensureReady.mock.calls).toHaveLength(0);
+    expect(rulesetPort.insert.mock.calls).toHaveLength(0);
+  });
+
+  it('fails startup explicitly when immutable initialization fails', async () => {
+    rulesetPort.findBySlug.mockResolvedValue(legacy);
+    catalogue.initializeLocal.mockRejectedValueOnce(
+      new Error('S3 unavailable'),
+    );
+    await expect(service.onModuleInit()).rejects.toThrow('S3 unavailable');
   });
 });

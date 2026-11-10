@@ -1,8 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-} from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
@@ -71,11 +68,29 @@ describe('RulesetsApiService', () => {
   it('sends an ephemeral token in the sync request body', () => {
     service.sync(detail.id, { gitToken: 'read-token' }).subscribe();
 
-    const request = httpMock.expectOne(
-      `${API_BASE_URL}/admin/rulesets/${detail.id}/sync`,
-    );
+    const request = httpMock.expectOne(`${API_BASE_URL}/admin/rulesets/${detail.id}/sync`);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ gitToken: 'read-token' });
-    request.flush(detail);
+    request.flush({
+      id: detail.id,
+      rulesetId: detail.id,
+      bundleHash: 'a'.repeat(64),
+      commitSha: null,
+    });
+  });
+
+  it('reads versions and explicitly promotes the chosen candidate', () => {
+    const version = {
+      id: detail.id,
+      rulesetId: detail.id,
+      bundleHash: 'a'.repeat(64),
+      commitSha: null,
+    };
+    service.versions(detail.id).subscribe((rows) => expect(rows).toEqual([version]));
+    httpMock.expectOne(`${API_BASE_URL}/admin/rulesets/${detail.id}/versions`).flush([version]);
+    service.promote(detail.id, version.id).subscribe();
+    const promote = httpMock.expectOne(`${API_BASE_URL}/admin/rulesets/${detail.id}/promotions`);
+    expect(promote.request.body).toEqual({ versionId: version.id });
+    promote.flush({ promotionId: detail.id });
   });
 });

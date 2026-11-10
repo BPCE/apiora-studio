@@ -1,3 +1,4 @@
+import { RulesetVersionSchema } from '@apiora/contracts';
 import {
   Body,
   Controller,
@@ -150,14 +151,18 @@ export class AdminRulesetController {
     @Param('rulesetId', ParseUUIDPipe) rulesetId: string,
     @Body() dto: SyncRulesetRequestDto,
   ) {
-    return this.syncRulesetUseCase.execute(rulesetId, {
-      gitToken: dto.gitToken,
-    });
+    return RulesetVersionSchema.parse(
+      await this.syncRulesetUseCase.execute(rulesetId, {
+        gitToken: dto.gitToken,
+      }),
+    );
   }
 
   @Get(':rulesetId/versions')
   async versions(@Param('rulesetId', ParseUUIDPipe) rulesetId: string) {
-    return this.catalogue.versions.list(rulesetId);
+    return (await this.catalogue.versions.list(rulesetId)).map((version) =>
+      RulesetVersionSchema.parse(version),
+    );
   }
 
   @Post(':rulesetId/promotions')

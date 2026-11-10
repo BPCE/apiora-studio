@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
+import { PLATFORM_RULESET_PRESETS } from '@apiora/contracts';
 import { filterStudioLintDiagnostics } from '@apiora/oas-diagnostics';
 import { gitCloneShallow, lintOpenApiContent } from '@apiora/oas-spectral';
 import {
@@ -70,12 +71,17 @@ import { UpdateProjectUseCase } from '@modules/project/domain/use-cases/update-p
 import { ProjectAdapter } from '@modules/project/spi/adapters/project.adapter';
 import { ProjectLintAdapter } from '@modules/project/spi/adapters/project-lint.adapter';
 import { RulesetCatalogueService } from '@modules/ruleset/domain/services/ruleset-catalogue.service';
+import { SeedPlatformDefaultRulesetService } from '@modules/ruleset/domain/services/seed-platform-default-ruleset.service';
+import { CreateRulesetUseCase } from '@modules/ruleset/domain/use-cases/create-ruleset.use-case';
+import { GetRulesetUseCase } from '@modules/ruleset/domain/use-cases/get-ruleset.use-case';
+import { RulesetAdapter } from '@modules/ruleset/spi/adapters/ruleset.adapter';
 
 import { ProjectLintSchedulerService } from '../support/legacy/project-lint-scheduler.service';
 import { RulesetRelintService } from '../support/legacy/ruleset-relint.service';
 import { RunProjectLintUseCase } from '../support/legacy/run-project-lint.use-case';
 import { SaveProjectSpecUseCase } from '../support/legacy/save-project-spec.use-case';
 import { SpectralRunnerAdapter } from '../support/legacy/spectral-runner.adapter';
+import { createLocalGitRulesetFixture } from '../support/local-git-ruleset-fixture';
 
 import type { RulesetCacheService } from '@infrastructure/lint/ruleset-cache.service';
 import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint.port';
@@ -146,12 +152,14 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
       responseChecksumValidation: 'WHEN_REQUIRED',
     });
   });
+
   afterAll(async () => {
     client?.destroy();
     await pool?.end();
     await s3?.stop();
     await postgres?.stop();
   });
+
   beforeEach(async () => {
     await pool.query('TRUNCATE workspaces, rulesets CASCADE');
     bucket = `bundles-${randomUUID()}`;
@@ -189,6 +197,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
     );
     jest.spyOn(connection, 'getDb').mockReturnValue(db);
   });
+
   afterEach(async () => {
     jest.restoreAllMocks();
     if (root) await rm(root, { recursive: true, force: true });
@@ -550,6 +559,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
     ).rows[0] as { version_id: string };
     expect(creation.version_id).toBe(b.id);
   });
+
   it('keeps an in-flight filesystem save across promotion while fencing the old unversioned publisher', async () => {
     const a = await sync();
     const p = await project();
@@ -702,6 +712,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
     });
     expect(actual).toEqual(filterStudioLintDiagnostics(reference));
   });
+
   it('isolates an inaccessible legacy file, preserves its retry durably and still dispatches other jobs', async () => {
     const a = await sync();
     const { promotionId } = await catalogue.promote(rulesetId, a.id);
@@ -979,6 +990,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
       (await new ProjectLintAdapter().findByProjectId(p.id))!.diagnostics,
     ).toEqual([]);
   });
+
   it('keeps legacy publication authorized while a shadow from another engine exists', async () => {
     const a = await sync();
     await catalogue.promote(rulesetId, a.id);
@@ -1115,6 +1127,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
       ).rows[0].status,
     ).toBe('degraded');
   });
+
   it('counts equal diagnostics with different positions as different in the shadow report', async () => {
     const version = await sync();
     await catalogue.promote(rulesetId, version.id);
@@ -1177,6 +1190,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
       ).rows[0],
     ).toEqual(published);
   });
+
   it('compares the six BPCE references through NestJS saves and legacy scheduling, PostgreSQL, S3 and the shadow CLI', async () => {
     const cli = resolve(__dirname, '../../../linter/dist/main.js');
     const exec = promisify(execFile);
@@ -1359,6 +1373,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
       }
     }
   });
+
   it('serves project and standalone analyses exclusively through the primary Piscina daemon', async () => {
     const cli = resolve(__dirname, '../../../linter/dist/main.js');
     const exec = promisify(execFile);
@@ -1614,6 +1629,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
       await app.close();
     }
   });
+
   it('transitions an existing legacy job once without removing its historical publication', async () => {
     const version = await sync();
     await catalogue.promote(rulesetId, version.id);
@@ -1662,6 +1678,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
       ),
     ).toBe(false);
   });
+
   it('converts filesystem projects into primary requests and durably retries an inaccessible file', async () => {
     const version = await sync();
     await catalogue.promote(rulesetId, version.id);
@@ -1726,5 +1743,196 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
         )
       ).rows,
     ).toEqual([{ engine_id: engineId }]);
+  });
+
+  it('initializes all three builtin versions from local files, preserving promotions on restart', async () => {
+    await pool.query('DELETE FROM rulesets WHERE id=$1', [rulesetId]);
+    const cache = join(root, 'seed-cache');
+    const storage = join(root, 'seed-storage');
+    await mkdir(join(cache, 'rulesets'), { recursive: true });
+    for (const preset of PLATFORM_RULESET_PRESETS)
+      await writeFile(join(cache, 'rulesets', preset.entryFile), 'rules: {}\n');
+    await writeFile(join(cache, 'apiora-needs-ruleset.yaml'), 'rules: {}\n');
+    const config = mock<AppConfigPort>({
+      rulesetPath: undefined,
+      storageRoot: storage,
+      rulesetCacheDir: cache,
+    });
+    const port = new RulesetAdapter();
+    const cachePort = mock<RulesetCacheService>();
+    const catalog = new RulesetCatalogueService(
+      port,
+      versions,
+      bundles,
+      config,
+    );
+    const seed = new SeedPlatformDefaultRulesetService(
+      port,
+      mock<StoragePort>(),
+      config,
+      cachePort,
+      catalog,
+    );
+    await Promise.all([seed.onModuleInit(), seed.onModuleInit()]);
+    const entries = await port.list();
+    expect(entries).toHaveLength(3);
+    for (const entry of entries) {
+      expect(entry.activeVersionId).toBeTruthy();
+      const active = (await versions.activeForRuleset(entry.id))!;
+      await bundles.read(active);
+      expect(await versions.list(entry.id)).toHaveLength(1);
+    }
+    const main = entries.find((e) => e.slug === 'bpce-main')!;
+    await catalog.promote(main.id, main.activeVersionId!, true);
+    const pointers = (
+      await pool.query(
+        'SELECT * FROM ruleset_active_versions ORDER BY ruleset_id',
+      )
+    ).rows;
+    const events = (
+      await pool.query('SELECT count(*)::int AS count FROM ruleset_promotions')
+    ).rows;
+    cachePort.ensureReady.mockRejectedValue(
+      new Error('must not fetch on restart'),
+    );
+    await seed.onModuleInit();
+    expect(
+      (
+        await pool.query(
+          'SELECT * FROM ruleset_active_versions ORDER BY ruleset_id',
+        )
+      ).rows,
+    ).toEqual(pointers);
+    expect(
+      (
+        await pool.query(
+          'SELECT count(*)::int AS count FROM ruleset_promotions',
+        )
+      ).rows,
+    ).toEqual(events);
+    expect((await port.findPlatformDefault())?.id).toBe(main.id);
+    // A replacement pod has PostgreSQL/S3 state, but neither catalogue nor cache files.
+    await rm(storage, { recursive: true, force: true });
+    await rm(cache, { recursive: true, force: true });
+    cachePort.ensureReady.mockClear();
+    await seed.onModuleInit();
+    expect(cachePort.ensureReady.mock.calls).toHaveLength(0);
+    const localStorage = mock<StoragePort>();
+    localStorage.readText.mockImplementation((key) =>
+      readFile(join(storage, key), 'utf8'),
+    );
+    const getRuleset = new GetRulesetUseCase(
+      port,
+      localStorage,
+      versions,
+      bundles,
+    );
+    for (const entry of entries) {
+      const detail = await getRuleset.execute(entry.id);
+      expect(detail.activeVersionId).toBe(entry.activeVersionId);
+      expect(detail.content).toContain('extends:');
+    }
+    expect(localStorage.readText.mock.calls).toHaveLength(0);
+  });
+
+  it('never lets first initialization overwrite an explicit concurrent promotion', async () => {
+    const a = await sync();
+    await writeFile(
+      join(root, 'functions/check.mjs'),
+      "export default () => [{message:'B'}];",
+    );
+    const b = await sync();
+    await Promise.all([
+      versions.activateInitial(rulesetId, a.id),
+      catalogue.promote(rulesetId, b.id),
+    ]);
+    expect((await versions.activeForRuleset(rulesetId))?.id).toBe(b.id);
+    await versions.activateInitial(rulesetId, a.id);
+    expect((await versions.activeForRuleset(rulesetId))?.id).toBe(b.id);
+  });
+
+  it('rejects unready selections before persisting them for legacy and migrated projects', async () => {
+    const active = await sync();
+    await catalogue.promote(rulesetId, active.id);
+    const unready = randomUUID();
+    await pool.query(
+      "INSERT INTO rulesets(id,name,slug,storage_key) VALUES ($1,'Unready','unready','unused')",
+      [unready],
+    );
+    const port = new ProjectAdapter({ linterEngineId: 'spectral-legacy-v1' });
+    for (const migrated of [false, true]) {
+      const p = await project();
+      if (migrated) await save(p);
+      const before = (
+        await pool.query('SELECT * FROM projects WHERE id=$1', [p.id])
+      ).rows[0];
+      await expect(
+        port.update(p.workspaceId, p.id, { activeRulesetId: unready }),
+      ).rejects.toThrow('Promote a stored version');
+      expect(
+        (await pool.query('SELECT * FROM projects WHERE id=$1', [p.id]))
+          .rows[0],
+      ).toEqual(before);
+    }
+  });
+
+  it('keeps a new Git import unready until explicit activation, then relints and autosaves with that version', async () => {
+    const active = await sync();
+    await catalogue.promote(rulesetId, active.id);
+    const fixture = await createLocalGitRulesetFixture();
+    try {
+      jest
+        .mocked(gitCloneShallow)
+        .mockImplementation(
+          jest.requireActual<typeof spectral>('@apiora/oas-spectral')
+            .gitCloneShallow,
+        );
+      const config = mock<AppConfigPort>({ storageRoot: root });
+      const port = new RulesetAdapter();
+      const imported = await new CreateRulesetUseCase(port, config).execute({
+        name: 'Git rules',
+        description: 'Imported',
+        repoUrl: fixture.repoUrl,
+        ref: fixture.ref,
+        entryPath: fixture.entryPath,
+      });
+      expect(imported.activeVersionId).toBeNull();
+      const p = await project();
+      await save(p);
+      const projects = new ProjectAdapter({
+        linterEngineId: 'spectral-legacy-v1',
+      });
+      await expect(
+        projects.update(p.workspaceId, p.id, { activeRulesetId: imported.id }),
+      ).rejects.toThrow('Promote a stored version');
+      const catalog = new RulesetCatalogueService(
+        port,
+        versions,
+        bundles,
+        config,
+      );
+      const candidate = await catalog.sync(imported.id);
+      expect(await versions.activeForRuleset(imported.id)).toBeNull();
+      await catalog.promote(imported.id, candidate.id);
+      expect(
+        (await port.update(imported.id, { description: 'Updated metadata' }))
+          ?.activeVersionId,
+      ).toBe(candidate.id);
+      await projects.update(p.workspaceId, p.id, {
+        activeRulesetId: imported.id,
+      });
+      const selected = (
+        await pool.query(
+          'SELECT j.ruleset_version_id FROM project_lint_state s JOIN lint_jobs j ON j.id=s.requested_job_id WHERE s.project_id=$1',
+          [p.id],
+        )
+      ).rows[0];
+      expect(selected.ruleset_version_id).toBe(candidate.id);
+      const next = await save(p, 1n);
+      expect(next.revision).toBe(2n);
+      expect((await versions.activeForProject(p.id))?.id).toBe(candidate.id);
+    } finally {
+      await fixture.cleanup();
+    }
   });
 });

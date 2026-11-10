@@ -1,3 +1,5 @@
+import type { RulesetVersion } from '@apiora/contracts';
+import { RulesetsApiService } from '../../../../core/rulesets/rulesets-api.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -29,9 +31,7 @@ import {
 } from '@apiora/contracts';
 import { finalize } from 'rxjs';
 import { AdminConfirmDeleteComponent } from '../../components/admin-confirm-delete/admin-confirm-delete.component';
-import {
-  resolveAdminDeleteError,
-} from '../../shared/admin-delete.util';
+import { resolveAdminDeleteError } from '../../shared/admin-delete.util';
 import {
   ADMIN_PAGE_SIZES,
   adminShowingRange,
@@ -57,7 +57,9 @@ import {
 } from '../../../../core/rulesets/ruleset.types';
 
 type DrawerMode = 'create' | 'edit';
+
 type RulesetSourceFilter = '' | Ruleset['source'];
+
 type RulesetSortKey = 'name' | 'syncedAt';
 
 @Component({
@@ -91,6 +93,8 @@ export class AdminRulesetsPage implements OnInit {
   protected readonly drawerMode = signal<DrawerMode | null>(null);
   protected readonly drawerRulesetId = signal<string | null>(null);
   protected readonly savingDrawer = signal(false);
+  protected readonly versions = signal<RulesetVersion[]>([]);
+  protected readonly versionsApi = inject(RulesetsApiService);
   protected readonly syncingDrawer = signal(false);
   protected readonly deleteModalOpen = signal(false);
   protected readonly deleting = signal(false);
@@ -113,10 +117,8 @@ export class AdminRulesetsPage implements OnInit {
       if (source && ruleset.source !== source) {
         return false;
       }
-      return matchesAdminSearch(
-        `${ruleset.name} ${ruleset.description} ${ruleset.slug}`,
-        query,
-      );
+
+      return matchesAdminSearch(`${ruleset.name} ${ruleset.description} ${ruleset.slug}`, query);
     });
     const { presets, customs } = partitionRulesetOptions(filtered);
     const key = this.sortKey();
@@ -129,6 +131,7 @@ export class AdminRulesetsPage implements OnInit {
           dir,
         );
       }
+
       return compareByName(left.name, right.name, dir);
     });
     return [...presets, ...sortedCustoms];
@@ -143,11 +146,7 @@ export class AdminRulesetsPage implements OnInit {
     sliceAdminPage(this.filteredRulesets(), this.currentPage(), this.pageSize()),
   );
   protected readonly showingRange = computed(() =>
-    adminShowingRange(
-      this.currentPage(),
-      this.pageSize(),
-      this.filteredRulesets().length,
-    ),
+    adminShowingRange(this.currentPage(), this.pageSize(), this.filteredRulesets().length),
   );
   protected readonly visiblePages = computed(() =>
     adminVisiblePages(this.currentPage(), this.totalPages()),
@@ -155,9 +154,11 @@ export class AdminRulesetsPage implements OnInit {
 
   protected readonly drawerRuleset = computed(() => {
     const id = this.drawerRulesetId();
+
     if (!id) {
       return null;
     }
+
     return this.rulesets().find((item) => item.id === id) ?? null;
   });
 
@@ -168,9 +169,7 @@ export class AdminRulesetsPage implements OnInit {
     const ruleset = this.drawerRuleset();
     return Boolean(ruleset && this.isBuiltinRuleset(ruleset));
   });
-  protected readonly isDrawerBusy = computed(
-    () => this.savingDrawer() || this.syncingDrawer(),
-  );
+  protected readonly isDrawerBusy = computed(() => this.savingDrawer() || this.syncingDrawer());
 
   protected readonly drawerForm = new FormGroup({
     name: new FormControl('', {
@@ -211,6 +210,7 @@ export class AdminRulesetsPage implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((visibility) => {
         this.applyGitTokenValidators(visibility, this.isCreateMode());
+
         if (visibility === 'public') {
           this.drawerForm.controls.gitToken.setValue('');
         }
@@ -224,6 +224,7 @@ export class AdminRulesetsPage implements OnInit {
 
   protected onPageSizeChange(event: Event): void {
     const value = Number((event.target as HTMLSelectElement).value);
+
     if (isAdminPageSize(value)) {
       this.pageSize.set(value);
       this.page.set(1);
@@ -250,11 +251,13 @@ export class AdminRulesetsPage implements OnInit {
     if (this.sortKey() !== key) {
       return 'none';
     }
+
     return this.sortDir() === 'asc' ? 'ascending' : 'descending';
   }
 
   protected onSourceFilterChange(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
+
     if (value === '' || value === 'builtin' || value === 'uploaded') {
       this.sourceFilter.set(value);
       this.page.set(1);
@@ -276,9 +279,11 @@ export class AdminRulesetsPage implements OnInit {
   protected lastLabel(ruleset: Ruleset): string {
     const syncedAt = ruleset.git?.syncedAt;
     const date = new Date(syncedAt ?? ruleset.updatedAt);
+
     if (Number.isNaN(date.getTime())) {
       return '—';
     }
+
     return new Intl.DateTimeFormat(undefined, {
       dateStyle: 'short',
       timeStyle: 'short',
@@ -286,23 +291,24 @@ export class AdminRulesetsPage implements OnInit {
   }
 
   protected canSync(ruleset: Ruleset): boolean {
-    return (
-      !this.isBuiltinRuleset(ruleset) &&
-      Boolean(ruleset.git?.repoUrl && ruleset.git.ref)
-    );
+    return this.isBuiltinRuleset(ruleset) || Boolean(ruleset.git?.repoUrl && ruleset.git.ref);
   }
 
   protected drawerNameError(): string {
     if (!this.showDrawerValidation()) {
       return '';
     }
+
     const control = this.drawerForm.controls.name;
+
     if (control.hasError('required')) {
       return 'Name is required.';
     }
+
     if (control.hasError('maxlength')) {
       return `Max ${this.nameMax} characters.`;
     }
+
     return '';
   }
 
@@ -310,15 +316,19 @@ export class AdminRulesetsPage implements OnInit {
     if (!this.showDrawerValidation()) {
       return '';
     }
+
     if (this.drawerForm.controls.repoUrl.hasError('required')) {
       return 'Repository URL is required.';
     }
+
     if (this.drawerForm.controls.repoUrl.hasError('maxlength')) {
       return `Repository URL must be at most ${RULESET_REPO_URL_MAX} characters.`;
     }
+
     if (this.drawerForm.controls.repoUrl.hasError('pattern')) {
       return 'Repository URL must use HTTPS.';
     }
+
     return '';
   }
 
@@ -326,35 +336,31 @@ export class AdminRulesetsPage implements OnInit {
     if (!this.showDrawerValidation()) {
       return '';
     }
-    if (
-      this.isPrivateRepo() &&
-      this.drawerForm.controls.gitToken.hasError('required')
-    ) {
+
+    if (this.isPrivateRepo() && this.drawerForm.controls.gitToken.hasError('required')) {
       return 'Read token is required for private repositories.';
     }
+
     if (this.drawerForm.controls.gitToken.hasError('maxlength')) {
       return `Read token must be at most ${RULESET_GIT_TOKEN_MAX} characters.`;
     }
+
     return '';
   }
 
   protected drawerRefError(): string {
-    if (
-      this.showDrawerValidation() &&
-      this.drawerForm.controls.ref.hasError('maxlength')
-    ) {
+    if (this.showDrawerValidation() && this.drawerForm.controls.ref.hasError('maxlength')) {
       return `Branch or tag must be at most ${RULESET_REF_MAX} characters.`;
     }
+
     return '';
   }
 
   protected drawerEntryPathError(): string {
-    if (
-      this.showDrawerValidation() &&
-      this.drawerForm.controls.entryPath.hasError('maxlength')
-    ) {
+    if (this.showDrawerValidation() && this.drawerForm.controls.entryPath.hasError('maxlength')) {
       return `Entry path must be at most ${RULESET_ENTRY_PATH_MAX} characters.`;
     }
+
     return '';
   }
 
@@ -378,6 +384,19 @@ export class AdminRulesetsPage implements OnInit {
   }
 
   protected openDrawer(ruleset: Ruleset): void {
+    this.versions.set([]);
+    this.versionsApi
+      .versions(ruleset.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (versions) => {
+          if (this.drawerRulesetId() === ruleset.id) this.versions.set(versions);
+        },
+        error: () => {
+          if (this.drawerRulesetId() === ruleset.id)
+            this.drawerFeedback.set({ text: 'Unable to load ruleset versions.', ok: false });
+        },
+      });
     this.drawerFeedback.set(null);
     this.showDrawerValidation.set(false);
     this.drawerRulesetId.set(ruleset.id);
@@ -394,6 +413,7 @@ export class AdminRulesetsPage implements OnInit {
     });
     this.applyRepoUrlValidators(Boolean(ruleset.git?.repoUrl));
     this.applyGitTokenValidators('public', false);
+
     if (this.isBuiltinRuleset(ruleset)) {
       this.drawerForm.disable({ emitEvent: false });
     }
@@ -412,8 +432,10 @@ export class AdminRulesetsPage implements OnInit {
       if (!this.deleting()) {
         this.closeDeleteModal();
       }
+
       return;
     }
+
     if (this.drawerOpen()) {
       this.closeDrawer();
     }
@@ -423,6 +445,7 @@ export class AdminRulesetsPage implements OnInit {
     if (this.isDrawerBusy() && !force) {
       return;
     }
+
     this.drawerMode.set(null);
     this.drawerRulesetId.set(null);
     this.drawerFeedback.set(null);
@@ -439,17 +462,14 @@ export class AdminRulesetsPage implements OnInit {
     this.drawerForm.markAllAsTouched();
     const values = this.drawerForm.getRawValue();
     const ruleset = this.isCreateMode() ? null : this.drawerRuleset();
+
     if (!this.isCreateMode() && !ruleset) {
       return;
     }
 
-    const reimportGit = ruleset
-      ? this.hasGitSourceChanged(ruleset, values)
-      : false;
-    this.applyGitTokenValidators(
-      values.visibility,
-      this.isCreateMode(),
-    );
+    const reimportGit = ruleset ? this.hasGitSourceChanged(ruleset, values) : false;
+    this.applyGitTokenValidators(values.visibility, this.isCreateMode());
+
     if (this.drawerForm.invalid) {
       return;
     }
@@ -465,8 +485,7 @@ export class AdminRulesetsPage implements OnInit {
       ref: values.ref,
       entryPath: values.entryPath,
       reimportGit,
-      ...((this.isCreateMode() ? values.visibility === 'private' : true) &&
-      values.gitToken.trim()
+      ...((this.isCreateMode() ? values.visibility === 'private' : true) && values.gitToken.trim()
         ? { gitToken: values.gitToken.trim() }
         : {}),
     };
@@ -484,6 +503,7 @@ export class AdminRulesetsPage implements OnInit {
             this.toast.show(result.message, { variant: 'danger' });
             return;
           }
+
           this.closeDrawer(true);
           this.toast.show('Ruleset added.', { variant: 'success' });
         });
@@ -507,6 +527,7 @@ export class AdminRulesetsPage implements OnInit {
           this.toast.show(result.message, { variant: 'danger' });
           return;
         }
+
         this.drawerFeedback.set({ text: 'Ruleset updated.', ok: true });
         this.showDrawerValidation.set(false);
         this.drawerForm.patchValue({
@@ -520,12 +541,12 @@ export class AdminRulesetsPage implements OnInit {
 
   protected syncDrawer(): void {
     const ruleset = this.drawerRuleset();
+
     if (!ruleset || !this.canSync(ruleset) || this.isDrawerBusy()) {
       return;
     }
 
-    const gitToken =
-      this.drawerForm.controls.gitToken.value.trim() || undefined;
+    const gitToken = this.drawerForm.controls.gitToken.value.trim() || undefined;
 
     this.syncingDrawer.set(true);
     this.drawerFeedback.set(null);
@@ -542,13 +563,38 @@ export class AdminRulesetsPage implements OnInit {
           this.toast.show(result.message, { variant: 'danger' });
           return;
         }
-        this.drawerFeedback.set({ text: 'Ruleset synced from Git.', ok: true });
-        this.drawerForm.patchValue({
-          repoUrl: result.item.git?.repoUrl ?? '',
-          ref: result.item.git?.ref ?? 'main',
-          entryPath: result.item.git?.entryPath ?? '',
-          gitToken: '',
+
+        this.versions.update((versions) => [
+          result.candidate,
+          ...versions.filter((v) => v.id !== result.candidate.id),
+        ]);
+        this.drawerFeedback.set({
+          text: 'Candidate ready. Activate it explicitly to use these rules.',
+          ok: true,
         });
+      });
+  }
+
+  protected activateVersion(version: RulesetVersion): void {
+    if (this.isDrawerBusy()) return;
+
+    this.syncingDrawer.set(true);
+    this.versionsApi
+      .promote(version.rulesetId, version.id)
+      .pipe(
+        finalize(() => this.syncingDrawer.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.catalog.reload().subscribe();
+          this.drawerFeedback.set({
+            text: 'Version activated. Lint requests are being refreshed.',
+            ok: true,
+          });
+        },
+        error: () =>
+          this.drawerFeedback.set({ text: 'Unable to activate this version.', ok: false }),
       });
   }
 
@@ -557,14 +603,13 @@ export class AdminRulesetsPage implements OnInit {
     requireForPrivate: boolean,
   ): void {
     const control = this.drawerForm.controls.gitToken;
+
     if (visibility === 'private' && requireForPrivate) {
-      control.setValidators([
-        Validators.required,
-        Validators.maxLength(RULESET_GIT_TOKEN_MAX),
-      ]);
+      control.setValidators([Validators.required, Validators.maxLength(RULESET_GIT_TOKEN_MAX)]);
     } else {
       control.setValidators([Validators.maxLength(RULESET_GIT_TOKEN_MAX)]);
     }
+
     control.updateValueAndValidity({ emitEvent: false });
   }
 
@@ -599,9 +644,11 @@ export class AdminRulesetsPage implements OnInit {
 
   protected askDeleteFromDrawer(): void {
     const ruleset = this.drawerRuleset();
+
     if (!ruleset) {
       return;
     }
+
     this.askDelete(ruleset);
   }
 
@@ -616,6 +663,7 @@ export class AdminRulesetsPage implements OnInit {
       });
       return;
     }
+
     this.rulesetToDelete.set(ruleset);
     this.deleteModalOpen.set(true);
   }
@@ -627,6 +675,7 @@ export class AdminRulesetsPage implements OnInit {
 
   protected confirmDelete(): void {
     const target = this.rulesetToDelete();
+
     if (!target || this.deleting()) {
       return;
     }
@@ -638,9 +687,11 @@ export class AdminRulesetsPage implements OnInit {
       .subscribe({
         next: () => {
           this.deleting.set(false);
+
           if (this.drawerRulesetId() === target.id) {
             this.closeDrawer();
           }
+
           this.closeDeleteModal();
           this.toast.show(`Ruleset "${target.name}" deleted.`, { variant: 'success' });
         },

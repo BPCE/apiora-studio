@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { APP_CONFIG_PORT } from '@shared/tokens/port.tokens';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 
 import type { AppConfigPort } from '@shared/ports/app-config.port';
 
@@ -39,14 +39,17 @@ export class ProjectAdapter implements ProjectPort {
     @Inject(APP_CONFIG_PORT)
     private readonly config?: Pick<AppConfigPort, 'linterEngineId'>,
   ) {}
+
   private engineId() {
     if (!this.config?.linterEngineId)
       throw new Error('Lint engine identity is required');
+
     return this.config.linterEngineId;
   }
 
   async create(project: PersistProjectModel): Promise<ProjectModel> {
     const db = getDb();
+
     try {
       return await db.transaction(async (tx) => {
         await lockCatalogue(tx);
@@ -58,6 +61,7 @@ export class ProjectAdapter implements ProjectPort {
           .select({ id: effectiveVersionSql })
           .from(projectsTable)
           .where(eq(projectsTable.id, createdProject.id));
+
         if (version.id) {
           const [row] = await tx
             .select()
@@ -71,6 +75,7 @@ export class ProjectAdapter implements ProjectPort {
             reason: 'creation',
           });
         }
+
         return ProjectDomainMapper.toModel(createdProject);
       });
     } catch (error) {
@@ -126,6 +131,7 @@ export class ProjectAdapter implements ProjectPort {
     patch: UpdateProjectPatchModel,
   ): Promise<ProjectModel | null> {
     const db = getDb();
+
     try {
       return await db.transaction(async (tx) => {
         await lockCatalogue(tx);
@@ -139,16 +145,39 @@ export class ProjectAdapter implements ProjectPort {
             ),
           )
           .for('update');
+
         if (!before) return null;
+
         const metadataChange = Object.keys(patch).some(
           (key) => !['currentStep', 'activeRulesetId'].includes(key),
         );
+
         if (before.specRevision > 0n && metadataChange) return null;
+
+        if (
+          patch.activeRulesetId !== undefined &&
+          patch.activeRulesetId !== before.activeRulesetId
+        ) {
+          const [selection] = await tx
+            .execute<{
+              version_id: string;
+            }>(
+              sql`SELECT a.version_id FROM ruleset_active_versions a WHERE a.ruleset_id = COALESCE(${patch.activeRulesetId}, (SELECT id FROM rulesets WHERE is_platform_default))`,
+            )
+            .then((result) => result.rows);
+
+          if (!selection)
+            throw new ProjectValidationError(
+              'Promote a stored version of the selected ruleset first',
+            );
+        }
+
         const [updatedProject] = await tx
           .update(projectsTable)
           .set({ ...patch, updatedAt: new Date() })
           .where(eq(projectsTable.id, projectId))
           .returning();
+
         if (
           patch.activeRulesetId !== undefined &&
           patch.activeRulesetId !== before.activeRulesetId
@@ -157,6 +186,7 @@ export class ProjectAdapter implements ProjectPort {
             .select({ id: effectiveVersionSql })
             .from(projectsTable)
             .where(eq(projectsTable.id, projectId));
+
           if (effective.id) {
             if (updatedProject.specRevision > 0n)
               await requestLintInTransaction(tx, {
@@ -186,6 +216,7 @@ export class ProjectAdapter implements ProjectPort {
             );
           }
         }
+
         return ProjectDomainMapper.toModel(updatedProject);
       });
     } catch (error) {

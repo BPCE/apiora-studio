@@ -7,12 +7,14 @@ export interface RulesetVersion {
   reference: ImmutableObjectReference;
   commitSha: string | null;
 }
+
 export interface RulesetBundlePort {
   put(bytes: Uint8Array, bundleHash: string): Promise<ImmutableObjectReference>;
   read(
     version: Pick<RulesetVersion, 'bundleHash' | 'reference'>,
   ): Promise<Uint8Array>;
 }
+
 export interface RulesetPromotion {
   id: string;
   rulesetId: string;
@@ -22,16 +24,21 @@ export interface RulesetPromotion {
   targetProjectId: string | null;
   leaseToken: string;
 }
+
 export type PromotionLease = Pick<RulesetPromotion, 'id' | 'leaseToken'>;
+
 export interface RelintProject {
   id: string;
   workspaceId: string;
   specRevision: bigint;
 }
+
 export interface RulesetVersionPort {
   register(input: Omit<RulesetVersion, 'id'>): Promise<RulesetVersion>;
   find(id: string): Promise<RulesetVersion | null>;
   list(rulesetId: string): Promise<RulesetVersion[]>;
+  activeForRuleset(rulesetId: string): Promise<RulesetVersion | null>;
+  activateInitial(rulesetId: string, versionId: string): Promise<void>;
   activeForProject(projectId: string): Promise<RulesetVersion | null>;
   promote(
     rulesetId: string,

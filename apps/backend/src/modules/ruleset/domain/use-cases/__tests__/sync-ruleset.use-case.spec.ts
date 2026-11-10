@@ -14,6 +14,7 @@ describe('[UNIT] SyncRulesetUseCase', () => {
     ]);
     expect(catalogue.promote.mock.calls).toHaveLength(0);
   });
+
   it('propagates storage errors without hiding the failed synchronization', async () => {
     const catalogue = mock<RulesetCatalogueService>();
     catalogue.sync.mockRejectedValue(new Error('S3 unavailable'));

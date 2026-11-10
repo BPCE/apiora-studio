@@ -25,6 +25,7 @@ import {
 } from '../errors/ruleset.error';
 import { resolveRulesetEntryPathInClone } from '../helpers/import-ruleset-from-source';
 
+import type { RulesetModel } from '../models/ruleset.model';
 import type { RulesetPort } from '../ports/ruleset.port';
 import type {
   RulesetBundlePort,
@@ -39,9 +40,31 @@ export class RulesetCatalogueService {
     @Inject(RULESET_BUNDLE_PORT) private readonly bundles: RulesetBundlePort,
     @Inject(APP_CONFIG_PORT) private readonly config: AppConfigPort,
   ) {}
+
+  /** First activation only, from files already provisioned locally; never fetches Git. */
+  async initializeLocal(ruleset: RulesetModel) {
+    if (await this.versions.activeForRuleset(ruleset.id)) return;
+
+    const root = resolve(
+      this.config.storageRoot,
+      `catalog/rulesets-global/${ruleset.id}`,
+    );
+    const entry = relative(
+      root,
+      resolve(this.config.storageRoot, ruleset.storageKey),
+    )
+      .split('\\')
+      .join('/');
+    const version = await this.synchronizeDirectory(ruleset.id, root, entry);
+    await this.bundles.read(version);
+    await this.versions.activateInitial(ruleset.id, version.id);
+  }
+
   async sync(id: string, gitToken?: string) {
     const ruleset = await this.rulesets.findById(id);
+
     if (!ruleset) throw new RulesetNotFoundError(id);
+
     // Candidate imports never rewrite the local legacy catalogue or the active pointer.
     const preset = PLATFORM_RULESET_PRESETS.find(
       (preset) => preset.slug === ruleset.slug,
@@ -54,8 +77,10 @@ export class RulesetCatalogueService {
             entryPath: `rulesets/${preset.entryFile}`,
           }
         : null);
+
     if (git) {
       const root = await mkdtemp(join(tmpdir(), 'apiora-ruleset-candidate-'));
+
       try {
         const commit = await gitCloneShallow(
           resolveGitCloneUrl(git.repoUrl, gitToken),
@@ -64,6 +89,7 @@ export class RulesetCatalogueService {
         );
         const entry = await resolveRulesetEntryPathInClone(root, git.entryPath);
         let bundleEntry = entry;
+
         if (preset) {
           await mkdir(join(root, '.apiora'));
           await writeFile(
@@ -76,11 +102,13 @@ export class RulesetCatalogueService {
           );
           bundleEntry = '.apiora/entry.yaml';
         }
+
         return await this.synchronizeDirectory(id, root, bundleEntry, commit);
       } finally {
         await rm(root, { recursive: true, force: true });
       }
     }
+
     const root = resolve(
       this.config.storageRoot,
       `catalog/rulesets-global/${id}`,
@@ -93,6 +121,7 @@ export class RulesetCatalogueService {
       .join('/');
     return this.synchronizeDirectory(id, root, entry);
   }
+
   async synchronizeDirectory(
     rulesetId: string,
     root: string,
@@ -115,12 +144,15 @@ export class RulesetCatalogueService {
       commitSha,
     });
   }
+
   async promote(rulesetId: string, versionId: string, makeDefault = false) {
     const version = await this.versions.find(versionId);
+
     if (!version || version.rulesetId !== rulesetId)
       throw new RulesetValidationError(
         'Unknown stored version for this ruleset',
       );
+
     await this.bundles.read(version); // No S3 operation within the promotion transaction.
     return {
       promotionId: await this.versions.promote(
