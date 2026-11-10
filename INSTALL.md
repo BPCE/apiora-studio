@@ -88,3 +88,69 @@ packages/        Shared UI, contracts, OpenAPI tooling
 docs/            Product, architecture, guides
 compose.yaml     Local production-style stack
 ```
+
+## Local PostgreSQL and S3
+
+```sh
+pnpm docker:db:up
+pnpm docker:ps
+# Before running the updated backend on the host:
+pnpm db:migrate
+# Requires the AWS CLI; bucket is created automatically by SeaweedFS:
+curl --fail http://localhost:8333/healthz
+AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test aws --endpoint-url http://localhost:8333 s3api head-bucket --bucket apiora-dev
+```
+
+S3 is at `http://localhost:8333` for host-based NestJS, or
+`http://seaweedfs:8333` inside Compose. The `seaweedfs_data` named volume
+persists its metadata and objects. Compose uses the project's fixed SeaweedFS
+4.52 image, with [mini mode](https://github.com/seaweedfs/seaweedfs/wiki/Quick-Start-with-weed-mini)
+seeding the bucket and credentials. No extra initialization service or script.
+Integration tests retain LocalStack and also exercise SeaweedFS.
+
+Set `APIORA_S3_ENDPOINT`, `APIORA_S3_BUCKET`, `APIORA_S3_REGION` and
+`APIORA_S3_FORCE_PATH_STYLE` in `.env`; credentials belong in `.env.secrets`
+(local values: `test` / `test`). For Scality, supply the BPCE endpoint, bucket,
+region and credentials; the Nest adapter is identical. Compose uses
+`APIORA_S3_DOCKER_ENDPOINT` if its in-network endpoint needs overriding.
+
+From phase 6, every save uses an immutable snapshot and a durable primary job.
+A synchronized **and promoted** bundle is required. `apps/linter` is the only
+execution engine; NestJS has no in-memory scheduler or fallback. Build it and
+configure the exact `APIORA_LINTER_ENGINE_ID` in both processes, using the same
+Node.js runtime for identity generation and execution. Run its consumer separately:
+
+```sh
+pnpm exec turbo run build --filter=@apiora/linter
+node apps/linter/dist/main.js --engine-id
+# Export DATABASE_URL, S3 variables and the returned APIORA_LINTER_ENGINE_ID.
+pnpm --filter @apiora/linter start --consume
+```
+
+The consumer does not load `.env` files or run migrations. For validation,
+use the existing Testcontainers suites: they apply migrations to isolated databases.
+Do not apply them to an existing development database merely to run tests.
+See [the linter runtime instructions](apps/linter/README.md) for configuration,
+one-way transition and temporary standalone check retention.
+
+
+### Initial local immutable ruleset activation
+
+Starting NestJS initializes each missing builtin BPCE version from its local
+catalogue files and activates it only if no version is active. Existing active
+versions are never replaced on restart. Production must provide a local cache
+or configure a pinned Git commit; a mutable remote ref is never fetched silently
+at startup. Initialization errors fail startup explicitly.
+
+Imported Git rulesets remain marked not ready until an administrator synchronizes
+the selected ruleset (`POST /v1/admin/rulesets/:id/sync`), inspect the returned candidate `id`
+and `bundleHash`, then explicitly promote that ID
+(`POST /v1/admin/rulesets/:id/promotions`, body `{"versionId":"candidate UUID"}`).
+Use the existing admin authentication. For Git-backed rulesets synchronization
+imports the configured source; for offline local recovery use the existing
+`RulesetCatalogueService.synchronizeDirectory()` on the already seeded catalogue
+and its Needs overlay, then `promote()` after reviewing the candidate hash.
+No second bootstrap or bypass of immutable versions. Later candidates always require explicit promotion.
+Identical content reuses the same version; promoting the already active version
+is idempotent. An error `RULESET_VERSION_UNAVAILABLE` indicates this prerequisite,
+not a collision on the contract's `info.version`.
