@@ -9,6 +9,7 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "types": ["node"],
+    "rootDir": "../..",
     "outDir": "dist"
   },
   "include": ["src/**/*.ts", "test/**/*.ts", "build.ts"]

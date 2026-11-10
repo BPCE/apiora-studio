@@ -5,6 +5,7 @@ Read this file before editing, together with any instructions in the affected di
 ## Scope and conventions
 
 - Follow the surrounding code and historical conventions; use the existing Prettier and ESLint configurations rather than introducing a new style.
+- Write documentation and code comments in English. Preserve deliberate localized UI messages, Unicode test data and upstream licence notices.
 - Apply DRY, KISS and YAGNI. Preserve the hexagonal architecture and NestJS/Drizzle conventions. Avoid unrelated refactoring, file moves and abstractions without a concrete need.
 - Keep style cleanups separate from behavior changes. Preserve existing local work and do not commit or push unless requested.
 

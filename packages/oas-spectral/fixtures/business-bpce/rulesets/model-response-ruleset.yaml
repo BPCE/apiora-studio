@@ -14,11 +14,11 @@
 # limitations under the License.
 #
 
-# TODO Modification des guidelines pour ajouter "location" dans Error pour indiquer où est l'attribut en erreur (body, query, path, header)
-# TODO Modification de model response pour ajouter location
-# TODO Modification des tests pour ajouter location
-# TODO Ajout required pour type et enum sur les properties dans le modèle Error
-# TODO Modification des tests pour contrôler le required
+# TODO Update the guidelines to add "location" to Error, indicating where the invalid attribute is located (body, query, path, header)
+# TODO Update the response model to add location
+# TODO Update the tests to add location
+# TODO Require type and enum on properties in the Error model
+# TODO Update the tests to check required properties
 # TODO info to alert when additionalInformation is used
 # TODO warn to alert when there's no pagination on collection
 # TODO warn to alert when required query parameter (use optional with default value if possible)
