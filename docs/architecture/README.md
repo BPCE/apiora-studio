@@ -20,7 +20,7 @@ How the monorepo is built. To run it, use the root **[README](../../README.md)**
 | 12  | [Lint Engine v2](./12-linter-v2.md)                            | Durable jobs, immutable inputs, Piscina and conditional publication |
 | 13  | [Lint Engine v2 Migration](./13-linter-v2-migration.md)        | Eight-phase implementation plan and acceptance criteria             |
 
-The [original lint audit](./apiora-lint-audit.md) is retained in its supplied French version.
+The [original lint audit](./apiora-lint-audit.md) is available in English.
 Actual implementation and measurement results are listed in the [validation reports](../validation/linter-v2/README.md).
 
 ## Backend implementation docs
