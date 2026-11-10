@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { RULESET_CACHE_PORT } from '@shared/tokens/port.tokens';
 
 import { RulesetCacheService } from './ruleset-cache.service';
+
 @Global()
 @Module({
   providers: [

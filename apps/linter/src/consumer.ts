@@ -21,24 +21,43 @@ import {
 import type { ConsumerConfig } from "./config.js";
 
 export class LeaseLostError extends LinterExecutionError {}
+
 const shadowCompatibility = {
   publicationMode: "shadow",
   protocolVersion: LINT_PROTOCOL_VERSION,
   policyId: STUDIO_POLICY_ID,
 } as const;
+
+export function isWorkerOutOfMemory(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+
+  const value = error as { code?: string; cause?: unknown };
+  return (
+    value.code === "ERR_WORKER_OUT_OF_MEMORY" ||
+    (value.cause !== undefined &&
+      value.cause !== error &&
+      isWorkerOutOfMemory(value.cause))
+  );
+}
+
 export function isTransient(error: unknown): boolean {
+  if (isWorkerOutOfMemory(error)) return false;
+
   if (
     error instanceof LinterTimeoutError ||
     error instanceof LinterBusyError ||
     error instanceof LinterClosedError
   )
     return true;
+
   if (
     error instanceof SnapshotIntegrityError ||
     error instanceof SnapshotNotFoundError
   )
     return false;
+
   if (!error || typeof error !== "object") return false;
+
   const value = error as {
     cause?: unknown;
     code?: string;
@@ -46,6 +65,7 @@ export function isTransient(error: unknown): boolean {
     $metadata?: { httpStatusCode?: number };
   };
   const status = value.$metadata?.httpStatusCode;
+
   // Piscina 5.3.2 exposes these infrastructure failures as plain Errors.
   if (
     error instanceof Error &&
@@ -57,7 +77,7 @@ export function isTransient(error: unknown): boolean {
       ].includes(error.message))
   )
     return true;
-  if (value.code === "ERR_WORKER_OUT_OF_MEMORY") return true;
+
   // node-postgres exposes SQLSTATE as code; Drizzle may wrap it in cause.
   if (
     typeof value.code === "string" &&
@@ -74,7 +94,9 @@ export function isTransient(error: unknown): boolean {
       ].includes(value.code))
   )
     return true;
+
   if (status === 429 || (status !== undefined && status >= 500)) return true;
+
   if (
     [
       "ECONNRESET",
@@ -88,19 +110,21 @@ export function isTransient(error: unknown): boolean {
     )
   )
     return true;
+
   return value.cause !== undefined && value.cause !== error
     ? isTransient(value.cause)
     : false;
 }
+
 export class LintConsumer {
-  private get compatibility() {
-    return { ...shadowCompatibility, publicationMode: this.mode };
-  }
   private readonly owner = `${hostname()}:${process.pid}:${randomUUID()}`;
+
   private readonly stopping = new AbortController();
   private readonly active = new Set<Promise<boolean>>();
+
   private shutdown?: Promise<void>;
   private preparing = 0;
+
   constructor(
     private readonly queue: PrimaryJobPort,
     private readonly linter: Linter,
@@ -111,6 +135,11 @@ export class LintConsumer {
     if (config.engineId !== ENGINE_ID)
       throw new Error("Configured engine does not match this build");
   }
+
+  private get compatibility() {
+    return { ...shadowCompatibility, publicationMode: this.mode };
+  }
+
   processOnce(): Promise<boolean> {
     if (
       this.stopping.signal.aborted ||
@@ -118,6 +147,7 @@ export class LintConsumer {
       this.linter.availableSlots <= this.preparing
     )
       return Promise.resolve(false);
+
     let preparing = true;
     this.preparing++;
     const release = () => {
@@ -133,26 +163,68 @@ export class LintConsumer {
     this.active.add(work);
     return work;
   }
+
+  async run(): Promise<void> {
+    const loop = async () => {
+      while (!this.stopping.signal.aborted) {
+        try {
+          if (await this.processOnce()) continue;
+        } catch (error) {
+          if (this.linter.fatalError) throw error;
+
+          process.stderr.write(
+            JSON.stringify({ event: "lint-database-unavailable" }) + "\n",
+          );
+        }
+
+        try {
+          await sleep(this.config.pollMs, undefined, {
+            signal: this.stopping.signal,
+          });
+        } catch {
+          /* stop interrupts polling */
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: this.threads }, loop));
+  }
+
+  close(): Promise<void> {
+    this.stopping.abort();
+    return (this.shutdown ??= (async () => {
+      try {
+        await this.linter.close();
+      } finally {
+        await Promise.allSettled([...this.active]);
+      }
+    })());
+  }
+
   private async processOne(release: () => void): Promise<boolean> {
     await this.queue.recoverExpired(100, {
       ...this.compatibility,
       engineId: ENGINE_ID,
       backoffMs: this.config.backoffMs,
     });
+
     if (this.stopping.signal.aborted) return false;
+
     const job = await this.queue.claim(
       this.owner,
       ENGINE_ID,
       this.config.leaseMs,
       this.compatibility,
     );
+
     if (!job) return false;
+
     const controller = new AbortController();
     let renewal: Promise<void> | undefined;
     const lose = () => controller.abort(new LeaseLostError("Job lease lost"));
     const timer = setInterval(
       () => {
         if (renewal || controller.signal.aborted) return;
+
         renewal = this.queue
           .renew(job.id, job.leaseToken, this.config.leaseMs)
           .then((ok) => {
@@ -165,11 +237,15 @@ export class LintConsumer {
       },
       Math.max(1, Math.floor(this.config.leaseMs / 3)),
     );
+
     try {
       if (this.stopping.signal.aborted)
         throw new LinterClosedError("Consumer stopping");
+
       const input = await this.queue.inputs(job);
+
       if (!input) throw new LeaseLostError("Job no longer current");
+
       release();
       const result = await this.linter.run(input, controller.signal);
       controller.signal.throwIfAborted();
@@ -178,14 +254,17 @@ export class LintConsumer {
         : this.queue.finishShadow(job, result));
     } catch (error) {
       if (!(error instanceof LeaseLostError) && !controller.signal.aborted) {
-        const retry = isTransient(error) || !!this.linter.fatalError;
-        const code = this.stopping.signal.aborted
-          ? "shutdown"
-          : this.linter.fatalError
-            ? "pool-fatal"
-            : retry
-              ? "transient"
-              : "invalid-input";
+        const oom = isWorkerOutOfMemory(error);
+        const retry = !oom && (isTransient(error) || !!this.linter.fatalError);
+        const code = oom
+          ? "worker-out-of-memory"
+          : this.stopping.signal.aborted
+            ? "shutdown"
+            : this.linter.fatalError
+              ? "pool-fatal"
+              : retry
+                ? "transient"
+                : "invalid-input";
         const base = Math.min(
           this.config.maxBackoffMs,
           this.config.backoffMs * 2 ** Math.min(job.attemptCount - 1, 20),
@@ -199,6 +278,7 @@ export class LintConsumer {
           : this.queue.failShadow(job, code, retry ? delay : null));
         this.log("lint-attempt-failed", job, code);
       }
+
       if (this.linter.fatalError) {
         this.stopping.abort();
         throw this.linter.fatalError;
@@ -207,40 +287,10 @@ export class LintConsumer {
       clearInterval(timer);
       await renewal;
     }
+
     return true;
   }
-  async run(): Promise<void> {
-    const loop = async () => {
-      while (!this.stopping.signal.aborted) {
-        try {
-          if (await this.processOnce()) continue;
-        } catch (error) {
-          if (this.linter.fatalError) throw error;
-          process.stderr.write(
-            JSON.stringify({ event: "lint-database-unavailable" }) + "\n",
-          );
-        }
-        try {
-          await sleep(this.config.pollMs, undefined, {
-            signal: this.stopping.signal,
-          });
-        } catch {
-          /* stop interrupts polling */
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: this.threads }, loop));
-  }
-  close(): Promise<void> {
-    this.stopping.abort();
-    return (this.shutdown ??= (async () => {
-      try {
-        await this.linter.close();
-      } finally {
-        await Promise.allSettled([...this.active]);
-      }
-    })());
-  }
+
   private log(event: string, job: ClaimedLintJob, code: string) {
     process.stderr.write(
       JSON.stringify({
@@ -252,6 +302,13 @@ export class LintConsumer {
         engineId: job.engineId,
         attempt: job.attemptCount,
         code,
+        ...(code === "worker-out-of-memory"
+          ? {
+              errorCode: "ERR_WORKER_OUT_OF_MEMORY",
+              message:
+                "Worker exceeded its configured V8 heap limit; not retried",
+            }
+          : {}),
       }) + "\n",
     );
   }

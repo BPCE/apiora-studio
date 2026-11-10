@@ -28,6 +28,7 @@ export const formatGitCloneError = (
   ref: string,
 ): string => {
   const cleanRepoUrl = stripGitCredentialsFromUrl(repoUrl);
+
   if (
     error &&
     typeof error === 'object' &&
@@ -41,6 +42,7 @@ export const formatGitCloneError = (
     error && typeof error === 'object' && 'stderr' in error
       ? String((error as { stderr: unknown }).stderr).trim()
       : '';
+
   if (stderr) {
     if (
       /authentication failed|could not read (?:username|password)|terminal prompts disabled/i.test(
@@ -49,13 +51,16 @@ export const formatGitCloneError = (
     ) {
       return `Git authentication failed for ${cleanRepoUrl}. Check the repository URL and read token.`;
     }
+
     const branchMissing = stderr
       .split('\n')
       .map((line) => line.trim())
       .find((line) => /Remote branch .+ not found/i.test(line));
+
     if (branchMissing) {
       return `${redactGitCredentialsFromText(branchMissing)} (repo: ${cleanRepoUrl})`;
     }
+
     return redactGitCredentialsFromText(stderr);
   }
 
@@ -73,9 +78,11 @@ export const gitCloneShallow = async (
   await mkdir(targetDir, { recursive: true });
   const args = ['clone', '--depth', '1'];
   const branch = ref.trim();
+
   if (branch) {
     args.push('--branch', branch);
   }
+
   args.push(repoUrl, targetDir);
 
   try {
@@ -94,12 +101,14 @@ export const gitCloneShallow = async (
     } else {
       await execFileAsync('git', args, gitExecOptions);
     }
+
     const { stdout } = await execFileAsync(
       'git',
       ['-C', targetDir, 'rev-parse', 'HEAD'],
       gitExecOptions,
     );
     const commit = stdout.trim();
+
     if (
       /^[0-9a-f]{40}$/i.test(branch) &&
       commit.toLowerCase() !== branch.toLowerCase()
@@ -107,6 +116,7 @@ export const gitCloneShallow = async (
       throw new Error(
         'Resolved Git commit does not match the requested commit',
       );
+
     return commit;
   } catch (error) {
     throw new Error(formatGitCloneError(error, repoUrl, branch || 'HEAD'));

@@ -4,6 +4,7 @@ import { countField, dateTimeField, uuidField } from "../common/openapi";
 
 export const LINT_SEVERITIES = ["error", "warn", "info", "hint"] as const;
 export const lintSeverity = z.enum(LINT_SEVERITIES);
+
 export type LintSeverity = z.infer<typeof lintSeverity>;
 
 export const ProjectLintSummaryResponseSchema = z.object({

@@ -31,18 +31,23 @@ const runtime = () =>
   Object.fromEntries(
     builtinNames.map((name) => {
       let directory = dirname(runtimeRequire.resolve(name));
+
       while (true) {
         try {
           const metadata = JSON.parse(
             readFileSync(resolve(directory, 'package.json'), 'utf8'),
           ) as { name: string; version: string };
+
           if (metadata.name === name) return [name, metadata.version];
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
         }
+
         const parent = dirname(directory);
+
         if (parent === directory)
           throw new Error(`Cannot identify engine dependency: ${name}`);
+
         directory = parent;
       }
     }),
@@ -54,10 +59,12 @@ export interface RulesetBundleManifest {
   runtime: Record<string, string>;
   files: { path: string; size: number; sha256: string }[];
 }
+
 interface Bundle {
   manifest: RulesetBundleManifest;
   files: Record<string, string>;
 }
+
 const checkPath = (path: string) => {
   if (
     typeof path !== 'string' ||
@@ -72,6 +79,7 @@ const checkPath = (path: string) => {
   ) {
     throw new Error(`Invalid bundle path: ${path}`);
   }
+
   return path;
 };
 const noNetwork: IO['fetch'] = async () => {
@@ -91,20 +99,26 @@ async function compile(entry: string, read: (path: string) => Promise<Buffer>) {
               `Ruleset dependency outside bundle: ${String(file)}`,
             );
           }
+
           const path = checkPath(file.slice(virtualRoot.length + 1));
           const bytes = await read(path);
+
           if (/\.(json|ya?ml)$/.test(path)) {
             const yaml = parse(bytes.toString('utf8'));
             // Spectral's YAML migrator has its own fetch default: reject remote extends before it runs.
             const checkImports = (value: unknown): void => {
               if (!value || typeof value !== 'object') return;
+
               const record = value as Record<string, unknown>;
+
               if ('extends' in record) {
                 const entries = Array.isArray(record.extends)
                   ? record.extends
                   : [record.extends];
+
                 for (const entry of entries) {
                   const dependency = Array.isArray(entry) ? entry[0] : entry;
+
                   if (
                     typeof dependency === 'string' &&
                     ![
@@ -121,6 +135,7 @@ async function compile(entry: string, read: (path: string) => Promise<Buffer>) {
                   }
                 }
               }
+
               if (
                 typeof record.functionsDir === 'string' &&
                 /[:\\]/.test(record.functionsDir)
@@ -129,10 +144,12 @@ async function compile(entry: string, read: (path: string) => Promise<Buffer>) {
                   `Remote/non-local functions directory in ${path}`,
                 );
               }
+
               Object.values(record).forEach(checkImports);
             };
             checkImports(yaml);
           }
+
           return encoding ? bytes.toString('utf8') : bytes;
         }) as typeof NodeReadFile,
       },
@@ -150,9 +167,11 @@ async function compile(entry: string, read: (path: string) => Promise<Buffer>) {
               id !== '@stoplight/spectral-ruleset-bundler'
             )
               return true;
+
             if (!id.startsWith('.') && !id.startsWith('/')) {
               throw new Error(`Non-local ruleset import forbidden: ${id}`);
             }
+
             return false;
           },
         };
@@ -161,7 +180,9 @@ async function compile(entry: string, read: (path: string) => Promise<Buffer>) {
         // Reject unbounded module loading rather than silently leaving a runtime import.
         const visit = (node: unknown): void => {
           if (!node || typeof node !== 'object') return;
+
           const item = node as Record<string, unknown>;
+
           if (
             item.type === 'ImportExpression' ||
             (item.type === 'CallExpression' &&
@@ -171,6 +192,7 @@ async function compile(entry: string, read: (path: string) => Promise<Buffer>) {
               `Dynamic imports/require are unsupported in bundle: ${id}`,
             );
           }
+
           for (const value of Object.values(item)) {
             if (Array.isArray(value)) value.forEach(visit);
             else if (value && typeof value === 'object') visit(value);
@@ -199,6 +221,7 @@ export async function prepareRulesetBundle(
   const collect = async (path: string) => {
     checkPath(path);
     const absolute = resolve(sourceRoot, path);
+
     // Reject symlinks, including parent-directory links, instead of following external trees.
     if (
       (await realpath(absolute)) !== absolute ||
@@ -206,15 +229,20 @@ export async function prepareRulesetBundle(
     ) {
       throw new Error(`Symlink or escaping ruleset dependency: ${path}`);
     }
+
     const bytes = await readFile(absolute);
+
     if (files.has(path) && !files.get(path)!.equals(bytes)) {
       throw new Error(`Ruleset changed during preparation: ${path}`);
     }
+
     files.set(path, bytes);
     return bytes;
   };
   await compile(entry, collect);
+
   for (const resource of resources) await collect(resource);
+
   const paths = [...files.keys()].sort();
   const manifest: RulesetBundleManifest = {
     format: 1,
@@ -246,33 +274,45 @@ export async function loadRulesetBundle(
 ) {
   const bundle = JSON.parse(Buffer.from(bytes).toString('utf8')) as Bundle;
   const { manifest, files } = bundle;
+
   if (
     manifest.format !== 1 ||
     sha256(JSON.stringify(manifest)) !== expectedHash
   ) {
     throw new Error('Ruleset bundle manifest/hash mismatch');
   }
+
   if (JSON.stringify(manifest.runtime) !== JSON.stringify(runtime())) {
     throw new Error('Ruleset bundle requires a different Spectral engine');
   }
+
   checkPath(manifest.entry);
   const verified = new Map<string, Buffer>();
+
   for (const file of manifest.files) {
     checkPath(file.path);
+
     if (verified.has(file.path) || !Object.hasOwn(files, file.path)) {
       throw new Error(`Incomplete/duplicate bundle file: ${file.path}`);
     }
+
     const content = Buffer.from(files[file.path]!, 'base64');
+
     if (content.length !== file.size || sha256(content) !== file.sha256) {
       throw new Error(`Corrupt bundle file: ${file.path}`);
     }
+
     verified.set(file.path, content);
   }
+
   if (Object.keys(files).length !== verified.size)
     throw new Error('Unmanifested bundle files');
+
   return compile(manifest.entry, async (path) => {
     const content = verified.get(path);
+
     if (!content) throw new Error(`Incomplete bundle dependency: ${path}`);
+
     return content;
   });
 }

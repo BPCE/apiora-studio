@@ -56,4 +56,5 @@ export const CheckOasTicketSchema = z.object({
   expiresAt: z.string().datetime(),
   result: CheckOasResponseSchema.nullable(),
 });
+
 export type CheckOasTicket = z.infer<typeof CheckOasTicketSchema>;

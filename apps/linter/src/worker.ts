@@ -30,25 +30,31 @@ const cache = new Map<
 >();
 const seen = new Set<string>();
 let tasks = 0;
+
 export function probe() {
   return { threadId, engineId: ENGINE_ID };
 }
+
 export default async function lint(task: WorkerTask): Promise<LintResult> {
   if (
     task.snapshot.length > limits.maxSnapshotBytes ||
     task.bundle.length > limits.maxBundleBytes
   )
     throw new Error("Worker input exceeds limit");
+
   if (
     objectHash(task.snapshot) !== task.snapshotHash ||
     objectHash(task.bundle) !== task.bundleContentHash
   )
     throw new Error("Worker input SHA-256 mismatch");
+
   const key = `${ENGINE_ID}:${RESOLVER_POLICY_ID}:${task.bundleHash}`;
   let compiled = cache.get(key);
   const cacheHit = !!compiled;
+
   if (compiled && compiled.transportHash !== task.bundleContentHash)
     throw new Error("Different bytes for the same bundle identity");
+
   if (!compiled) {
     compiled = {
       transportHash: task.bundleContentHash,
@@ -56,10 +62,13 @@ export default async function lint(task: WorkerTask): Promise<LintResult> {
     };
     seen.add(key);
   }
+
   cache.delete(key);
   cache.set(key, compiled);
+
   while (cache.size > limits.cacheEntries)
     cache.delete(cache.keys().next().value!);
+
   const content = new TextDecoder("utf-8", { fatal: true }).decode(
     task.snapshot,
   );
@@ -67,12 +76,15 @@ export default async function lint(task: WorkerTask): Promise<LintResult> {
   const visited = new WeakSet<object>();
   const checkReferences = (value: unknown): void => {
     if (!value || typeof value !== "object" || visited.has(value)) return;
+
     visited.add(value);
     const object = value as Record<string, unknown>;
+
     if (typeof object.$ref === "string" && !object.$ref.startsWith("#"))
       throw new Error(
         "External OpenAPI references require immutable document resources",
       );
+
     for (const child of Object.values(object)) checkReferences(child);
   };
   checkReferences(parse(content));

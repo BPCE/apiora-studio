@@ -7,6 +7,7 @@ import {
 } from "@aws-sdk/client-s3";
 
 import type { S3Client } from "@aws-sdk/client-s3";
+
 /** Exact immutable object bytes; contentHash is SHA-256 of the transported body. */
 export interface ImmutableObjectReference {
   bucket: string;
@@ -17,10 +18,12 @@ export interface ImmutableObjectReference {
 }
 
 export class SnapshotNotFoundError extends Error {}
+
 export class SnapshotIntegrityError extends Error {}
 
 export const objectHash = (bytes: Uint8Array) =>
   createHash("sha256").update(bytes).digest("hex");
+
 export async function readImmutableObject(
   client: S3Client,
   bucket: string,
@@ -36,8 +39,10 @@ export async function readImmutableObject(
     throw new SnapshotIntegrityError(
       "Invalid immutable object size or SHA-256",
     );
+
   if (reference.bucket !== bucket)
     throw new Error("Unexpected snapshot bucket");
+
   try {
     const result = await client.send(
       new GetObjectCommand({
@@ -47,14 +52,18 @@ export async function readImmutableObject(
       }),
       { abortSignal: options.signal },
     );
+
     if (!result.Body)
       throw new SnapshotIntegrityError("Snapshot body is missing");
+
     const chunks: Buffer[] = [];
     let length = 0;
+
     try {
       for await (const chunk of result.Body as AsyncIterable<Uint8Array>) {
         options.signal?.throwIfAborted();
         length += chunk.length;
+
         if (
           length > reference.byteLength ||
           length > (options.maxBytes ?? Infinity)
@@ -62,13 +71,16 @@ export async function readImmutableObject(
           throw new SnapshotIntegrityError(
             "Immutable object exceeds expected size",
           );
+
         chunks.push(Buffer.from(chunk));
       }
     } finally {
       if ("destroy" in result.Body && typeof result.Body.destroy === "function")
         result.Body.destroy();
     }
+
     const bytes = Buffer.concat(chunks);
+
     if (
       bytes.length !== reference.byteLength ||
       objectHash(bytes) !== reference.contentHash
@@ -76,6 +88,7 @@ export async function readImmutableObject(
       throw new SnapshotIntegrityError(
         "Snapshot SHA-256 or byte length mismatch",
       );
+
     return { bytes, versionId: result.VersionId ?? null };
   } catch (error) {
     if (
@@ -85,9 +98,11 @@ export async function readImmutableObject(
       throw new SnapshotNotFoundError("Snapshot does not exist", {
         cause: error,
       });
+
     throw error;
   }
 }
+
 export async function putImmutableObject(
   client: S3Client,
   bucket: string,
@@ -102,6 +117,7 @@ export async function putImmutableObject(
     contentHash: objectHash(bytes),
     byteLength: bytes.length,
   };
+
   try {
     const result = await client.send(
       new PutObjectCommand({
@@ -120,6 +136,7 @@ export async function putImmutableObject(
     )
       throw error;
   }
+
   reference.versionId = (
     await readImmutableObject(client, bucket, reference)
   ).versionId;

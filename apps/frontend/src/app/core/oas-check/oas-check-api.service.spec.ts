@@ -25,6 +25,7 @@ const result = {
 describe('OasCheckApiService asynchronous checks', () => {
   let service: OasCheckApiService;
   let http: HttpTestingController;
+
   beforeEach(() => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({
@@ -33,6 +34,7 @@ describe('OasCheckApiService asynchronous checks', () => {
     service = TestBed.inject(OasCheckApiService);
     http = TestBed.inject(HttpTestingController);
   });
+
   afterEach(() => {
     http.verify();
     vi.useRealTimers();

@@ -44,12 +44,14 @@ export class ListProjectsUseCase {
     }
 
     const storageKey = buildProjectSpecStorageKey(workspaceId, project.id);
+
     if (!(await this.storagePort.exists(storageKey))) {
       return project;
     }
 
     const content = await this.storagePort.readText(storageKey);
     const patch = buildProjectMetadataPatchFromSpec(project, content);
+
     if (Object.keys(patch).length === 0) {
       return project;
     }

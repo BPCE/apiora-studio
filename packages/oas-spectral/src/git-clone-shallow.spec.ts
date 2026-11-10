@@ -103,6 +103,7 @@ describe('gitCloneShallow pinned commit', () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+
   it('rejects a checkout that does not match the requested SHA', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'apiora-git-mismatch-'));
     git.mockReset().mockResolvedValue({ stdout: 'b'.repeat(40) });

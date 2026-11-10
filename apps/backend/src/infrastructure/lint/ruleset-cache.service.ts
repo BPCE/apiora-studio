@@ -7,9 +7,8 @@ import {
 import {
   APIORA_NEEDS_RULESET_PATH,
   ensureDefaultRulesetCache,
-  getDefaultRulesetOverlayPath,
 } from '@apiora/oas-spectral';
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
 import type { DefaultRulesetCacheResult } from '@apiora/oas-spectral';
 import type { RulesetCachePort } from '@shared/ports/ruleset-cache.port';
@@ -17,19 +16,16 @@ import type { RulesetCachePort } from '@shared/ports/ruleset-cache.port';
 import { ConfigurationService } from '@infrastructure/config/configuration.service';
 
 @Injectable()
-export class RulesetCacheService implements OnModuleInit, RulesetCachePort {
+export class RulesetCacheService implements RulesetCachePort {
   private readonly logger = new Logger(RulesetCacheService.name);
   private cacheResult: DefaultRulesetCacheResult | null = null;
 
   constructor(private readonly configurationService: ConfigurationService) {}
 
-  async onModuleInit(): Promise<void> {
-    await this.ensureReady();
-  }
-
   /** Re-sync when the cache directory was removed (e.g. manual delete while the app is running). */
   async ensureReady(): Promise<void> {
     const source = this.configurationService.rulesetSource;
+
     if (source.kind === 'path') {
       this.logger.log(
         'Skipping default ruleset cache sync (APIORA_RULESET_PATH override is set)',
@@ -40,6 +36,10 @@ export class RulesetCacheService implements OnModuleInit, RulesetCachePort {
     const cacheDir = this.configurationService.rulesetCacheDir;
     const syncOptions = {
       cacheDir,
+      // Validate provisioned files through the existing cache checks, without Git.
+      offline:
+        process.env.NODE_ENV === 'production' &&
+        !/^[a-f0-9]{40}$/i.test(source.ref),
       apioraNeedsRulesetPath: APIORA_NEEDS_RULESET_PATH,
       repoUrl: source.repoUrl,
       ref: source.ref,
@@ -58,13 +58,6 @@ export class RulesetCacheService implements OnModuleInit, RulesetCachePort {
         );
         this.cacheResult = null;
       }
-    }
-
-    try {
-      getDefaultRulesetOverlayPath();
-      return;
-    } catch {
-      // continue with sync
     }
 
     this.logger.log(`Syncing default ruleset cache to ${cacheDir}...`);

@@ -137,8 +137,10 @@ export class ProjectController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<ProjectResponseDto> {
     const model = ImportProjectRequestMapper.toModel(workspaceId, dto);
+
     if (model.projectId)
       model.expectedRevision = parseSpecRevisionEtag(model.projectId, ifMatch);
+
     const result = await this.importProjectUseCase.execute(model);
     response.status(result.created ? HttpStatus.CREATED : HttpStatus.OK);
     return ProjectResponseMapper.toResponse(result.project);
@@ -212,6 +214,7 @@ export class ProjectController {
     );
 
     if (spec.etag) response.setHeader('ETag', spec.etag);
+
     if (resolvedFormat === 'yaml' && prefersRawYaml(accept)) {
       response.setHeader('Content-Type', 'text/yaml; charset=utf-8');
       response.setHeader('Vary', 'Accept');
@@ -270,6 +273,7 @@ export class ProjectController {
     model.expectedRevision = parseSpecRevisionEtag(projectId, ifMatch);
     const spec: ProjectSpecModel =
       await this.saveProjectSpecUseCase.execute(model);
+
     if (spec.etag) response.setHeader('ETag', spec.etag);
 
     return ProjectSpecResponseMapper.toResponse(spec);

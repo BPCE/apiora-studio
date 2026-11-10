@@ -47,7 +47,9 @@ async function readAceYaml(page: Page): Promise<string> {
     if (!mount) {
       return '';
     }
-    const aceGlobal = (window as unknown as { ace: { edit: (node: Element) => { getValue: () => string } } }).ace;
+    const aceGlobal = (
+      window as unknown as { ace: { edit: (node: Element) => { getValue: () => string } } }
+    ).ace;
     return aceGlobal.edit(mount).getValue();
   });
 }
@@ -56,6 +58,52 @@ test.describe('OpenAPI contract sync', () => {
   test.beforeEach(async ({ page }) => {
     await seedWorkspaceAuth(page);
   });
+
+  for (const retainDiagnostics of [false, true]) {
+    test(`terminal lint failure stops pending UI (historic diagnostics: ${retainDiagnostics})`, async ({
+      page,
+    }, testInfo) => {
+      await installMockedProjectApi(page);
+      let failed = false;
+      await page.route(`**/v1/projects/${E2E_PROJECT_ID}/lint`, async (route) => {
+        await route.fulfill({
+          json: {
+            status: failed ? 'failed' : 'running',
+            quality: failed ? 'failed' : null,
+            lintedAt: retainDiagnostics ? '2026-11-01T00:00:00.000Z' : null,
+            hasErrors: retainDiagnostics,
+            summary: { error: retainDiagnostics ? 1 : 0, warn: 0, info: 0, hint: 0 },
+            diagnostics: retainDiagnostics
+              ? [
+                  {
+                    code: 'previous-complete',
+                    severity: 'error',
+                    path: '#/info',
+                    message: 'Previous complete diagnostic',
+                  },
+                ]
+              : [],
+            rulesetId: null,
+            stale: true,
+          },
+        });
+      });
+      await openProjectStep(page, 'info');
+      await waitForInfoLoaded(page);
+      await page.getByRole('button', { name: /Linter/ }).click();
+      await expect(page.locator('app-project-linter-panel')).toContainText(/running|in progress/i);
+      failed = true;
+      await expect(page.locator('app-project-linter-panel')).toContainText(
+        'The latest analysis failed. Previous complete diagnostics are retained.',
+      );
+      await expect(page.locator('app-project-linter-panel [aria-busy="true"]')).toHaveCount(0);
+      if (retainDiagnostics)
+        await expect(page.locator('app-project-linter-panel')).toContainText(
+          'Previous complete diagnostic',
+        );
+      await page.screenshot({ path: testInfo.outputPath('lint-failed.png'), fullPage: true });
+    });
+  }
 
   test('A. new project: tab switch keeps empty paths (no Petstore)', async ({ page }) => {
     await installMockedProjectApi(page, MINIMAL_SPEC_YAML);
@@ -68,7 +116,9 @@ test.describe('OpenAPI contract sync', () => {
     await page.locator(selectors.stepNavNeeds).click();
     await expect(page).toHaveURL(new RegExp(`/projects/${E2E_PROJECT_ID}/needs`));
     await expect(page.locator(selectors.needsWhos)).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator(selectors.swaggerRoot)).not.toContainText(/petstore|updatePet|findPetsByStatus/i);
+    await expect(page.locator(selectors.swaggerRoot)).not.toContainText(
+      /petstore|updatePet|findPetsByStatus/i,
+    );
 
     await page.locator(selectors.stepNavInfo).click();
     await waitForInfoLoaded(page);

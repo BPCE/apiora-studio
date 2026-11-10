@@ -56,6 +56,7 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
     mock<ProjectSpecRevisionService>();
 
   const saveSpec = mock<SaveProjectSpecUseCase>();
+
   beforeEach(() => {
     mockReset(saveSpec);
     mockReset(projectPort);

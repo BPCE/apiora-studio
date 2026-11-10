@@ -44,11 +44,13 @@ export class UpdateProjectUseCase {
       model.workspaceId,
       model.projectId,
     );
+
     if (!project) {
       throw new ProjectNotFoundError(model.projectId);
     }
 
     const patch = await this.buildPatch(model, project);
+
     if (Object.keys(patch).length === 0) {
       return project;
     }
@@ -62,12 +64,16 @@ export class UpdateProjectUseCase {
           ...(patch.currentStep ? { currentStep: patch.currentStep } : {}),
         },
       );
+
       if (!selected) throw new ProjectNotFoundError(project.id);
+
       await this.snapshotProducer.ensureSnapshot(
         model.workspaceId,
         model.projectId,
       );
+
       if (!patch.title) return selected;
+
       // Reuse the title-save path, with the selection already committed and independently fenced.
       return this.execute({ ...model, activeRulesetId: undefined });
     }
@@ -77,6 +83,7 @@ export class UpdateProjectUseCase {
         model.workspaceId,
         model.projectId,
       );
+
       if (
         (current && current.revision !== (project.specRevision ?? 0n)) ||
         (!current && (project.specRevision ?? 0n) > 0n)
@@ -84,6 +91,7 @@ export class UpdateProjectUseCase {
         throw new SpecRevisionConflictError(
           'Project changed while updating its title',
         );
+
       const content =
         current?.content ??
         (await this.storagePort.readText(
@@ -100,10 +108,12 @@ export class UpdateProjectUseCase {
         model.workspaceId,
         model.projectId,
       );
+
       if (patch.currentStep)
         await this.projectPort.update(model.workspaceId, model.projectId, {
           currentStep: patch.currentStep,
         });
+
       return (await this.projectPort.findById(
         model.workspaceId,
         model.projectId,
@@ -115,6 +125,7 @@ export class UpdateProjectUseCase {
       model.projectId,
       patch,
     );
+
     if (!updatedProject) {
       throw new ProjectNotFoundError(model.projectId);
     }
@@ -162,6 +173,7 @@ export class UpdateProjectUseCase {
 
     if (model.title !== undefined) {
       const normalizedTitle = model.title.trim();
+
       if (normalizedTitle !== project.title) {
         const slug = slugify(normalizedTitle);
         await ensureProjectIdentityAvailable(this.projectPort, {
@@ -183,11 +195,13 @@ export class UpdateProjectUseCase {
         }
       } else if (model.activeRulesetId !== project.activeRulesetId) {
         const ruleset = await this.rulesetPort.findById(model.activeRulesetId);
+
         if (!ruleset) {
           throw new ProjectValidationError(
             `Unknown ruleset: ${model.activeRulesetId}`,
           );
         }
+
         patch.activeRulesetId = model.activeRulesetId;
       }
     }

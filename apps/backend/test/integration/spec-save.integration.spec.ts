@@ -21,8 +21,10 @@ import type { StartedTestContainer } from 'testcontainers';
 import { ZodValidationPipe } from '@common/pipes/zod-validation.pipe';
 import * as connection from '@infrastructure/database/drizzle.client';
 import { LintJobAdapter } from '@infrastructure/database/lint-job.adapter';
+import { RulesetVersionAdapter } from '@infrastructure/database/ruleset-version.adapter';
 import * as schema from '@infrastructure/database/schema';
 import { SpecRevisionAdapter } from '@infrastructure/database/spec-revision.adapter';
+import { S3RulesetBundleAdapter } from '@infrastructure/storage/s3-ruleset-bundle.adapter';
 import { S3SpecSnapshotAdapter } from '@infrastructure/storage/s3-spec-snapshot.adapter';
 import { ProjectController } from '@modules/project/api/controllers/project.controller';
 import {
@@ -42,6 +44,7 @@ import { SaveProjectSpecUseCase } from '@modules/project/domain/use-cases/save-p
 import { UpdateProjectUseCase } from '@modules/project/domain/use-cases/update-project.use-case';
 import { ProjectLintAdapter } from '@modules/project/spi/adapters/project-lint.adapter';
 import { ProjectDomainMapper } from '@modules/project/spi/mappers/project-domain.mapper';
+import { RulesetCatalogueService } from '@modules/ruleset/domain/services/ruleset-catalogue.service';
 
 import type { SaveProjectSpecModel } from '@modules/project/domain/models/save-project-spec.model';
 import type { ProjectPort } from '@modules/project/domain/ports/project.port';
@@ -347,6 +350,7 @@ describe('Revision-aware autosave (real isolated PostgreSQL and S3)', () => {
       ],
     });
   });
+
   it('publishes a legacy generation once and explicitly closes its unexecuted durable job', async () => {
     await save.execute(input);
     const current = (await adapter.current(
@@ -569,7 +573,7 @@ describe('Revision-aware autosave (real isolated PostgreSQL and S3)', () => {
     });
   });
 
-  it('enforces the real HTTP contract: ETag, 428, idempotent 200 and stale 412', async () => {
+  async function httpApp() {
     storage.exists.mockResolvedValue(true);
     storage.readText.mockResolvedValue(yaml);
     const module = await Test.createTestingModule({
@@ -602,6 +606,11 @@ describe('Revision-aware autosave (real isolated PostgreSQL and S3)', () => {
       },
     );
     await app.init();
+    return app;
+  }
+
+  it('enforces the real HTTP contract: ETag, 428, idempotent 200 and stale 412', async () => {
+    const app = await httpApp();
     try {
       const url = `/v1/projects/${input.projectId}/spec`;
       const initial = await request(app.getHttpServer()).get(url).expect(200);
@@ -636,6 +645,151 @@ describe('Revision-aware autosave (real isolated PostgreSQL and S3)', () => {
       await app.close();
     }
   });
+
+  it('distinguishes ruleset, save identity and business collisions while saving unchanged info.version over HTTP', async () => {
+    const [r] = await pool
+      .query('SELECT ruleset_id FROM ruleset_versions WHERE id=$1', [
+        rulesetVersionId,
+      ])
+      .then((result) => result.rows);
+    // Reproduce a freshly migrated local catalogue: mutable rules exist, no promoted immutable version.
+    service = new ProjectSpecRevisionService(
+      adapter,
+      snapshots,
+      mock<AppConfigPort>({ lintRulesetVersionId: undefined }),
+    );
+    save = new SaveProjectSpecUseCase(projectPort, service);
+    get = new GetProjectSpecUseCase(projectPort, storage, service);
+    const app = await httpApp();
+    const url = `/v1/projects/${input.projectId}/spec`;
+    try {
+      let etag = (await request(app.getHttpServer()).get(url).expect(200))
+        .headers.etag;
+      const missing = await request(app.getHttpServer())
+        .put(url)
+        .set('If-Match', etag)
+        .send({ content: yaml, saveRequestId: randomUUID() })
+        .expect(409);
+      expect(missing.body.code).toBe('RULESET_VERSION_UNAVAILABLE');
+      expect(await count('project_spec_revisions')).toBe(0);
+      const db = drizzle(pool, { schema });
+      const versions = new RulesetVersionAdapter(db, 'spectral-legacy-v1');
+      const bundles = new S3RulesetBundleAdapter(client, 'autosave-test');
+      const catalogue = new RulesetCatalogueService(
+        mock<RulesetPort>(),
+        versions,
+        bundles,
+        mock<AppConfigPort>(),
+      );
+      const root = resolve(__dirname, '../../../../packages/oas-spectral');
+      const candidate = await catalogue.synchronizeDirectory(
+        r.ruleset_id,
+        root,
+        'fixtures/business-bpce/ruleset.yaml',
+      );
+      expect(
+        (
+          await catalogue.synchronizeDirectory(
+            r.ruleset_id,
+            root,
+            'fixtures/business-bpce/ruleset.yaml',
+          )
+        ).id,
+      ).toBe(candidate.id);
+      await bundles.read(candidate);
+      await catalogue.promote(r.ruleset_id, candidate.id);
+      const requestId = randomUUID();
+      const first = await request(app.getHttpServer())
+        .put(url)
+        .set('If-Match', etag)
+        .send({ content: yaml, saveRequestId: requestId })
+        .expect(200);
+      const replay = await request(app.getHttpServer())
+        .put(url)
+        .set('If-Match', etag)
+        .send({ content: yaml, saveRequestId: requestId })
+        .expect(200);
+      expect(replay.body).toEqual(first.body);
+      const conflict = await request(app.getHttpServer())
+        .put(url)
+        .set('If-Match', etag)
+        .send({
+          content: yaml.replace('Saved', 'Other'),
+          saveRequestId: requestId,
+        })
+        .expect(409);
+      expect(conflict.body.code).toBe('SPEC_SAVE_IDENTITY_CONFLICT');
+      etag = first.headers.etag;
+      let content = yaml;
+      for (const next of [
+        yaml.replace('Saved', 'Renamed'),
+        yaml.replace(
+          'Saved, version: 1.0.0',
+          'Renamed, version: 1.0.0, description: Changed description',
+        ),
+        yaml
+          .replace(
+            'Saved, version: 1.0.0',
+            'Renamed, version: 1.0.0, description: Changed description',
+          )
+          .replace(
+            'paths: {}',
+            "paths: {/orders: {get: {responses: {'200': {description: OK}}}}}",
+          ),
+      ]) {
+        const result = await request(app.getHttpServer())
+          .put(url)
+          .set('If-Match', etag)
+          .send({ content: next, saveRequestId: randomUUID() })
+          .expect(200);
+        etag = result.headers.etag;
+        content = next;
+      }
+      const latest = await request(app.getHttpServer()).get(url).expect(200);
+      expect(latest.body).toMatchObject({ content, specRevision: '4' });
+      expect(
+        (
+          await pool.query(
+            'SELECT document_version,title,description FROM projects WHERE id=$1',
+            [input.projectId],
+          )
+        ).rows[0],
+      ).toEqual({
+        document_version: '1.0.0',
+        title: 'Renamed',
+        description: 'Changed description',
+      });
+      expect(
+        (
+          await pool.query(
+            'SELECT ruleset_version_id FROM lint_jobs ORDER BY generation',
+          )
+        ).rows,
+      ).toEqual(
+        Array.from({ length: 4 }, () => ({ ruleset_version_id: candidate.id })),
+      );
+      await pool.query(
+        "INSERT INTO projects(id,workspace_id,title,slug,spec_version,document_version) VALUES ($1,$2,'Renamed','renamed','3.0.3','2.0.0')",
+        [randomUUID(), input.workspaceId],
+      );
+      const collision = await request(app.getHttpServer())
+        .put(url)
+        .set('If-Match', etag)
+        .send({
+          content: content.replace('version: 1.0.0', 'version: 2.0.0'),
+          saveRequestId: randomUUID(),
+        })
+        .expect(409);
+      expect(collision.body.code).toBe('PROJECT_IDENTITY_CONFLICT');
+      expect(
+        (await request(app.getHttpServer()).get(url).expect(200)).body,
+      ).toMatchObject({ content, specRevision: '4' });
+      expect(await count('lint_jobs')).toBe(4);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('routes title updates and replacements through the same immutable save protocol', async () => {
     await save.execute(input);
     const update = new UpdateProjectUseCase(

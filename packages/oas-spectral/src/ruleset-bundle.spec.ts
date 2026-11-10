@@ -23,6 +23,7 @@ const { Spectral } =
     .default ?? spectralCore;
 
 const roots: string[] = [];
+
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'apiora-bundle-'));
   roots.push(root);
@@ -45,12 +46,14 @@ async function fixture() {
   );
   return root;
 }
+
 afterEach(async () => {
   vi.restoreAllMocks();
   await Promise.all(
     roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
   );
 });
+
 describe('immutable ruleset bundles', () => {
   it('is portable across roots and timestamps; includes transitive JS and auxiliary resources', async () => {
     const root = await fixture();
@@ -91,6 +94,7 @@ describe('immutable ruleset bundles', () => {
         .hash,
     ).not.toBe(first.hash);
   });
+
   it('fails explicitly on missing/corrupt files before evaluation', async () => {
     const root = await fixture();
     const prepared = await prepareRulesetBundle(root, 'ruleset.yaml');
@@ -111,6 +115,7 @@ describe('immutable ruleset bundles', () => {
     await rm(join(root, 'functions/check.mjs'));
     await expect(prepareRulesetBundle(root, 'ruleset.yaml')).rejects.toThrow();
   });
+
   it('loads after deleting the source tree without any network', async () => {
     const network = vi
       .spyOn(Socket.prototype, 'connect')
@@ -125,6 +130,7 @@ describe('immutable ruleset bundles', () => {
     ).toBeDefined();
     expect(network).not.toHaveBeenCalled();
   });
+
   it.each([
     "import 'https://cdn.example.test/rules.mjs'; export default {};",
     "import 'missing-package'; export default {};",
@@ -137,6 +143,7 @@ describe('immutable ruleset bundles', () => {
       /forbidden|unsupported/,
     );
   });
+
   it('collects implicit functions/*.js and their transitive imports', async () => {
     const root = await fixture();
     await writeFile(
@@ -155,6 +162,7 @@ describe('immutable ruleset bundles', () => {
     ]);
     expect(await loadRulesetBundle(bundle.bytes, bundle.hash)).toBeDefined();
   });
+
   it('isolates A → B → A for fresh compilations and the warm Spectral cache without resets', async () => {
     const root = await fixture();
     const bundles = [];
@@ -196,6 +204,7 @@ describe('immutable ruleset bundles', () => {
       ).toEqual([{ code: 'test', message }]);
     }
   });
+
   it('supports the built ESM and CommonJS public exports', async () => {
     const root = await fixture();
     const dist = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -233,6 +242,7 @@ describe('immutable ruleset bundles', () => {
     expect(hashes[0]).toMatch(/^[a-f0-9]{64}$/);
     expect(hashes[1]).toBe(hashes[0]);
   });
+
   it('rejects escaping paths and symlink dependencies', async () => {
     const root = await fixture();
     await expect(prepareRulesetBundle(root, '../ruleset.yaml')).rejects.toThrow(
@@ -244,6 +254,7 @@ describe('immutable ruleset bundles', () => {
       'Symlink',
     );
   });
+
   it.each([
     'extends: https://example.test/rules.yaml\n',
     'extends: missing-package\n',

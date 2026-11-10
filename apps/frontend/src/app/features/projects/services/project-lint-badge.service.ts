@@ -50,11 +50,14 @@ export class ProjectLintBadgeService {
           if (!this.isCurrent(generation, projectId)) {
             return;
           }
+
           if (!response) {
             this.issueCountSig.set(0);
             return;
           }
+
           this.applyResponse(response);
+
           if (isProjectLintPending(response)) {
             this.pollUntilReady(projectId, destroyRef, generation);
           }
@@ -79,10 +82,12 @@ export class ProjectLintBadgeService {
           if (!this.isCurrent(generation, projectId)) {
             return false;
           }
+
           if (!response) {
             this.issueCountSig.set(0);
             return false;
           }
+
           this.applyResponse(response);
           return isProjectLintPending(response);
         }, true),

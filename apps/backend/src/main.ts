@@ -49,4 +49,5 @@ async function bootstrap() {
 
   await app.listen(configurationService.port);
 }
+
 void bootstrap();

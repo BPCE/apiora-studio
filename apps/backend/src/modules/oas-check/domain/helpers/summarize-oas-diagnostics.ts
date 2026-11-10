@@ -23,6 +23,7 @@ export function summarizeOasDiagnostics(
     if (isApioraCustomLintCode(item.code)) {
       continue;
     }
+
     if (
       item.severity !== 'error' &&
       item.severity !== 'warn' &&
@@ -30,7 +31,9 @@ export function summarizeOasDiagnostics(
     ) {
       continue;
     }
+
     summary[item.severity] += 1;
+
     if (buckets[item.severity].length < sampleCap) {
       buckets[item.severity].push({
         severity: item.severity,

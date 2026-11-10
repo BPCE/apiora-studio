@@ -5,6 +5,7 @@ const YAML_SPEC_EXAMPLE =
 
 export const PROJECT_SPEC_FORMATS = ['yaml', 'json'] as const;
 export const projectSpecFormat = z.enum(PROJECT_SPEC_FORMATS);
+
 export type ProjectSpecFormat = z.infer<typeof projectSpecFormat>;
 
 export const ProjectSpecResponseSchema = z.object({

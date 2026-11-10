@@ -12,16 +12,19 @@ export interface SaveSpecInput {
   content: string;
   rulesetVersionId?: string;
 }
+
 export interface SaveSpecAck {
   revision: bigint;
   generation: bigint;
   jobId: string;
 }
+
 export interface CurrentSpecRevision {
   revision: bigint;
   generation: bigint;
   reference: SpecSnapshotReference;
 }
+
 export interface SpecRevisionPort {
   beginLegacyFile(
     projectId: string,
@@ -45,7 +48,11 @@ export interface SpecRevisionPort {
     projectId: string,
   ): Promise<CurrentSpecRevision | null>;
 }
+
 export class SpecRevisionConflictError extends Error {}
+
 export class SpecSaveIdentityConflictError extends Error {}
+
 export class SpecSavePreconditionRequiredError extends Error {}
+
 export class SpecRulesetVersionError extends Error {}

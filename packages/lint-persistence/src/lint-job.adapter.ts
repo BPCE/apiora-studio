@@ -33,6 +33,7 @@ const {
   projectsTable: projects,
   rulesetVersionsTable: versions,
 } = schema;
+
 type Database = ReturnType<typeof drizzle<typeof schema>>;
 
 function projectJob(row: typeof jobs.$inferSelect): LintJobModel {
@@ -42,6 +43,7 @@ function projectJob(row: typeof jobs.$inferSelect): LintJobModel {
     row.generation === null
   )
     throw new Error("Expected project job");
+
   return {
     ...row,
     projectId: row.projectId,
@@ -95,7 +97,9 @@ export class LintJobAdapter implements LintJobPort {
     options: JobCompatibility = {},
   ): Promise<ClaimedLintJob | null> {
     positiveInteger(leaseMs);
+
     if (!owner.trim()) throw new Error("Lease owner is required");
+
     return this.db.transaction(async (tx) => {
       const [candidate] = await tx
         .select()
@@ -113,7 +117,9 @@ export class LintJobAdapter implements LintJobPort {
         .orderBy(asc(jobs.availableAt), asc(jobs.createdAt), asc(jobs.id))
         .limit(1)
         .for("update", { skipLocked: true });
+
       if (!candidate) return null;
+
       const token = randomUUID();
       const [job] = await tx
         .update(jobs)
@@ -127,7 +133,9 @@ export class LintJobAdapter implements LintJobPort {
         })
         .where(eq(jobs.id, candidate.id))
         .returning();
+
       if (!job) throw new Error("Claim update returned no job");
+
       return {
         ...job,
         leaseToken: token,
@@ -196,14 +204,18 @@ export class LintJobAdapter implements LintJobPort {
         .select({ projectId: jobs.projectId })
         .from(jobs)
         .where(eq(jobs.id, jobId));
+
       if (!identity?.projectId) return false;
+
       // All producers/publishers use project -> state -> job lock order.
       const [project] = await tx
         .select()
         .from(projects)
         .where(eq(projects.id, identity.projectId))
         .for("update");
+
       if (!project) return false;
+
       const [state] = await tx
         .select()
         .from(states)
@@ -214,6 +226,7 @@ export class LintJobAdapter implements LintJobPort {
         .from(jobs)
         .where(eq(jobs.id, jobId))
         .for("update");
+
       if (
         !state ||
         !job ||
@@ -223,6 +236,7 @@ export class LintJobAdapter implements LintJobPort {
         job.specRevision === null
       )
         return false;
+
       const [effective] = await tx
         .select({ id: effectiveVersionSql })
         .from(projects)
@@ -244,12 +258,16 @@ export class LintJobAdapter implements LintJobPort {
         })
         .where(liveLease(jobId, leaseToken))
         .returning({ id: jobs.id });
+
       if (finished.length === 0 || !current) return false;
+
       const [version] = await tx
         .select({ rulesetId: versions.rulesetId })
         .from(versions)
         .where(eq(versions.id, job.rulesetVersionId));
+
       if (!version) throw new Error("Ruleset version disappeared");
+
       await tx
         .update(states)
         .set({
@@ -268,6 +286,7 @@ export class LintJobAdapter implements LintJobPort {
       return true;
     });
   }
+
   async requestShadow(
     primaryJobId: string,
     engineId: string,
@@ -276,6 +295,7 @@ export class LintJobAdapter implements LintJobPort {
   ) {
     if (!SHADOW_ENGINE_ID_PATTERN.test(engineId))
       throw new Error("Invalid shadow engine identity");
+
     positiveInteger(protocolVersion);
     return this.db.transaction(async (tx) => {
       await lockCatalogue(tx);
@@ -283,6 +303,7 @@ export class LintJobAdapter implements LintJobPort {
         .select()
         .from(jobs)
         .where(eq(jobs.id, primaryJobId));
+
       if (
         !source ||
         source.publicationMode !== "primary" ||
@@ -291,6 +312,7 @@ export class LintJobAdapter implements LintJobPort {
         source.generation === null
       )
         return null;
+
       await tx
         .select({ id: projects.id })
         .from(projects)
@@ -300,7 +322,9 @@ export class LintJobAdapter implements LintJobPort {
         .select()
         .from(jobs)
         .where(and(eq(jobs.id, primaryJobId), isCurrent));
+
       if (!current) return null;
+
       const [created] = await tx
         .insert(jobs)
         .values({
@@ -318,7 +342,9 @@ export class LintJobAdapter implements LintJobPort {
         })
         .onConflictDoNothing()
         .returning();
+
       if (created) return created;
+
       const [existing] = await tx
         .select()
         .from(jobs)
@@ -340,6 +366,7 @@ export class LintJobAdapter implements LintJobPort {
     projectIds?: readonly string[],
   ) {
     if (projectIds && !projectIds.length) return 0;
+
     positiveInteger(limit);
     const sources = await this.db
       .select({ id: jobs.id })
@@ -366,8 +393,10 @@ export class LintJobAdapter implements LintJobPort {
       .orderBy(asc(jobs.createdAt), asc(jobs.id))
       .limit(limit);
     let count = 0;
+
     for (const source of sources)
       if (await this.requestShadow(source.id, engineId)) count++;
+
     return count;
   }
 
@@ -379,6 +408,7 @@ export class LintJobAdapter implements LintJobPort {
   ) {
     if (!SHADOW_ENGINE_ID_PATTERN.test(engineId))
       throw new Error("Invalid shadow engine identity");
+
     if (
       !projectIds.length ||
       !Number.isInteger(limit) ||
@@ -386,6 +416,7 @@ export class LintJobAdapter implements LintJobPort {
       limit > 100
     )
       throw new Error("Explicit projects and a limit of 1..100 are required");
+
     const legacy = alias(jobs, "legacy"),
       legacyRevision = alias(
         schema.projectSpecRevisionsTable,
@@ -497,8 +528,11 @@ export class LintJobAdapter implements LintJobPort {
             isCurrent,
           ),
         );
+
       if (!check) return null;
+
       const v = check.version;
+
       if (
         !check.snapshot ||
         !v.bundleBucket ||
@@ -507,6 +541,7 @@ export class LintJobAdapter implements LintJobPort {
         v.bundleBytes === null
       )
         throw new Error("Immutable check inputs are incomplete");
+
       return {
         snapshot: check.snapshot,
         bundle: {
@@ -519,6 +554,7 @@ export class LintJobAdapter implements LintJobPort {
         bundleHash: v.bundleHash,
       };
     }
+
     const [row] = await this.db
       .select({ revision: schema.projectSpecRevisionsTable, version: versions })
       .from(jobs)
@@ -540,8 +576,11 @@ export class LintJobAdapter implements LintJobPort {
           isCurrent,
         ),
       );
+
     if (!row) return null;
+
     const { revision: r, version: v } = row;
+
     if (
       !r.snapshotBucket ||
       !r.snapshotKey ||
@@ -552,6 +591,7 @@ export class LintJobAdapter implements LintJobPort {
       v.bundleBytes === null
     )
       throw new Error("Immutable job inputs are incomplete");
+
     return {
       snapshot: {
         bucket: r.snapshotBucket,
@@ -577,32 +617,40 @@ export class LintJobAdapter implements LintJobPort {
       !["complete", "degraded"].includes(analysis.quality)
     )
       throw new Error("Invalid shadow quality");
+
     return this.settleAttempt(job, analysis);
   }
+
   async failShadow(job: ClaimedLintJob, code: string, retryMs: number | null) {
     if (
       job.publicationMode !== "shadow" ||
       (retryMs !== null && (!Number.isSafeInteger(retryMs) || retryMs < 0))
     )
       throw new RangeError("Invalid shadow retry");
+
     return this.settleAttempt(job, undefined, { code, retryMs });
   }
+
   async finishPrimary(job: ClaimedLintJob, analysis: ShadowAnalysis) {
     if (
       job.publicationMode !== "primary" ||
       !["complete", "degraded"].includes(analysis.quality)
     )
       throw new Error("Invalid primary result");
+
     return this.settleAttempt(job, analysis);
   }
+
   async failPrimary(job: ClaimedLintJob, code: string, retryMs: number | null) {
     if (
       job.publicationMode !== "primary" ||
       (retryMs !== null && (!Number.isSafeInteger(retryMs) || retryMs < 0))
     )
       throw new Error("Invalid primary failure");
+
     return this.settleAttempt(job, undefined, { code, retryMs });
   }
+
   private async settleAttempt(
     job: ClaimedLintJob,
     analysis?: ShadowAnalysis,
@@ -610,6 +658,7 @@ export class LintJobAdapter implements LintJobPort {
   ) {
     return this.db.transaction(async (tx) => {
       await lockCatalogue(tx);
+
       if (job.projectId !== null) {
         await tx
           .select({ id: projects.id })
@@ -622,6 +671,7 @@ export class LintJobAdapter implements LintJobPort {
           .where(eq(states.projectId, job.projectId))
           .for("update");
       }
+
       await tx
         .select({ id: jobs.id })
         .from(jobs)
@@ -674,6 +724,7 @@ export class LintJobAdapter implements LintJobPort {
         )
         .returning({ id: jobs.id });
       const settled = rows.length === 1 && !!current;
+
       if (
         settled &&
         job.projectId !== null &&
@@ -686,7 +737,9 @@ export class LintJobAdapter implements LintJobPort {
           .select({ rulesetId: versions.rulesetId })
           .from(versions)
           .where(eq(versions.id, job.rulesetVersionId));
+
         if (!version) throw new Error("Ruleset version disappeared");
+
         await tx
           .update(states)
           .set({
@@ -703,6 +756,7 @@ export class LintJobAdapter implements LintJobPort {
           })
           .where(eq(states.projectId, job.projectId));
       }
+
       return settled;
     });
   }
@@ -724,7 +778,9 @@ export async function requestLintInTransaction(
     .from(projects)
     .where(eq(projects.id, input.projectId))
     .for("update");
+
   if (!project) throw new Error("Lint project not found");
+
   const [existing] = await tx
     .select()
     .from(jobs)
@@ -734,6 +790,7 @@ export async function requestLintInTransaction(
         eq(jobs.requestId, input.requestId),
       ),
     );
+
   if (existing) {
     if (
       existing.specRevision !== input.specRevision ||
@@ -746,16 +803,21 @@ export async function requestLintInTransaction(
     ) {
       throw new Error("Lint request identity conflict");
     }
+
     return projectJob(existing);
   }
+
   const [effective] = await tx
     .select({ id: effectiveVersionSql })
     .from(projects)
     .where(eq(projects.id, project.id));
+
   if (effective?.id && effective?.id !== input.rulesetVersionId)
     throw new Error("Lint ruleset version is not current");
+
   if (project.specRevision !== input.specRevision)
     throw new Error("Lint revision is not current");
+
   await tx
     .insert(states)
     .values({ projectId: input.projectId, lintedAt: new Date(0) })
@@ -765,7 +827,9 @@ export async function requestLintInTransaction(
     .from(states)
     .where(eq(states.projectId, input.projectId))
     .for("update");
+
   if (!state) throw new Error("Lint state disappeared");
+
   const [job] = await tx
     .insert(jobs)
     .values({
@@ -776,7 +840,9 @@ export async function requestLintInTransaction(
       generation: state.requestedGeneration + 1n,
     })
     .returning();
+
   if (!job) throw new Error("Lint request insert returned no job");
+
   const inserted = projectJob(job);
   await tx
     .update(states)

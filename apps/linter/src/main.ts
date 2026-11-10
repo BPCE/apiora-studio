@@ -9,12 +9,15 @@ import type { LintRequest } from "./model.js";
 // Explicit execution, observation and read-only comparison commands.
 async function main() {
   const requestPath = process.argv[2];
+
   if (requestPath === "--engine-id") {
     process.stdout.write(ENGINE_ID + "\n");
     return;
   }
+
   if (requestPath === "--compare") {
     const projectIds = process.argv.slice(3);
+
     if (
       !projectIds.length ||
       projectIds.some(
@@ -25,8 +28,10 @@ async function main() {
       )
     )
       throw new Error("--compare requires explicit project UUIDs");
+
     const config = readConsumerConfig();
     const { pool, queue } = connectQueue(config.databaseUrl, 1);
+
     try {
       process.stdout.write(
         JSON.stringify(
@@ -38,16 +43,20 @@ async function main() {
     } finally {
       await pool.end();
     }
+
     return;
   }
+
   if (requestPath === "--consume" || requestPath === "--consume-shadow") {
     await consume(requestPath === "--consume" ? "primary" : "shadow");
     return;
   }
+
   if (!requestPath)
     throw new Error(
       "Usage: node dist/main.js <request.json> | --consume | --engine-id | --compare <project-id>...",
     );
+
   const config = readConfig();
   const linter = await Linter.create(config);
   const shutdown = () => {
@@ -57,12 +66,14 @@ async function main() {
   };
   process.once("SIGTERM", shutdown);
   process.once("SIGINT", shutdown);
+
   try {
     const request = JSON.parse(
       await readFile(requestPath, "utf8"),
     ) as LintRequest;
     const result = await linter.run(request);
     process.stdout.write(JSON.stringify(result) + "\n");
+
     if (result.quality === "degraded") process.exitCode = 2;
   } finally {
     await linter.close();
@@ -70,13 +81,17 @@ async function main() {
     process.removeListener("SIGINT", shutdown);
   }
 }
+
 async function consume(mode: "primary" | "shadow") {
   if (mode === "primary" && !process.env.APIORA_LINTER_ENGINE_ID)
     throw new Error("APIORA_LINTER_ENGINE_ID required for primary consumption");
+
   const config = readConfig();
   const consumerConfig = readConsumerConfig();
+
   if (consumerConfig.engineId !== ENGINE_ID)
     throw new Error("Configured engine does not match this build");
+
   const linter = await Linter.create(config);
   const { pool, queue } = connectQueue(
     consumerConfig.databaseUrl,
@@ -96,6 +111,7 @@ async function consume(mode: "primary" | "shadow") {
   };
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
+
   try {
     await consumer.run();
   } finally {
@@ -108,6 +124,7 @@ async function consume(mode: "primary" | "shadow") {
     }
   }
 }
+
 main().catch((error: unknown) => {
   process.stderr.write(
     JSON.stringify({

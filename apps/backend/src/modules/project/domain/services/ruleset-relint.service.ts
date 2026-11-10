@@ -20,14 +20,17 @@ export class RulesetRelintService {
   private readonly logger = new Logger(RulesetRelintService.name);
   private timer?: NodeJS.Timeout;
   private running?: Promise<void>;
+
   constructor(
     @Inject(RULESET_VERSION_PORT) private readonly versions: RulesetVersionPort,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
     private readonly revisions: ProjectSpecRevisionService,
   ) {}
+
   onModuleInit() {
     this.timer = setInterval(() => {
       if (this.running) return;
+
       this.running = this.processOnce()
         .catch((error) =>
           this.logger.error(
@@ -41,6 +44,7 @@ export class RulesetRelintService {
     }, 5000);
     this.timer.unref();
   }
+
   async onModuleDestroy() {
     clearInterval(this.timer);
     await this.running;
@@ -48,6 +52,7 @@ export class RulesetRelintService {
 
   async processOnce(leaseMs = 30000) {
     const event = await this.versions.claimPromotion(leaseMs);
+
     if (event) await this.processPromotion(event, leaseMs);
   }
 
@@ -57,6 +62,7 @@ export class RulesetRelintService {
     const timer = setInterval(
       () => {
         if (renewing || lost) return;
+
         renewing = this.versions
           .renewPromotion(event, leaseMs)
           .then((ok) => {
@@ -72,20 +78,25 @@ export class RulesetRelintService {
       Math.max(1, Math.floor(leaseMs / 3)),
     );
     timer.unref();
+
     try {
       const page = await this.versions.projects(event, 25);
       const deferred: string[] = [];
+
       for (const project of page) {
         if (lost) throw new Error('Promotion lease lost');
+
         try {
           if (
             project.specRevision !== 0n ||
             !(await this.versions.activeForProject(project.id))
           )
             continue;
+
           const content = await this.storage.readText(
             buildProjectSpecStorageKey(project.workspaceId, project.id),
           );
+
           try {
             await this.revisions.save({
               workspaceId: project.workspaceId,
@@ -102,7 +113,9 @@ export class RulesetRelintService {
           this.logger.warn(`Relint deferred for project ${project.id}`, error);
         }
       }
+
       if (lost) throw new Error('Promotion lease lost');
+
       // Deferred targeted intents and cursor commit atomically. Final SQL still fences expiry/token.
       await this.versions.enqueueBatch(event, page, deferred);
     } finally {

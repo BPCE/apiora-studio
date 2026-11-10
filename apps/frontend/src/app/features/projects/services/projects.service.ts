@@ -18,6 +18,10 @@ import type {
   UpdateProjectRequest,
 } from '@apiora/contracts';
 import { API_BASE_URL } from '../../../core/config/api-url';
+import {
+  isProjectIdentityConflictError,
+  isRulesetVersionUnavailableError,
+} from '../utils/resolve-project-create-error.util';
 
 @Injectable({ providedIn: 'root' })
 export class ProjectsService {
@@ -71,17 +75,22 @@ export class ProjectsService {
   saveSpec(projectId: string, content: string): Observable<ProjectSpecResponse> {
     return defer(() => {
       const state = this.specWrites.get(projectId);
+
       if (state?.conflict) return throwError(() => ({ status: 412 }));
+
       // Resolve an unacknowledged save before sending newer edits. Never fetch/merge a newer YAML.
       if (state?.pending && state.pending.content !== content) {
         return this.saveSpec(projectId, state.pending.content).pipe(
           switchMap(() => this.saveSpec(projectId, content)),
         );
       }
+
       const pending = state?.etag
         ? (state.pending ?? { content, saveRequestId: crypto.randomUUID(), etag: state.etag })
         : undefined;
+
       if (state && pending) state.pending = pending;
+
       return this.http
         .put<unknown>(
           `${API_BASE_URL}/projects/${projectId}/spec`,
@@ -101,7 +110,18 @@ export class ProjectsService {
             this.specWrites.set(projectId, { etag: spec.etag });
           }),
           catchError((error: unknown) => {
-            if (state && (error as { status?: number })?.status === 412) state.conflict = true;
+            const httpError = error as { status?: number };
+
+            if (state && httpError?.status === 412) state.conflict = true;
+
+            // These explicit refusals did not commit. Keep uncertain network failures replayable.
+            if (
+              state &&
+              httpError?.status === 409 &&
+              (isProjectIdentityConflictError(error) || isRulesetVersionUnavailableError(error))
+            )
+              state.pending = undefined;
+
             return throwError(() => error);
           }),
         );

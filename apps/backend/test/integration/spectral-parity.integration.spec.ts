@@ -17,6 +17,7 @@ const fixture = resolve(
 
 describe('Legacy Nest Spectral file/content parity (pinned Business BPCE)', () => {
   let directory: string;
+
   afterAll(async () => {
     if (directory) await rm(directory, { recursive: true, force: true });
   });

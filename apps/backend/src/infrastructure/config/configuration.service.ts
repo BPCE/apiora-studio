@@ -23,10 +23,12 @@ export class ConfigurationService
 
   get linterEngineId(): string {
     const id = this.env.APIORA_LINTER_ENGINE_ID;
+
     if (!id)
       throw new Error(
         'APIORA_LINTER_ENGINE_ID is required; legacy lint is disabled',
       );
+
     return id;
   }
 
@@ -61,6 +63,7 @@ export class ConfigurationService
   get s3ProjectIds(): readonly string[] {
     return this.env.APIORA_S3_PROJECT_IDS;
   }
+
   get lintRulesetVersionId(): string | undefined {
     return this.env.APIORA_LINT_RULESET_VERSION_ID;
   }
@@ -132,6 +135,7 @@ export class ConfigurationService
     if (typeof this.env.APIORA_RULESET_PATH === 'string') {
       return { kind: 'path', path: this.env.APIORA_RULESET_PATH };
     }
+
     return {
       kind: 'repo',
       repoUrl: this.env.DEFAULT_RULESET_REPO_URL,

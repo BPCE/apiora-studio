@@ -35,6 +35,12 @@ export class CheckJobAdapter implements CheckJobPort {
   private readonly logger = new Logger(CheckJobAdapter.name);
   private timer?: NodeJS.Timeout;
   private cleaning?: Promise<void>;
+
+  constructor(
+    private readonly client: S3Client,
+    private readonly config: ConfigurationService,
+  ) {}
+
   onModuleInit() {
     this.timer = setInterval(() => {
       if (!this.cleaning)
@@ -46,15 +52,11 @@ export class CheckJobAdapter implements CheckJobPort {
     }, 60000);
     this.timer.unref();
   }
+
   async onModuleDestroy() {
     clearInterval(this.timer);
     await this.cleaning;
   }
-
-  constructor(
-    private readonly client: S3Client,
-    private readonly config: ConfigurationService,
-  ) {}
 
   async create(
     workspaceId: string,
@@ -74,6 +76,7 @@ export class CheckJobAdapter implements CheckJobPort {
           eq(jobs.requestId, requestId),
         ),
       );
+
     if (existing) {
       if (
         existing.job.checkSnapshot?.contentHash !== objectHash(bytes) ||
@@ -82,8 +85,10 @@ export class CheckJobAdapter implements CheckJobPort {
         throw new ConflictException(
           'Check request identity reused with different input',
         );
+
       return this.get(workspaceId, existing.job.id);
     }
+
     const [version] = await db
       .select({ id: versions.id })
       .from(rulesets)
@@ -94,11 +99,14 @@ export class CheckJobAdapter implements CheckJobPort {
           ? eq(rulesets.id, input.rulesetId)
           : eq(rulesets.isPlatformDefault, true),
       );
+
     if (!version)
       throw new ConflictException(
         'Promote an immutable ruleset before submitting a check',
       );
+
     let reference;
+
     try {
       reference = await putImmutableObject(
         this.client,
@@ -112,8 +120,10 @@ export class CheckJobAdapter implements CheckJobPort {
         throw new ConflictException(
           'Check request identity reused with different input',
         );
+
       throw error;
     }
+
     const [created] = await db
       .insert(jobs)
       .values({
@@ -127,7 +137,9 @@ export class CheckJobAdapter implements CheckJobPort {
       })
       .onConflictDoNothing()
       .returning({ id: jobs.id });
+
     if (!created) return this.create(workspaceId, { ...input, requestId });
+
     return this.get(workspaceId, created.id);
   }
 
@@ -147,9 +159,12 @@ export class CheckJobAdapter implements CheckJobPort {
           eq(jobs.workspaceId, workspaceId),
         ),
       );
+
     if (!row) throw new NotFoundException('Check not found');
+
     if (row.expired || !row.job.expiresAt)
       throw new GoneException('Check expired');
+
     const j = row.job;
     return {
       jobId: j.id,
@@ -179,14 +194,17 @@ export class CheckJobAdapter implements CheckJobPort {
       )
       .orderBy(asc(jobs.expiresAt))
       .limit(25);
+
     for (const job of expired) {
       const ref = job.checkSnapshot;
+
       if (
         !ref ||
         ref.bucket !== this.config.s3.bucket ||
         !ref.key.startsWith('checks/')
       )
         continue;
+
       await this.client.send(
         new DeleteObjectCommand({
           Bucket: ref.bucket,

@@ -29,6 +29,7 @@ export class ProjectLintSchedulerService implements OnModuleDestroy {
     }
 
     const existingTimer = this.timers.get(projectId);
+
     if (existingTimer) {
       clearTimeout(existingTimer);
     }
@@ -37,9 +38,11 @@ export class ProjectLintSchedulerService implements OnModuleDestroy {
       projectId,
       setTimeout(() => {
         this.timers.delete(projectId);
+
         if (this.shuttingDown) {
           return;
         }
+
         this.enqueue(workspaceId, projectId);
       }, LINT_DEBOUNCE_MS),
     );
@@ -51,6 +54,7 @@ export class ProjectLintSchedulerService implements OnModuleDestroy {
     for (const timer of this.timers.values()) {
       clearTimeout(timer);
     }
+
     this.timers.clear();
     this.pending.clear();
 
@@ -73,6 +77,7 @@ export class ProjectLintSchedulerService implements OnModuleDestroy {
       this.pending.size > 0
     ) {
       const next = this.takeNextIdlePending();
+
       if (!next) {
         break;
       }
@@ -99,9 +104,11 @@ export class ProjectLintSchedulerService implements OnModuleDestroy {
       if (this.running.has(projectId)) {
         continue;
       }
+
       this.pending.delete(projectId);
       return { projectId, workspaceId };
     }
+
     return null;
   }
 

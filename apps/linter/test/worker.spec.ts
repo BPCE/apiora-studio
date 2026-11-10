@@ -16,6 +16,7 @@ const config = readConfig({
   APIORA_S3_BUCKET: "apiora-test",
   APIORA_LINTER_CACHE_ENTRIES: "1",
 });
+
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "apiora-piscina-test-"));
   pool = new Piscina({
@@ -28,10 +29,12 @@ beforeAll(async () => {
   });
   await pool.run({} as WorkerTask, { name: "probe" });
 });
+
 afterAll(async () => {
   await pool?.destroy();
   if (root) await rm(root, { recursive: true, force: true });
 });
+
 async function bundle(message: string, code?: string) {
   await writeFile(
     join(root, "ruleset.yaml"),
@@ -43,6 +46,7 @@ async function bundle(message: string, code?: string) {
   );
   return prepareRulesetBundle(root, "ruleset.yaml");
 }
+
 function task(
   bundle: { bytes: Uint8Array; hash: string },
   content = "openapi: 3.0.3\ninfo: {title: Test, version: 1.0.0}\npaths: {}\n",
@@ -56,6 +60,7 @@ function task(
     bundleContentHash: objectHash(bundle.bytes),
   };
 }
+
 it("uses the same real worker across A → B → A, bounds its cache, and reuses compiled rules", async () => {
   const a = await bundle("A"),
     b = await bundle("B");
@@ -66,6 +71,7 @@ it("uses the same real worker across A → B → A, bounds its cache, and reuses
   expect(results.every((r) => r.threadId > 0 && r.cacheSize === 1)).toBe(true);
   expect(results.map((r) => r.cacheHit)).toEqual([false, true, false, false]);
 });
+
 it("matches all six Business references exactly before and after Studio filtering, without contract contamination", async () => {
   const built = await prepareRulesetBundle(
     resolve("../../packages/oas-spectral"),
@@ -85,6 +91,7 @@ it("matches all six Business references exactly before and after Studio filterin
     expect(actual.studio).toEqual(filterStudioLintDiagnostics(expected));
   }
 }, 30000);
+
 it("rejects corrupt inputs and manifests without poisoning later tasks", async () => {
   const a = await bundle("A");
   await expect(
@@ -95,6 +102,7 @@ it("rejects corrupt inputs and manifests without poisoning later tasks", async (
   ).rejects.toThrow("manifest/hash");
   expect((await pool.run(task(a))).raw[0]?.message).toBe("A");
 });
+
 it("interrupts a CPU loop, replaces the worker, and recovers after an unexpected worker exit", async () => {
   const before = (await pool.run(task(await bundle("before")))).threadId;
   const hanging = await bundle("", "() => { while(true) {} }");
@@ -108,6 +116,7 @@ it("interrupts a CPU loop, replaces the worker, and recovers after an unexpected
   await expect(pool.run(task(crash))).rejects.toThrow(/exit|worker/i);
   expect((await pool.run(task(normal))).raw[0]?.message).toBe("after");
 }, 15000);
+
 it("forbids network calls inside ruleset functions", async () => {
   const value = await bundle(
     "",
@@ -117,6 +126,7 @@ it("forbids network calls inside ruleset functions", async () => {
     "Network forbidden in lint worker",
   );
 });
+
 it("marks workers for recycling after a bounded number of tasks and versions", async () => {
   const small = new Piscina<WorkerTask, LintResult>({
     filename: resolve("dist/worker.js"),

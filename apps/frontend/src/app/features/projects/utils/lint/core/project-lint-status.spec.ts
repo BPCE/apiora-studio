@@ -13,6 +13,7 @@ describe('project lint status', () => {
       true,
     );
   });
+
   it('stops polling degraded and failed generations without requiring a publication', () => {
     expect(isProjectLintPending({ ...PENDING_PROJECT_LINT_RESPONSE, status: 'degraded' })).toBe(
       false,

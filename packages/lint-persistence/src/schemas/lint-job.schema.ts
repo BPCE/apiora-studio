@@ -12,8 +12,11 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
-  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+
+import type { ImmutableObjectReference } from "@apiora/lint-storage";
+import type { OpenApiDiagnostic } from "@apiora/oas-diagnostics";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { workspacesTable } from "./workspace.schema";
 import { projectsTable } from "./project.schema";
@@ -40,10 +43,7 @@ export const lintJobsTable = pgTable(
     workspaceId: uuid("workspace_id").references(() => workspacesTable.id, {
       onDelete: "cascade",
     }),
-    checkSnapshot:
-      jsonb("check_snapshot").$type<
-        import("@apiora/lint-storage").ImmutableObjectReference
-      >(),
+    checkSnapshot: jsonb("check_snapshot").$type<ImmutableObjectReference>(),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     generation: bigint("generation", { mode: "bigint" }),
     specRevision: bigint("spec_revision", { mode: "bigint" }),
@@ -64,12 +64,9 @@ export const lintJobsTable = pgTable(
     resultQuality: text("result_quality").$type<
       "complete" | "degraded" | "failed"
     >(),
-    resultDiagnostics:
-      jsonb("result_diagnostics").$type<
-        import("@apiora/oas-diagnostics").OpenApiDiagnostic[]
-      >(),
+    resultDiagnostics: jsonb("result_diagnostics").$type<OpenApiDiagnostic[]>(),
     resultRawDiagnostics: jsonb("result_raw_diagnostics").$type<
-      import("@apiora/oas-diagnostics").OpenApiDiagnostic[]
+      OpenApiDiagnostic[]
     >(),
     lastErrorCode: text("last_error_code"),
     lastErrorSummary: text("last_error_summary"),

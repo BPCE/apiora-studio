@@ -153,6 +153,39 @@ describe('ProjectsService', () => {
     httpMock.expectNone(specUrl);
     expect(failures).toBe(2);
   });
+
+  it.each([
+    { code: 'PROJECT_IDENTITY_CONFLICT' },
+    { code: 'RULESET_VERSION_UNAVAILABLE' },
+    { message: 'Promote an immutable ruleset version before enabling S3 saves' },
+  ])('sends corrected edits after a definitive %j rejection', (body) => {
+    hydrateSpec();
+    service.saveSpec(sampleProject.id, 'rejected').subscribe({ error: () => undefined });
+    const rejected = httpMock.expectOne(specUrl);
+    rejected.flush(body, { status: 409, statusText: 'Conflict' });
+    service.saveSpec(sampleProject.id, 'corrected').subscribe();
+    const next = httpMock.expectOne(specUrl);
+    expect(next.request.body.content).toBe('corrected');
+    expect(next.request.headers.get('If-Match')).toBe(etag(0));
+    expect(next.request.body.saveRequestId).not.toBe(rejected.request.body.saveRequestId);
+    next.flush({ format: 'yaml', content: 'corrected', specRevision: '1', etag: etag(1) });
+  });
+
+  it.each(['SPEC_SAVE_IDENTITY_CONFLICT', 'OTHER_CONFLICT'])(
+    'keeps the unresolved request identity for %s',
+    (code) => {
+      hydrateSpec();
+      service.saveSpec(sampleProject.id, 'first').subscribe({ error: () => undefined });
+      const first = httpMock.expectOne(specUrl);
+      first.flush({ code }, { status: 409, statusText: 'Conflict' });
+      service.saveSpec(sampleProject.id, 'second').subscribe({ error: () => undefined });
+      const replay = httpMock.expectOne(specUrl);
+      expect(replay.request.body).toEqual(first.request.body);
+      replay.flush({ code }, { status: 409, statusText: 'Conflict' });
+      httpMock.expectNone(specUrl);
+    },
+  );
+
   it('resolves an unacknowledged save before sending newer edits', async () => {
     hydrateSpec();
     service.saveSpec(sampleProject.id, 'first').subscribe({ error: () => undefined });

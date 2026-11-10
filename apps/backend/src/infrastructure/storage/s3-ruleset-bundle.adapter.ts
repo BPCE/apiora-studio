@@ -14,6 +14,7 @@ export class S3RulesetBundleAdapter implements RulesetBundlePort {
     private readonly client: S3Client,
     private readonly bucket: string,
   ) {}
+
   async put(bytes: Uint8Array, bundleHash: string) {
     await loadRulesetBundle(bytes, bundleHash);
     return putImmutableObject(
@@ -24,6 +25,7 @@ export class S3RulesetBundleAdapter implements RulesetBundlePort {
       'application/json',
     );
   }
+
   async read(version: Pick<RulesetVersion, 'bundleHash' | 'reference'>) {
     const { bytes } = await readImmutableObject(
       this.client,

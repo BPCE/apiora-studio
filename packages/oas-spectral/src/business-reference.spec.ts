@@ -39,6 +39,7 @@ const canonical = (
 let directory: string;
 let bundleRef: RulesetRef;
 const network = vi.spyOn(Socket.prototype, 'connect');
+
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), 'apiora-business-parity-'));
   network.mockImplementation(() => {
@@ -52,6 +53,7 @@ beforeAll(async () => {
   await writeFile(bundlePath, bundle.bytes);
   bundleRef = { kind: 'bundle', path: bundlePath, hash: bundle.hash };
 });
+
 afterAll(async () => {
   try {
     expect(network).not.toHaveBeenCalled();
@@ -121,6 +123,7 @@ describe('Business BPCE reference', () => {
       ).toEqual(raw);
     });
   }
+
   it('separates byte parity from the missing document URI for external references', async () => {
     const document = parse(validYaml);
     const name = 'customer-parity-resource.yaml';

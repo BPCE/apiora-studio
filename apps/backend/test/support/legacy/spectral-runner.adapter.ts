@@ -60,6 +60,7 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
     ) {
       const dir = await mkdtemp(join(tmpdir(), 'apiora-oas-lint-'));
       const filePath = join(dir, 'spec.yaml');
+
       try {
         await writeFile(filePath, content, 'utf8');
         return this.lintFile(filePath, {
@@ -110,6 +111,7 @@ export class SpectralRunnerAdapter implements SpectralRunnerPort {
   ): Promise<SpectralDiagnosticModel[]> {
     if (options?.rulesetBundle) {
       const dir = await mkdtemp(join(tmpdir(), 'apiora-ruleset-'));
+
       try {
         const path = join(dir, `${options.rulesetBundle.hash}.json`);
         await writeFile(path, options.rulesetBundle.bytes, { flag: 'wx' });

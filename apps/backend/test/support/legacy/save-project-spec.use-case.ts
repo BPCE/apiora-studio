@@ -41,11 +41,13 @@ export class SaveProjectSpecUseCase {
       model.workspaceId,
       model.projectId,
     );
+
     if (!project) {
       throw new ProjectNotFoundError(model.projectId);
     }
 
     const validation = validateProjectSpecYaml(model.content);
+
     if (!validation.valid) {
       throw new ProjectValidationError(validation.message);
     }
@@ -64,6 +66,7 @@ export class SaveProjectSpecUseCase {
       project,
       model.content,
     );
+
     if (
       metadataPatch.specVersion !== undefined ||
       metadataPatch.documentVersion !== undefined ||

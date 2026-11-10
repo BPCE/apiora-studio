@@ -8,6 +8,7 @@ const artifact = JSON.parse(
 ) as { format: number; fingerprint: string };
 if (artifact.format !== 1 || !/^[a-f0-9]{64}$/.test(artifact.fingerprint))
   throw new Error("Missing or invalid engine identity; rebuild linter");
+
 export function executionEngineId(
   fingerprint: string,
   nodeVersion: string,
@@ -18,6 +19,7 @@ export function executionEngineId(
     .digest("hex");
   return `spectral-piscina-v1:${hash}`;
 }
+
 export const ENGINE_ID = executionEngineId(
   artifact.fingerprint,
   process.versions.node,

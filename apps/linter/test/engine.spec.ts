@@ -3,9 +3,13 @@ import { resolve, join } from "node:path";
 import { it, expect } from "vitest";
 import { engineFingerprint, writeEngineVersion } from "../build.js";
 
+import type * as EngineModule from "../src/engine.js";
+
+// Load the compiled distribution while checking its API against source types.
 const { executionEngineId, ENGINE_ID } = (await import(
   new URL("../dist/engine.js", import.meta.url).href
-)) as typeof import("../src/engine.js");
+)) as typeof EngineModule;
+
 it("identifies actual engine inputs without paths or timestamps", () => {
   const a = engineFingerprint([
     ["code", "v1"],
@@ -34,6 +38,7 @@ it("identifies actual engine inputs without paths or timestamps", () => {
   expect(executionEngineId(a, "24.16.0", "snapshot-local-v1")).not.toBe(id);
   expect(ENGINE_ID).toMatch(/^spectral-piscina-v1:[a-f0-9]{64}$/);
 });
+
 it("stamps two relocated copies identically and detects changed compiled code or lockfile", async () => {
   // Keep the test copies under the app so normal Node resolution finds the same installed workspace dependencies.
   const root = await mkdtemp(resolve(".engine-test-"));

@@ -24,6 +24,7 @@ describe('CheckOasUseCase — asynchronous queue', () => {
     await useCase.get('workspace', 'id');
     expect(jobs.get).toHaveBeenCalledWith('workspace', 'id');
   });
+
   it('keeps the response projection and complete severity counts while bounding problems', () => {
     const diagnostic = {
       severity: 'error' as const,

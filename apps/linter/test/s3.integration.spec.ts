@@ -38,13 +38,20 @@ import * as databaseSchema from "@apiora/lint-persistence/schema";
 import { businessReferenceCases } from "../../../packages/oas-spectral/fixtures/business-reference-cases.js";
 import { lintOpenApiContent } from "@apiora/oas-spectral";
 import { filterStudioLintDiagnostics } from "@apiora/oas-diagnostics";
+import { Piscina } from "piscina";
+import type * as ConsumerModule from "../src/consumer.js";
+import type * as EngineModule from "../src/engine.js";
+import type * as LinterModule from "../src/linter.js";
+import type { Linter as LinterType } from "../src/linter.js";
+import type { LintRequest } from "../src/model.js";
+
+// Load the compiled distribution while checking its API against source types.
 const { ShadowConsumer } = (await import(
   new URL("../dist/consumer.js", import.meta.url).href
-)) as typeof import("../src/consumer.js");
+)) as typeof ConsumerModule;
 const { ENGINE_ID } = (await import(
   new URL("../dist/engine.js", import.meta.url).href
-)) as typeof import("../src/engine.js");
-import type { Linter as LinterType } from "../src/linter.js";
+)) as typeof EngineModule;
 const {
   Linter,
   LinterBusyError,
@@ -54,19 +61,20 @@ const {
   LinterFatalError,
 } = (await import(
   new URL("../dist/linter.js", import.meta.url).href
-)) as typeof import("../src/linter.js");
-import type { LintRequest } from "../src/model.js";
+)) as typeof LinterModule;
 
 let s3: StartedTestContainer;
 let client: S3Client;
 let root: string;
 let env: NodeJS.ProcessEnv;
 const instances: LinterType[] = [];
+
 async function create(overrides: NodeJS.ProcessEnv = {}) {
   const instance = await Linter.create(readConfig({ ...env, ...overrides }));
   instances.push(instance);
   return instance;
 }
+
 async function request(
   code = '() => [{message:"immutable"}]',
 ): Promise<LintRequest> {
@@ -100,6 +108,7 @@ async function request(
     bundleHash: bundle.hash,
   };
 }
+
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "apiora-linter-s3-"));
   s3 = await new GenericContainer("chrislusf/seaweedfs:4.52")
@@ -120,12 +129,14 @@ beforeAll(async () => {
   client = new S3Client(readConfig(env).s3);
   await client.send(new CreateBucketCommand({ Bucket: env.APIORA_S3_BUCKET }));
 }, 60000);
+
 afterAll(async () => {
   await Promise.all(instances.map((i) => i.close()));
   client?.destroy();
   await s3?.stop();
   if (root) await rm(root, { recursive: true, force: true });
 }, 30000);
+
 it("executes verified immutable S3 inputs, persists threads and recycles them between tasks", async () => {
   const app = await create({ APIORA_LINTER_RECYCLE_TASKS: "2" });
   const input = await request();
@@ -140,6 +151,7 @@ it("executes verified immutable S3 inputs, persists threads and recycles them be
   expect(c.threadId).not.toBe(b.threadId);
   expect(c.cacheHit).toBe(false);
 });
+
 it("rejects absent, corrupted and oversized S3 inputs", async () => {
   const app = await create();
   const input = await request();
@@ -164,6 +176,7 @@ it("rejects absent, corrupted and oversized S3 inputs", async () => {
     app.run({ ...input, snapshot: { ...input.snapshot, key: brokenKey } }),
   ).rejects.toThrow(/SHA-256|size/);
 });
+
 it("bounds admissions before S3 I/O and drains accepted work on shutdown", async () => {
   const app = await create({ APIORA_LINTER_MAX_QUEUE: "1" });
   const input = await request(
@@ -178,12 +191,25 @@ it("bounds admissions before S3 I/O and drains accepted work on shutdown", async
   expect((await second).raw[0]?.message).toBe("done");
   await closing;
 });
+
 it("really interrupts a timed-out worker and recovers for a subsequent request", async () => {
   const app = await create({ APIORA_LINTER_TASK_TIMEOUT_MS: "1500" });
   const hanging = await request("() => { while(true) {} }");
   await expect(app.run(hanging)).rejects.toBeInstanceOf(LinterTimeoutError);
   expect((await app.run(await request())).raw[0]?.message).toBe("immutable");
 }, 10000);
+
+it("replaces an OOM worker and can execute the next contract", async () => {
+  const app = await create({ APIORA_LINTER_WORKER_HEAP_MB: "64" });
+  const input = await request(
+    "() => { const allocations=[]; while(true) allocations.push(new Array(100000).fill('heap')); }",
+  );
+  await expect(app.run(input)).rejects.toMatchObject({
+    cause: { code: "ERR_WORKER_OUT_OF_MEMORY" },
+  });
+  expect((await app.run(await request())).raw[0]?.message).toBe("immutable");
+}, 15000);
+
 it("bounds shutdown even for a CPU loop", async () => {
   const app = await create({ APIORA_LINTER_SHUTDOWN_MS: "100" });
   const work = app.run(await request("() => { while(true) {} }"));
@@ -192,6 +218,7 @@ it("bounds shutdown even for a CPU loop", async () => {
   await app.close();
   await rejected;
 }, 10000);
+
 it("runs the compiled CLI independently of the backend and handles SIGTERM", async () => {
   const cli = resolve(
     process.env.APIORA_LINTER_TEST_DEPLOY_DIR ?? ".",
@@ -205,10 +232,7 @@ it("runs the compiled CLI independently of the backend and handles SIGTERM", asy
   });
   expect(JSON.parse(stdout).raw[0]?.message).toBe("immutable");
   expect(JSON.parse(stdout).threadId).toBeGreaterThan(0);
-  const engine = (await import(
-    new URL("../dist/engine.js", import.meta.url).href
-  )) as typeof import("../src/engine.js");
-  expect(JSON.parse(stdout).engineId).toBe(engine.ENGINE_ID);
+  expect(JSON.parse(stdout).engineId).toBe(ENGINE_ID);
   await writeFile(
     path,
     JSON.stringify(await request("() => { while(true) {} }")),
@@ -264,6 +288,7 @@ it("distinguishes degraded rule execution from technical failures", async () => 
     }),
   ).rejects.toBeInstanceOf(LinterExecutionError);
 });
+
 it.each(["close", "create"] as const)(
   "fails explicitly and permanently when pool recycling fails during %s",
   async (phase) => {
@@ -272,9 +297,7 @@ it.each(["close", "create"] as const)(
     const cause = new Error("injected recycling failure");
     const spy =
       phase === "close"
-        ? vi
-            .spyOn((await import("piscina")).Piscina.prototype, "close")
-            .mockRejectedValueOnce(cause)
+        ? vi.spyOn(Piscina.prototype, "close").mockRejectedValueOnce(cause)
         : vi
             .spyOn(app as unknown as { makePool(): never }, "makePool")
             .mockImplementationOnce(() => {
@@ -309,6 +332,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
       message: "Visible complete legacy diagnostics",
     },
   ];
+
   beforeAll(async () => {
     postgres = await new PostgreSqlContainer("postgres:16-alpine")
       .withDatabase("shadow_linter_test")
@@ -322,11 +346,13 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
     await migrate(db, { migrationsFolder: resolve("../backend/drizzle") });
     queue = new LintJobAdapter(db);
   }, 60000);
+
   afterAll(async () => {
     await Promise.all(consumers.map((c) => c.close()));
     await pool?.end();
     await postgres?.stop();
   }, 30000);
+
   beforeEach(async () => {
     await pool.query("TRUNCATE workspaces, rulesets CASCADE");
   });
@@ -434,6 +460,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
       await new Promise((r) => setTimeout(r, 20));
     }
   }
+
   it("publishes a complete primary analysis from Piscina and never consumes its shadow", async () => {
     const s = await seed(undefined, false, ENGINE_ID);
     const { instance } = await consumer({}, {}, "primary");
@@ -454,6 +481,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
     });
     expect(await instance.processOnce()).toBe(false);
   });
+
   it("keeps the last complete publication for a degraded primary result", async () => {
     const s = await seed(
       await request("() => { throw new Error('broken rule'); }"),
@@ -473,6 +501,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
     });
     expect(await state(s.projectId)).toEqual(before);
   });
+
   it("fences an expired primary attempt after another consumer takes over", async () => {
     const s = await seed(undefined, false, ENGINE_ID);
     const primary = { ...compat, publicationMode: "primary" as const };
@@ -503,6 +532,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
       }),
     ).toBe(false);
   });
+
   it("runs an immutable shadow job end to end, idempotently, without touching primary publication", async () => {
     const s = await seed(),
       before = await state(s.projectId);
@@ -532,6 +562,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
       "missing-complete-execution",
     ]);
   });
+
   it("uses SKIP LOCKED so two consumers do not execute the same job", async () => {
     const s = await seed();
     const a = await consumer(),
@@ -543,6 +574,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
     expect(results.filter(Boolean)).toHaveLength(1);
     expect((await job(s.shadow.id)).attempt_count).toBe(1);
   });
+
   it("retries a PostgreSQL serialization failure after claim, then succeeds", async () => {
     const s = await seed(),
       before = await state(s.projectId);
@@ -575,6 +607,46 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
       spy.mockRestore();
     }
   });
+
+  it("fails an OOM primary job once, retains complete diagnostics and processes a new request", async () => {
+    const s = await seed(undefined, false, ENGINE_ID);
+    await pool.query(
+      "UPDATE project_lint_state SET diagnostics=$2::jsonb, linted_at=clock_timestamp() WHERE project_id=$1",
+      [s.projectId, JSON.stringify(legacy)],
+    );
+    const before = await state(s.projectId);
+    const { instance, app } = await consumer({}, {}, "primary");
+    vi.spyOn(app, "run").mockRejectedValueOnce(
+      new LinterExecutionError("Lint execution failed", {
+        cause: Object.assign(new Error("Worker heap exceeded"), {
+          code: "ERR_WORKER_OUT_OF_MEMORY",
+        }),
+      }),
+    );
+    await instance.processOnce();
+    expect(await job(s.source.id)).toMatchObject({
+      status: "failed",
+      result_quality: "failed",
+      attempt_count: 1,
+      last_error_code: "worker-out-of-memory",
+    });
+    expect(await state(s.projectId)).toEqual(before);
+    expect(await instance.processOnce()).toBe(false);
+    const next = await queue.request({
+      projectId: s.projectId,
+      requestId: randomUUID(),
+      specRevision: 1n,
+      rulesetVersionId: s.versionId,
+      engineId: ENGINE_ID,
+      policyId: STUDIO_POLICY_ID,
+    });
+    await instance.processOnce();
+    expect(await job(next.id)).toMatchObject({
+      status: "succeeded",
+      attempt_count: 1,
+    });
+  });
+
   it("recovers after lease expiry when PostgreSQL cannot record the failed attempt", async () => {
     const s = await seed(),
       before = await state(s.projectId);
@@ -619,6 +691,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
       failure.mockRestore();
     }
   });
+
   it("keeps an invalid immutable snapshot permanently failed", async () => {
     const input = await request();
     const s = await seed({
@@ -638,6 +711,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
     expect((await job(s.shadow.id)).attempt_count).toBe(1);
     expect(await state(s.projectId)).toEqual(before);
   });
+
   it("renews the lease during a long Piscina analysis", async () => {
     const s = await seed(
       await request(
@@ -657,6 +731,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
       spy.mockRestore();
     }
   });
+
   it("fences an old attempt after expiry and recovery, including attempts to publish via the primary API", async () => {
     const s = await seed(),
       before = await state(s.projectId);
@@ -691,6 +766,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
     ).toBe(true);
     expect(await state(s.projectId)).toEqual(before);
   });
+
   it("does not reserve work while Piscina is saturated", async () => {
     const s = await seed(
       await request(
@@ -705,6 +781,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
     await instance.processOnce();
     expect((await job(s.shadow.id)).status).toBe("succeeded");
   });
+
   it("keeps complete legacy diagnostics when Spectral returns a degraded shadow", async () => {
     const s = await seed(
         await request("() => { throw new Error('broken rule'); }"),
@@ -718,6 +795,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
     });
     expect(await state(s.projectId)).toEqual(before);
   });
+
   it("retries S3 503 responses with backoff, recovers, and bounds the attempt budget", async () => {
     const server = createServer((_req, res) => {
       res.writeHead(503, { "content-type": "application/xml" });
@@ -769,6 +847,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
       );
     }
   }, 15000);
+
   it("rejects incompatible engines, protocols, policies and primary jobs", async () => {
     const s = await seed(undefined, false);
     await pool.query("DELETE FROM lint_jobs WHERE id=$1", [s.shadow.id]);
@@ -805,6 +884,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
         ),
     ).toThrow("does not match");
   });
+
   it("refuses an obsolete shadow after a newer revision is requested", async () => {
     const s = await seed();
     const claimed = (await queue.claim("stale", ENGINE_ID, 5000, compat))!;
@@ -892,6 +972,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
           child.kill("SIGKILL");
       }
     }, 15000);
+
   it("preserves all six Business BPCE references in shadow storage", async () => {
     const bundle = await prepareRulesetBundle(
       resolve("../../packages/oas-spectral"),
@@ -936,6 +1017,7 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
       expect(await state(s.projectId)).toEqual(before);
     }
   }, 30000);
+
   it("renews its lease while immutable S3 downloads are deliberately slow", async () => {
     const s = await seed();
     const server = createServer((req, res) => {

@@ -60,6 +60,7 @@ export class ImportProjectUseCase {
 
     const yaml = this.normalizeToYaml(model.content);
     const validation = validateProjectSpecYaml(yaml);
+
     if (!validation.valid) {
       throw new ProjectValidationError(validation.message);
     }
@@ -141,6 +142,7 @@ export class ImportProjectUseCase {
       input.workspaceId,
       input.projectId,
     );
+
     if (!project) {
       throw new ProjectNotFoundError(input.projectId);
     }
@@ -161,11 +163,13 @@ export class ImportProjectUseCase {
   private normalizeToYaml(content: string): string {
     const withoutBom = content.replace(/^\uFEFF/, '');
     const trimmed = withoutBom.trim();
+
     if (!trimmed) {
       throw new ProjectValidationError('Spec content must not be empty');
     }
 
     let parsed: unknown;
+
     try {
       parsed = parse(trimmed);
     } catch (error) {
@@ -191,17 +195,21 @@ export class ImportProjectUseCase {
     yaml: string,
   ): string {
     const trimmed = explicitTitle?.trim();
+
     if (trimmed) {
       return trimmed;
     }
 
     try {
       const parsed = parse(yaml);
+
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         const info = (parsed as Record<string, unknown>)['info'];
+
         if (info && typeof info === 'object' && !Array.isArray(info)) {
           const rawTitle = (info as Record<string, unknown>)['title'];
           const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
+
           if (title) {
             return title;
           }
@@ -217,10 +225,12 @@ export class ImportProjectUseCase {
   private resolveSpecVersion(projectType: ProjectType, yaml: string): string {
     try {
       const parsed = parse(yaml);
+
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         const version = detectSpecIdentity(
           parsed as Record<string, unknown>,
         ).version;
+
         if (version) {
           this.validateSpecVersion(projectType, version);
           return version;
@@ -267,6 +277,7 @@ export class ImportProjectUseCase {
 
   private resolveSpecFamily(projectType: ProjectType): SpecFamily {
     const specFamily = projectType === 'rest' ? 'openapi' : projectType;
+
     if (!(SPEC_FAMILIES as readonly string[]).includes(specFamily)) {
       throw new ProjectValidationError(
         `Unsupported spec family: ${specFamily}`,

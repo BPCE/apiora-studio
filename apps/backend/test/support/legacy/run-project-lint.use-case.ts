@@ -45,6 +45,7 @@ export class RunProjectLintUseCase {
       model.workspaceId,
       model.projectId,
     );
+
     if (!project) {
       throw new ProjectNotFoundError(model.projectId);
     }
@@ -53,6 +54,7 @@ export class RunProjectLintUseCase {
       model.workspaceId,
       model.projectId,
     );
+
     if (snapshot) {
       const bundle = await this.specRevisions!.activeBundle(project.id);
       const { rulesetId, rulesetFilePath } = bundle
@@ -89,16 +91,20 @@ export class RunProjectLintUseCase {
           : undefined,
       );
     }
+
     if ((project.specRevision ?? 0n) > 0n)
       throw new Error('Current immutable snapshot is missing');
 
     const bundle = await this.specRevisions?.activeBundle(project.id);
+
     if (bundle) {
       const generation = await this.specRevisions!.beginLegacyFile(
         project.id,
         bundle.versionId,
       );
+
       if (generation === null) return false;
+
       const diagnostics = await this.spectralRunnerPort.lintFile(
         buildProjectSpecFilePath(
           this.appConfig.storageRoot,
@@ -127,6 +133,7 @@ export class RunProjectLintUseCase {
       model.projectId,
     );
     const specExists = await this.storagePort.exists(storageKey);
+
     if (!specExists) {
       return false;
     }
@@ -172,6 +179,7 @@ export class RunProjectLintUseCase {
           'Platform default ruleset missing; falling back to env default ruleset',
         );
       }
+
       return { rulesetId: null };
     }
 

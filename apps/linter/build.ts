@@ -17,12 +17,14 @@ export function engineFingerprint(
     )
     .digest("hex");
 }
+
 export function writeEngineVersion(appDirectory: string, lockfile: string) {
   const require = createRequire(resolve(appDirectory, "package.json"));
   const inputs: [string, string][] = [
     ["pnpm-lock.yaml", readFileSync(lockfile, "utf8")],
     ["spectral-runtime", JSON.stringify(getSpectralRuntimeVersions())],
   ];
+
   for (const [label, directory] of [
     ["linter", resolve(appDirectory, "dist")],
     ...[
@@ -40,6 +42,7 @@ export function writeEngineVersion(appDirectory: string, lockfile: string) {
         readFileSync(resolve(directory, file), "utf8"),
       ]);
   }
+
   const fingerprint = engineFingerprint(inputs);
   writeFileSync(
     resolve(appDirectory, "dist/engine-version.json"),
@@ -47,6 +50,7 @@ export function writeEngineVersion(appDirectory: string, lockfile: string) {
   );
   return fingerprint;
 }
+
 if (import.meta.main)
   writeEngineVersion(
     dirname(fileURLToPath(import.meta.url)),

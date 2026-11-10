@@ -40,9 +40,12 @@ export function parseSpecRevisionEtag(
   etag: string | undefined,
 ): bigint | undefined {
   if (etag === undefined) return undefined;
+
   const match = /^"([0-9a-f-]{36}):(0|[1-9][0-9]*)"$/i.exec(etag);
+
   if (!match || match[1] !== projectId)
     throw new ProjectValidationError('Invalid If-Match');
+
   return BigInt(match[2]);
 }
 
@@ -114,7 +117,9 @@ export class ProjectSpecRevisionService {
 
   async read(workspaceId: string, projectId: string) {
     const current = await this.current(workspaceId, projectId);
+
     if (!current) return null;
+
     return {
       ...current,
       content: await this.snapshots.read(current.reference),
@@ -127,13 +132,16 @@ export class ProjectSpecRevisionService {
     content?: string,
   ) {
     if (await this.current(workspaceId, projectId)) return;
+
     const yaml =
       content ??
       (await this.legacyStorage?.readText(
         buildProjectSpecStorageKey(workspaceId, projectId),
       ));
+
     if (yaml === undefined)
       throw new Error('Legacy specification is unavailable for migration');
+
     return this.save({
       workspaceId,
       projectId,
@@ -148,6 +156,7 @@ export class ProjectSpecRevisionService {
       throw new SpecSavePreconditionRequiredError(
         'If-Match and saveRequestId are required',
       );
+
     // A migrated project must never fall back to the filesystem if activation is disabled later.
     const version = this.config.lintRulesetVersionId;
     const input = {

@@ -38,6 +38,7 @@ describe('immutable lint comparisons', () => {
   it('accepts identical complete results from the expected engines', () => {
     expect(compareLintAnalyses(legacy, shadow).status).toBe('identical');
   });
+
   it.each([
     { severity: 'warn' as const },
     { code: 'other' },
@@ -51,11 +52,13 @@ describe('immutable lint comparisons', () => {
       }).status,
     ).toBe('different');
   });
+
   it('compares raw and Studio independently', () => {
     expect(compareLintAnalyses(legacy, { ...shadow, studio: [] }).status).toBe(
       'different',
     );
   });
+
   it('ignores only order, retains duplicate counts and never mutates inputs', () => {
     const second = { ...diagnostic, code: 'second' };
     const a = [diagnostic, second, diagnostic];
@@ -67,6 +70,7 @@ describe('immutable lint comparisons', () => {
     expect(missing.onlyLeft).toEqual([diagnostic]);
     expect(a).toEqual([diagnostic, second, diagnostic]);
   });
+
   it.each([
     { revision: '2' },
     { projectId: 'other' },
@@ -82,6 +86,7 @@ describe('immutable lint comparisons', () => {
       'not-comparable',
     );
   });
+
   it.each(['degraded', 'failed'] as const)(
     'separates %s analyses from parity',
     (quality) => {
@@ -95,6 +100,7 @@ describe('immutable lint comparisons', () => {
       ).toBe('unhealthy');
     },
   );
+
   it('refuses historical results without quality or raw diagnostics and pending work', () => {
     expect(
       compareLintAnalyses({ ...legacy, quality: null }, shadow).status,
@@ -106,6 +112,7 @@ describe('immutable lint comparisons', () => {
       compareLintAnalyses(legacy, { ...shadow, status: 'queued' }).status,
     ).toBe('not-comparable');
   });
+
   it('compares positions separately, preserving their association with duplicate diagnostics', () => {
     const a = { ...diagnostic, line: 2, column: 1 },
       b = { ...diagnostic, line: 5, column: 1 };
@@ -125,6 +132,7 @@ describe('immutable lint comparisons', () => {
       ).positions,
     ).toMatchObject({ status: 'partial', compared: 1 });
   });
+
   it.each(['raw', 'studio'] as const)(
     'does not declare full parity when %s positions differ',
     (field) => {
@@ -138,6 +146,7 @@ describe('immutable lint comparisons', () => {
       });
     },
   );
+
   it('does not declare full parity for unavailable or partial positions', () => {
     expect(
       compareLintAnalyses(legacy, { ...shadow, raw: [diagnostic] }),
@@ -159,6 +168,7 @@ describe('immutable lint comparisons', () => {
       raw: { identical: true, positions: { status: 'partial' } },
     });
   });
+
   it('accepts two empty diagnostic sets without requiring nonexistent positions', () => {
     expect(
       compareLintAnalyses(

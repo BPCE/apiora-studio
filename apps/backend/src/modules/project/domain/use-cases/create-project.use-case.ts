@@ -98,6 +98,7 @@ export class CreateProjectUseCase {
 
   private resolveSpecFamily(projectType: ProjectType): SpecFamily {
     const specFamily = projectType === 'rest' ? 'openapi' : projectType;
+
     if (!(SPEC_FAMILIES as readonly string[]).includes(specFamily)) {
       throw new ProjectValidationError(
         `Unsupported spec family: ${specFamily}`,

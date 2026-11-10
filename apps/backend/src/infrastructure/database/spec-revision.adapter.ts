@@ -36,7 +36,9 @@ const {
   rulesetsTable: rulesets,
   rulesetPromotionsTable: promotions,
 } = schema;
+
 type Database = ReturnType<typeof drizzle<typeof schema>>;
+
 const contentHash = (content: string) =>
   createHash('sha256').update(content).digest('hex');
 const requestHash = (input: SaveSpecInput) =>
@@ -70,6 +72,7 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
       reference.byteLength !== Buffer.byteLength(input.content)
     )
       throw new Error('Snapshot does not match save content');
+
     return this.db
       .transaction(async (tx) => {
         await lockCatalogue(tx);
@@ -83,13 +86,18 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
             ),
           )
           .for('update');
+
         if (!project) throw new ProjectNotFoundError(input.projectId);
+
         const replay = await replaySave(tx, input);
+
         if (replay) return replay;
+
         if (project.specRevision !== input.expectedRevision)
           throw new SpecRevisionConflictError(
             'The specification has changed; reload or resolve the conflict explicitly',
           );
+
         const [effective] = await tx
           .select({ id: effectiveVersionSql })
           .from(projects)
@@ -97,10 +105,12 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
         const versionId = effective.id
           ? String(effective.id)
           : input.rulesetVersionId;
+
         if (!versionId)
           throw new SpecRulesetVersionError(
             'Promote an immutable ruleset version before enabling S3 saves',
           );
+
         const [version] = await tx
           .select({ rulesetId: versions.rulesetId })
           .from(versions)
@@ -111,6 +121,7 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
               .select({ id: rulesets.id })
               .from(rulesets)
               .where(eq(rulesets.isPlatformDefault, true));
+
         if (
           !version ||
           version.rulesetId !== (project.activeRulesetId ?? defaultRuleset?.id)
@@ -118,6 +129,7 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
           throw new SpecRulesetVersionError(
             'Register and configure an immutable version of the selected ruleset before enabling S3 saves',
           );
+
         const revision = project.specRevision + 1n;
         await tx.insert(revisions).values({
           projectId: project.id,
@@ -163,12 +175,16 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
         .from(projects)
         .where(eq(projects.id, projectId))
         .for('update');
+
       if (!project || project.specRevision !== 0n) return null;
+
       const [effective] = await tx
         .select({ id: effectiveVersionSql })
         .from(projects)
         .where(eq(projects.id, projectId));
+
       if (effective.id !== rulesetVersionId) return null;
+
       await tx
         .insert(states)
         .values({ projectId, lintedAt: new Date(0) })
@@ -200,12 +216,15 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
         .from(projects)
         .where(eq(projects.id, state.projectId))
         .for('update');
+
       if (!project || project.specRevision !== revision) return false;
+
       const [current] = await tx
         .select()
         .from(states)
         .where(eq(states.projectId, state.projectId))
         .for('update');
+
       if (
         !current ||
         current.requestedGeneration !== generation ||
@@ -216,6 +235,7 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
         (revision !== 0n && !current.requestedJobId)
       )
         return false;
+
       // Keep the cutover fenced even if a stale producer queues a legacy request
       // before the first v2 result has been published.
       const [v2Request] = await tx
@@ -232,19 +252,24 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
           ),
         )
         .limit(1);
+
       if (v2Request) return false;
+
       if (revision === 0n) {
         if (analysis?.quality === 'degraded') return false;
+
         const [effective] = await tx
           .select({ id: effectiveVersionSql })
           .from(projects)
           .where(eq(projects.id, project.id));
+
         if (
           !rulesetVersionId ||
           current.requestedJobId ||
           effective.id !== rulesetVersionId
         )
           return false;
+
         if (promotionLease) {
           await tx
             .select({ id: promotions.id })
@@ -269,8 +294,10 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
               ),
             )
             .returning({ id: promotions.id });
+
           if (!finished.length) return false;
         }
+
         await tx
           .update(states)
           .set({
@@ -285,12 +312,15 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
           .where(eq(states.projectId, project.id));
         return true;
       }
+
       if (!current.requestedJobId) return false;
+
       const [job] = await tx
         .select()
         .from(jobs)
         .where(eq(jobs.id, current.requestedJobId))
         .for('update');
+
       if (
         !job ||
         job.projectId !== state.projectId ||
@@ -301,15 +331,18 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
         job.status !== 'queued'
       )
         return false;
+
       const [effective] = await tx
         .select({ id: effectiveVersionSql })
         .from(projects)
         .where(eq(projects.id, project.id));
+
       if (
         (effective.id && effective.id !== rulesetVersionId) ||
         (rulesetVersionId && rulesetVersionId !== job.rulesetVersionId)
       )
         return false;
+
       if (analysis) {
         const [revisionRow] = await tx
           .select()
@@ -324,6 +357,7 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
           .select()
           .from(versions)
           .where(eq(versions.id, job.rulesetVersionId));
+
         if (
           !rulesetVersionId ||
           revisionRow?.contentHash !== analysis.snapshotHash ||
@@ -331,6 +365,7 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
         )
           return false;
       }
+
       // Only a pinned bundle actually executed by the legacy worker can succeed.
       // A mutable legacy run closes the unexecuted durable request as superseded.
       await tx
@@ -347,8 +382,10 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
           finishedAt: sql`clock_timestamp()`,
         })
         .where(eq(jobs.id, job.id));
+
       // Keep the attempt for investigation, without replacing the last complete publication.
       if (analysis?.quality === 'degraded') return false;
+
       await tx
         .update(states)
         .set({
@@ -388,6 +425,7 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
       .where(
         and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId)),
       );
+
     if (
       !row ||
       row.bucket === null ||
@@ -395,6 +433,7 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
       row.byteLength === null
     )
       return null;
+
     return {
       revision: row.revision,
       generation: row.generation ?? 0n,
@@ -436,13 +475,17 @@ async function replaySave(
         eq(revisions.saveRequestId, input.saveRequestId),
       ),
     );
+
   if (!existing) return null;
+
   if (existing.generation === null)
     throw new Error('Save job is not a project request');
+
   if (existing.requestHash !== requestHash(input))
     throw new SpecSaveIdentityConflictError(
       'Save identity reused with different content or precondition',
     );
+
   return {
     revision: existing.revision,
     generation: existing.generation,

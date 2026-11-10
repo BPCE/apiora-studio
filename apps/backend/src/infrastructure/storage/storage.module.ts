@@ -51,6 +51,7 @@ import { S3SpecSnapshotAdapter } from './s3-spec-snapshot.adapter';
 })
 export class StorageModule {
   constructor(private readonly client: S3Client) {}
+
   onModuleDestroy() {
     this.client.destroy();
   }

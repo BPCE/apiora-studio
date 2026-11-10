@@ -31,6 +31,7 @@ const getSpectral = async (
 ): Promise<SpectralInstance> => {
   const cacheKey = rulesetRefKey(rulesetRef);
   const cached = spectralByRulesetKey.get(cacheKey);
+
   if (cached) {
     return cached;
   }
@@ -85,6 +86,7 @@ const runSpectralResult = async (
   options: Pick<LintOpenApiOptions, "attachPositions">,
 ): Promise<SpectralAnalysisResult> => {
   let results;
+
   try {
     results = await spectral.run(content);
   } catch (error) {
@@ -102,6 +104,7 @@ const runSpectralResult = async (
       diagnostics: attachYamlPositions(diagnostics, content),
     };
   }
+
   const diagnostics = mapSpectralDiagnostics(results);
 
   if (options.attachPositions === false) {

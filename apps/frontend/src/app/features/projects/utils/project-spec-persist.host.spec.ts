@@ -13,7 +13,10 @@ import {
   PROJECT_SPEC_AUTO_SAVE_DEBOUNCE_MS,
   type ProjectSpecPersistSaved,
 } from './project-spec-persist.host';
-import { PROJECT_VERSION_ALREADY_EXISTS_MESSAGE } from './resolve-project-create-error.util';
+import {
+  PROJECT_RULESET_CONFIGURATION_ERROR_MESSAGE,
+  PROJECT_VERSION_ALREADY_EXISTS_MESSAGE,
+} from './resolve-project-create-error.util';
 import { applyCodeEditorYaml, applyFormExport } from './project-spec-session.engine';
 
 const PROJECT_ID = 'p1';
@@ -267,6 +270,34 @@ describe('createProjectSpecPersistHost', () => {
     harness.destroy();
   });
 
+  it.each(['RULESET_VERSION_UNAVAILABLE', 'SPEC_SAVE_IDENTITY_CONFLICT'])(
+    'preserves the autosave draft for %s and allows retry',
+    (code) => {
+      const harness = createHarness();
+      applyCodeEditorYaml(harness.session, PROJECT_ID, MINIMAL_YAML, MINIMAL_YAML);
+      harness.saveSpec.mockReturnValue(throwError(() => ({ status: 409, error: { code } })));
+      harness.host.enqueue();
+      expect(harness.toast.show).not.toHaveBeenCalledWith(
+        PROJECT_VERSION_ALREADY_EXISTS_MESSAGE,
+        expect.anything(),
+      );
+      expect(harness.toast.show).toHaveBeenCalledWith(
+        code === 'RULESET_VERSION_UNAVAILABLE'
+          ? PROJECT_RULESET_CONFIGURATION_ERROR_MESSAGE
+          : expect.stringContaining('draft is preserved'),
+        { variant: 'danger' },
+      );
+      expect(harness.applySaved).not.toHaveBeenCalled();
+      expect(harness.session.get(PROJECT_ID)?.exportYaml).toBe(MINIMAL_YAML);
+      harness.saveSpec.mockImplementation((_id: string, content: string) =>
+        of({ format: 'yaml' as const, content }),
+      );
+      harness.host.enqueue();
+      expect(harness.applySaved).toHaveBeenCalledOnce();
+      harness.destroy();
+    },
+  );
+
   it('chains afterPersist and applies the chained result', () => {
     const afterPersist = vi.fn((saved) => of({ ...saved, yaml: `${saved.yaml}\n` }));
     const harness = createHarness({ afterPersist });
@@ -471,6 +502,7 @@ describe('createProjectSpecPersistHost', () => {
     disabledHarness.destroy();
     add.mockRestore();
   });
+
   it('does not apply an old acknowledgement over edits made while saving', () => {
     const harness = createHarness();
     applyCodeEditorYaml(harness.session, PROJECT_ID, PASTED_YAML, STUBBY_DUMP);

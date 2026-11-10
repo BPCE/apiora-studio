@@ -30,12 +30,15 @@ const readDiagnosticsPayload = async (
   }
 
   const diagnosticsPath = message.diagnosticsPath;
+
   try {
     const raw = await readFile(diagnosticsPath, "utf8");
     const parsed: unknown = JSON.parse(raw);
+
     if (!Array.isArray(parsed)) {
       throw new Error("Spectral worker diagnostics file is not an array");
     }
+
     return parsed as OpenApiDiagnostic[];
   } finally {
     await rm(dirname(diagnosticsPath), { recursive: true, force: true });
@@ -56,14 +59,18 @@ const runWorkerJob = (
       if (settled) {
         return;
       }
+
       settled = true;
       clearTimeout(timeout);
       void worker.terminate();
+
       if (error) {
         reject(error);
         return;
       }
+
       if (!result) return reject(new Error("Missing Spectral worker result"));
+
       resolve(result);
     };
 
@@ -80,6 +87,7 @@ const runWorkerJob = (
         finish(new Error(message.message));
         return;
       }
+
       void readDiagnosticsPayload(message).then(
         (diagnostics) =>
           finish(undefined, { quality: message.quality, diagnostics }),
@@ -111,6 +119,7 @@ export const lintOpenApiContentOffThread = async (
     if (isWorkerUnavailable(error)) {
       return lintOpenApiContent(content, options);
     }
+
     throw error;
   }
 };
@@ -126,6 +135,7 @@ export const lintOpenApiFileOffThread = async (
     if (isWorkerUnavailable(error)) {
       return lintOpenApiFile(filePath, options);
     }
+
     throw error;
   }
 };
@@ -134,6 +144,7 @@ const isWorkerUnavailable = (error: unknown): boolean => {
   if (!(error instanceof Error)) {
     return false;
   }
+
   return (
     error.message.includes("Cannot find module") ||
     (error as NodeJS.ErrnoException).code === "ERR_MODULE_NOT_FOUND"

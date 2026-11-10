@@ -1,3 +1,4 @@
+import type { ImmutableObjectReference } from "@apiora/lint-storage";
 import type { OpenApiDiagnostic as ProjectLintDiagnosticModel } from "@apiora/oas-diagnostics";
 
 export interface LintRequest {
@@ -59,11 +60,13 @@ export interface LintJobPort {
 export const LINT_PROTOCOL_VERSION = 1;
 export const STUDIO_POLICY_ID = "studio-v1";
 export const SHADOW_ENGINE_ID_PATTERN = /^spectral-piscina-v1:[a-f0-9]{64}$/;
+
 export interface JobCompatibility {
   publicationMode?: "primary" | "shadow";
   protocolVersion?: number;
   policyId?: string;
 }
+
 export interface ShadowAnalysis {
   quality: "complete" | "degraded";
   raw: ProjectLintDiagnosticModel[];
@@ -71,10 +74,11 @@ export interface ShadowAnalysis {
 }
 
 export interface ImmutableLintInput {
-  snapshot: import("@apiora/lint-storage").ImmutableObjectReference;
-  bundle: import("@apiora/lint-storage").ImmutableObjectReference;
+  snapshot: ImmutableObjectReference;
+  bundle: ImmutableObjectReference;
   bundleHash: string;
 }
+
 /** Only the operations required by a shadow consumer; same adapter and durable jobs. */
 export interface ShadowJobPort extends Pick<
   LintJobPort,

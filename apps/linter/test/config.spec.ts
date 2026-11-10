@@ -1,5 +1,6 @@
 import { it, expect } from "vitest";
 import { readConfig } from "../src/config.js";
+
 it("starts conservatively and rejects invalid configuration", () => {
   const config = readConfig({ APIORA_S3_BUCKET: "apiora-dev" });
   expect(config.threads).toBe(1);

@@ -52,6 +52,7 @@ export default {
       await rm(directory, { recursive: true, force: true });
     }
   });
+
   it("retains degraded quality across the legacy worker boundary without changing the array API", async () => {
     const directory = await mkdtemp(join(tmpdir(), "apiora-worker-quality-"));
     try {

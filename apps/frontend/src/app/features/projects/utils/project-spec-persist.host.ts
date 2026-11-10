@@ -69,11 +69,13 @@ export function createProjectSpecPersistHost(options: {
 
   const persist = (yaml: string) => {
     const project = options.getProject();
+
     if (!project) {
       return EMPTY;
     }
 
     const content = resolveSessionPersistYaml(options.specSession, options.getProjectId(), yaml);
+
     if (!content || content === lastPersistedYaml) {
       return EMPTY;
     }
@@ -89,8 +91,10 @@ export function createProjectSpecPersistHost(options: {
         if (!options.getProject()) {
           return;
         }
+
         // An older acknowledgement must not overwrite edits made while its request was in flight.
         if (options.specSession.getRevision() === sessionRevision) options.applySaved(saved);
+
         lastPersistedYaml = saved.yaml;
         options.lintRefreshToken.update((token) => token + 1);
         options.lintBadge.refresh(options.getProjectId(), options.destroyRef, true);
@@ -117,9 +121,11 @@ export function createProjectSpecPersistHost(options: {
         if (persistQueue.isBusy()) {
           return true;
         }
+
         if (!options.isAutoSaveEnabled() || options.isLoading()) {
           return false;
         }
+
         return sessionYaml() !== lastPersistedYaml;
       });
     },

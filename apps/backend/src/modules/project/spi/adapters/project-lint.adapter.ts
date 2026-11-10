@@ -41,7 +41,9 @@ export class ProjectLintAdapter implements ProjectLintPort {
       )
       .where(eq(projectLintStateTable.projectId, projectId))
       .limit(1);
+
     if (!row) return null;
+
     const model = ProjectLintDomainMapper.toModel(row.state);
     model.status =
       row.status ?? (row.state.lintedAt.getTime() > 0 ? 'succeeded' : 'idle');
@@ -52,6 +54,7 @@ export class ProjectLintAdapter implements ProjectLintPort {
         row.state.publishedRulesetVersionId !== row.versionId ||
         row.state.publishedSpecRevision !== row.specRevision ||
         row.state.publishedGeneration !== row.state.requestedGeneration;
+
     return model;
   }
 
@@ -86,11 +89,13 @@ export class ProjectLintAdapter implements ProjectLintPort {
             .from(projectsTable)
             .where(eq(projectsTable.id, project.id))
         : [];
+
       if (project && (project.specRevision > 0n || effective?.id)) {
         await tx
           .insert(projectLintStateTable)
           .values({ projectId: project.id, lintedAt: new Date(0) })
           .onConflictDoNothing();
+
         if (invalidate && project.specRevision === 0n)
           await tx
             .update(projectLintStateTable)
@@ -99,12 +104,14 @@ export class ProjectLintAdapter implements ProjectLintPort {
               requestedJobId: null,
             })
             .where(eq(projectLintStateTable.projectId, project.id));
+
         const [existing] = await tx
           .select()
           .from(projectLintStateTable)
           .where(eq(projectLintStateTable.projectId, state.projectId));
         return ProjectLintDomainMapper.toModel(existing);
       }
+
       const [row] = await tx
         .insert(projectLintStateTable)
         .values(PersistProjectLintEntityMapper.toEntity(state))

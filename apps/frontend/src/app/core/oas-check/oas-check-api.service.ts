@@ -29,6 +29,7 @@ export class OasCheckApiService {
         map((ticket) => {
           if (ticket.status !== 'succeeded' || ticket.quality !== 'complete' || !ticket.result)
             throw new Error(`OpenAPI analysis ${ticket.status}`);
+
           return parseCheckOasResponse(ticket.result);
         }),
         timeout({ first: 120000 }),
@@ -47,6 +48,7 @@ export const parseCheckOasResponse = (res: unknown): CheckOasResponse => {
       problemsTruncated: res.problemsTruncated === true,
     };
   }
+
   return CheckOasResponseSchema.parse(res);
 };
 
@@ -54,7 +56,9 @@ const isCheckOasResponse = (res: unknown): res is CheckOasResponse => {
   if (!res || typeof res !== 'object') {
     return false;
   }
+
   const candidate = res as Partial<CheckOasResponse>;
+
   if (
     typeof candidate.ok !== 'boolean' ||
     candidate.summary == null ||
@@ -63,8 +67,10 @@ const isCheckOasResponse = (res: unknown): res is CheckOasResponse => {
   ) {
     return false;
   }
+
   if (candidate.problemsTruncated != null && typeof candidate.problemsTruncated !== 'boolean') {
     return false;
   }
+
   return true;
 };

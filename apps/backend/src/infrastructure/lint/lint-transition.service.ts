@@ -24,7 +24,9 @@ export class LintTransitionService {
   private readonly logger = new Logger(LintTransitionService.name);
   private timer?: NodeJS.Timeout;
   private running?: Promise<void>;
+
   constructor(private readonly config: ConfigurationService) {}
+
   onModuleInit() {
     this.timer = setInterval(() => {
       if (!this.running)
@@ -36,10 +38,12 @@ export class LintTransitionService {
     }, 5000);
     this.timer.unref();
   }
+
   async onModuleDestroy() {
     clearInterval(this.timer);
     await this.running;
   }
+
   async processOnce() {
     const db = getDb();
     const pending = await db
@@ -55,6 +59,7 @@ export class LintTransitionService {
       )
       .orderBy(asc(projects.id))
       .limit(25);
+
     for (const item of pending) {
       await db.transaction(async (tx) => {
         await lockCatalogue(tx);
@@ -68,12 +73,15 @@ export class LintTransitionService {
           .from(states)
           .where(eq(states.projectId, item.id))
           .for('update');
+
         if (!project || !state?.requestedJobId) return;
+
         const [source] = await tx
           .select()
           .from(jobs)
           .where(eq(jobs.id, state.requestedJobId))
           .for('update');
+
         if (
           !source ||
           source.engineId !== 'spectral-legacy-v1' ||
@@ -81,11 +89,14 @@ export class LintTransitionService {
           !source.specRevision
         )
           return;
+
         const [effective] = await tx
           .select({ id: effectiveVersionSql })
           .from(projects)
           .where(eq(projects.id, item.id));
+
         if (!effective?.id) return;
+
         await requestLintInTransaction(tx, {
           projectId: project.id,
           requestId: randomUUID(),
@@ -112,6 +123,7 @@ export class LintTransitionService {
           );
       });
     }
+
     // Legacy filesystem projects enter the existing durable promotion/fanout mechanism.
     const files = await db
       .select({ id: projects.id, versionId: effectiveVersionSql })
@@ -124,15 +136,19 @@ export class LintTransitionService {
       )
       .orderBy(asc(projects.id))
       .limit(25);
+
     for (const file of files) {
       if (!file.versionId) continue;
+
       await db.transaction(async (tx) => {
         await lockCatalogue(tx, true);
         const [project] = await tx
           .select({ revision: projects.specRevision })
           .from(projects)
           .where(eq(projects.id, file.id));
+
         if (project?.revision !== 0n) return;
+
         const [pending] = await tx
           .select({ id: promotions.id })
           .from(promotions)
@@ -143,11 +159,14 @@ export class LintTransitionService {
             ),
           )
           .limit(1);
+
         if (pending) return;
+
         const [version] = await tx
           .select()
           .from(versions)
           .where(eq(versions.id, file.versionId!));
+
         if (version)
           await tx.insert(promotions).values({
             targetProjectId: file.id,

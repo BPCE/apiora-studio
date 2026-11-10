@@ -15,15 +15,18 @@ import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint
 import type { ProjectSpecRevisionService } from '@modules/project/domain/services/project-spec-revision.service';
 
 const yaml = 'openapi: 3.0.3\ninfo: {title: Test, version: 1.0.0}\npaths: {}\n';
+
 describe('SaveProjectSpecUseCase — immutable producer only', () => {
   const projects = mock<ProjectPort>(),
     storage = mock<StoragePort>(),
     lint = mock<ProjectLintPort>(),
     revisions = mock<ProjectSpecRevisionService>();
   const useCase = new SaveProjectSpecUseCase(projects, revisions);
+
   beforeEach(() => {
     for (const port of [projects, storage, lint, revisions]) mockReset(port);
   });
+
   it('delegates the exact revision/idempotent request without filesystem writes or clearing diagnostics', async () => {
     const p = buildProjectModel();
     projects.findById.mockResolvedValue(p);
@@ -47,6 +50,7 @@ describe('SaveProjectSpecUseCase — immutable producer only', () => {
     expect(storage.writeText).not.toHaveBeenCalled();
     expect(lint.markPending).not.toHaveBeenCalled();
   });
+
   it('rejects an unknown project before storing a snapshot', async () => {
     projects.findById.mockResolvedValue(null);
     await expect(
@@ -54,6 +58,7 @@ describe('SaveProjectSpecUseCase — immutable producer only', () => {
     ).rejects.toBeInstanceOf(ProjectNotFoundError);
     expect(revisions.save).not.toHaveBeenCalled();
   });
+
   it('rejects an invalid contract before enqueueing', async () => {
     projects.findById.mockResolvedValue(buildProjectModel());
     await expect(
@@ -65,6 +70,7 @@ describe('SaveProjectSpecUseCase — immutable producer only', () => {
     ).rejects.toBeInstanceOf(ProjectValidationError);
     expect(revisions.save).not.toHaveBeenCalled();
   });
+
   it('propagates revision/storage errors instead of falling back to the filesystem', async () => {
     projects.findById.mockResolvedValue(buildProjectModel());
     const error = new Error('revision conflict');

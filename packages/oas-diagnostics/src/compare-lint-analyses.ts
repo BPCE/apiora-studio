@@ -17,6 +17,7 @@ export interface LintAnalysisEvidence {
   raw: OpenApiDiagnostic[] | null;
   studio: OpenApiDiagnostic[] | null;
 }
+
 const key = (d: OpenApiDiagnostic) =>
   JSON.stringify([d.code, d.severity, d.path, d.message]);
 const fromKey = (value: string): OpenApiDiagnostic => {
@@ -50,6 +51,7 @@ export function compareDiagnostics(
     onlyRight: string[] = [];
   let i = 0,
     j = 0;
+
   while (i < a.length || j < b.length) {
     if (i < a.length && j < b.length && a[i] === b[j]) {
       i++;
@@ -58,7 +60,9 @@ export function compareDiagnostics(
       onlyLeft.push(a[i++]!);
     else onlyRight.push(b[j++]!);
   }
+
   const groups = new Map<string, [OpenApiDiagnostic[], OpenApiDiagnostic[]]>();
+
   for (const [side, diagnostics] of [
     [0, left],
     [1, right],
@@ -68,8 +72,10 @@ export function compareDiagnostics(
       group[side].push(d);
       groups.set(key(d), group);
     }
+
   let compared = 0,
     positionsDiffer = false;
+
   for (const [l, r] of groups.values()) {
     // Pair positions only inside equal diagnostic multisets with positions on both sides.
     if (
@@ -78,9 +84,11 @@ export function compareDiagnostics(
       [...l, ...r].some((d) => d.line === undefined && d.column === undefined)
     )
       continue;
+
     compared += l.length;
     positionsDiffer ||= !same(multiset(l, true), multiset(r, true));
   }
+
   return {
     identical: !onlyLeft.length && !onlyRight.length,
     onlyLeft: onlyLeft.map(fromKey),
@@ -111,6 +119,7 @@ export function compareLintAnalyses(
   shadow: LintAnalysisEvidence,
 ) {
   const reasons: string[] = [];
+
   for (const field of [
     'projectId',
     'revision',
@@ -122,6 +131,7 @@ export function compareLintAnalyses(
     'protocolVersion',
   ] as const)
     if (legacy[field] !== shadow[field]) reasons.push(`different-${field}`);
+
   if (
     !legacy.snapshotHash ||
     !shadow.snapshotHash ||
@@ -129,18 +139,23 @@ export function compareLintAnalyses(
     !shadow.bundleHash
   )
     reasons.push('missing-immutable-input');
+
   if (
     legacy.engineId !== 'spectral-legacy-v1' ||
     !/^spectral-piscina-v1:[a-f0-9]{64}$/.test(shadow.engineId)
   )
     reasons.push('unexpected-engine');
+
   if (legacy.policyId !== 'studio-v1' || legacy.protocolVersion !== 1)
     reasons.push('unsupported-policy-or-protocol');
+
   const { raw: _lr, studio: _ls, ...legacyIdentity } = legacy;
   const { raw: _vr, studio: _vs, ...shadowIdentity } = shadow;
   const evidence = { legacy: legacyIdentity, shadow: shadowIdentity };
+
   if (reasons.length)
     return { status: 'not-comparable' as const, reasons, evidence };
+
   if (
     [legacy, shadow].some(
       (a) =>
@@ -155,6 +170,7 @@ export function compareLintAnalyses(
       reasons: ['degraded-or-failed-analysis'],
       evidence,
     };
+
   if (
     [legacy, shadow].some(
       (a) =>
@@ -169,6 +185,7 @@ export function compareLintAnalyses(
       reasons: ['missing-complete-execution'],
       evidence,
     };
+
   const raw = compareDiagnostics(legacy.raw!, shadow.raw!);
   const studio = compareDiagnostics(legacy.studio!, shadow.studio!);
   const positions = [raw.positions.status, studio.positions.status];
