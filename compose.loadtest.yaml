@@ -1,12 +1,41 @@
-# Overlay: prod-like CPU/RAM limits for local Spectral load tests.
-# Usage:
-#   docker compose --env-file apps/backend/.env --env-file apps/backend/.env.secrets \
-#     -f compose.yaml -f compose.loadtest.yaml up --detach --build
-#
-# Defaults mimic a stiffened prod pod (2 CPU / 2Gi). Override via env if needed:
-#   LOADTEST_BACKEND_CPUS=0.5 LOADTEST_BACKEND_MEMORY=1g ...
-
+# Standalone benchmark dependencies. Never merge with compose.yaml or use dev env files.
+# The local runner supplies a fresh apiora-k6-<UUID> project name on every run.
 services:
-  backend:
-    cpus: ${LOADTEST_BACKEND_CPUS:-2.0}
-    mem_limit: ${LOADTEST_BACKEND_MEMORY:-2g}
+  postgres:
+    image: postgres:16.14-alpine3.24@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+    environment:
+      POSTGRES_DB: apiora_k6
+      POSTGRES_USER: benchmark
+      POSTGRES_PASSWORD: benchmark-local-only
+    ports: ["127.0.0.1::5432"]
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U benchmark -d apiora_k6"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59
+    command: ["mini", "-dir=/data"]
+    environment:
+      AWS_ACCESS_KEY_ID: benchmark
+      AWS_SECRET_ACCESS_KEY: benchmark-local-only
+      S3_BUCKET: apiora-k6
+    ports: ["127.0.0.1::8333"]
+    volumes: ["seaweedfs_data:/data"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:8333/healthz",
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  postgres_data:
+  seaweedfs_data:

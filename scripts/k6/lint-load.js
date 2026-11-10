@@ -1,169 +1,312 @@
-/**
- * k6 load test: concurrent PUT /spec + poll GET /lint (Spectral pressure).
- *
- * Prerequisites:
- *   - stack up with compose.loadtest.yaml (prod-like CPU/RAM)
- *   - brew install k6
- *   - a workspace user (EMAIL / PASSWORD)
- *
- * Example:
- *   k6 run \
- *     -e BASE_URL=http://127.0.0.1:3000 \
- *     -e EMAIL='workspace@example.com' \
- *     -e PASSWORD='secret' \
- *     scripts/k6/lint-load.js
- *
- * Optional:
- *   -e PROJECT_ID=…   (reuse an existing project instead of creating one)
- *   -e VUS=10 -e DURATION=3m -e LINT_TIMEOUT_MS=120000
- */
+// Only run through run-local.mts: no user projects, credentials or remote endpoints.
+import http from "k6/http";
+import { check, sleep } from "k6";
+import crypto from "k6/crypto";
+import { Counter, Rate, Trend } from "k6/metrics";
 
-import http from 'k6/http';
-import { check, sleep } from 'k6';
-import { Counter, Trend } from 'k6/metrics';
-
-const BASE_URL = (__ENV.BASE_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
-const EMAIL = __ENV.EMAIL || '';
-const PASSWORD = __ENV.PASSWORD || '';
-const PROJECT_ID = __ENV.PROJECT_ID || '';
-const VUS = Number(__ENV.VUS || 10);
-const DURATION = __ENV.DURATION || '3m';
-const LINT_TIMEOUT_MS = Number(__ENV.LINT_TIMEOUT_MS || 120_000);
-
-const lintReadyMs = new Trend('lint_ready_ms', true);
-const lintTimeouts = new Counter('lint_timeouts');
-const putSpecErrors = new Counter('put_spec_errors');
-
+const BASE = __ENV.BENCHMARK_BASE_URL;
+const SQL = __ENV.BENCHMARK_SQL_URL;
+const VUS = Number(__ENV.VUS || 1);
+const TIMEOUT = Number(__ENV.LINT_TIMEOUT_MS || 120000);
+const large = __ENV.SPEC_FILE ? open(__ENV.SPEC_FILE) : null;
+if (
+  __ENV.PROJECT_ID ||
+  !/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE || "") ||
+  !/^http:\/\/127\.0\.0\.1:\d+$/.test(SQL || "") ||
+  !__ENV.BENCHMARK_TOKEN
+) {
+  throw new Error(
+    "Use pnpm k6:local; existing projects and external endpoints are forbidden",
+  );
+}
+if (
+  ![1, 2, 5, 10].includes(VUS) ||
+  (VUS === 10 && __ENV.ALLOW_10_VUS !== "true")
+) {
+  throw new Error("Invalid VUS or 10 VUs not explicitly approved");
+}
+const putMs = new Trend("put_spec_ms", true);
+const readyMs = new Trend("save_to_result_ms", true);
+const queueMs = new Trend("postgres_queue_ms", true);
+const accepted = new Counter("saves_accepted");
+const completed = new Counter("piscina_jobs_complete");
+const errors = new Rate("save_error_rate");
+const retries = new Counter("save_retries");
+const retryRate = new Rate("save_retry_rate");
+const jobRetries = new Counter("job_retries");
+const timeouts = new Counter("lint_timeouts");
+const replays = new Counter("idempotent_replays");
+const statuses = new Counter("job_outcomes");
 export const options = {
-  vus: VUS,
-  duration: DURATION,
+  setupTimeout: "180s",
+  scenarios: {
+    saves: __ENV.DURATION
+      ? {
+          executor: "constant-vus",
+          vus: VUS,
+          duration: __ENV.DURATION,
+          gracefulStop: "130s",
+        }
+      : {
+          executor: "per-vu-iterations",
+          vus: VUS,
+          iterations: Number(__ENV.ITERATIONS || 3),
+          maxDuration: "10m",
+        },
+  },
+  summaryTrendStats: ["min", "med", "p(50)", "p(95)", "p(99)", "max"],
   thresholds: {
-    http_req_failed: ['rate<0.05'],
-    http_req_duration: ['p(95)<15000'],
-    lint_timeouts: ['count<5'],
+    save_error_rate: ["rate==0"],
+    lint_timeouts: ["count==0"],
+    checks: ["rate==1"],
+    saves_accepted: ["count>0"],
+    piscina_jobs_complete: ["count>0"],
+    put_spec_ms: ["p(95)<2000"],
+    save_to_result_ms: ["p(95)<30000"],
   },
 };
-
-function authHeaders(token) {
+function uuid() {
+  const bytes = new Uint8Array(crypto.randomBytes(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const h = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+function headers() {
   return {
-    Authorization: `Bearer ${token}`,
-    'Content-Type': 'application/json',
+    Authorization: `Bearer ${__ENV.BENCHMARK_AUTH}`,
+    "Content-Type": "application/json",
   };
 }
-
-function login() {
-  const res = http.post(
-    `${BASE_URL}/v1/auth/login`,
-    JSON.stringify({ email: EMAIL, password: PASSWORD }),
-    { headers: { 'Content-Type': 'application/json' }, tags: { name: 'auth_login' } },
-  );
-  check(res, {
-    'login status 200': (r) => r.status === 200,
-    'login returns token': (r) => Boolean(r.json('token')),
-  });
-  return res.json('token');
+function yaml(projectId, iteration) {
+  const description = `benchmark ${__ENV.RUN_ID} vu ${__VU} iteration ${iteration}`;
+  if (large)
+    return (
+      large.replace(
+        "  title: Swagger Petstore Large",
+        `  title: k6 large ${projectId}`,
+      ) + `\nx-k6-description: ${JSON.stringify(description)}\n`
+    );
+  return `openapi: 3.0.3\ninfo:\n  title: k6 ${projectId}\n  version: '1.0.0'\n  description: ${JSON.stringify(description)}\npaths:\n  /items:\n    get:\n      operationId: getItems\n      summary: List items\n      responses:\n        '200':\n          description: OK\n`;
 }
-
-function createProject(token) {
-  const title = `k6-load-${Date.now()}`;
-  const res = http.post(
-    `${BASE_URL}/v1/projects`,
-    JSON.stringify({
-      title,
-      projectType: 'rest',
-      specVersion: '3.0.3',
-    }),
-    { headers: authHeaders(token), tags: { name: 'create_project' } },
-  );
-  check(res, {
-    'create project status 201': (r) => r.status === 201,
-    'create project returns id': (r) => Boolean(r.json('id')),
-  });
-  const projectId = res.json('id');
-  if (!projectId) {
-    throw new Error(`Create project failed (${res.status}): ${res.body}`);
+function must(ok, message) {
+  if (!ok) throw new Error(message);
+}
+export function setup() {
+  for (const metric of [
+    accepted,
+    completed,
+    retries,
+    jobRetries,
+    timeouts,
+    replays,
+    statuses,
+  ])
+    metric.add(0);
+  const projects = [];
+  for (let vu = 1; vu <= VUS; vu++) {
+    const res = http.post(
+      `${BASE}/v1/projects`,
+      JSON.stringify({
+        title: `k6-${__ENV.RUN_ID}-${vu}`,
+        projectType: "rest",
+        specVersion: "3.0.3",
+      }),
+      { headers: headers(), tags: { name: "create_project" } },
+    );
+    must(res.status === 201, `Project creation failed: ${res.status}`);
+    projects.push(res.json("id"));
   }
-  console.log(`Created project ${projectId} (${title})`);
-  return projectId;
-}
-
-function buildSpecYaml(revision) {
-  return [
-    'openapi: 3.0.3',
-    'info:',
-    `  title: k6 Load Spec ${revision}`,
-    `  version: "1.0.${revision}"`,
-    'paths:',
-    `  /k6/items/${revision}:`,
-    '    get:',
-    '      operationId: getK6Item',
-    '      summary: k6 probe',
-    '      responses:',
-    "        '200':",
-    '          description: OK',
-    '',
-  ].join('\n');
-}
-
-function putSpec(token, projectId, revision) {
-  const res = http.put(
-    `${BASE_URL}/v1/projects/${projectId}/spec`,
-    JSON.stringify({ content: buildSpecYaml(revision) }),
-    { headers: authHeaders(token), tags: { name: 'put_spec' } },
-  );
-  const ok = check(res, {
-    'put spec status 200': (r) => r.status === 200,
-  });
-  if (!ok) {
-    putSpecErrors.add(1);
-  }
-  return ok;
-}
-
-function pollLintReady(token, projectId, startedAt) {
-  const deadline = Date.now() + LINT_TIMEOUT_MS;
+  // Drain initial project jobs and durable promotion/creation intents before measuring saves.
+  // Otherwise an initial fanout may legitimately supersede the first measured generation.
+  const deadline = Date.now() + 150000;
   while (Date.now() < deadline) {
-    const res = http.get(`${BASE_URL}/v1/projects/${projectId}/lint`, {
-      headers: authHeaders(token),
-      tags: { name: 'get_lint' },
+    const ready = http.get(`${SQL}/ready`, {
+      headers: { Authorization: `Bearer ${__ENV.BENCHMARK_TOKEN}` },
+      tags: { name: "prepare" },
     });
-    check(res, {
-      'get lint status 200': (r) => r.status === 200,
-    });
-    if (res.status === 200) {
-      const lintedAt = res.json('lintedAt');
-      if (typeof lintedAt === 'string' && lintedAt.length > 0) {
-        const t = Date.parse(lintedAt);
-        if (!Number.isNaN(t) && t >= startedAt - 2000) {
-          lintReadyMs.add(Date.now() - startedAt);
-          return true;
-        }
-      }
-    }
+    must(ready.status === 200, "Preparation SQL read failed");
+    if (ready.json("ready")) return { projects };
     sleep(0.5);
   }
-  lintTimeouts.add(1);
-  return false;
+  throw new Error("Initial jobs/promotions did not drain before benchmark");
 }
-
-export function setup() {
-  if (!EMAIL || !PASSWORD) {
-    throw new Error('Set EMAIL and PASSWORD env vars (see scripts/k6/README.md).');
-  }
-  const token = login();
-  if (!token) {
-    throw new Error('Login failed; cannot start load test.');
-  }
-  const projectId = PROJECT_ID || createProject(token);
-  return { token, projectId };
-}
-
+let project;
+let etag;
 export default function (data) {
-  const revision = `${__VU}-${__ITER}-${Date.now()}`;
-  const startedAt = Date.now();
-  const putOk = putSpec(data.token, data.projectId, revision);
-  if (putOk) {
-    pollLintReady(data.token, data.projectId, startedAt);
+  try {
+    if (!project) {
+      project = data.projects[__VU - 1];
+      must(!!project, "No synthetic project assigned to this VU");
+      const spec = http.get(`${BASE}/v1/projects/${project}/spec`, {
+        headers: headers(),
+        tags: { name: "get_spec" },
+      });
+      must(spec.status === 200, "Cannot get initial ETag");
+      etag = spec.headers.Etag || spec.headers.ETag || spec.json("etag");
+      must(!!etag, "Initial ETag missing");
+    }
+    const requestId = uuid();
+    const content = yaml(project, __ITER);
+    const hash = crypto.sha256(content, "hex");
+    const body = JSON.stringify({ content, saveRequestId: requestId });
+    const params = {
+      headers: { ...headers(), "If-Match": etag },
+      tags: { name: "put_spec" },
+    };
+    const start = Date.now();
+    let res;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      res = http.put(`${BASE}/v1/projects/${project}/spec`, body, params);
+      putMs.add(res.timings.duration);
+      const transient =
+        res.status === 0 || res.status === 429 || res.status >= 500;
+      retryRate.add(transient && attempt < 2);
+      if (!transient || attempt === 2) break;
+      retries.add(1);
+      sleep(0.2 * 2 ** attempt); // Identical bytes, UUID and expected revision on retry.
+    }
+    must(
+      check(res, { "save accepted": (r) => r.status === 200 }),
+      `PUT failed: ${res.status}`,
+    );
+    const ack = res.json();
+    must(
+      !!ack.etag && !!ack.specRevision && !!ack.lintGeneration,
+      "Incomplete save acknowledgement",
+    );
+    etag = ack.etag;
+    accepted.add(1);
+    const query = `projectId=${project}&requestId=${requestId}`;
+    let done = false;
+    let observedAttempts = 1;
+    while (Date.now() - start < TIMEOUT) {
+      const result = http.get(`${SQL}/result?${query}`, {
+        headers: { Authorization: `Bearer ${__ENV.BENCHMARK_TOKEN}` },
+        tags: { name: "sql_result" },
+      });
+      must(
+        result.status === 200,
+        `Benchmark SQL read failed: ${result.status}`,
+      );
+      const job = result.json();
+      if (job.id) {
+        jobRetries.add(Math.max(0, job.attempt_count - observedAttempts));
+        observedAttempts = Math.max(observedAttempts, job.attempt_count);
+        must(
+          job.spec_revision === ack.specRevision &&
+            job.generation === ack.lintGeneration &&
+            job.content_hash === hash &&
+            job.bundle_hash === __ENV.BUNDLE_HASH &&
+            job.engine_id === __ENV.ENGINE_ID &&
+            job.policy_id === "studio-v1" &&
+            job.protocol_version === 1 &&
+            job.publication_mode === "primary",
+          "Job identity mismatch",
+        );
+        if (["superseded", "degraded", "failed"].includes(job.status)) {
+          statuses.add(1, { mode: job.publication_mode, status: job.status });
+          throw new Error(`Job ${job.id}: ${job.status}/${job.result_quality}`);
+        }
+        if (job.status === "succeeded") {
+          must(
+            job.result_quality === "complete" &&
+              job.published_job_id === job.id &&
+              job.published_generation === ack.lintGeneration &&
+              job.published_spec_revision === ack.specRevision &&
+              job.published_ruleset_version_id === job.ruleset_version_id &&
+              job.published_engine_id === job.engine_id &&
+              job.published_policy_id === job.policy_id &&
+              job.requested_job_id === job.id,
+            "Result is not the corresponding current publication",
+          );
+          const visible = http.get(`${BASE}/v1/projects/${project}/lint`, {
+            headers: headers(),
+            tags: { name: "get_lint" },
+          });
+          must(
+            visible.status === 200 &&
+              visible.json("quality") === "complete" &&
+              visible.json("stale") === false,
+            "Published result unavailable in Studio API",
+          );
+          const tuples = (items) =>
+            items
+              .map((d) =>
+                JSON.stringify([d.code, d.severity, d.path, d.message]),
+              )
+              .sort();
+          must(
+            JSON.stringify(tuples(visible.json("diagnostics"))) ===
+              JSON.stringify(tuples(job.diagnostics)),
+            "Visible diagnostics differ (code/severity/path/message, preserving duplicates)",
+          );
+          readyMs.add(Date.now() - start);
+          queueMs.add(Number(job.queue_ms));
+          completed.add(1);
+          statuses.add(1, { mode: "primary", status: "succeeded" });
+          console.log(
+            JSON.stringify({
+              projectId: project,
+              requestId,
+              jobId: job.id,
+              revision: ack.specRevision,
+              generation: ack.lintGeneration,
+              snapshotHash: hash,
+              bundleHash: job.bundle_hash,
+              engineId: job.engine_id,
+              quality: job.result_quality,
+            }),
+          );
+          done = true;
+          break;
+        }
+      }
+      sleep(0.25);
+    }
+    if (!done) {
+      timeouts.add(1);
+      throw new Error("Corresponding publication timed out");
+    }
+    // Replay an acknowledged write once per VU: no second revision or job may appear.
+    if (__ITER === 0) {
+      const replay = http.put(`${BASE}/v1/projects/${project}/spec`, body, {
+        ...params,
+        tags: { name: "save_replay" },
+      });
+      must(
+        replay.status === 200 &&
+          replay.json("specRevision") === ack.specRevision &&
+          replay.json("lintGeneration") === ack.lintGeneration,
+        "Idempotent replay changed identity",
+      );
+      replays.add(1);
+    }
+    errors.add(false);
+    sleep(1);
+  } catch (error) {
+    errors.add(true);
+    throw error;
   }
-  sleep(1);
+}
+
+// k6 renders empty trends as zero. Preserve the absence of a complete result instead.
+export function handleSummary(data) {
+  const metrics = {};
+  for (const [name, metric] of Object.entries(data.metrics)) {
+    const values = { ...metric.values };
+    if (
+      data.metrics.piscina_jobs_complete.values.count === 0 &&
+      ["save_to_result_ms", "postgres_queue_ms"].includes(name)
+    ) {
+      for (const key of Object.keys(values)) values[key] = null;
+      values.samples = 0;
+    }
+    metrics[name] = {
+      ...values,
+      ...(metric.thresholds ? { thresholds: metric.thresholds } : {}),
+    };
+  }
+  const summary = JSON.stringify({ metrics }, null, 2) + "\n";
+  return { [__ENV.BENCHMARK_SUMMARY_PATH]: summary, stdout: summary };
 }
