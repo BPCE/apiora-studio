@@ -2,9 +2,6 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
 
 permissions: {}
 
@@ -13,8 +10,8 @@ defaults:
     shell: bash
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   quality:
@@ -27,7 +24,6 @@ jobs:
 
   images:
     name: Container images
-    if: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
     uses: ./.github/workflows/container-images.yml
@@ -58,11 +54,10 @@ jobs:
           QUALITY_RESULT: ${{ needs.quality.result }}
           IMAGES_RESULT: ${{ needs.images.result }}
           SBOMS_RESULT: ${{ needs.application-sboms.result }}
-          EVENT_NAME: ${{ github.event_name }}
         run: |
           if [[ "$QUALITY_RESULT" != "success" ]] \
             || [[ "$SBOMS_RESULT" != "success" ]] \
-            || [[ "$EVENT_NAME" == "pull_request" && "$IMAGES_RESULT" != "success" ]]; then
+            || [[ "$IMAGES_RESULT" != "success" ]]; then
             echo "::error::Required checks failed: quality=$QUALITY_RESULT, images=$IMAGES_RESULT, sboms=$SBOMS_RESULT"
             exit 1
           fi

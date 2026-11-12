@@ -32,6 +32,20 @@ jobs:
       release_id: ${{ steps.release.outputs.id }}
       release_sha: ${{ steps.release.outputs.sha }}
     steps:
+      - name: Refuse a full rerun of an unfinished release
+        if: ${{ github.run_attempt > 1 }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          pending="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            | jq --arg sha "$GITHUB_SHA" '[.[][] | select(.draft and .target_commitish == $sha)] | length')"
+          if [[ "$pending" != "0" ]]; then
+            echo "::error::This commit already has an unfinished release. Rerun only the failed jobs from the original attempt to preserve its image digests and artifacts."
+            echo "Use gh run rerun $GITHUB_RUN_ID --failed, or gh run rerun --job JOB_ID for the failed publication job."
+            exit 1
+          fi
+
       - name: Manage release pull request and draft release
         id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7
@@ -57,36 +71,60 @@ jobs:
             echo "::error::Release Please returned inconsistent release metadata."
             exit 1
           fi
+          if [[ "$RELEASE_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::The release commit differs from this run. Resume the workflow for the exact release commit."
+            exit 1
+          fi
 
   release-quality:
-    name: Validate release commit
+    name: Validate main commit
     needs:
       - release
-    if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/quality.yml
     with:
-      revision: ${{ needs.release.outputs.release_sha }}
+      revision: ${{ github.sha }}
       full: true
 
   application-sboms:
-    name: Inventory release dependencies and check licenses
+    name: Inventory dependencies and check licenses
     needs:
       - release
-    if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/application-sbom.yml
     with:
-      revision: ${{ needs.release.outputs.release_sha }}
+      revision: ${{ github.sha }}
+
+  quality-gate:
+    name: Quality gate
+    if: ${{ always() }}
+    needs:
+      - release
+      - release-quality
+      - application-sboms
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify required jobs
+        env:
+          RELEASE_RESULT: ${{ needs.release.result }}
+          QUALITY_RESULT: ${{ needs.release-quality.result }}
+          SBOMS_RESULT: ${{ needs.application-sboms.result }}
+        run: |
+          if [[ "$RELEASE_RESULT" != "success" ]] \
+            || [[ "$QUALITY_RESULT" != "success" ]] \
+            || [[ "$SBOMS_RESULT" != "success" ]]; then
+            echo "::error::Required checks failed: release=$RELEASE_RESULT, quality=$QUALITY_RESULT, sboms=$SBOMS_RESULT"
+            exit 1
+          fi
 
   publish-images:
     name: Validate and publish both images
     needs:
       - release
-      - release-quality
-      - application-sboms
+      - quality-gate
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
       contents: read

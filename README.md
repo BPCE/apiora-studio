@@ -6,7 +6,7 @@
 [![pnpm](https://img.shields.io/badge/pnpm-11-orange)](https://pnpm.io/)
 [![Release](https://img.shields.io/github/v/release/BPCE/apiora-studio?display_name=tag&sort=semver)](https://github.com/BPCE/apiora-studio/releases)
 [![License](https://img.shields.io/github/license/BPCE/apiora-studio)](./LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/BPCE/apiora-studio/ci.yml?branch=main&label=CI)](https://github.com/BPCE/apiora-studio/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/BPCE/apiora-studio/release.yml?branch=main&label=CI)](https://github.com/BPCE/apiora-studio/actions/workflows/release.yml)
 
 Open-source **API Design Studio** by [BPCE](https://github.com/BPCE): design OpenAPI contracts in a workspace, lint them against your rules, preview them in Swagger UI, and export them.
 

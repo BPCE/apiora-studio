@@ -63,6 +63,22 @@ pnpm build:back
 - Technical design → `docs/architecture/`
 - Product → `docs/product/`
 
+## Recovering a failed release
+
+The `CI` workflow checks pull requests. The `Release` workflow checks every push to `main`, with full quality checks and application inventories even when no version is due. It publishes images only when Release Please creates a draft for the same commit and all required checks pass. This avoids running the same application scans in two workflows after a release PR is merged.
+
+Inspect the failed job before retrying. For a transient registry or GitHub API failure, use **Re-run failed jobs** in Actions, or:
+
+```bash
+gh run rerun RUN_ID --failed --repo BPCE/apiora-studio
+```
+
+This keeps the successful jobs and their outputs, including the release commit, image digests and immutable artifact IDs. If only SBOM generation or finalization failed, those jobs resume without rebuilding the images. If the image job failed before completing, it rebuilds and rescans both images before publication; no stable image tags have been assigned at that point.
+
+Do not use **Re-run all jobs** for an unfinished release. Release Please has already created its draft and marked the release PR as tagged; running it again does not recreate the delivery outputs. The workflow rejects this case explicitly. After an accidental full rerun, inspect the original attempt and rerun its failed publication job with `gh run rerun --job JOB_ID --repo BPCE/apiora-studio`. Do not delete the draft, move a version tag, or rebuild an already tagged image to work around a failed finalization.
+
+Release artifacts are retained for 30 days, matching GitHub's rerun window. Expired artifacts, inconsistent tags or a failed security scan require investigation; retrying is not an exception to the security policy. A workflow result alone does not establish that a release is available: verify that its draft flag is cleared, that all expected assets are attached, and that both GHCR digests are present in its notes.
+
 ## Questions
 
 Open an issue in the repository or discuss with maintainers before large structural changes (for example splitting packages or changing auth models).

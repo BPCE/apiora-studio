@@ -116,4 +116,4 @@ jobs:
           name: release-sbom-${{ inputs.component }}-${{ inputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/${{ env.SBOM_FILENAME }}
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
