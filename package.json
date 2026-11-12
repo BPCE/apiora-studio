@@ -53,8 +53,7 @@
     "docs:build": "pnpm --filter @apiora/docs build",
     "docs:serve": "pnpm --filter @apiora/docs serve",
     "docs:preview": "pnpm --filter @apiora/docs preview",
-    "prepare": "husky",
-    "dev:apps": "concurrently -k -n contracts,oas-diag,oas-parser,oas-check,oas-diff,oas-spectral,studio-spec,ui,back,front,linter -c blue,blueBright,cyan,greenBright,yellowBright,cyanBright,yellow,magenta,green,white,cyan \"pnpm --filter @apiora/contracts build:watch\" \"pnpm --filter @apiora/oas-diagnostics build:watch\" \"pnpm --filter @apiora/oas-parser build:watch\" \"pnpm --filter @apiora/oas-check build:watch\" \"pnpm --filter @apiora/oas-diff build:watch\" \"pnpm --filter @apiora/oas-spectral build:watch\" \"pnpm --filter @apiora/studio-spec build:watch\" \"pnpm build:ui:watch\" \"pnpm --filter @apiora/backend start:dev\" \"pnpm --filter @apiora/frontend start\" \"pnpm --filter @apiora/linter start --consume\""
+    "prepare": "husky"
   },
   "devDependencies": {
     "concurrently": "^10.0.3",
