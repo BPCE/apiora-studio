@@ -7,7 +7,13 @@ pnpm db:setup   # once
 pnpm dev
 ```
 
-`pnpm dev` builds packages, then watches contracts, OpenAPI packages, studio-spec, and angular-ui while running the API and frontend.
+`pnpm dev` requires Node 24 and running PostgreSQL/SeaweedFS (`pnpm docker:db:up`). It builds packages and the linter, then starts Angular, NestJS and the primary Piscina consumer with the same environment and engine identity read from the built executable.
+
+Backend `.env` and `.env.secrets` files supply local configuration; shell variables take precedence. A stale engine identity in these files is replaced for this session only. An explicitly exported incompatible `APIORA_LINTER_ENGINE_ID` stops startup: unset it and rerun `pnpm dev`. No env file is rewritten.
+
+When linter sources, its shared runtime packages or the lockfile change, all dev processes stop. Run `pnpm dev` again to rebuild and restart them together. Backend and frontend changes otherwise retain their existing watch behavior. Production startup is unchanged.
+
+Jobs already created for another engine are deliberately not claimed. For a single affected project, save its unchanged YAML with the current ETag and a **new** `saveRequestId` through the existing `PUT /v1/projects/:id/spec` endpoint. This creates a new revision/request using the current engine and supersedes the pending request; do not edit job engine identities in SQL.
 
 ## Design system catalog (Storybook)
 
