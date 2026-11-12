@@ -93,6 +93,7 @@ jobs:
           context: .
           file: apps/frontend/Dockerfile
           target: runtime
+          no-cache-filters: runtime
           platforms: linux/amd64
           provenance: false
           sbom: false
