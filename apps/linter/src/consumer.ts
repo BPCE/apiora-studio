@@ -116,6 +116,26 @@ export function isTransient(error: unknown): boolean {
     : false;
 }
 
+// Never log Drizzle query text/parameters or document contents.
+export function lintFailureDetails(error: unknown) {
+  const outer = error instanceof Error ? error : undefined;
+  let cause = outer;
+  for (let depth = 0; depth < 4 && cause?.cause instanceof Error; depth++) {
+    if (cause.cause === cause) break;
+    cause = cause.cause;
+  }
+  const code = cause && "code" in cause ? cause.code : undefined;
+  return {
+    errorName: outer?.name ?? "UnknownError",
+    causeName: cause?.name,
+    errorCode: typeof code === "string" ? code : undefined,
+    errorMessage:
+      cause && ("query" in cause || "params" in cause)
+        ? "Database operation failed"
+        : cause?.message.split("\n")[0]?.slice(0, 200),
+  };
+}
+
 export class LintConsumer {
   private readonly owner = `${hostname()}:${process.pid}:${randomUUID()}`;
 
@@ -173,7 +193,10 @@ export class LintConsumer {
           if (this.linter.fatalError) throw error;
 
           process.stderr.write(
-            JSON.stringify({ event: "lint-database-unavailable" }) + "\n",
+            JSON.stringify({
+              event: "lint-database-unavailable",
+              ...lintFailureDetails(error),
+            }) + "\n",
           );
         }
 
@@ -220,7 +243,8 @@ export class LintConsumer {
 
     const controller = new AbortController();
     let renewal: Promise<void> | undefined;
-    const lose = () => controller.abort(new LeaseLostError("Job lease lost"));
+    const lose = (cause?: unknown) =>
+      controller.abort(new LeaseLostError("Job lease lost", { cause }));
     const timer = setInterval(
       () => {
         if (renewal || controller.signal.aborted) return;
@@ -238,6 +262,7 @@ export class LintConsumer {
       Math.max(1, Math.floor(this.config.leaseMs / 3)),
     );
 
+    let stage = "load-inputs";
     try {
       if (this.stopping.signal.aborted)
         throw new LinterClosedError("Consumer stopping");
@@ -247,15 +272,30 @@ export class LintConsumer {
       if (!input) throw new LeaseLostError("Job no longer current");
 
       release();
+      stage = "analysis";
       const result = await this.linter.run(input, controller.signal);
       controller.signal.throwIfAborted();
+      stage = "record-result";
       await (this.mode === "primary"
         ? this.queue.finishPrimary(job, result)
         : this.queue.finishShadow(job, result));
     } catch (error) {
-      if (!(error instanceof LeaseLostError) && !controller.signal.aborted) {
+      if (error instanceof LeaseLostError || controller.signal.aborted) {
+        this.log(
+          "lint-attempt-fenced",
+          job,
+          "lease-lost",
+          stage,
+          controller.signal.reason ?? error,
+        );
+      } else {
         const oom = isWorkerOutOfMemory(error);
         const retry = !oom && (isTransient(error) || !!this.linter.fatalError);
+        const inputError =
+          error instanceof LinterExecutionError ? error.cause : error;
+        const invalidInput =
+          inputError instanceof SnapshotIntegrityError ||
+          inputError instanceof SnapshotNotFoundError;
         const code = oom
           ? "worker-out-of-memory"
           : this.stopping.signal.aborted
@@ -264,7 +304,9 @@ export class LintConsumer {
               ? "pool-fatal"
               : retry
                 ? "transient"
-                : "invalid-input";
+                : invalidInput
+                  ? "invalid-input"
+                  : "execution-failed";
         const base = Math.min(
           this.config.maxBackoffMs,
           this.config.backoffMs * 2 ** Math.min(job.attemptCount - 1, 20),
@@ -273,10 +315,10 @@ export class LintConsumer {
           code === "shutdown"
             ? 0
             : Math.floor(base * (0.5 + Math.random() * 0.5));
+        this.log("lint-attempt-failed", job, code, stage, error);
         await (this.mode === "primary"
           ? this.queue.failPrimary(job, code, retry ? delay : null)
           : this.queue.failShadow(job, code, retry ? delay : null));
-        this.log("lint-attempt-failed", job, code);
       }
 
       if (this.linter.fatalError) {
@@ -291,7 +333,13 @@ export class LintConsumer {
     return true;
   }
 
-  private log(event: string, job: ClaimedLintJob, code: string) {
+  private log(
+    event: string,
+    job: ClaimedLintJob,
+    code: string,
+    stage: string,
+    error: unknown,
+  ) {
     process.stderr.write(
       JSON.stringify({
         event,
@@ -302,6 +350,8 @@ export class LintConsumer {
         engineId: job.engineId,
         attempt: job.attemptCount,
         code,
+        stage,
+        ...lintFailureDetails(error),
         ...(code === "worker-out-of-memory"
           ? {
               errorCode: "ERR_WORKER_OUT_OF_MEMORY",

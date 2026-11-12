@@ -692,6 +692,36 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
     }
   });
 
+  it("reports unexpected execution errors without blaming the YAML or replacing complete diagnostics", async () => {
+    const s = await seed(undefined, false, ENGINE_ID);
+    const before = await state(s.projectId);
+    const { instance, app } = await consumer({}, {}, "primary");
+    vi.spyOn(app, "run").mockRejectedValueOnce(
+      new LinterExecutionError("Unexpected worker failure"),
+    );
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      await instance.processOnce();
+      expect(await job(s.source.id)).toMatchObject({
+        status: "failed",
+        attempt_count: 1,
+        last_error_code: "execution-failed",
+      });
+      expect(await state(s.projectId)).toEqual(before);
+      const record = stderr.mock.calls
+        .map(([line]) => String(line))
+        .find((line) => line.includes('"event":"lint-attempt-failed"'));
+      expect(record).toBeDefined();
+      expect(JSON.parse(record ?? "{}")).toMatchObject({
+        code: "execution-failed",
+        stage: "analysis",
+        errorMessage: "Unexpected worker failure",
+      });
+    } finally {
+      stderr.mockRestore();
+    }
+  });
+
   it("keeps an invalid immutable snapshot permanently failed", async () => {
     const input = await request();
     const s = await seed({

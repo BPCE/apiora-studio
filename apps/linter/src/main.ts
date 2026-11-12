@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { readConfig, readConsumerConfig } from "./config.js";
 import { Linter } from "./linter.js";
 import { ENGINE_ID } from "./engine.js";
-import { LintConsumer } from "./consumer.js";
+import { LintConsumer, lintFailureDetails } from "./consumer.js";
 import { connectQueue } from "./database.js";
 import type { LintRequest } from "./model.js";
 
@@ -131,6 +131,7 @@ main().catch((error: unknown) => {
       event: "linter-failed",
       quality: "failed",
       error: error instanceof Error ? error.name : "Error",
+      ...lintFailureDetails(error),
     }) + "\n",
   );
   process.exitCode = 1;
