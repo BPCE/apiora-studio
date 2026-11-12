@@ -254,7 +254,19 @@ export class LintConsumer {
           .then((ok) => {
             if (!ok) lose();
           })
-          .catch(lose)
+          .catch((error: unknown) => {
+            if (isTransient(error)) {
+              this.log(
+                "lint-heartbeat-deferred",
+                job,
+                "transient",
+                "heartbeat",
+                error,
+              );
+            } else {
+              lose(error);
+            }
+          })
           .finally(() => {
             renewal = undefined;
           });
@@ -276,9 +288,20 @@ export class LintConsumer {
       const result = await this.linter.run(input, controller.signal);
       controller.signal.throwIfAborted();
       stage = "record-result";
-      await (this.mode === "primary"
-        ? this.queue.finishPrimary(job, result)
-        : this.queue.finishShadow(job, result));
+      const beforeFinalize = async () => {
+        clearInterval(timer);
+        await renewal;
+        controller.signal.throwIfAborted();
+        if (
+          !(await this.queue.renew(job.id, job.leaseToken, this.config.leaseMs))
+        )
+          throw new LeaseLostError("Finalization lease is no longer valid");
+      };
+      const settled = await (this.mode === "primary"
+        ? this.queue.finishPrimary(job, result, beforeFinalize)
+        : this.queue.finishShadow(job, result, beforeFinalize));
+      if (!settled)
+        throw new LeaseLostError("Finalization rejected by PostgreSQL fencing");
     } catch (error) {
       if (error instanceof LeaseLostError || controller.signal.aborted) {
         this.log(

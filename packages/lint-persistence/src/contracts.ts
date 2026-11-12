@@ -85,7 +85,11 @@ export interface ShadowJobPort extends Pick<
   "claim" | "renew" | "recoverExpired"
 > {
   inputs(job: ClaimedLintJob): Promise<ImmutableLintInput | null>;
-  finishShadow(job: ClaimedLintJob, analysis: ShadowAnalysis): Promise<boolean>;
+  finishShadow(
+    job: ClaimedLintJob,
+    analysis: ShadowAnalysis,
+    beforeFinalize?: () => Promise<void>,
+  ): Promise<boolean>;
   failShadow(
     job: ClaimedLintJob,
     code: string,
@@ -98,6 +102,7 @@ export interface PrimaryJobPort extends ShadowJobPort {
   finishPrimary(
     job: ClaimedLintJob,
     analysis: ShadowAnalysis,
+    beforeFinalize?: () => Promise<void>,
   ): Promise<boolean>;
   failPrimary(
     job: ClaimedLintJob,
