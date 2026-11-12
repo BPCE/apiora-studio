@@ -105,7 +105,7 @@ The backend environment files live in `apps/backend/`. Root Docker scripts load 
 
 ## Node version
 
-`engines.node` is `>=24`.
+`engines.node` is `>=24 <25`. `.nvmrc` is `24`; run `nvm use` in this repository. The linter refuses any other major version.
 
 ## Troubleshooting
 

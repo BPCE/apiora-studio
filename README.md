@@ -2,7 +2,7 @@
 
 # Apiora Studio
 
-[![Node.js](https://img.shields.io/badge/node-%3E%3D24-brightgreen)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/node-24-brightgreen)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-11-orange)](https://pnpm.io/)
 [![Release](https://img.shields.io/github/v/release/BPCE/apiora-studio?display_name=tag&sort=semver)](https://github.com/BPCE/apiora-studio/releases)
 [![License](https://img.shields.io/github/license/BPCE/apiora-studio)](./LICENSE)
@@ -14,7 +14,7 @@ Open-source **API Design Studio** by [BPCE](https://github.com/BPCE): design Ope
 
 ## Install
 
-You need **Node.js 24+**, **pnpm 11** (`npm install -g pnpm@11.24.0`, do not use Corepack), and **Docker**.
+You need **Node.js 24** (`.nvmrc`; `nvm use`), **pnpm 11** (`npm install -g pnpm@11.24.0`, do not use Corepack), and **Docker**.
 
 ```bash
 git clone https://github.com/BPCE/apiora-studio.git
