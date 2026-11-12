@@ -1,0 +1,145 @@
+name: Released artifact security
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Stable release tag to scan (empty for the latest release)
+        type: string
+        default: ''
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: released-security-${{ inputs.release_tag || 'latest' }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Select published release
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+      id: ${{ steps.release.outputs.id }}
+    steps:
+      - name: Resolve one stable release for both components
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/releases/latest"
+          if [[ -n "$REQUESTED_TAG" ]]; then
+            [[ "$REQUESTED_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+            endpoint="repos/$GITHUB_REPOSITORY/releases/tags/$REQUESTED_TAG"
+          fi
+          gh api "$endpoint" > "$RUNNER_TEMP/release.json"
+          jq --exit-status '.draft == false and .prerelease == false' "$RUNNER_TEMP/release.json" > /dev/null
+          tag="$(jq -er '.tag_name' "$RUNNER_TEMP/release.json")"
+          [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          printf 'tag=%s\nversion=%s\nid=%s\n' "$tag" "${tag#v}" \
+            "$(jq -er '.id' "$RUNNER_TEMP/release.json")" >> "$GITHUB_OUTPUT"
+
+  scan:
+    name: Scan released ${{ matrix.component }}
+    needs: release
+    permissions:
+      contents: read
+      packages: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [backend, frontend]
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RELEASE_TAG: ${{ needs.release.outputs.tag }}
+      RELEASE_ID: ${{ needs.release.outputs.id }}
+      VERSION: ${{ needs.release.outputs.version }}
+      COMPONENT: ${{ matrix.component }}
+      IMAGE: ghcr.io/bpce/apiora-studio-${{ matrix.component }}
+    steps:
+      - name: Download verified inventories and resolve immutable image
+        id: inputs
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release-inputs" "$RUNNER_TEMP/scan-reports"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "apiora-studio-$COMPONENT-$VERSION.spdx.json" \
+            --pattern "apiora-studio-$COMPONENT-production.spdx.json" \
+            --dir "$RUNNER_TEMP/release-inputs"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" \
+            > "$RUNNER_TEMP/assets.json"
+          for file in "$RUNNER_TEMP/release-inputs/apiora-studio-$COMPONENT-$VERSION.spdx.json" \
+            "$RUNNER_TEMP/release-inputs/apiora-studio-$COMPONENT-production.spdx.json"; do
+            checksum="$(jq -er --arg name "${file##*/}" '
+              [.[][] | select(.name == $name and .state == "uploaded")]
+              | if length == 1 then .[0].digest else error("missing or duplicate release asset") end
+            ' "$RUNNER_TEMP/assets.json")"
+            [[ "$checksum" =~ ^sha256:[0-9a-f]{64}$ ]]
+            printf '%s  %s\n' "${checksum#sha256:}" "$file" | sha256sum --check --strict
+          done
+          digest="$(jq -er --arg image "$IMAGE" --arg version "$VERSION" '
+            [.packages[] | select(.name == $image and .versionInfo == $version and .primaryPackagePurpose == "CONTAINER")]
+            | if length == 1 then .[0].checksums else error("invalid image inventory") end
+            | map(select(.algorithm == "SHA256").checksumValue)
+            | if length == 1 then .[0] else error("invalid image digest") end
+          ' "$RUNNER_TEMP/release-inputs/apiora-studio-$COMPONENT-$VERSION.spdx.json")"
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          printf 'image=%s@sha256:%s\n' "$IMAGE" "$digest" >> "$GITHUB_OUTPUT"
+          printf 'Release: %s\nComponent: %s\nImage: %s@sha256:%s\n' \
+            "$RELEASE_TAG" "$COMPONENT" "$IMAGE" "$digest" \
+            | tee "$RUNNER_TEMP/scan-reports/source.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Scan released application dependencies
+        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        env:
+          GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
+        with:
+          sbom: ${{ runner.temp }}/release-inputs/apiora-studio-${{ matrix.component }}-production.spdx.json
+          grype-version: v0.120.1
+          severity-cutoff: high
+          output-format: json
+          output-file: ${{ runner.temp }}/scan-reports/application-vulnerabilities.json
+
+      - name: Log in to GitHub Container Registry for reading
+        id: login
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Scan released image by digest
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' && steps.login.outcome == 'success' }}
+        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        env:
+          GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
+        with:
+          image: registry:${{ steps.inputs.outputs.image }}
+          grype-version: v0.120.1
+          severity-cutoff: high
+          output-format: json
+          output-file: ${{ runner.temp }}/scan-reports/image-vulnerabilities.json
+
+      - name: Retain reports even when a scan fails
+        if: ${{ always() && steps.inputs.outcome == 'success' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: released-security-${{ needs.release.outputs.tag }}-${{ matrix.component }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/scan-reports
+          if-no-files-found: error
+          retention-days: 30
