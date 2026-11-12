@@ -7,7 +7,13 @@ pnpm db:setup   # once
 pnpm dev
 ```
 
-`pnpm dev` builds packages, then watches contracts, OpenAPI packages, studio-spec, and angular-ui while running the API and frontend.
+`pnpm dev` requires Node 24 and running PostgreSQL/SeaweedFS (`pnpm docker:db:up`). It builds packages and the linter, then starts Angular, NestJS and the primary Piscina consumer with the same environment and engine identity read from the built executable.
+
+Backend `.env` and `.env.secrets` files supply local configuration; shell variables take precedence. A stale engine identity in these files is replaced for this session only. An explicitly exported incompatible `APIORA_LINTER_ENGINE_ID` stops startup: unset it and rerun `pnpm dev`. No env file is rewritten.
+
+When linter sources, shared runtime packages, build configurations or the lockfile change, all dev processes stop. Separately rebuilt engine artifacts also trigger a stop. Run `pnpm dev` again to rebuild and restart them together. Engine packages do not run competing build watchers. Backend and frontend changes otherwise retain their existing watch behavior. Shutdown is bounded by the linter grace period plus one second; remaining descendants are terminated. Production startup is unchanged.
+
+Jobs already created for another engine are deliberately not claimed. For a single affected project, save its unchanged YAML with the current ETag and a **new** `saveRequestId` through the existing `PUT /v1/projects/:id/spec` endpoint. This creates a new revision/request using the current engine and supersedes the pending request; do not edit job engine identities in SQL.
 
 ## Design system catalog (Storybook)
 
@@ -86,7 +92,7 @@ pnpm test:ui
 
 ## Working on OpenAPI packages
 
-Under `pnpm dev`, `oas-diagnostics`, `oas-parser`, `oas-check`, `oas-diff`, `oas-spectral`, and `studio-spec` all rebuild on change. For a focused loop:
+Under `pnpm dev`, `oas-parser`, `oas-check`, `oas-diff`, and `studio-spec` rebuild on change. Changes to `oas-diagnostics`, `oas-spectral`, `lint-storage`, or `lint-persistence` require a coordinated restart. For a focused loop:
 
 ```bash
 pnpm --filter @apiora/oas-parser build:watch

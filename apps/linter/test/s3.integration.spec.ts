@@ -692,6 +692,325 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
     }
   });
 
+  async function delayPublication(milliseconds: number) {
+    await pool.query(
+      `CREATE FUNCTION review_slow_publication() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(${milliseconds / 1000}); RETURN NEW; END $$`,
+    );
+    await pool.query(
+      "CREATE TRIGGER review_slow_publication BEFORE UPDATE OF diagnostics ON project_lint_state FOR EACH ROW EXECUTE FUNCTION review_slow_publication()",
+    );
+    return async () => {
+      await pool.query(
+        "DROP TRIGGER review_slow_publication ON project_lint_state",
+      );
+      await pool.query("DROP FUNCTION review_slow_publication()");
+    };
+  }
+
+  it("hands off before a slow large publication locks the job, without false heartbeat loss", async () => {
+    const s = await seed(undefined, false, ENGINE_ID);
+    const { instance, app } = await consumer(
+      { APIORA_LINTER_LEASE_MS: "3000" },
+      {},
+      "primary",
+    );
+    const diagnostics = Array.from({ length: 4000 }, (_, index) => ({
+      code: "large",
+      severity: "warn" as const,
+      path: "#",
+      message: `${index}: ${"x".repeat(1024)}`,
+    }));
+    vi.spyOn(app, "run").mockResolvedValueOnce({
+      quality: "complete",
+      raw: diagnostics,
+      studio: diagnostics,
+      threadId: 1,
+      engineId: ENGINE_ID,
+      cacheHit: false,
+      cacheSize: 1,
+      recycle: false,
+    });
+    const finish = queue.finishPrimary.bind(queue);
+    let handedOff = false;
+    const finishSpy = vi
+      .spyOn(queue, "finishPrimary")
+      .mockImplementation((job, result, handoff) =>
+        finish(job, result, async () => {
+          await handoff?.();
+          handedOff = true;
+        }),
+      );
+    const renew = queue.renew.bind(queue);
+    let overlaps = 0;
+    const renewSpy = vi.spyOn(queue, "renew").mockImplementation((...args) => {
+      if (handedOff) overlaps++;
+      return renew(...args);
+    });
+    const restore = await delayPublication(1100);
+    try {
+      await instance.processOnce();
+      expect(handedOff).toBe(true);
+      expect(overlaps).toBe(0);
+      expect(await job(s.source.id)).toMatchObject({
+        status: "succeeded",
+        attempt_count: 1,
+        lease_token: null,
+        last_error_code: null,
+      });
+      const published = await state(s.projectId);
+      expect(published.published_job_id).toBe(s.source.id);
+      expect(published.diagnostics).toHaveLength(diagnostics.length);
+    } finally {
+      await restore();
+      finishSpy.mockRestore();
+      renewSpy.mockRestore();
+    }
+  });
+
+  it("awaits a renewal already in flight before taking the finalization job lock", async () => {
+    const s = await seed(undefined, false, ENGINE_ID);
+    const { instance, app } = await consumer(
+      { APIORA_LINTER_LEASE_MS: "1200" },
+      {},
+      "primary",
+    );
+    const run = app.run.bind(app);
+    vi.spyOn(app, "run").mockImplementationOnce(async (...args) => {
+      await new Promise((done) => setTimeout(done, 550));
+      return run(...args);
+    });
+    let release = () => {};
+    const gate = new Promise<void>((done) => {
+      release = done;
+    });
+    let started = () => {};
+    const entered = new Promise<void>((done) => {
+      started = done;
+    });
+    const renew = queue.renew.bind(queue);
+    const spy = vi
+      .spyOn(queue, "renew")
+      .mockImplementationOnce(async (...args) => {
+        started();
+        await gate;
+        return renew(...args);
+      });
+    const work = instance.processOnce();
+    try {
+      await entered;
+      await new Promise((done) => setTimeout(done, 250));
+      expect((await job(s.source.id)).status).toBe("running");
+      release();
+      await work;
+      expect(spy.mock.calls.length).toBeGreaterThanOrEqual(2);
+      expect(await job(s.source.id)).toMatchObject({
+        status: "succeeded",
+        attempt_count: 1,
+        lease_token: null,
+      });
+      expect((await state(s.projectId)).published_job_id).toBe(s.source.id);
+    } finally {
+      release();
+      await work;
+      spy.mockRestore();
+    }
+  });
+
+  it("keeps renewing while finalization waits for a project state lock", async () => {
+    const s = await seed(undefined, false, ENGINE_ID);
+    const { instance } = await consumer(
+      { APIORA_LINTER_LEASE_MS: "500" },
+      {},
+      "primary",
+    );
+    const blocker = await pool.connect();
+    await blocker.query("BEGIN");
+    await blocker.query(
+      "SELECT project_id FROM project_lint_state WHERE project_id=$1 FOR UPDATE",
+      [s.projectId],
+    );
+    const spy = vi.spyOn(queue, "renew");
+    const work = instance.processOnce();
+    try {
+      await new Promise((done) => setTimeout(done, 900));
+      expect(spy.mock.calls.length).toBeGreaterThan(2);
+      await blocker.query("ROLLBACK");
+      await work;
+      expect(await job(s.source.id)).toMatchObject({
+        status: "succeeded",
+        attempt_count: 1,
+        lease_token: null,
+      });
+      expect((await state(s.projectId)).published_job_id).toBe(s.source.id);
+    } finally {
+      await blocker.query("ROLLBACK");
+      blocker.release();
+      await work;
+      spy.mockRestore();
+    }
+  });
+
+  it("rolls back staged diagnostics when the lease expires during publication and fences the old token", async () => {
+    const s = await seed(undefined, false, ENGINE_ID);
+    const before = await state(s.projectId);
+    const compat = {
+      publicationMode: "primary" as const,
+      protocolVersion: LINT_PROTOCOL_VERSION,
+      policyId: STUDIO_POLICY_ID,
+    };
+    const old = await queue.claim("expired-publisher", ENGINE_ID, 150, compat);
+    if (!old) throw new Error("Missing test claim");
+    const restore = await delayPublication(350);
+    try {
+      expect(
+        await queue.finishPrimary(old, {
+          quality: "complete",
+          raw: legacy,
+          studio: legacy,
+        }),
+      ).toBe(false);
+      expect(await state(s.projectId)).toEqual(before);
+      expect(await job(old.id)).toMatchObject({
+        status: "running",
+        attempt_count: 1,
+        lease_token: old.leaseToken,
+        result_quality: null,
+      });
+      expect(
+        await queue.recoverExpired(100, { ...compat, engineId: ENGINE_ID }),
+      ).toBe(1);
+      const next = await queue.claim("replacement", ENGINE_ID, 5000, compat);
+      if (!next) throw new Error("Missing replacement claim");
+      expect(next.leaseToken).not.toBe(old.leaseToken);
+      expect(
+        await queue.finishPrimary(old, {
+          quality: "complete",
+          raw: legacy,
+          studio: legacy,
+        }),
+      ).toBe(false);
+      expect(
+        await queue.finishPrimary(next, {
+          quality: "complete",
+          raw: legacy,
+          studio: legacy,
+        }),
+      ).toBe(true);
+      expect(await job(next.id)).toMatchObject({
+        status: "succeeded",
+        attempt_count: 2,
+        lease_token: null,
+      });
+      expect((await state(s.projectId)).published_job_id).toBe(next.id);
+    } finally {
+      await restore();
+    }
+  });
+
+  it("does not publish a job superseded during its analysis", async () => {
+    const s = await seed(undefined, false, ENGINE_ID);
+    const before = await state(s.projectId);
+    const { instance, app } = await consumer({}, {}, "primary");
+    const run = app.run.bind(app);
+    let nextId: string | undefined;
+    vi.spyOn(app, "run").mockImplementationOnce(async (...args) => {
+      const result = await run(...args);
+      const next = await queue.request({
+        projectId: s.projectId,
+        requestId: randomUUID(),
+        specRevision: 1n,
+        rulesetVersionId: s.versionId,
+        engineId: ENGINE_ID,
+        policyId: STUDIO_POLICY_ID,
+      });
+      nextId = next.id;
+      return result;
+    });
+    await instance.processOnce();
+    expect((await state(s.projectId)).diagnostics).toEqual(before.diagnostics);
+    expect((await job(s.source.id)).lease_token).not.toBeNull();
+    await pool.query(
+      "UPDATE lint_jobs SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",
+      [s.source.id],
+    );
+    await instance.processOnce();
+    expect(await job(s.source.id)).toMatchObject({
+      status: "superseded",
+      attempt_count: 1,
+      lease_token: null,
+    });
+    expect((await state(s.projectId)).published_job_id).toBe(nextId);
+  });
+
+  it("retries a transient heartbeat query timeout while retaining valid ownership", async () => {
+    const s = await seed(undefined, false, ENGINE_ID);
+    const { instance, app } = await consumer(
+      { APIORA_LINTER_LEASE_MS: "1500" },
+      {},
+      "primary",
+    );
+    const run = app.run.bind(app);
+    vi.spyOn(app, "run").mockImplementationOnce(async (...args) => {
+      await new Promise((done) => setTimeout(done, 750));
+      return run(...args);
+    });
+    const spy = vi.spyOn(queue, "renew").mockImplementationOnce(async () => {
+      await pool.query(
+        "DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='57014', MESSAGE='injected heartbeat timeout'; END $$",
+      );
+      return false;
+    });
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      await instance.processOnce();
+      expect(spy.mock.calls.length).toBeGreaterThanOrEqual(2);
+      expect(await job(s.source.id)).toMatchObject({
+        status: "succeeded",
+        attempt_count: 1,
+        lease_token: null,
+        last_error_code: null,
+      });
+      expect((await state(s.projectId)).published_job_id).toBe(s.source.id);
+      const logs = stderr.mock.calls.map(([line]) => String(line)).join("");
+      expect(logs).toContain('"event":"lint-heartbeat-deferred"');
+      expect(logs).toContain('"errorCode":"57014"');
+      expect(logs).not.toContain('"event":"lint-attempt-fenced"');
+    } finally {
+      spy.mockRestore();
+      stderr.mockRestore();
+    }
+  });
+
+  it("reports unexpected execution errors without blaming the YAML or replacing complete diagnostics", async () => {
+    const s = await seed(undefined, false, ENGINE_ID);
+    const before = await state(s.projectId);
+    const { instance, app } = await consumer({}, {}, "primary");
+    vi.spyOn(app, "run").mockRejectedValueOnce(
+      new LinterExecutionError("Unexpected worker failure"),
+    );
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      await instance.processOnce();
+      expect(await job(s.source.id)).toMatchObject({
+        status: "failed",
+        attempt_count: 1,
+        last_error_code: "execution-failed",
+      });
+      expect(await state(s.projectId)).toEqual(before);
+      const record = stderr.mock.calls
+        .map(([line]) => String(line))
+        .find((line) => line.includes('"event":"lint-attempt-failed"'));
+      expect(record).toBeDefined();
+      expect(JSON.parse(record ?? "{}")).toMatchObject({
+        code: "execution-failed",
+        stage: "analysis",
+        errorMessage: "Unexpected worker failure",
+      });
+    } finally {
+      stderr.mockRestore();
+    }
+  });
+
   it("keeps an invalid immutable snapshot permanently failed", async () => {
     const input = await request();
     const s = await seed({

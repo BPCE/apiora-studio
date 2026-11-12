@@ -44,6 +44,8 @@ export class ProjectRulesetPickerComponent implements OnInit {
 
   readonly activeRulesetIdChange = output<string | null>();
   readonly loadFailedChange = output<boolean>();
+  readonly selectionStarted = output<void>();
+  readonly selectionFailed = output<void>();
 
   protected readonly rulesets = signal<Ruleset[]>([]);
   protected readonly saving = signal(false);
@@ -160,6 +162,7 @@ export class ProjectRulesetPickerComponent implements OnInit {
       return;
     }
 
+    this.selectionStarted.emit();
     const projectId = this.projectId();
 
     if (!projectId) {
@@ -183,6 +186,7 @@ export class ProjectRulesetPickerComponent implements OnInit {
         this.saving.set(false);
 
         if (!project) {
+          this.selectionFailed.emit();
           return;
         }
 

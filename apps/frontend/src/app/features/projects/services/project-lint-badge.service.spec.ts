@@ -1,6 +1,6 @@
 import { DestroyRef, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ProjectLintResponse } from '@apiora/contracts';
@@ -8,15 +8,14 @@ import type { ProjectLintResponse } from '@apiora/contracts';
 import { ProjectLintBadgeService } from './project-lint-badge.service';
 import { ProjectsService } from './projects.service';
 
-function lintResponse(
-  partial: Partial<ProjectLintResponse> = {},
-): ProjectLintResponse {
+function lintResponse(partial: Partial<ProjectLintResponse> = {}): ProjectLintResponse {
   return {
     lintedAt: partial.lintedAt === undefined ? '2026-01-01T00:00:00.000Z' : partial.lintedAt,
     hasErrors: partial.hasErrors ?? false,
     summary: partial.summary ?? { error: 0, warn: 0, info: 0, hint: 0 },
     diagnostics: partial.diagnostics ?? [],
     rulesetId: partial.rulesetId ?? null,
+    ...partial,
   };
 }
 
@@ -108,4 +107,48 @@ describe('ProjectLintBadgeService', () => {
     service.refresh('p1', TestBed.inject(DestroyRef));
     expect(service.issueCount()).toBe(0);
   });
+  it('hides old counts immediately on refresh and rejects late responses', () => {
+    const old = new Subject<ProjectLintResponse>();
+    const current = new Subject<ProjectLintResponse>();
+    const getLint = vi.fn().mockReturnValueOnce(old).mockReturnValueOnce(current);
+    TestBed.configureTestingModule({
+      providers: [ProjectLintBadgeService, { provide: ProjectsService, useValue: { getLint } }],
+    });
+    const service = TestBed.inject(ProjectLintBadgeService);
+    const destroyRef = TestBed.inject(DestroyRef);
+    service.setCount(12);
+    service.refresh('p1', destroyRef);
+    expect(service.issueCount()).toBe(0);
+    service.refresh('p1', destroyRef);
+    old.next(
+      lintResponse({ diagnostics: [{ code: 'old', message: 'old', severity: 'error', path: '' }] }),
+    );
+    expect(service.issueCount()).toBe(0);
+    current.next(
+      lintResponse({
+        status: 'succeeded',
+        diagnostics: [{ code: 'new', message: 'new', severity: 'warn', path: '' }],
+      }),
+    );
+    expect(service.issueCount()).toBe(1);
+  });
+
+  for (const status of ['failed', 'degraded', 'superseded'] as const) {
+    it(`hides historical counts for ${status}`, () => {
+      const getLint = vi.fn(() =>
+        of(
+          lintResponse({
+            status,
+            diagnostics: [{ code: 'old', message: 'old', severity: 'error', path: '' }],
+          }),
+        ),
+      );
+      TestBed.configureTestingModule({
+        providers: [ProjectLintBadgeService, { provide: ProjectsService, useValue: { getLint } }],
+      });
+      const service = TestBed.inject(ProjectLintBadgeService);
+      service.refresh('p1', TestBed.inject(DestroyRef));
+      expect(service.issueCount()).toBe(0);
+    });
+  }
 });

@@ -1,4 +1,10 @@
-import { isProjectLintPending, PENDING_PROJECT_LINT_RESPONSE } from './project-lint-display.util';
+import { describe, expect, it } from 'vitest';
+
+import {
+  isProjectLintPending,
+  PENDING_PROJECT_LINT_RESPONSE,
+  projectLintStatusMessage,
+} from './project-lint-display.util';
 
 describe('project lint status', () => {
   it('polls a new generation even when complete historical diagnostics exist', () => {
@@ -21,5 +27,29 @@ describe('project lint status', () => {
     expect(isProjectLintPending({ ...PENDING_PROJECT_LINT_RESPONSE, status: 'failed' })).toBe(
       false,
     );
+  });
+});
+
+describe('project lint status messages', () => {
+  it('distinguishes queued, running and failed without suggesting queued work is executing', () => {
+    expect(projectLintStatusMessage({ ...PENDING_PROJECT_LINT_RESPONSE, status: 'queued' })).toBe(
+      'Analyse en attente…',
+    );
+    expect(projectLintStatusMessage({ ...PENDING_PROJECT_LINT_RESPONSE, status: 'running' })).toBe(
+      'Analyse en cours…',
+    );
+    expect(
+      projectLintStatusMessage({ ...PENDING_PROJECT_LINT_RESPONSE, status: 'failed' }),
+    ).toContain('L’analyse a échoué');
+  });
+
+  it('does not suggest that historical diagnostics are displayed during pending work', () => {
+    expect(
+      projectLintStatusMessage({
+        ...PENDING_PROJECT_LINT_RESPONSE,
+        status: 'queued',
+        lintedAt: '2026-11-01T00:00:00Z',
+      }),
+    ).toBe('Analyse en attente…');
   });
 });

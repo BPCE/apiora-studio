@@ -5,6 +5,13 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { getSpectralRuntimeVersions } from "@apiora/oas-spectral";
 
+export const ENGINE_PACKAGES = [
+  "@apiora/oas-spectral",
+  "@apiora/oas-diagnostics",
+  "@apiora/lint-storage",
+  "@apiora/lint-persistence",
+] as const;
+
 // Small build stamp, not a provenance archive: hash distributed code + the frozen dependency graph.
 export function engineFingerprint(
   parts: readonly (readonly [string, string])[],
@@ -27,12 +34,7 @@ export function writeEngineVersion(appDirectory: string, lockfile: string) {
 
   for (const [label, directory] of [
     ["linter", resolve(appDirectory, "dist")],
-    ...[
-      "@apiora/oas-spectral",
-      "@apiora/oas-diagnostics",
-      "@apiora/lint-storage",
-      "@apiora/lint-persistence",
-    ].map((name) => [name, dirname(require.resolve(name))]),
+    ...ENGINE_PACKAGES.map((name) => [name, dirname(require.resolve(name))]),
   ] as [string, string][]) {
     for (const file of readdirSync(directory)
       .filter((file) => /\.(cjs|js)$/.test(file))

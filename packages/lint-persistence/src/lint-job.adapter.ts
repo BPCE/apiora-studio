@@ -98,16 +98,24 @@ export class LintJobAdapter implements LintJobPort {
     return loadLintInputs(this.db, job);
   }
 
-  finishShadow(job: ClaimedLintJob, analysis: ShadowAnalysis) {
-    return finishShadowLint(this.db, job, analysis);
+  finishShadow(
+    job: ClaimedLintJob,
+    analysis: ShadowAnalysis,
+    beforeFinalize?: () => Promise<void>,
+  ) {
+    return finishShadowLint(this.db, job, analysis, beforeFinalize);
   }
 
   failShadow(job: ClaimedLintJob, code: string, retryMs: number | null) {
     return failShadowLint(this.db, job, code, retryMs);
   }
 
-  finishPrimary(job: ClaimedLintJob, analysis: ShadowAnalysis) {
-    return finishPrimaryLint(this.db, job, analysis);
+  finishPrimary(
+    job: ClaimedLintJob,
+    analysis: ShadowAnalysis,
+    beforeFinalize?: () => Promise<void>,
+  ) {
+    return finishPrimaryLint(this.db, job, analysis, beforeFinalize);
   }
 
   failPrimary(job: ClaimedLintJob, code: string, retryMs: number | null) {

@@ -1,0 +1,219 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { ToastService } from '@apiora/angular-ui';
+import type { ProjectLintResponse, Ruleset } from '@apiora/contracts';
+import { of, Subject } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { RulesetsApiService } from '../../../../core/rulesets/rulesets-api.service';
+import { ProjectLintBadgeService } from '../../services/project-lint-badge.service';
+import { ProjectLintNavigationService } from '../../services/project-lint-navigation.service';
+import { ProjectsService } from '../../services/projects.service';
+import { ProjectRulesetPickerComponent } from '../project-ruleset-picker/project-ruleset-picker.component';
+import { ProjectLinterPanelComponent } from './project-linter-panel.component';
+
+const business: Ruleset = {
+  id: '11111111-1111-4111-8111-111111111111',
+  name: 'Business API',
+  slug: 'bpce-business-api',
+  description: '',
+  source: 'builtin',
+  isPlatformDefault: true,
+  git: null,
+  createdAt: '2026-11-12T00:00:00Z',
+  updatedAt: '2026-11-12T00:00:00Z',
+  activeVersionId: '22222222-2222-4222-8222-222222222222',
+};
+const universal: Ruleset = {
+  ...business,
+  id: '33333333-3333-4333-8333-333333333333',
+  name: 'Universal',
+  slug: 'bpce-universal',
+  isPlatformDefault: false,
+};
+const diagnostic = {
+  code: 'test',
+  path: '#/info',
+  severity: 'error' as const,
+  message: 'Previous diagnostic',
+};
+const complete: ProjectLintResponse = {
+  status: 'succeeded',
+  quality: 'complete',
+  stale: false,
+  lintedAt: '2026-11-12T00:00:00Z',
+  hasErrors: true,
+  summary: { error: 1, warn: 0, info: 0, hint: 0 },
+  diagnostics: [diagnostic],
+  rulesetId: business.id,
+};
+
+function setup() {
+  const requests: Subject<ProjectLintResponse>[] = [];
+  const getLint = vi.fn<ProjectsService['getLint']>(() => {
+    const response = new Subject<ProjectLintResponse>();
+    requests.push(response);
+    return response;
+  });
+  const update = vi.fn(() => new Subject<{ activeRulesetId: string | null }>());
+  TestBed.configureTestingModule({
+    imports: [ProjectLinterPanelComponent],
+    providers: [
+      ProjectLintBadgeService,
+      { provide: ProjectsService, useValue: { getLint, update } },
+      {
+        provide: RulesetsApiService,
+        useValue: { listWorkspace: () => of({ items: [business, universal] }) },
+      },
+      { provide: ToastService, useValue: { show: vi.fn() } },
+      { provide: ProjectLintNavigationService, useValue: { highlightedDiagnostic: signal(null) } },
+    ],
+  });
+  const fixture = TestBed.createComponent(ProjectLinterPanelComponent);
+  fixture.componentRef.setInput('projectId', 'isolated-project');
+  fixture.detectChanges();
+  fixture.componentInstance.activeRulesetIdChange.subscribe((id) => {
+    fixture.componentRef.setInput('activeRulesetId', id);
+    fixture.componentRef.setInput('refreshToken', fixture.componentInstance.refreshToken() + 1);
+  });
+  const badge = TestBed.inject(ProjectLintBadgeService);
+  const element: HTMLElement = fixture.nativeElement;
+  const picker = fixture.debugElement.query(By.directive(ProjectRulesetPickerComponent))
+    .componentInstance as { selectRuleset(ruleset: Ruleset): void };
+  const respond = (index: number, response: ProjectLintResponse) => {
+    requests[index].next(response);
+    requests[index].complete();
+    fixture.detectChanges();
+  };
+  const hidden = () => {
+    expect(element.querySelector('apiora-problem-item')).toBeNull();
+    expect(element.querySelector('.project-linter-panel__filters')).toBeNull();
+    expect(badge.issueCount()).toBe(0);
+    expect(element.querySelector('app-project-ruleset-picker')).not.toBeNull();
+  };
+  return { fixture, getLint, requests, update, element, picker, badge, respond, hidden };
+}
+
+describe('ProjectLinterPanelComponent current results', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.useRealTimers();
+  });
+
+  it('hides historical diagnostics and counts throughout queued → running → succeeded', async () => {
+    const s = setup();
+    s.respond(0, { ...complete, status: 'queued', stale: true });
+    s.hidden();
+    expect(s.element.textContent).toContain('Analyse en attente…');
+    expect(s.element.querySelector('[aria-busy="true"]')).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(0);
+    s.respond(1, { ...complete, status: 'running', stale: true });
+    s.hidden();
+    expect(s.element.textContent).toContain('Analyse en cours…');
+    await vi.advanceTimersByTimeAsync(150);
+    s.respond(2, { ...complete, diagnostics: [{ ...diagnostic, message: 'Current diagnostic' }] });
+    expect(s.element.textContent).toContain('Current diagnostic');
+    expect(s.element.textContent).not.toContain('Previous diagnostic');
+    expect(s.element.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(s.badge.issueCount()).toBe(1);
+  });
+
+  for (const status of ['failed', 'degraded', 'superseded'] as const) {
+    it(`stops polling and never restores historical diagnostics after ${status}`, async () => {
+      const s = setup();
+      s.respond(0, { ...complete, status: 'running' });
+      await vi.advanceTimersByTimeAsync(0);
+      s.respond(1, { ...complete, status });
+      s.hidden();
+      expect(s.element.querySelector('[aria-busy="true"]')).toBeNull();
+      expect(s.element.querySelector('.project-linter-panel__empty')?.textContent?.trim()).not.toBe(
+        '',
+      );
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(s.requests).toHaveLength(2);
+    });
+  }
+
+  it('clears Business results before Universal is persisted and ignores late responses across rapid switches', async () => {
+    const s = setup();
+    s.respond(0, complete);
+    expect(s.badge.issueCount()).toBe(1);
+    s.fixture.componentRef.setInput('refreshToken', 1);
+    s.fixture.detectChanges();
+    s.hidden();
+    await vi.advanceTimersByTimeAsync(0);
+    // This request belongs to Business and must not restore it after selecting Universal.
+    s.picker.selectRuleset(universal);
+    s.fixture.detectChanges();
+    s.hidden();
+    s.respond(1, complete);
+    s.hidden();
+    s.update.mock.results[0].value.next({ activeRulesetId: universal.id });
+    s.fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    s.picker.selectRuleset(business);
+    s.fixture.detectChanges();
+    s.respond(2, { ...complete, rulesetId: universal.id });
+    s.hidden();
+    s.update.mock.results[1].value.next({ activeRulesetId: null });
+    s.fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    s.respond(3, complete);
+    expect(s.badge.issueCount()).toBe(1);
+    expect(s.element.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
+  it('ignores a late initial fetch after changing ruleset', () => {
+    const s = setup();
+    s.picker.selectRuleset(universal);
+    s.respond(0, complete);
+    s.hidden();
+    expect(s.element.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it('ends the pending state when selection or polling fails', async () => {
+    const s = setup();
+    s.respond(0, complete);
+    s.picker.selectRuleset(universal);
+    s.update.mock.results[0].value.error(new Error('selection failed'));
+    s.fixture.detectChanges();
+    s.hidden();
+    expect(s.element.textContent).toContain('L’analyse a échoué');
+    expect(s.element.querySelector('[aria-busy="true"]')).toBeNull();
+    s.fixture.componentRef.setInput('refreshToken', 1);
+    s.fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    s.requests[1].error(new Error('poll failed'));
+    s.fixture.detectChanges();
+    s.hidden();
+    expect(s.element.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
+  it('shows the usual empty state only for a current successful result', () => {
+    const s = setup();
+    s.respond(0, { ...complete, diagnostics: [] });
+    expect(s.element.textContent).toContain('No Spectral issues found.');
+    expect(s.element.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
+  it('does not display a successful but stale publication', () => {
+    const s = setup();
+    s.respond(0, { ...complete, stale: true });
+    s.hidden();
+    expect(s.element.textContent).toContain('dépassée');
+    expect(s.element.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+  it('stops the spinner when the existing polling schedule times out', async () => {
+    const s = setup();
+    const pending: ProjectLintResponse = { ...complete, status: 'running', stale: true };
+    s.getLint.mockReturnValue(of(pending));
+    s.respond(0, pending);
+    await vi.advanceTimersByTimeAsync(190000);
+    s.fixture.detectChanges();
+    s.hidden();
+    expect(s.element.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(s.element.textContent).toContain('Actualisez');
+  });
+});
