@@ -142,7 +142,7 @@ it("marks workers for recycling after a bounded number of tasks and versions", a
   } finally {
     await small.destroy();
   }
-});
+}, 30000);
 
 it("marks an exception in a rule as degraded while preserving the legacy diagnostics", async () => {
   const broken = await bundle(

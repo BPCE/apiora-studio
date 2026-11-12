@@ -89,5 +89,8 @@ overrides:
   'webpack-dev-server@5': 5.2.6
   'ws@8': 8.21.3
 
+# The khroma patch is only needed where mermaid is installed. Backend images omit it.
+allowUnusedPatches: true
+
 patchedDependencies:
   khroma@2.1.0: patches/khroma@2.1.0.patch

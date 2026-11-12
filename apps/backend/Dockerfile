@@ -29,6 +29,9 @@ RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
 
 FROM deps AS build
 
+# The deps stage already installed this filtered tree. A fresh install rejects the unused khroma patch.
+ENV pnpm_config_verify_deps_before_run=false
+
 COPY packages/lint-storage ./packages/lint-storage
 COPY packages/lint-persistence ./packages/lint-persistence
 COPY packages/contracts ./packages/contracts
