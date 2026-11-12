@@ -13,7 +13,7 @@ Read this file before editing, together with any instructions in the affected di
 
 When adding a package under `packages/`, copy an existing library package such as `@apiora/oas-check`. Do not invent a second layout.
 
-- `package.json`: `private`, a one-line `description`, `license: "Apache-2.0"`, `type: "module"`, `sideEffects: false`, `main` / `module` / `types`, an `exports` map with `types`, `import`, and `require`, and `files: ["dist"]`.
+- `package.json`: `private`, a one-line `description`, `license: "Apache-2.0"`, `type: "module"`, `sideEffects: false`, `main` / `module` / `types`, an `exports` map with `types`, `import`, and `require`, and `files: ["dist"]`. A package that re-exports nominal types from a dual ESM/CJS dependency (Drizzle tables) must nest `types` under `import` (`.d.ts`) and `require` (`.d.cts`). A single top-level `types` entry makes a CommonJS consumer load the ESM declarations and see two copies of that dependency.
 - Scripts: `build` (`tsup`), `build:watch` (`tsup --watch`), and `typecheck` (`tsc --noEmit`). Add `test` (`vitest run`) when the package has unit tests.
 - `tsconfig.json`: the same compiler options as the other library packages (`ES2022`, `Bundler`, `verbatimModuleSyntax`, `noUncheckedIndexedAccess`, `rootDir: "./src"`, `noEmit`).
 - `tsup.config.ts`: ESM and CJS, `dts`, sourcemaps, `treeshake`, `clean: !options.watch`, and `external` for workspace and runtime dependencies.
