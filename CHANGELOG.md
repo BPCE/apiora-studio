@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/BPCE/apiora-studio/compare/v0.26.7...v0.27.0) (2026-11-12)
+
+
+### Features
+
+* **lint:** run Spectral on a durable queue with immutable snapshots ([#145](https://github.com/BPCE/apiora-studio/issues/145)) ([fd27cfe](https://github.com/BPCE/apiora-studio/commit/fd27cfe8d0dd7777633688e65c300e63cf0f14da))
+
 ## [0.26.7](https://github.com/BPCE/apiora-studio/compare/v0.26.6...v0.26.7) (2026-10-16)
 
 
