@@ -1,8 +1,12 @@
-import { defineConfig } from "tsup";
-export default defineConfig({
-  entry: ["src/index.ts"],
-  format: ["esm", "cjs"],
+import { defineConfig } from 'tsup';
+
+export default defineConfig((options) => ({
+  entry: ['src/index.ts'],
+  format: ['esm', 'cjs'],
   dts: true,
-  clean: true,
-  external: ["@aws-sdk/client-s3"],
-});
+  sourcemap: true,
+  // Watch rebuilds must not wipe dist/: dependent packages resolve types from here in parallel.
+  clean: !options.watch,
+  treeshake: true,
+  external: ['@aws-sdk/client-s3'],
+}));

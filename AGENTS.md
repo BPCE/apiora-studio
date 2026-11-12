@@ -9,6 +9,18 @@ Read this file before editing, together with any instructions in the affected di
 - Apply DRY, KISS and YAGNI. Preserve the hexagonal architecture and NestJS/Drizzle conventions. Avoid unrelated refactoring, file moves and abstractions without a concrete need.
 - Keep style cleanups separate from behavior changes. Preserve existing local work and do not commit or push unless requested.
 
+## New workspace packages
+
+When adding a package under `packages/`, copy an existing library package such as `@apiora/oas-check`. Do not invent a second layout.
+
+- `package.json`: `private`, a one-line `description`, `license: "Apache-2.0"`, `type: "module"`, `sideEffects: false`, `main` / `module` / `types`, an `exports` map with `types`, `import`, and `require`, and `files: ["dist"]`.
+- Scripts: `build` (`tsup`), `build:watch` (`tsup --watch`), and `typecheck` (`tsc --noEmit`). Add `test` (`vitest run`) when the package has unit tests.
+- `tsconfig.json`: the same compiler options as the other library packages (`ES2022`, `Bundler`, `verbatimModuleSyntax`, `noUncheckedIndexedAccess`, `rootDir: "./src"`, `noEmit`).
+- `tsup.config.ts`: ESM and CJS, `dts`, sourcemaps, `treeshake`, `clean: !options.watch`, and `external` for workspace and runtime dependencies.
+- `README.md` in English: package name, role, what it exports, an install snippet, a short usage example, and the scripts. Match the headings used by `@apiora/oas-diagnostics` and `@apiora/oas-check`.
+- `src/index.ts` only re-exports. Put each operation in its own file, the same way `@apiora/oas-parser` and `@apiora/oas-diagnostics` do. Do not leave the implementation in the barrel.
+- A new app under `apps/` follows the nearest existing app: `license: "Apache-2.0"`, a description, and a README. Do not leave those out.
+
 ## TypeScript — code quality and readability
 
 These rules apply to all handwritten TypeScript, including tests.
