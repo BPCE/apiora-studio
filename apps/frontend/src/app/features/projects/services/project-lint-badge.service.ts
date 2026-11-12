@@ -1,10 +1,13 @@
-import { isProjectLintPending } from '../utils/lint/core/project-lint-display.util';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { ProjectLintResponse } from '@apiora/contracts';
 import { catchError, concatMap, from, of, takeWhile, timer } from 'rxjs';
 
-import { countLintIssues } from '../utils/lint/core/project-lint-display.util';
+import {
+  canDisplayProjectLint,
+  countLintIssues,
+  isProjectLintPending,
+} from '../utils/lint/core/project-lint-display.util';
 import { PROJECT_LINT_POLL_DELAYS_MS } from '../utils/lint/core/project-lint-poll.const';
 import { ProjectsService } from './projects.service';
 
@@ -36,6 +39,7 @@ export class ProjectLintBadgeService {
    * When results are not ready yet (`lintedAt` null), polls the same schedule as the panel.
    */
   refresh(projectId: string, destroyRef: DestroyRef, pollUntilReady = false): void {
+    this.issueCountSig.set(0);
     this.activeProjectId = projectId;
     const generation = ++this.pollGeneration;
 
@@ -97,7 +101,9 @@ export class ProjectLintBadgeService {
   }
 
   private applyResponse(response: ProjectLintResponse): void {
-    this.issueCountSig.set(countLintIssues(response.diagnostics));
+    this.issueCountSig.set(
+      canDisplayProjectLint(response) ? countLintIssues(response.diagnostics) : 0,
+    );
   }
 
   private isCurrent(generation: number, projectId: string): boolean {

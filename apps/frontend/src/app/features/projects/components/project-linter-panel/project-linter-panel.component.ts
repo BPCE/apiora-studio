@@ -1,4 +1,3 @@
-import { isProjectLintPending } from '../../utils/lint/core/project-lint-display.util';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,7 +21,9 @@ import { ProjectLintNavigationService } from '../../services/project-lint-naviga
 import { ProjectsService } from '../../services/projects.service';
 import { ProjectRulesetPickerComponent } from '../project-ruleset-picker/project-ruleset-picker.component';
 import {
+  canDisplayProjectLint,
   countLintIssues,
+  isProjectLintPending,
   countLintIssuesBySeverity,
   lintDiagnosticKey,
   lintDiagnosticsMatch,
@@ -32,8 +33,8 @@ import {
   PENDING_PROJECT_LINT_RESPONSE,
   projectLintStatusMessage,
   sortLintDiagnosticsByDefaultSeverity,
-  type LinterSeverityFilter,
 } from '../../utils/lint/core/project-lint-display.util';
+import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
 import { PROJECT_LINT_POLL_DELAYS_MS } from '../../utils/lint/core/project-lint-poll.const';
 
 const LINT_ISSUES_BATCH_SIZE = 20;
@@ -150,7 +151,8 @@ export class ProjectLinterPanelComponent {
   }
 
   protected diagnostics(): ProjectLintDiagnosticResponse[] {
-    return this.lint()?.diagnostics ?? [];
+    const lint = this.lint();
+    return lint && canDisplayProjectLint(lint) ? lint.diagnostics : [];
   }
 
   protected readonly isLintPending = computed(() => {
@@ -158,44 +160,21 @@ export class ProjectLinterPanelComponent {
     return Boolean(lint && isProjectLintPending(lint) && !this.lintWaitTimedOut());
   });
 
-  protected lintStatusMessage(): string {
+  protected readonly hasCurrentResult = computed(() => {
     const lint = this.lint();
-
-    if (
-      lint &&
-      (lint.status === 'degraded' ||
-        lint.status === 'failed' ||
-        (lint.lintedAt && isProjectLintPending(lint)))
-    )
-      return projectLintStatusMessage(lint);
-
-    return '';
-  }
+    return Boolean(lint && canDisplayProjectLint(lint));
+  });
 
   protected emptyMessage(): string {
     const lint = this.lint();
+    if (!lint) return '';
 
-    if (!lint) {
-      return '';
-    }
-
-    if (lint.status === 'degraded' || lint.status === 'failed') return this.lintStatusMessage();
+    if (this.lintWaitTimedOut())
+      return 'L’analyse prend plus de temps que prévu. Actualisez pour vérifier son état.';
 
     if (lint.status === 'idle') return 'No analysis has been requested yet.';
-
-    if (!lint.lintedAt) {
-      if (this.lintWaitTimedOut()) {
-        return `${projectLintStatusMessage(lint)} Refresh to check the latest status.`;
-      }
-
-      return projectLintStatusMessage(lint);
-    }
-
-    if (lint.diagnostics.length === 0) {
-      return 'No Spectral issues found.';
-    }
-
-    return '';
+    if (!canDisplayProjectLint(lint)) return projectLintStatusMessage(lint);
+    return lint.diagnostics.length === 0 ? 'No Spectral issues found.' : '';
   }
 
   protected problemMeta(diagnostic: ProjectLintDiagnosticResponse): string {
@@ -320,20 +299,23 @@ export class ProjectLinterPanelComponent {
     this.visibleCount.set(nextCount);
   }
 
-  private clearPendingLint(): void {
+  protected clearPendingLint(): void {
+    this.pollGeneration++;
     this.lintWaitTimedOut.set(false);
     this.lint.set(PENDING_PROJECT_LINT_RESPONSE);
-    this.lintBadge.setCount(0);
+    this.lintBadge.clear();
     this.issueCountChange.emit(0);
   }
 
   private fetchLint(projectId: string): void {
-    this.lintWaitTimedOut.set(false);
+    this.clearPendingLint();
+    const generation = this.pollGeneration;
     this.projectsService
       .getLint(projectId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
+          if (generation !== this.pollGeneration) return;
           this.applyLint(response);
 
           if (isProjectLintPending(response)) {
@@ -341,15 +323,13 @@ export class ProjectLinterPanelComponent {
           }
         },
         error: () => {
-          this.lint.set(null);
-          this.lintBadge.setCount(0);
-          this.issueCountChange.emit(0);
+          if (generation === this.pollGeneration) this.showLintFailure();
         },
       });
   }
 
   private refreshLintAfterSave(projectId: string): void {
-    this.lintWaitTimedOut.set(false);
+    this.clearPendingLint();
     this.pollLintUntilReady(projectId);
   }
 
@@ -372,6 +352,9 @@ export class ProjectLinterPanelComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
+        error: () => {
+          if (generation === this.pollGeneration) this.showLintFailure();
+        },
         complete: () => {
           if (generation !== this.pollGeneration) {
             return;
@@ -387,26 +370,19 @@ export class ProjectLinterPanelComponent {
   }
 
   private applyLint(response: ProjectLintResponse): void {
-    const current = this.lint();
-
-    if (this.shouldKeepStaleLint(current, response)) {
-      return;
-    }
-
     if (response.lintedAt) {
       this.lintWaitTimedOut.set(false);
     }
 
     this.lint.set(response);
-    const count = countLintIssues(response.diagnostics);
+    const count = countLintIssues(this.diagnostics());
     this.lintBadge.setCount(count);
     this.issueCountChange.emit(count);
   }
 
-  private shouldKeepStaleLint(
-    current: ProjectLintResponse | null,
-    response: ProjectLintResponse,
-  ): boolean {
-    return Boolean(current?.lintedAt && !response.lintedAt && response.diagnostics.length === 0);
+  protected showLintFailure(): void {
+    this.pollGeneration++;
+    this.lintWaitTimedOut.set(false);
+    this.applyLint({ ...PENDING_PROJECT_LINT_RESPONSE, status: 'failed', quality: 'failed' });
   }
 }

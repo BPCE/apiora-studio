@@ -12,6 +12,7 @@ export type LinterSeveritySortOrder = 'default' | 'high-to-low' | 'low-to-high';
 export const LINTER_SEVERITY_FILTERS: LinterSeverityFilter[] = ['error', 'warn', 'info'];
 
 export const PENDING_PROJECT_LINT_RESPONSE: ProjectLintResponse = {
+  status: 'queued',
   lintedAt: null,
   hasErrors: false,
   summary: { error: 0, warn: 0, info: 0, hint: 0 },
@@ -126,13 +127,24 @@ export function isProjectLintPending(lint: ProjectLintResponse): boolean {
   return lint.status ? lint.status === 'queued' || lint.status === 'running' : !lint.lintedAt;
 }
 
+/** Historical publications remain persisted, but only current complete results are visible. */
+export function canDisplayProjectLint(lint: ProjectLintResponse): boolean {
+  return Boolean(
+    lint.lintedAt &&
+    !lint.stale &&
+    (!lint.status || lint.status === 'succeeded') &&
+    (!lint.quality || lint.quality === 'complete'),
+  );
+}
+
 export function projectLintStatusMessage(lint: ProjectLintResponse): string {
   if (lint.status === 'degraded')
-    return 'The latest analysis is partial. Previous complete diagnostics are retained.';
+    return 'L’analyse est partielle. Aucun résultat complet n’est disponible pour cette analyse.';
 
-  if (lint.status === 'failed')
-    return 'The latest analysis failed. Previous complete diagnostics are retained.';
+  if (lint.status === 'failed') return 'L’analyse a échoué. Veuillez réessayer.';
 
-  const message = lint.status === 'queued' ? 'Analysis queued.' : 'Analysis in progress.';
-  return lint.lintedAt ? `${message} Showing the previous complete diagnostics.` : message;
+  if (lint.status === 'superseded' || (lint.stale && lint.status === 'succeeded'))
+    return 'Cette analyse est dépassée. Aucun résultat courant n’est disponible.';
+
+  return lint.status === 'running' ? 'Analyse en cours…' : 'Analyse en attente…';
 }

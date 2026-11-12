@@ -1,39 +1,40 @@
 <div class="project-linter-panel">
   <div class="project-linter-panel__toolbar">
-    <div
-      class="project-linter-panel__filters"
-      role="toolbar"
-      aria-label="Filter issues by severity"
-    >
-      <span class="project-linter-panel__filters-label">Issues</span>
-      @for (severity of severityFilters; track severity) {
-        <button
-          type="button"
-          class="project-linter-panel__filter"
-          [class.project-linter-panel__filter--error]="severity === 'error'"
-          [class.project-linter-panel__filter--warn]="severity === 'warn'"
-          [class.project-linter-panel__filter--info]="severity === 'info'"
-          [class.project-linter-panel__filter--active]="activeSeverityFilter() === severity"
-          [attr.aria-label]="severityFilterLabel(severity)"
-          [attr.title]="severityFilterTitle(severity)"
-          [attr.aria-pressed]="activeSeverityFilter() === severity"
-          (click)="toggleSeverityFilter(severity)"
-        >
-          <span aria-hidden="true">{{ severityCounts()[severity] }}</span>
-        </button>
-      }
-    </div>
+    @if (hasCurrentResult()) {
+      <div
+        class="project-linter-panel__filters"
+        role="toolbar"
+        aria-label="Filter issues by severity"
+      >
+        <span class="project-linter-panel__filters-label">Issues</span>
+        @for (severity of severityFilters; track severity) {
+          <button
+            type="button"
+            class="project-linter-panel__filter"
+            [class.project-linter-panel__filter--error]="severity === 'error'"
+            [class.project-linter-panel__filter--warn]="severity === 'warn'"
+            [class.project-linter-panel__filter--info]="severity === 'info'"
+            [class.project-linter-panel__filter--active]="activeSeverityFilter() === severity"
+            [attr.aria-label]="severityFilterLabel(severity)"
+            [attr.title]="severityFilterTitle(severity)"
+            [attr.aria-pressed]="activeSeverityFilter() === severity"
+            (click)="toggleSeverityFilter(severity)"
+          >
+            <span aria-hidden="true">{{ severityCounts()[severity] }}</span>
+          </button>
+        }
+      </div>
+    }
     <app-project-ruleset-picker
       class="project-linter-panel__ruleset"
       [projectId]="projectId()"
       [activeRulesetId]="activeRulesetId()"
+      (selectionStarted)="clearPendingLint()"
+      (selectionFailed)="showLintFailure()"
       (activeRulesetIdChange)="onActiveRulesetIdChange($event)"
     />
   </div>
 
-  @if (diagnostics().length > 0 && lintStatusMessage()) {
-    <p role="status">{{ lintStatusMessage() }}</p>
-  }
   @if (diagnostics().length > 0) {
     <div #listRef class="project-linter-panel__list">
       <apiora-problem-list>
