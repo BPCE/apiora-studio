@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/unbound-method -- Assertions inspect jest-mock-extended spies, without invoking detached methods. */
 import { mock, mockReset } from 'jest-mock-extended';
 
 import type { StoragePort } from '@shared/ports/storage.port';
@@ -13,24 +14,20 @@ import { buildProjectModel } from '@modules/project/domain/models/__fixtures__/p
 import { CreateProjectUseCase } from '@modules/project/domain/use-cases/create-project.use-case';
 
 import type { ProjectPort } from '@modules/project/domain/ports/project.port';
-import type { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
+import type { ProjectSpecRevisionService } from '@modules/project/domain/services/project-spec-revision.service';
 
 describe('[UNIT] CreateProjectUseCase - create project', () => {
   let useCase: CreateProjectUseCase;
   const projectPort: MockProxy<ProjectPort> = mock<ProjectPort>();
   const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
-  const projectLintScheduler: MockProxy<ProjectLintSchedulerService> =
-    mock<ProjectLintSchedulerService>();
+  const projectLintScheduler: MockProxy<ProjectSpecRevisionService> =
+    mock<ProjectSpecRevisionService>();
 
   beforeEach(() => {
     mockReset(projectPort);
     mockReset(storagePort);
     mockReset(projectLintScheduler);
-    useCase = new CreateProjectUseCase(
-      projectPort,
-      storagePort,
-      projectLintScheduler,
-    );
+    useCase = new CreateProjectUseCase(projectPort, projectLintScheduler);
   });
 
   it('creates a REST project and writes the initial spec.yaml file', async () => {
@@ -53,16 +50,13 @@ describe('[UNIT] CreateProjectUseCase - create project', () => {
     const result = await useCase.execute(model);
 
     expect(projectPort.create.mock.calls).toHaveLength(1);
-    expect(storagePort.writeText.mock.calls).toHaveLength(1);
-    const [storageKey, yamlContent] = storagePort.writeText.mock.calls[0];
-    expect(storageKey).toContain(createdProject.workspaceId);
-    expect(storageKey).toContain(createdProject.id);
-    expect(storageKey).toMatch(/spec\.yaml$/);
+    expect(storagePort.writeText).not.toHaveBeenCalled();
+    const [workspace, id, yamlContent] =
+      projectLintScheduler.ensureSnapshot.mock.calls[0];
+    expect(workspace).toBe(createdProject.workspaceId);
+    expect(id).toBe(createdProject.id);
     expect(yamlContent).toContain('openapi: 3.0.3');
     expect(yamlContent).toContain('title: Customer Management API');
-    expect(projectLintScheduler.schedule.mock.calls).toEqual([
-      [createdProject.workspaceId, createdProject.id],
-    ]);
     expect(result).toEqual(createdProject);
   });
 
@@ -137,7 +131,7 @@ describe('[UNIT] CreateProjectUseCase - create project', () => {
     const result = await useCase.execute(model);
 
     expect(result).toEqual(createdProject);
-    const [, yamlContent] = storagePort.writeText.mock.calls[0];
+    const [, , yamlContent] = projectLintScheduler.ensureSnapshot.mock.calls[0];
     expect(yamlContent).toContain('openapi: 3.1.0');
   });
 });

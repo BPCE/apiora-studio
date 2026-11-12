@@ -31,6 +31,9 @@
     />
   </div>
 
+  @if (diagnostics().length > 0 && lintStatusMessage()) {
+    <p role="status">{{ lintStatusMessage() }}</p>
+  }
   @if (diagnostics().length > 0) {
     <div #listRef class="project-linter-panel__list">
       <apiora-problem-list>

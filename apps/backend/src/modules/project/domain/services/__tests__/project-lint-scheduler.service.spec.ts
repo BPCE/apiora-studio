@@ -2,9 +2,9 @@ import { mock, mockReset } from 'jest-mock-extended';
 
 import type { MockProxy } from 'jest-mock-extended';
 
-import { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
+import { ProjectLintSchedulerService } from '../../../../../../test/support/legacy/project-lint-scheduler.service';
 
-import type { RunProjectLintUseCase } from '@modules/project/domain/use-cases/run-project-lint.use-case';
+import type { RunProjectLintUseCase } from '../../../../../../test/support/legacy/run-project-lint.use-case';
 
 describe('[UNIT] ProjectLintSchedulerService', () => {
   let service: ProjectLintSchedulerService;
@@ -18,8 +18,8 @@ describe('[UNIT] ProjectLintSchedulerService', () => {
     resolvers.length = 0;
     runProjectLintUseCase.execute.mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          resolvers.push(resolve);
+        new Promise<boolean>((resolve) => {
+          resolvers.push(() => resolve(true));
         }),
     );
     service = new ProjectLintSchedulerService(runProjectLintUseCase);

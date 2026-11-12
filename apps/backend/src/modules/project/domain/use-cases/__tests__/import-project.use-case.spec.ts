@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/unbound-method -- Assertions inspect jest-mock-extended spies, without invoking detached methods. */
 import {
   OPENAPI_STUDIO_CONTENT_MAX_LINES,
   OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
@@ -19,7 +20,8 @@ import { ImportProjectUseCase } from '@modules/project/domain/use-cases/import-p
 import type { ImportProjectModel } from '@modules/project/domain/models/import-project.model';
 import type { ProjectPort } from '@modules/project/domain/ports/project.port';
 import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint.port';
-import type { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
+import type { ProjectSpecRevisionService } from '@modules/project/domain/services/project-spec-revision.service';
+import type { SaveProjectSpecUseCase } from '@modules/project/domain/use-cases/save-project-spec.use-case';
 
 const VALID_YAML = `openapi: 3.0.3
 info:
@@ -50,19 +52,21 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
   const projectPort: MockProxy<ProjectPort> = mock<ProjectPort>();
   const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
   const projectLintPort: MockProxy<ProjectLintPort> = mock<ProjectLintPort>();
-  const projectLintScheduler: MockProxy<ProjectLintSchedulerService> =
-    mock<ProjectLintSchedulerService>();
+  const projectLintScheduler: MockProxy<ProjectSpecRevisionService> =
+    mock<ProjectSpecRevisionService>();
+
+  const saveSpec = mock<SaveProjectSpecUseCase>();
 
   beforeEach(() => {
+    mockReset(saveSpec);
     mockReset(projectPort);
     mockReset(storagePort);
     mockReset(projectLintPort);
     mockReset(projectLintScheduler);
     useCase = new ImportProjectUseCase(
       projectPort,
-      storagePort,
-      projectLintPort,
       projectLintScheduler,
+      saveSpec,
     );
   });
 
@@ -83,11 +87,15 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
 
     expect(result.created).toBe(true);
     expect(result.project).toEqual(created);
-    expect(storagePort.writeText.mock.calls).toHaveLength(1);
-    const [, yamlContent] = storagePort.writeText.mock.calls[0];
+    expect(storagePort.writeText).not.toHaveBeenCalled();
+    const yamlContent = projectLintScheduler.ensureSnapshot.mock.calls[0][2]!;
     expect(yamlContent).toContain('title: Payments API');
-    expect(projectLintScheduler.schedule.mock.calls).toEqual([
-      [created.workspaceId, created.id],
+    expect(projectLintScheduler.ensureSnapshot.mock.calls).toEqual([
+      [
+        created.workspaceId,
+        created.id,
+        expect.stringContaining('title: Payments API'),
+      ],
     ]);
   });
 
@@ -120,7 +128,7 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
     const result = await useCase.execute(model);
 
     expect(result.created).toBe(true);
-    const [, yamlContent] = storagePort.writeText.mock.calls[0];
+    const yamlContent = projectLintScheduler.ensureSnapshot.mock.calls[0][2]!;
     expect(yamlContent).toContain('openapi: 3.0.3');
     expect(yamlContent).toContain('title: JSON Payments');
     expect(yamlContent.trimStart().startsWith('{')).toBe(false);
@@ -144,38 +152,27 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
     expect(projectPort.create.mock.calls[0][0].title).toBe('Custom Title');
   });
 
-  it('replaces an existing project spec when projectId is set', async () => {
-    const existing = buildProjectModel({
-      title: 'Old Title',
-      slug: 'old-title',
-    });
+  it('replaces an existing project through the immutable save protocol', async () => {
+    const existing = buildProjectModel();
     const model = buildImportModel({
       projectId: existing.id,
       content: VALID_YAML,
+      expectedRevision: 0n,
+      saveRequestId: 'a'.repeat(36),
     });
-    const updated = buildProjectModel({
-      ...existing,
-      title: 'Payments API',
-      slug: 'payments-api',
-    });
-
-    projectPort.findById
-      .calledWith(model.workspaceId, existing.id)
-      .mockResolvedValue(existing);
-    projectPort.findByIdentity.mockResolvedValue(null);
-    projectPort.update.mockResolvedValue(updated);
-    storagePort.writeText.mockResolvedValue(undefined);
-    projectLintPort.markPending.mockResolvedValue(undefined);
-
+    projectPort.findById.mockResolvedValue(existing);
     const result = await useCase.execute(model);
-
     expect(result.created).toBe(false);
-    expect(result.project).toEqual(updated);
-    expect(storagePort.writeText.mock.calls).toHaveLength(1);
-    expect(projectLintPort.markPending.mock.calls).toEqual([[existing.id]]);
-    expect(projectLintScheduler.schedule.mock.calls).toEqual([
-      [model.workspaceId, existing.id],
-    ]);
+    expect(saveSpec.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: existing.id,
+        expectedRevision: 0n,
+        saveRequestId: model.saveRequestId,
+        content: expect.stringContaining('title: Payments API'),
+      }),
+    );
+    expect(storagePort.writeText).not.toHaveBeenCalled();
+    expect(projectLintPort.markPending).not.toHaveBeenCalled();
   });
 
   it('throws when replace targets a missing project', async () => {

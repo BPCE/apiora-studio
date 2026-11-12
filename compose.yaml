@@ -11,6 +11,26 @@ x-hardened-service: &hardened-service
     - ALL
 
 services:
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59
+    command: ['mini', '-dir=/data']
+    environment:
+      AWS_ACCESS_KEY_ID: ${APIORA_S3_ACCESS_KEY_ID:-test}
+      AWS_SECRET_ACCESS_KEY: ${APIORA_S3_SECRET_ACCESS_KEY:-test}
+      S3_BUCKET: ${APIORA_S3_BUCKET:-apiora-dev}
+    ports:
+      - '127.0.0.1:${S3_PORT:-8333}:8333'
+    volumes:
+      - seaweedfs_data:/data
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8333/healthz']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    stop_grace_period: 30s
+    restart: unless-stopped
+
   postgres:
     <<: *hardened-service
     image: postgres:16.14-alpine3.24@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
@@ -64,6 +84,12 @@ services:
       - path: ./apps/backend/.env.secrets
         required: true
     environment:
+      APIORA_S3_ENDPOINT: ${APIORA_S3_DOCKER_ENDPOINT:-http://seaweedfs:8333}
+      APIORA_S3_BUCKET: ${APIORA_S3_BUCKET:-apiora-dev}
+      APIORA_S3_REGION: ${APIORA_S3_REGION:-us-east-1}
+      APIORA_S3_ACCESS_KEY_ID: ${APIORA_S3_ACCESS_KEY_ID:-test}
+      APIORA_S3_SECRET_ACCESS_KEY: ${APIORA_S3_SECRET_ACCESS_KEY:-test}
+      APIORA_S3_FORCE_PATH_STYLE: ${APIORA_S3_FORCE_PATH_STYLE:-true}
       NODE_ENV: production
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER:?Set POSTGRES_USER in apps/backend/.env}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in apps/backend/.env}
@@ -81,6 +107,8 @@ services:
     volumes:
       - apiora_data:/data
     depends_on:
+      seaweedfs:
+        condition: service_healthy
       migrate:
         condition: service_completed_successfully
     tmpfs:
@@ -111,5 +139,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  seaweedfs_data:
   postgres_data:
   apiora_data:

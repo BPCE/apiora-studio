@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24.22.0-alpine3.24@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS node-runtime
+FROM node:24.22.1-alpine3.24@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS node-runtime
 
 FROM node-runtime AS base
 
@@ -16,6 +16,8 @@ FROM base AS deps
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY patches ./patches
+COPY packages/lint-storage/package.json ./packages/lint-storage/
+COPY packages/lint-persistence/package.json ./packages/lint-persistence/
 COPY packages/contracts/package.json ./packages/contracts/
 COPY packages/oas-diagnostics/package.json ./packages/oas-diagnostics/
 COPY packages/oas-parser/package.json ./packages/oas-parser/
@@ -27,6 +29,11 @@ RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
 
 FROM deps AS build
 
+# The deps stage already installed this filtered tree. A fresh install rejects the unused khroma patch.
+ENV pnpm_config_verify_deps_before_run=false
+
+COPY packages/lint-storage ./packages/lint-storage
+COPY packages/lint-persistence ./packages/lint-persistence
 COPY packages/contracts ./packages/contracts
 COPY packages/oas-diagnostics ./packages/oas-diagnostics
 COPY packages/oas-parser ./packages/oas-parser
@@ -37,12 +44,14 @@ RUN pnpm --filter @apiora/oas-diagnostics build \
   && pnpm --filter @apiora/oas-parser build \
   && pnpm --filter @apiora/oas-spectral build \
   && pnpm --filter @apiora/contracts build \
+  && pnpm --filter @apiora/lint-storage build \
+  && pnpm --filter @apiora/lint-persistence build \
   && pnpm --filter @apiora/backend build
 
 RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
   pnpm deploy --filter @apiora/backend --prod /prod/backend
 
-FROM alpine:3.24@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6 AS runtime
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime
 
 ENV NODE_ENV=production
 ENV PORT=3000

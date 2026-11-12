@@ -13,7 +13,10 @@ import {
   PROJECT_SPEC_AUTO_SAVE_DEBOUNCE_MS,
   type ProjectSpecPersistSaved,
 } from './project-spec-persist.host';
-import { PROJECT_VERSION_ALREADY_EXISTS_MESSAGE } from './resolve-project-create-error.util';
+import {
+  PROJECT_RULESET_CONFIGURATION_ERROR_MESSAGE,
+  PROJECT_VERSION_ALREADY_EXISTS_MESSAGE,
+} from './resolve-project-create-error.util';
 import { applyCodeEditorYaml, applyFormExport } from './project-spec-session.engine';
 
 const PROJECT_ID = 'p1';
@@ -254,8 +257,7 @@ describe('createProjectSpecPersistHost', () => {
       throwError(() => ({
         status: 409,
         error: {
-          message:
-            'A project with this name, spec version, and document version already exists.',
+          message: 'A project with this name, spec version, and document version already exists.',
         },
       })),
     );
@@ -267,6 +269,34 @@ describe('createProjectSpecPersistHost', () => {
     });
     harness.destroy();
   });
+
+  it.each(['RULESET_VERSION_UNAVAILABLE', 'SPEC_SAVE_IDENTITY_CONFLICT'])(
+    'preserves the autosave draft for %s and allows retry',
+    (code) => {
+      const harness = createHarness();
+      applyCodeEditorYaml(harness.session, PROJECT_ID, MINIMAL_YAML, MINIMAL_YAML);
+      harness.saveSpec.mockReturnValue(throwError(() => ({ status: 409, error: { code } })));
+      harness.host.enqueue();
+      expect(harness.toast.show).not.toHaveBeenCalledWith(
+        PROJECT_VERSION_ALREADY_EXISTS_MESSAGE,
+        expect.anything(),
+      );
+      expect(harness.toast.show).toHaveBeenCalledWith(
+        code === 'RULESET_VERSION_UNAVAILABLE'
+          ? PROJECT_RULESET_CONFIGURATION_ERROR_MESSAGE
+          : expect.stringContaining('draft is preserved'),
+        { variant: 'danger' },
+      );
+      expect(harness.applySaved).not.toHaveBeenCalled();
+      expect(harness.session.get(PROJECT_ID)?.exportYaml).toBe(MINIMAL_YAML);
+      harness.saveSpec.mockImplementation((_id: string, content: string) =>
+        of({ format: 'yaml' as const, content }),
+      );
+      harness.host.enqueue();
+      expect(harness.applySaved).toHaveBeenCalledOnce();
+      harness.destroy();
+    },
+  );
 
   it('chains afterPersist and applies the chained result', () => {
     const afterPersist = vi.fn((saved) => of({ ...saved, yaml: `${saved.yaml}\n` }));
@@ -471,5 +501,23 @@ describe('createProjectSpecPersistHost', () => {
     expect(disabledPrevent).not.toHaveBeenCalled();
     disabledHarness.destroy();
     add.mockRestore();
+  });
+
+  it('does not apply an old acknowledgement over edits made while saving', () => {
+    const harness = createHarness();
+    applyCodeEditorYaml(harness.session, PROJECT_ID, PASTED_YAML, STUBBY_DUMP);
+    const gate = new Subject<void>();
+    harness.saveSpec.mockImplementation((_id: string, content: string) =>
+      gate.pipe(
+        take(1),
+        map(() => ({ format: 'yaml' as const, content })),
+      ),
+    );
+    harness.host.enqueue();
+    applyCodeEditorYaml(harness.session, PROJECT_ID, PASTED_YAML + '\n# newer edit', STUBBY_DUMP);
+    gate.next();
+    gate.complete();
+    expect(harness.applySaved).not.toHaveBeenCalled();
+    harness.destroy();
   });
 });

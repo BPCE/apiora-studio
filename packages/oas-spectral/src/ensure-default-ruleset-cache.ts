@@ -31,6 +31,8 @@ export type EnsureDefaultRulesetCacheOptions = {
   /** Extra entry files that must exist under `rulesets/` after sync (e.g. other presets). */
   requiredEntryFiles?: readonly string[];
   force?: boolean;
+  /** Validate an already provisioned cache; never clone or fetch Git. */
+  offline?: boolean;
 };
 
 export type DefaultRulesetCacheResult = {
@@ -68,13 +70,11 @@ const assertEntryFilesExist = async (
 
 const isCacheValid = async (
   cacheDir: string,
-  expected: Pick<
-    RulesetCacheManifest,
-    'repoUrl' | 'ref' | 'defaultEntryFile'
-  >,
+  expected: Pick<RulesetCacheManifest, 'repoUrl' | 'ref' | 'defaultEntryFile'>,
   requiredEntryFiles: readonly string[],
 ): Promise<RulesetCacheManifest | null> => {
   const manifest = await readManifest(cacheDir);
+
   if (!manifest) {
     return null;
   }
@@ -105,9 +105,11 @@ const gitCloneRepo = async (
 ): Promise<string> => {
   await mkdir(targetDir, { recursive: true });
   const args = ['clone', '--depth', '1'];
+
   if (ref.trim()) {
     args.push('--branch', ref.trim());
   }
+
   args.push(repoUrl, targetDir);
   await execFileAsync('git', args);
   const { stdout } = await execFileAsync('git', [
@@ -155,6 +157,7 @@ const syncApioraNeedsRuleset = async (
   const destination = join(cacheDir, 'apiora-needs-ruleset.yaml');
   const sourceContent = await readFile(apioraNeedsRulesetPath, 'utf8');
   let destinationContent = '';
+
   try {
     destinationContent = await readFile(destination, 'utf8');
   } catch {
@@ -178,6 +181,7 @@ export const ensureDefaultRulesetCache = async (
   options: EnsureDefaultRulesetCacheOptions,
 ): Promise<DefaultRulesetCacheResult> => {
   const repoUrl = options.repoUrl?.trim();
+
   if (!repoUrl) {
     throw new Error(
       'repoUrl is required. Set DEFAULT_RULESET_REPO_URL on the backend or pass it explicitly.',
@@ -185,8 +189,11 @@ export const ensureDefaultRulesetCache = async (
   }
 
   const defaultEntryFile = options.defaultEntryFile?.trim();
+
   if (!defaultEntryFile) {
-    throw new Error('defaultEntryFile is required (platform default entry under rulesets/).');
+    throw new Error(
+      'defaultEntryFile is required (platform default entry under rulesets/).',
+    );
   }
 
   const ref = options.ref?.trim() || 'main';
@@ -203,10 +210,17 @@ export const ensureDefaultRulesetCache = async (
       { repoUrl, ref, defaultEntryFile },
       requiredEntryFiles,
     );
+
     if (existing) {
       await syncApioraNeedsRuleset(cacheDir, options.apioraNeedsRulesetPath);
       return buildCacheResult(cacheDir, defaultEntryFile, existing);
     }
+  }
+
+  if (options.offline) {
+    throw new Error(
+      'BPCE initialization requires a complete provisioned local cache or a pinned Git commit; cache is missing or incompatible',
+    );
   }
 
   const tmpDir = join(cacheDir, '.sync-tmp');

@@ -1,0 +1,40 @@
+{
+  "name": "@apiora/linter",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Standalone Spectral lint worker and durable-queue consumer for Apiora",
+  "license": "Apache-2.0",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node build.ts",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --exclude '**/*.integration.spec.ts'",
+    "test:integration": "vitest run test/s3.integration.spec.ts"
+  },
+  "dependencies": {
+    "@apiora/lint-storage": "workspace:*",
+    "@apiora/oas-spectral": "workspace:*",
+    "@apiora/oas-diagnostics": "workspace:*",
+    "@aws-sdk/client-s3": "^3.1161.0",
+    "piscina": "5.3.2",
+    "yaml": "^2.9.0",
+    "@apiora/lint-persistence": "workspace:*",
+    "drizzle-orm": "^0.45.2",
+    "pg": "^8.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.12.4",
+    "testcontainers": "^11.14.0",
+    "typescript": "^5.7.3",
+    "vitest": "^4.0.8",
+    "@types/pg": "^8.20.0",
+    "@testcontainers/postgresql": "^11.14.0"
+  }
+}

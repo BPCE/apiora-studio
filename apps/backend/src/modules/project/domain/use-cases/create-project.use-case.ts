@@ -1,8 +1,6 @@
 import { buildInitialOpenApiSpecYaml } from '@apiora/oas-parser';
 import { Inject, Injectable } from '@nestjs/common';
-import { PROJECT_PORT, STORAGE_PORT } from '@shared/tokens/port.tokens';
-
-import type { StoragePort } from '@shared/ports/storage.port';
+import { PROJECT_PORT } from '@shared/tokens/port.tokens';
 
 import {
   DEFAULT_PROJECT_DOCUMENT_VERSION,
@@ -12,10 +10,9 @@ import {
   SPEC_FAMILIES,
   SUPPORTED_CREATE_PROJECT_TYPES,
 } from '@common/consts/project.const';
-import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 import { slugify } from '@common/utils/slugify.util';
 import { ensureProjectIdentityAvailable } from '@modules/project/domain/helpers/ensure-project-identity-available';
-import { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
+import { ProjectSpecRevisionService as SnapshotProducer } from '@modules/project/domain/services/project-spec-revision.service';
 
 import { ProjectValidationError } from '../errors/project.error';
 
@@ -28,8 +25,7 @@ import type { ProjectPort } from '../ports/project.port';
 export class CreateProjectUseCase {
   constructor(
     @Inject(PROJECT_PORT) private readonly projectPort: ProjectPort,
-    @Inject(STORAGE_PORT) private readonly storagePort: StoragePort,
-    private readonly projectLintScheduler: ProjectLintSchedulerService,
+    private readonly snapshotProducer: SnapshotProducer,
   ) {}
 
   async execute(model: CreateProjectModel): Promise<ProjectModel> {
@@ -62,12 +58,11 @@ export class CreateProjectUseCase {
       specVersion: model.specVersion,
       documentVersion,
     });
-    const storageKey = buildProjectSpecStorageKey(
+    await this.snapshotProducer.ensureSnapshot(
       project.workspaceId,
       project.id,
+      specYaml,
     );
-    await this.storagePort.writeText(storageKey, specYaml);
-    this.projectLintScheduler.schedule(project.workspaceId, project.id);
 
     return project;
   }
@@ -103,6 +98,7 @@ export class CreateProjectUseCase {
 
   private resolveSpecFamily(projectType: ProjectType): SpecFamily {
     const specFamily = projectType === 'rest' ? 'openapi' : projectType;
+
     if (!(SPEC_FAMILIES as readonly string[]).includes(specFamily)) {
       throw new ProjectValidationError(
         `Unsupported spec family: ${specFamily}`,

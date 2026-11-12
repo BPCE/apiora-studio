@@ -4,10 +4,7 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import type { RulesetDetail } from './ruleset.types';
-import {
-  RulesetsCatalogService,
-  type RulesetFormInput,
-} from './rulesets-catalog.service';
+import { RulesetsCatalogService, type RulesetFormInput } from './rulesets-catalog.service';
 import { RulesetsApiService } from './rulesets-api.service';
 
 const rulesetDetail: RulesetDetail = {
@@ -29,9 +26,7 @@ const rulesetDetail: RulesetDetail = {
   updatedAt: '2026-09-07T10:00:00.000Z',
 };
 
-const publicInput = (
-  overrides: Partial<RulesetFormInput> = {},
-): RulesetFormInput => ({
+const publicInput = (overrides: Partial<RulesetFormInput> = {}): RulesetFormInput => ({
   name: ' API rules ',
   description: '',
   repoUrl: ' https://git.example.com/org/rules.git ',
@@ -53,7 +48,14 @@ describe('RulesetsCatalogService Git credentials', () => {
     sync.mockReset();
     create.mockReturnValue(of(rulesetDetail));
     update.mockReturnValue(of(rulesetDetail));
-    sync.mockReturnValue(of(rulesetDetail));
+    sync.mockReturnValue(
+      of({
+        id: rulesetDetail.id,
+        rulesetId: rulesetDetail.id,
+        bundleHash: 'a'.repeat(64),
+        commitSha: null,
+      }),
+    );
 
     TestBed.configureTestingModule({
       providers: [
@@ -100,14 +102,12 @@ describe('RulesetsCatalogService Git credentials', () => {
   });
 
   it('does not call the API when a private repository has no token', () => {
-    service
-      .create(publicInput({ visibility: 'private', gitToken: '   ' }))
-      .subscribe((result) =>
-        expect(result).toEqual({
-          ok: false,
-          message: 'Git token is required for private repositories.',
-        }),
-      );
+    service.create(publicInput({ visibility: 'private', gitToken: '   ' })).subscribe((result) =>
+      expect(result).toEqual({
+        ok: false,
+        message: 'Git token is required for private repositories.',
+      }),
+    );
 
     expect(create).not.toHaveBeenCalled();
   });
@@ -156,10 +156,7 @@ describe('RulesetsCatalogService Git credentials', () => {
       )
       .subscribe();
 
-    expect(update).toHaveBeenCalledWith(
-      'ruleset-id',
-      expect.objectContaining({ entryPath: null }),
-    );
+    expect(update).toHaveBeenCalledWith('ruleset-id', expect.objectContaining({ entryPath: null }));
   });
 
   it('only sends a sync token when one is supplied', () => {
@@ -173,9 +170,7 @@ describe('RulesetsCatalogService Git credentials', () => {
   });
 
   it('uses a sync-specific fallback error', () => {
-    sync.mockReturnValueOnce(
-      throwError(() => new Error('unexpected transport failure')),
-    );
+    sync.mockReturnValueOnce(throwError(() => new Error('unexpected transport failure')));
 
     service.sync('ruleset-id').subscribe((result) => {
       expect(result).toEqual({
@@ -183,5 +178,14 @@ describe('RulesetsCatalogService Git credentials', () => {
         message: 'Unable to sync ruleset.',
       });
     });
+  });
+
+  it('returns a candidate without rewriting active catalogue metadata', () => {
+    service
+      .sync(rulesetDetail.id)
+      .subscribe((result) =>
+        expect(result).toMatchObject({ ok: true, candidate: { bundleHash: 'a'.repeat(64) } }),
+      );
+    expect(service.rulesets()).toEqual([]);
   });
 });

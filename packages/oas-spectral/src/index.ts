@@ -1,11 +1,16 @@
 export {
   lintOpenApiContent,
+  lintOpenApiContentResult,
+  lintOpenApiWithRuleset,
+  lintOpenApiWithRulesetResult,
+  type SpectralAnalysisResult,
   lintOpenApiFile,
   resetSpectralRunnerForTests,
   type LintOpenApiOptions,
 } from './lint-openapi';
 export {
   lintOpenApiContentOffThread,
+  lintOpenApiContentResultOffThread,
   lintOpenApiFileOffThread,
 } from './lint-openapi-off-thread';
 
@@ -50,3 +55,10 @@ export {
   type BuiltinRulesetId,
   type RulesetRef,
 } from './types';
+
+export {
+  prepareRulesetBundle,
+  getSpectralRuntimeVersions,
+  loadRulesetBundle,
+  type RulesetBundleManifest,
+} from './ruleset-bundle';

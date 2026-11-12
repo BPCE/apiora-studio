@@ -50,22 +50,21 @@ export class ProjectRulesetPickerComponent implements OnInit {
   protected readonly loadFailed = signal(false);
   protected readonly menuOpen = signal(false);
 
-  protected readonly partitioned = computed(() =>
-    partitionRulesetOptions(this.rulesets()),
-  );
+  protected readonly partitioned = computed(() => partitionRulesetOptions(this.rulesets()));
 
-  protected readonly platformDefault = computed(() =>
-    platformDefaultRuleset(this.rulesets()),
-  );
+  protected readonly platformDefault = computed(() => platformDefaultRuleset(this.rulesets()));
 
   protected readonly selectedLabel = computed(() => {
     const activeId = this.activeRulesetId();
+
     if (activeId) {
       const match = this.rulesets().find((item) => item.id === activeId);
+
       if (match) {
         return match.name;
       }
     }
+
     return this.platformDefault()?.name ?? PLATFORM_DEFAULT_PRESET.name;
   });
 
@@ -99,13 +98,17 @@ export class ProjectRulesetPickerComponent implements OnInit {
     if (!this.menuOpen()) {
       return;
     }
+
     const target = event.target;
+
     if (!(target instanceof Node)) {
       return;
     }
+
     if (this.host.nativeElement.contains(target)) {
       return;
     }
+
     this.menuOpen.set(false);
   }
 
@@ -118,29 +121,34 @@ export class ProjectRulesetPickerComponent implements OnInit {
     if (this.triggerDisabled()) {
       return;
     }
+
     this.menuOpen.update((open) => !open);
   }
 
   protected isSelected(ruleset: Ruleset): boolean {
     const activeId = this.activeRulesetId() ?? null;
     const platform = this.platformDefault();
+
     if (activeId === null) {
       return platform !== null && ruleset.id === platform.id;
     }
+
     return activeId === ruleset.id;
   }
 
   /** Platform default persists as null; other rulesets use their UUID. */
   protected selectionIdFor(ruleset: Ruleset): string | null {
     const platform = this.platformDefault();
+
     if (platform && ruleset.id === platform.id) {
       return null;
     }
+
     return ruleset.id;
   }
 
   protected selectRuleset(ruleset: Ruleset): void {
-    if (this.saving()) {
+    if (this.saving() || !ruleset.activeVersionId) {
       return;
     }
 
@@ -153,6 +161,7 @@ export class ProjectRulesetPickerComponent implements OnInit {
     }
 
     const projectId = this.projectId();
+
     if (!projectId) {
       this.activeRulesetIdChange.emit(nextId);
       return;
@@ -172,9 +181,11 @@ export class ProjectRulesetPickerComponent implements OnInit {
       )
       .subscribe((project) => {
         this.saving.set(false);
+
         if (!project) {
           return;
         }
+
         this.activeRulesetIdChange.emit(project.activeRulesetId ?? null);
         this.toast.show(`Ruleset set to “${ruleset.name}”. Lint is refreshing…`, {
           variant: 'success',

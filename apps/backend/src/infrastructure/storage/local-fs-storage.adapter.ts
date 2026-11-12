@@ -1,4 +1,13 @@
-import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import {
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, relative, resolve } from 'node:path';
 
 import { Injectable } from '@nestjs/common';
@@ -18,7 +27,14 @@ export class LocalFsStorageAdapter implements StoragePort {
   async writeText(key: string, content: string): Promise<void> {
     const filePath = this.resolvePath(key);
     await mkdir(dirname(filePath), { recursive: true });
-    await writeFile(filePath, content, 'utf8');
+    const staging = `${filePath}.${randomUUID()}.tmp`;
+
+    try {
+      await writeFile(staging, content, { encoding: 'utf8', flag: 'wx' });
+      await rename(staging, filePath);
+    } finally {
+      await rm(staging, { force: true });
+    }
   }
 
   async readText(key: string): Promise<string> {
@@ -32,9 +48,11 @@ export class LocalFsStorageAdapter implements StoragePort {
 
   async deletePrefix(prefix: string): Promise<void> {
     const normalized = prefix.replace(/\/+$/, '');
+
     if (!normalized) {
       throw new Error('Invalid storage key');
     }
+
     const dirPath = this.resolvePath(normalized);
     await rm(dirPath, { recursive: true, force: true });
     await this.pruneEmptyParents(dirname(dirPath));
@@ -48,22 +66,27 @@ export class LocalFsStorageAdapter implements StoragePort {
       if (isMissingPathError(error)) {
         return false;
       }
+
       throw error;
     }
   }
 
   private async pruneEmptyParents(dirPath: string): Promise<void> {
     let current = dirPath;
+
     while (current !== this.root) {
       const relativePath = relative(this.root, current);
+
       if (!relativePath || relativePath.startsWith('..')) {
         break;
       }
+
       try {
         await rmdir(current);
       } catch {
         break;
       }
+
       current = dirname(current);
     }
   }
@@ -72,11 +95,14 @@ export class LocalFsStorageAdapter implements StoragePort {
     if (!key || key.includes('..')) {
       throw new Error('Invalid storage key');
     }
+
     const fullPath = resolve(this.root, key);
     const relativePath = relative(this.root, fullPath);
+
     if (!relativePath || relativePath.startsWith('..')) {
       throw new Error('Invalid storage key');
     }
+
     return fullPath;
   }
 }
@@ -85,6 +111,7 @@ const isMissingPathError = (error: unknown): boolean => {
   if (typeof error !== 'object' || error === null || !('code' in error)) {
     return false;
   }
+
   const code = error.code;
   return code === 'ENOENT' || code === 'ENOTDIR';
 };

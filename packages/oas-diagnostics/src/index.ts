@@ -23,3 +23,8 @@ export {
   attachYamlPositions,
   checkProblemsToWorkbenchSeverity,
 } from './attach-positions';
+export {
+  compareDiagnostics,
+  compareLintAnalyses,
+  type LintAnalysisEvidence,
+} from './compare-lint-analyses';

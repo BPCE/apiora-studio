@@ -78,6 +78,55 @@
       "when": 1790766362343,
       "tag": "0010_sudden_nightmare",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1793785948943,
+      "tag": "0011_lint_job_foundations",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1793789894335,
+      "tag": "0012_spec_snapshot_references",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1793797668392,
+      "tag": "0013_spec_save_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1793804466152,
+      "tag": "0014_ruleset_catalogue_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1793807243997,
+      "tag": "0015_relint_retry_isolation",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1793869199291,
+      "tag": "0016_shadow_lint_consumer",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1793890623624,
+      "tag": "0017_standalone_lint_checks",
+      "breakpoints": true
     }
   ]
 }

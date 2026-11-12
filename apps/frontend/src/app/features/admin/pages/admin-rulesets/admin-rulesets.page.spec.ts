@@ -1,16 +1,22 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormGroup } from '@angular/forms';
-import { Subject } from 'rxjs';
+import { TestBed } from '@angular/core/testing';
+import { ToastService } from '@apiora/angular-ui';
+import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 
-import { ToastService } from '@apiora/angular-ui';
-import {
-  RulesetsCatalogService,
-  type RulesetMutationResult,
+import type { ComponentFixture } from '@angular/core/testing';
+import type { FormGroup } from '@angular/forms';
+import type { RulesetVersion } from '@apiora/contracts';
+
+import { RulesetsApiService } from '../../../../core/rulesets/rulesets-api.service';
+import { RulesetsCatalogService } from '../../../../core/rulesets/rulesets-catalog.service';
+import { AdminRulesetsPage } from './admin-rulesets.page';
+
+import type {
+  RulesetCandidateResult,
+  RulesetMutationResult,
 } from '../../../../core/rulesets/rulesets-catalog.service';
 import type { Ruleset } from '../../../../core/rulesets/ruleset.types';
-import { AdminRulesetsPage } from './admin-rulesets.page';
 
 type AdminRulesetsTestApi = {
   drawerForm: FormGroup;
@@ -25,6 +31,8 @@ type AdminRulesetsTestApi = {
   setVisibility(visibility: 'public' | 'private'): void;
   submitDrawer(): void;
   syncDrawer(): void;
+  activateVersion(version: RulesetVersion): void;
+  versions(): RulesetVersion[];
 };
 
 const ruleset: Ruleset = {
@@ -50,8 +58,10 @@ describe('AdminRulesetsPage Git import', () => {
   let page: AdminRulesetsTestApi;
   let createResult: Subject<RulesetMutationResult>;
   let updateResult: Subject<RulesetMutationResult>;
-  let syncResult: Subject<RulesetMutationResult>;
+  let syncResult: Subject<RulesetCandidateResult>;
   const rulesets = signal<Ruleset[]>([]);
+  const promote = vi.fn(() => of({ promotionId: 'id' }));
+  const reload = vi.fn(() => of([]));
   const create = vi.fn();
   const update = vi.fn();
   const sync = vi.fn();
@@ -61,7 +71,9 @@ describe('AdminRulesetsPage Git import', () => {
     rulesets.set([]);
     createResult = new Subject<RulesetMutationResult>();
     updateResult = new Subject<RulesetMutationResult>();
-    syncResult = new Subject<RulesetMutationResult>();
+    syncResult = new Subject<RulesetCandidateResult>();
+    promote.mockClear();
+    reload.mockClear();
     create.mockReset();
     update.mockReset();
     sync.mockReset();
@@ -81,11 +93,13 @@ describe('AdminRulesetsPage Git import', () => {
             isLoading: signal(false).asReadonly(),
             error: signal(null).asReadonly(),
             ensureLoaded: vi.fn(),
+            reload,
             create,
             update,
             sync,
           },
         },
+        { provide: RulesetsApiService, useValue: { versions: vi.fn(() => of([])), promote } },
         { provide: ToastService, useValue: { show: toastShow } },
       ],
     }).compileComponents();
@@ -203,6 +217,32 @@ describe('AdminRulesetsPage Git import', () => {
     });
     syncResult.complete();
     expect(page.syncingDrawer()).toBe(false);
+  });
+
+  it('prepares a builtin candidate without activating it, then explicitly promotes it', () => {
+    const builtin = { ...ruleset, source: 'builtin' as const };
+    rulesets.set([builtin]);
+    page.openDrawer(builtin);
+    expect(page.drawerForm.disabled).toBe(true);
+    fixture.detectChanges();
+    const feedback = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(feedback).toContain('Built-in ruleset metadata cannot be edited or deleted.');
+    expect(feedback).toContain('Versions can be prepared');
+    page.syncDrawer();
+    expect(sync).toHaveBeenCalledWith(builtin.id, undefined);
+    const version = {
+      id: ruleset.id,
+      rulesetId: ruleset.id,
+      bundleHash: 'a'.repeat(64),
+      commitSha: null,
+    };
+    syncResult.next({ ok: true, candidate: version });
+    syncResult.complete();
+    expect(promote).not.toHaveBeenCalled();
+    expect(page.versions()).toEqual([version]);
+    page.activateVersion(version);
+    expect(promote).toHaveBeenCalledWith(builtin.id, version.id);
+    expect(reload).toHaveBeenCalled();
   });
 
   it('pins Business API -> Universal -> Main before customs regardless of syncedAt', () => {

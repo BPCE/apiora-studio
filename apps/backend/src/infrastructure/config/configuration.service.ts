@@ -21,6 +21,53 @@ export class ConfigurationService
     this.env = parseAppConfig(process.env);
   }
 
+  get linterEngineId(): string {
+    const id = this.env.APIORA_LINTER_ENGINE_ID;
+
+    if (!id)
+      throw new Error(
+        'APIORA_LINTER_ENGINE_ID is required; legacy lint is disabled',
+      );
+
+    return id;
+  }
+
+  get shadowProjectIds(): readonly string[] {
+    return this.env.APIORA_LINTER_SHADOW_PROJECT_IDS;
+  }
+
+  get shadowEngineId(): string | undefined {
+    return this.env.APIORA_LINTER_SHADOW_ENGINE_ID;
+  }
+
+  get s3() {
+    return {
+      endpoint: this.env.APIORA_S3_ENDPOINT,
+      bucket: this.env.APIORA_S3_BUCKET,
+      region: this.env.APIORA_S3_REGION,
+      forcePathStyle: this.env.APIORA_S3_FORCE_PATH_STYLE === 'true',
+      credentials: {
+        accessKeyId: this.env.APIORA_S3_ACCESS_KEY_ID,
+        secretAccessKey: this.env.APIORA_S3_SECRET_ACCESS_KEY,
+      },
+    };
+  }
+
+  get rulesetGitSource(): { repoUrl: string; ref: string } | undefined {
+    const source = this.rulesetSource;
+    return source.kind === 'repo'
+      ? { repoUrl: source.repoUrl, ref: source.ref }
+      : undefined;
+  }
+
+  get s3ProjectIds(): readonly string[] {
+    return this.env.APIORA_S3_PROJECT_IDS;
+  }
+
+  get lintRulesetVersionId(): string | undefined {
+    return this.env.APIORA_LINT_RULESET_VERSION_ID;
+  }
+
   get port(): number {
     return this.env.PORT;
   }
@@ -88,6 +135,7 @@ export class ConfigurationService
     if (typeof this.env.APIORA_RULESET_PATH === 'string') {
       return { kind: 'path', path: this.env.APIORA_RULESET_PATH };
     }
+
     return {
       kind: 'repo',
       repoUrl: this.env.DEFAULT_RULESET_REPO_URL,

@@ -16,6 +16,7 @@ export interface RulesetModel {
   source: RulesetSource;
   isPlatformDefault: boolean;
   storageKey: string;
+  activeVersionId?: string | null;
   git: RulesetGitSync | null;
   createdAt: Date;
   updatedAt: Date;

@@ -5,6 +5,7 @@ export class ProjectDomainMapper {
   static toModel(entity: ProjectEntity): ProjectModel {
     return {
       id: entity.id,
+      specRevision: entity.specRevision,
       workspaceId: entity.workspaceId,
       title: entity.title,
       slug: entity.slug,

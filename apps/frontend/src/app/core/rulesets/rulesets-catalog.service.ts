@@ -1,3 +1,4 @@
+import type { RulesetVersion } from '@apiora/contracts';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { catchError, map, Observable, of, tap, throwError } from 'rxjs';
@@ -8,6 +9,10 @@ import { RulesetsApiService } from './rulesets-api.service';
 
 export type RulesetMutationResult =
   | { ok: true; item: RulesetDetail }
+  | { ok: false; message: string };
+
+export type RulesetCandidateResult =
+  | { ok: true; candidate: RulesetVersion }
   | { ok: false; message: string };
 
 export type RulesetFormInput = {
@@ -40,6 +45,7 @@ export class RulesetsCatalogService {
     if (this.loaded() || this.loading()) {
       return;
     }
+
     this.reload().subscribe();
   }
 
@@ -68,6 +74,7 @@ export class RulesetsCatalogService {
 
   create(input: RulesetFormInput): Observable<RulesetMutationResult> {
     const validationError = validateCreateFields(input);
+
     if (validationError) {
       return of({ ok: false, message: validationError });
     }
@@ -91,6 +98,7 @@ export class RulesetsCatalogService {
 
   update(id: string, input: RulesetFormInput): Observable<RulesetMutationResult> {
     const validationError = validateUpdateFields(input);
+
     if (validationError) {
       return of({ ok: false, message: validationError });
     }
@@ -112,20 +120,11 @@ export class RulesetsCatalogService {
     );
   }
 
-  sync(id: string, gitToken?: string): Observable<RulesetMutationResult> {
+  sync(id: string, gitToken?: string): Observable<RulesetCandidateResult> {
     return this.api.sync(id, gitToken ? { gitToken } : {}).pipe(
-      map((item) => {
-        this.items.update((current) => [
-          RulesetsApiService.asRuleset(item),
-          ...current.filter((entry) => entry.id !== id),
-        ]);
-        return { ok: true as const, item };
-      }),
-      catchError((error: unknown) =>
-        of({
-          ok: false as const,
-          message: resolveMutationError(error, 'Unable to sync ruleset.'),
-        }),
+      map((candidate) => ({ ok: true as const, candidate })),
+      catchError((error) =>
+        of({ ok: false as const, message: resolveMutationError(error, 'Unable to sync ruleset.') }),
       ),
     );
   }
@@ -142,6 +141,7 @@ export class RulesetsCatalogService {
 
 export const validateCreateFields = (input: RulesetFormInput): string | null => {
   const nameError = validateNameDescription(input);
+
   if (nameError) {
     return nameError;
   }
@@ -149,9 +149,11 @@ export const validateCreateFields = (input: RulesetFormInput): string | null => 
   if (!input.repoUrl.trim()) {
     return 'Repository URL is required.';
   }
+
   if (input.visibility === 'private' && !input.gitToken?.trim()) {
     return 'Git token is required for private repositories.';
   }
+
   return null;
 };
 
@@ -166,19 +168,21 @@ const validateNameDescription = (input: RulesetFormInput): string | null => {
   if (!name) {
     return 'Name is required.';
   }
+
   if (name.length > RULESET_NAME_MAX) {
     return `Name must be at most ${RULESET_NAME_MAX} characters.`;
   }
+
   if (description.length > RULESET_DESCRIPTION_MAX) {
     return `Description must be at most ${RULESET_DESCRIPTION_MAX} characters.`;
   }
+
   return null;
 };
 
 const toCreateBody = (input: RulesetFormInput) => {
   const entryPath = input.entryPath.trim();
-  const gitToken =
-    input.visibility === 'private' ? input.gitToken?.trim() : undefined;
+  const gitToken = input.visibility === 'private' ? input.gitToken?.trim() : undefined;
 
   return {
     name: input.name.trim(),
@@ -214,27 +218,30 @@ const resolveLoadError = (error: unknown): string => {
   if (error instanceof HttpErrorResponse && error.status === 401) {
     return 'Session expired. Sign in again.';
   }
+
   return 'Unable to load rulesets.';
 };
 
-const resolveMutationError = (
-  error: unknown,
-  fallback = 'Unable to save ruleset.',
-): string => {
+const resolveMutationError = (error: unknown, fallback = 'Unable to save ruleset.'): string => {
   if (error instanceof HttpErrorResponse) {
     const message = error.error?.message;
+
     if (typeof message === 'string' && message.trim()) {
       return message;
     }
+
     if (Array.isArray(message) && message.length > 0) {
       return message.map(String).join(' ');
     }
+
     if (error.status === 401) {
       return 'Session expired. Sign in again.';
     }
+
     if (error.status === 0) {
       return 'Backend unreachable. Is the API running on :3000?';
     }
   }
+
   return fallback;
 };

@@ -25,6 +25,19 @@
       "dependsOn": ["^build"],
       "outputs": []
     },
+    "@apiora/oas-spectral#test": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
+    "@apiora/linter#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/pnpm-lock.yaml"],
+      "outputs": ["dist/**"]
+    },
+    "@apiora/linter#test": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
     "test": {
       "dependsOn": ["^build"],
       "outputs": []

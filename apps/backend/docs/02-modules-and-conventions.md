@@ -2,7 +2,7 @@
 
 ## Module map (onboarding)
 
-Where features and shared infra sit. This is **“où est quoi”**, not create/lint sequence detail (see [08](./08-projects-and-spec.md)).
+Where features and shared infra sit. This is a **module map**, not create/lint sequence detail (see [08](./08-projects-and-spec.md)).
 
 ```mermaid
 flowchart TB
@@ -41,12 +41,12 @@ flowchart TB
   ruleset --> db
 ```
 
-| Area | Modules | Role |
-|------|---------|------|
-| Identity | `admin-auth`, `auth`, `workspace` | Admin + workspace login; workspace CRUD |
-| Catalogue | `ruleset`, `guideline`, `info-extension` | Platform rulesets / guidelines / OAS info extensions |
-| Product | `project`, `oas-check` | Spec file, background lint cache, ad-hoc OAS check |
-| Infra | `storage`, `lint`, `database`, `security` | Shared ports bound in Nest (`@shared/tokens`) |
+| Area      | Modules                                   | Role                                                 |
+| --------- | ----------------------------------------- | ---------------------------------------------------- |
+| Identity  | `admin-auth`, `auth`, `workspace`         | Admin + workspace login; workspace CRUD              |
+| Catalogue | `ruleset`, `guideline`, `info-extension`  | Platform rulesets / guidelines / OAS info extensions |
+| Product   | `project`, `oas-check`                    | Spec file, background lint cache, ad-hoc OAS check   |
+| Infra     | `storage`, `lint`, `database`, `security` | Shared ports bound in Nest (`@shared/tokens`)        |
 
 Dependency rule of thumb: **product → catalogue / infra**, never the reverse (no `RulesetModule` → `ProjectModule`).
 

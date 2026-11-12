@@ -28,11 +28,7 @@
   </button>
 
   @if (menuOpen()) {
-    <div
-      class="project-ruleset-picker__menu"
-      role="listbox"
-      aria-label="Choose a ruleset"
-    >
+    <div class="project-ruleset-picker__menu" role="listbox" aria-label="Choose a ruleset">
       <p class="project-ruleset-picker__menu-head">Choose ruleset</p>
 
       @for (ruleset of partitioned().presets; track ruleset.id) {
@@ -41,11 +37,17 @@
           class="project-ruleset-picker__option"
           role="option"
           [attr.aria-selected]="isSelected(ruleset)"
+          [disabled]="!ruleset.activeVersionId"
           [class.project-ruleset-picker__option--active]="isSelected(ruleset)"
           (click)="selectRuleset(ruleset)"
         >
           <span class="project-ruleset-picker__option-body">
-            <span class="project-ruleset-picker__option-name">{{ ruleset.name }}</span>
+            <span class="project-ruleset-picker__option-name"
+              >{{ ruleset.name }}
+              @if (!ruleset.activeVersionId) {
+                — Not ready
+              }
+            </span>
             @if (ruleset.description) {
               <span class="project-ruleset-picker__option-meta">{{ ruleset.description }}</span>
             }
@@ -66,11 +68,17 @@
           class="project-ruleset-picker__option"
           role="option"
           [attr.aria-selected]="isSelected(ruleset)"
+          [disabled]="!ruleset.activeVersionId"
           [class.project-ruleset-picker__option--active]="isSelected(ruleset)"
           (click)="selectRuleset(ruleset)"
         >
           <span class="project-ruleset-picker__option-body">
-            <span class="project-ruleset-picker__option-name">{{ ruleset.name }}</span>
+            <span class="project-ruleset-picker__option-name"
+              >{{ ruleset.name }}
+              @if (!ruleset.activeVersionId) {
+                — Not ready
+              }
+            </span>
             @if (ruleset.git?.entryPath; as entry) {
               <span class="project-ruleset-picker__option-meta">{{ entry }}</span>
             } @else if (ruleset.description) {

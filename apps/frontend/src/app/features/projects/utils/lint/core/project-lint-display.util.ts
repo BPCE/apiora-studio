@@ -36,9 +36,11 @@ export const lintSeverityToProblemSeverity = (severity: LintSeverity): ProblemSe
   if (severity === 'warn') {
     return 'warning';
   }
+
   if (severity === 'hint') {
     return 'info';
   }
+
   return severity;
 };
 
@@ -46,9 +48,11 @@ export const lintSeverityToFilter = (severity: LintSeverity): LinterSeverityFilt
   if (severity === 'warn') {
     return 'warn';
   }
+
   if (severity === 'error') {
     return 'error';
   }
+
   return 'info';
 };
 
@@ -117,3 +121,7 @@ export const sortLintDiagnosticsByDefaultSeverity = (
 
   return sorted;
 };
+
+export function isProjectLintPending(lint: ProjectLintResponse): boolean {
+  return lint.status ? lint.status === 'queued' || lint.status === 'running' : !lint.lintedAt;
+}

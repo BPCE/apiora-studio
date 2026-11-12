@@ -13,8 +13,18 @@ import {
   ProjectSpecNotFoundError,
   ProjectValidationError,
 } from '@modules/project/domain/errors/project.error';
+import {
+  SpecRevisionConflictError,
+  SpecRulesetVersionError,
+  SpecSaveIdentityConflictError,
+  SpecSavePreconditionRequiredError,
+} from '@modules/project/domain/ports/spec-revision.port';
 
 @Catch(
+  SpecRevisionConflictError,
+  SpecSaveIdentityConflictError,
+  SpecSavePreconditionRequiredError,
+  SpecRulesetVersionError,
   ProjectSlugAlreadyExistsError,
   ProjectNotFoundError,
   ProjectSpecNotFoundError,
@@ -24,9 +34,37 @@ export class ProjectExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const response = host.switchToHttp().getResponse<Response>();
 
+    if (
+      exception instanceof SpecRevisionConflictError ||
+      exception instanceof SpecSaveIdentityConflictError ||
+      exception instanceof SpecSavePreconditionRequiredError ||
+      exception instanceof SpecRulesetVersionError
+    ) {
+      const status =
+        exception instanceof SpecRevisionConflictError
+          ? 412
+          : exception instanceof SpecSavePreconditionRequiredError
+            ? 428
+            : 409;
+      response.status(status).json({
+        statusCode: status,
+        code:
+          exception instanceof SpecRulesetVersionError
+            ? 'RULESET_VERSION_UNAVAILABLE'
+            : exception instanceof SpecSaveIdentityConflictError
+              ? 'SPEC_SAVE_IDENTITY_CONFLICT'
+              : exception instanceof SpecRevisionConflictError
+                ? 'SPEC_REVISION_CONFLICT'
+                : 'SPEC_SAVE_PRECONDITION_REQUIRED',
+        message: exception.message,
+      });
+      return;
+    }
+
     if (exception instanceof ProjectSlugAlreadyExistsError) {
       response.status(HttpStatus.CONFLICT).json({
         statusCode: HttpStatus.CONFLICT,
+        code: 'PROJECT_IDENTITY_CONFLICT',
         message: exception.message,
       });
       return;

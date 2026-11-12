@@ -1,77 +1,168 @@
-# k6 load tests (local prod-like stack)
+# k6: save → Piscina primary job → diagnostics
 
-Simulate concurrent workspace users saving specs so Spectral runs under CPU/RAM limits similar to production.
+One scenario: `lint-load.js`. `run-local.mts` prepares its local target, starts
+compiled applications and provides benchmark PostgreSQL reads. No business endpoint
+added and no development project accessed.
 
-## 1. Install k6 (Mac)
+## Prerequisites and functional validation
 
-```bash
-brew install k6
+Node.js **24**, pnpm, Docker Compose and k6 installed on the host (`brew install k6`).
+From the root:
+
+```sh
+pnpm exec turbo run build --filter=@apiora/linter --filter=@apiora/backend
+pnpm k6:local
 ```
 
-## 2. Start Docker with prod-like limits
+Default: **1 VU, 3 saves**, plus an idempotent verification replay. This smoke test
+checks the flow; three samples do not establish production capacity. Do not run a
+higher stage before review.
 
-From the repo root (uses `compose.yaml` + `compose.loadtest.yaml`):
+The launcher:
 
-```bash
-pnpm docker:up:loadtest
+- Creates a new Compose project `apiora-k6-<UUID>` per invocation, with PostgreSQL
+  and SeaweedFS, separate named volumes and dynamic loopback ports.
+- Applies migrations only to this new `apiora_k6` database.
+- Prepares Business BPCE + Needs from tracked fixtures without ruleset Git/network
+  access or another repository copy; reuses existing S3, version-registration and
+  promotion adapters.
+- Starts NestJS and `apps/linter --consume` on the host with explicit `NODE_ENV=test`,
+  without reading developer `.env` files, temporary storage, the same exact engine,
+  one thread and no extra memory queue.
+- Creates a synthetic workspace/account; k6 then creates a project per VU.
+- Waits for preparation jobs/promotions to drain before measuring.
+- Provides a **local, ephemeral, authenticated, SELECT-only** SQL bridge, with
+  `default_transaction_read_only=on` connections scoped to the run's workspace.
+- Stops only its own processes/containers at the end. Run volumes are retained,
+  without `down --volumes`. No existing-data cleanup.
+
+The launcher rejects `PROJECT_ID`, `BASE_URL` or `DATABASE_URL` in the environment.
+It accepts no external target. The raw k6 script rejects non-loopback targets and
+requires private parameters supplied by the launcher. `pnpm docker:up:loadtest`
+now starts only manually managed dedicated dependencies; the launcher does not
+need it. Do not merge `compose.loadtest.yaml` with `compose.yaml` or use
+`pnpm docker:down` to manage dedicated runs. Development publication configuration
+is unchanged.
+
+## Guarantees and metrics
+
+Every save has a new UUID, ETag/`If-Match` and deterministic bytes (run/VU/iteration).
+`info.version` stays `1.0.0`. A transient HTTP retry retains exactly the same bytes,
+UUID and precondition; at most 3 attempts with backoff. 409/412/428 are not silently retried.
+
+SQL reads associate `saveRequestId`, project, revision, generation, job, YAML SHA-256,
+version/bundle, engine, protocol and policy. Success requires a **primary** job,
+`succeeded/complete`, and exact publication of that job in `project_lint_state`.
+Visible `/lint` must be complete, non-stale and contain matching diagnostics
+(code/severity/path/message, duplicates retained). Shadow, superseded, degraded and
+failed never become successes. No freshness criterion based on `lintedAt`.
+
+| Metric                             | Meaning                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------ |
+| `put_spec_ms`                      | p50/p95/p99 for each measured PUT attempt, excluding verification replay       |
+| `saves_accepted`                   | Accepted logical saves, excluding initial creation/replay                      |
+| `piscina_jobs_complete`            | Verified complete primary jobs and exact publications                          |
+| `save_to_result_ms`                | PUT start → corresponding SQL observation/API read; includes retries/polling   |
+| `postgres_queue_ms`                | `started_at-created_at`; includes backoff with multiple attempts, not CPU time |
+| `save_error_rate`                  | Save or corresponding-result failure per iteration                             |
+| `save_retries` / `save_retry_rate` | HTTP retry count / proportion of attempts leading to a retry                   |
+| `job_retries`                      | Observed additional attempts, including failed jobs                            |
+| `job_outcomes`                     | Observed target-job statuses and modes                                         |
+| `idempotent_replays`               | Verification replays with unchanged revision/generation                        |
+| `lint_timeouts`                    | Exact result absent after 120 s                                                |
+
+Functional thresholds: zero errors/timeouts/failed checks, non-empty success counters.
+Provisional budgets: p95 PUT <2 s, p95 end-to-end <30 s.
+
+Artifacts go into a temporary directory announced at the end: `k6-summary.json`,
+`k6.log`, `run.json`, `resources.json`, backend/linter logs. `run.json` includes
+identities and SQL summary, which **explicitly names** creation/preparation jobs
+separately; useful k6 counters exclude them. `resources.json` samples `ps` every
+second: RSS and ps CPU percentage, not Spectral-specific CPU. On macOS this is a
+decaying average over up to one minute (`man ps`), not the full process lifetime.
+Read historical fields `cpuLifetimePercent` and `maxSampledCpuLifetimePercent`
+with this qualification. Linter RSS includes threads. Host processes are not under
+the old Docker 2 CPU/2 GiB limits: no OpenShift extrapolation.
+
+## Prepared stages — run only after validation
+
+Independent runs, each with new projects/volumes:
+
+```sh
+VUS=1 DURATION=2m pnpm k6:local
+VUS=2 DURATION=2m pnpm k6:local
+VUS=5 DURATION=2m pnpm k6:local
+# Only after stability and explicit authorization:
+VUS=10 ALLOW_10_VUS=true DURATION=2m pnpm k6:local
 ```
 
-Defaults: backend **2 CPU / 2 GiB**. Override if you want to replay the old prod profile:
+These are closed-loop VUs, not a fixed arrival rate. The first measured job may be
+cold or warmed during preparation; reported values must not be presented as isolated
+CPU or warm steady-state measurements. No legacy scenario runs.
 
-```bash
-LOADTEST_BACKEND_CPUS=0.5 LOADTEST_BACKEND_MEMORY=1g pnpm docker:up:loadtest
+## Separate large-contract series
+
+```sh
+DATASET=large VUS=1 ITERATIONS=3 pnpm k6:local
 ```
 
-Stack URLs:
+The launcher uses `scripts/generate-petstore-large.py` in its temporary directory
+without overwriting existing generated YAML. The title is stable and project-specific;
+only a deterministic descriptive extension changes between saves. Small/large runs
+produce separate output: do not merge their percentiles. This series does not run by default.
 
-| Service | URL |
-|---------|-----|
-| Frontend | http://localhost:8080 |
-| API | http://localhost:3000/v1 |
+For memory measurement, the launcher accepts `APIORA_LINTER_WORKER_HEAP_MB`
+(default 256) without changing existing-service configuration. This worker V8 limit
+does not bound total process RSS. With `DATASET=large`, `SPEC_FILE` reads an explicit
+local YAML. The existing generator accepts `--groups` and `--output` to prepare
+other sizes in a temporary directory; default output is unchanged.
 
-Stop with `pnpm docker:down`.
+The k6 summary represents latency without complete publication as `null` with zero
+samples. An absent result is never 0 ms latency. Final attempts per job remain
+available in `job-timings.json`.
 
-## 3. Run the lint load test
+Controlled sizes without overwriting the existing 82,234-line contract:
 
-Le script **crée un projet REST tout seul** pendant `setup` (login → `POST /v1/projects`).  
-Tu n’as besoin que d’un compte workspace :
-
-```bash
-k6 run \
-  -e BASE_URL=http://127.0.0.1:3000 \
-  -e EMAIL='your-workspace@example.com' \
-  -e PASSWORD='your-password' \
-  scripts/k6/lint-load.js
+```sh
+python3 scripts/generate-petstore-large.py --groups 0 --variants 0 --output /tmp/apiora-1k.yaml
+python3 scripts/generate-petstore-large.py --groups 37 --variants 0 --output /tmp/apiora-10k.yaml
+DATASET=large SPEC_FILE=/tmp/apiora-1k.yaml VUS=1 ITERATIONS=3 APIORA_LINTER_WORKER_HEAP_MB=768 pnpm k6:local
 ```
 
-Optionnel : réutiliser un projet existant avec `-e PROJECT_ID=…`.
+These files have 1,034 and 10,062 lines respectively. Generator defaults remain
+unchanged. `job-timings.json` now includes raw/Studio diagnostic counts and JSON sizes.
 
-Autres knobs :
+For read-only Chromium review, add `BENCHMARK_REVIEW=true`. The launcher keeps
+isolated services up for at most five minutes after measurements and announces the
+temporary directory. Its `browser-session.json` contains a synthetic-workspace token:
+private file, do not publish. In another terminal:
 
-```bash
--e VUS=10 -e DURATION=3m -e LINT_TIMEOUT_MS=120000
+```sh
+BENCHMARK_SESSION="$TMPDIR/apiora-k6-<run>/browser-session.json" E2E_PORT=4420 pnpm --filter @apiora/frontend exec playwright test diagnostics-volume.spec.ts
+touch "$TMPDIR/apiora-k6-<run>/review-complete"
 ```
 
-While it runs, in another terminal:
+The test forwards API reads to the isolated backend, prohibits writes/external
+destinations and measures the real HTTP body and Angular rendering. It is skipped
+without an explicit session. Lint generation and UI review timings are separate;
+transport through the Playwright interceptor is not a production network.
 
-```bash
-docker stats
-pnpm docker:logs
-```
+## Reading delays without changing intervals
 
-## What success looks like
+The launcher retains `job-timings.json` for measured saves only and
+`queue-samples.json` for the workspace queue, sampled every second including
+preparation. `EXPECTED_BUNDLE_HASH` and `EXPECTED_ENGINE_ID` reject runs differing
+from the approved reference.
 
-- `http_req_failed` low (threshold `< 5%`)
-- few/no `lint_timeouts`
-- backend container not OOMKilled; CPU can spike but API stays responsive
-- `lint_ready_ms` p95 stays reasonable for a small spec
+For a first attempt, `created_at` and `available_at` use the same PostgreSQL `now()`,
+dated to transaction start: no debounce delay is introduced. Other transactions
+see the job only after commit, whose exact time is not stored. `started_at` is
+claim time, before S3 reads/computation. By default the consumer waits 1000 ms after
+an empty claim and retries immediately after a job.
 
-## What this does / does not cover
-
-| Covers | Does not cover |
-|--------|----------------|
-| Concurrent `PUT /spec` + Spectral workers | OpenShift network / multi-pod |
-| CPU/RAM capped like a pod | Real prod data volume |
-| Poll `GET /lint` until a fresh `lintedAt` | Browser / Ace UI cost |
-
-Do **not** point this script at production.
+`finished_at-started_at` includes S3, Piscina and SQL recording; it is not pure
+Spectral time. Worker computation start/end are not separately timestamped.
+`finished_at` is written in the publication transaction before commit. k6 then
+observes through SQL polling every 250 ms and reads the API. SQL durations and k6
+stopwatch values must not be subtracted as if all events shared a known clock and
+commit time. These observations change no consumer, lease or polling interval.

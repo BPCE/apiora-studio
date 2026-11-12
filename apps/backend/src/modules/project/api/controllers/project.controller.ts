@@ -61,6 +61,7 @@ import { ProjectLintResponseMapper } from '@modules/project/api/mappers/response
 import { ProjectResponseMapper } from '@modules/project/api/mappers/responses/project-response.mapper';
 import { ProjectSpecResponseMapper } from '@modules/project/api/mappers/responses/project-spec-response.mapper';
 import { prefersRawYaml } from '@modules/project/api/utils/prefers-raw-yaml.util';
+import { parseSpecRevisionEtag } from '@modules/project/domain/services/project-spec-revision.service';
 import { CreateProjectUseCase } from '@modules/project/domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from '@modules/project/domain/use-cases/delete-project.use-case';
 import { GetProjectUseCase } from '@modules/project/domain/use-cases/get-project.use-case';
@@ -132,9 +133,14 @@ export class ProjectController {
   async importProject(
     @WorkspaceId() workspaceId: string,
     @Body() dto: ImportProjectRequestDto,
+    @Headers('if-match') ifMatch: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ): Promise<ProjectResponseDto> {
     const model = ImportProjectRequestMapper.toModel(workspaceId, dto);
+
+    if (model.projectId)
+      model.expectedRevision = parseSpecRevisionEtag(model.projectId, ifMatch);
+
     const result = await this.importProjectUseCase.execute(model);
     response.status(result.created ? HttpStatus.CREATED : HttpStatus.OK);
     return ProjectResponseMapper.toResponse(result.project);
@@ -207,6 +213,8 @@ export class ProjectController {
       resolvedFormat,
     );
 
+    if (spec.etag) response.setHeader('ETag', spec.etag);
+
     if (resolvedFormat === 'yaml' && prefersRawYaml(accept)) {
       response.setHeader('Content-Type', 'text/yaml; charset=utf-8');
       response.setHeader('Vary', 'Accept');
@@ -254,14 +262,19 @@ export class ProjectController {
     @WorkspaceId() workspaceId: string,
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() dto: PutProjectSpecRequestDto,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<ProjectSpecResponseDto> {
     const model = PutProjectSpecRequestMapper.toModel(
       workspaceId,
       projectId,
       dto,
     );
+    model.expectedRevision = parseSpecRevisionEtag(projectId, ifMatch);
     const spec: ProjectSpecModel =
       await this.saveProjectSpecUseCase.execute(model);
+
+    if (spec.etag) response.setHeader('ETag', spec.etag);
 
     return ProjectSpecResponseMapper.toResponse(spec);
   }

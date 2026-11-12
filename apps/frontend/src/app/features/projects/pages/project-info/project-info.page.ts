@@ -154,9 +154,9 @@ export class ProjectInfoPage implements OnInit {
     applySaved: (saved) => this.applyPersistedSpec(saved),
     lintRefreshToken: this.lintRefreshToken,
     onError: (error) => {
-      if (isProjectIdentityConflictError(error)) {
-        this.versionConflict.set(PROJECT_VERSION_ALREADY_EXISTS_MESSAGE);
-      }
+      this.versionConflict.set(
+        isProjectIdentityConflictError(error) ? PROJECT_VERSION_ALREADY_EXISTS_MESSAGE : '',
+      );
     },
   });
   protected readonly lintIssueCount = this.lintBadge.issueCount;
@@ -179,7 +179,8 @@ export class ProjectInfoPage implements OnInit {
   protected readonly codeConsoleStorageKey = PROJECT_STEP_CODE_CONSOLE_HEIGHT_KEY.info;
 
   private readonly formPanelRef = viewChild<ElementRef<HTMLElement>>('formPanel');
-  private readonly extensionsTableScrollRef = viewChild<ElementRef<HTMLElement>>('extensionsTableScroll');
+  private readonly extensionsTableScrollRef =
+    viewChild<ElementRef<HTMLElement>>('extensionsTableScroll');
   private readonly yamlEditorRef = viewChild(OpenApiYamlEditorComponent);
   /** Bumped on form edits so `previewSpec` recomputes (forms are not signals). */
   private readonly formRevision = signal(0);
@@ -206,9 +207,11 @@ export class ProjectInfoPage implements OnInit {
 
   protected readonly workspaceLabel = computed(() => {
     const token = this.auth.token();
+
     if (!token) {
       return 'Workspace';
     }
+
     return readWorkspaceLabel(token);
   });
 
@@ -236,6 +239,7 @@ export class ProjectInfoPage implements OnInit {
 
   ngOnInit(): void {
     const projectId = this.route.snapshot.paramMap.get('projectId');
+
     if (!projectId) {
       void this.router.navigate(['/workspace/projects']);
       return;
@@ -273,6 +277,7 @@ export class ProjectInfoPage implements OnInit {
           if (this.versionConflict()) {
             this.versionConflict.set('');
           }
+
           this.formRevision.update((revision) => revision + 1);
           this.syncSessionFromForm();
           this.codeEditor.notifyFormRevision();
@@ -314,6 +319,7 @@ export class ProjectInfoPage implements OnInit {
 
   private scrollLastExtensionRowIntoView(): void {
     const index = this.extensions.length - 1;
+
     if (index < 0) {
       return;
     }
@@ -323,6 +329,7 @@ export class ProjectInfoPage implements OnInit {
         const scroller = this.extensionsTableScrollRef()?.nativeElement;
         scroller?.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
         const field = document.getElementById(`info-extension-row-${index}-key`);
+
         if (field instanceof HTMLElement) {
           field.focus();
         }
@@ -342,9 +349,11 @@ export class ProjectInfoPage implements OnInit {
     const group = this.extensions.at(index);
     const key = String(group?.get('key')?.value ?? '').trim();
     const item = this.infoExtensions.extensions().find((entry) => entry.key === key);
+
     if (!group || !item) {
       return;
     }
+
     group.patchValue({ value: item.value });
     this.markControlTouched(group.get('value'));
   }
@@ -390,6 +399,7 @@ export class ProjectInfoPage implements OnInit {
 
   protected lintControlClass(fieldId: string): string {
     const highlight = this.lintHighlight();
+
     if (!highlight || highlight.fieldId !== fieldId) {
       return '';
     }
@@ -503,6 +513,7 @@ export class ProjectInfoPage implements OnInit {
   protected onExtensionKeyBlur(index: number): void {
     const group = this.extensions.at(index);
     this.markControlTouched(group?.get('key'));
+
     if (String(group?.get('key')?.value ?? '').trim()) {
       this.markControlTouched(group?.get('value'));
     }
@@ -511,6 +522,7 @@ export class ProjectInfoPage implements OnInit {
   protected onExtensionValueBlur(index: number): void {
     const group = this.extensions.at(index);
     this.markControlTouched(group?.get('value'));
+
     if (String(group?.get('value')?.value ?? '').trim()) {
       this.markControlTouched(group?.get('key'));
     }
@@ -522,13 +534,11 @@ export class ProjectInfoPage implements OnInit {
   }
 
   private revealRequiredInfoErrors(): void {
-    for (const control of [
-      this.infoForm.controls.title,
-      this.infoForm.controls.version,
-    ]) {
+    for (const control of [this.infoForm.controls.title, this.infoForm.controls.version]) {
       if (String(control.value ?? '').trim()) {
         continue;
       }
+
       control.markAsDirty();
       control.markAsTouched();
     }
@@ -605,76 +615,79 @@ export class ProjectInfoPage implements OnInit {
       const project = bundle.project;
       const content = bundle.hydrateContent;
       const loaded = bundle.snapshots;
-        try {
-          this.project.set(project);
-          scheduleSyncProjectCurrentStep(
-            this.destroyRef,
-            this.projectsService,
-            project,
-            'info',
-            (synced) => {
+
+      try {
+        this.project.set(project);
+        scheduleSyncProjectCurrentStep(
+          this.destroyRef,
+          this.projectsService,
+          project,
+          'info',
+          (synced) => {
             this.project.set(synced);
             this.workspaceStore.patchProject(synced);
           },
-          );
+        );
 
-          this.loadIsLarge.set(isLargeOpenApiImport(content));
-          this.specVersion.set(loaded.specVersion);
-          this.specExtras.set(loaded.specExtras);
-          this.needsSnapshot.set(loaded.needs);
-          this.endpointsSnapshot.set(loaded.endpoints);
-          this.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
+        this.loadIsLarge.set(isLargeOpenApiImport(content));
+        this.specVersion.set(loaded.specVersion);
+        this.specExtras.set(loaded.specExtras);
+        this.needsSnapshot.set(loaded.needs);
+        this.endpointsSnapshot.set(loaded.endpoints);
+        this.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
 
-          const info = parseInfoFromOpenApiYaml(content);
-          this.setServers(info.servers);
-          this.setExtensions(info.extensions);
-          this.infoForm.patchValue(
-            {
-              title: info.title,
-              version: info.version,
-              tag: readDocumentTagName(
-                loaded.specExtras.tags,
-                (loaded.endpoints?.endpoints ?? []).map((endpoint) => endpoint.tag),
-                loaded.specExtras.documentTag,
-              ),
-              description: info.description,
-              contact: info.contact,
-              license: info.license,
-            },
-            { emitEvent: false },
-          );
-          this.revealRequiredInfoErrors();
-          this.formRevision.update((revision) => revision + 1);
-          bootstrapSessionAfterPageHydrate(
-            this.specSession,
-            this.projectId,
-            content,
-            this.buildExportYaml(),
-            this.buildCurrentYaml(),
-          );
-          this.specPersist.markHydrated();
-          rememberProjectWorkspaceBundle(
-            this.projectId,
-            project,
-            content,
-            loaded,
-            this.specSession,
-            this.workspaceStore,
-          );
-          this.autoSaveEnabled = true;
-          this.loading.set(false);
-          this.lintBadge.refresh(this.projectId, this.destroyRef);
-          if (this.route.snapshot.queryParamMap.get('tab') === 'code') {
-            this.activeTab.set('code');
-            this.codeEditor?.notifyFormRevision();
-          }
-          this.lintFocus.applyPendingFocusOnLanding();
-        } catch {
-          this.loading.set(false);
-          this.toast.show('Could not load project spec.', { variant: 'danger' });
-          void this.router.navigate(['/workspace/projects']);
+        const info = parseInfoFromOpenApiYaml(content);
+        this.setServers(info.servers);
+        this.setExtensions(info.extensions);
+        this.infoForm.patchValue(
+          {
+            title: info.title,
+            version: info.version,
+            tag: readDocumentTagName(
+              loaded.specExtras.tags,
+              (loaded.endpoints?.endpoints ?? []).map((endpoint) => endpoint.tag),
+              loaded.specExtras.documentTag,
+            ),
+            description: info.description,
+            contact: info.contact,
+            license: info.license,
+          },
+          { emitEvent: false },
+        );
+        this.revealRequiredInfoErrors();
+        this.formRevision.update((revision) => revision + 1);
+        bootstrapSessionAfterPageHydrate(
+          this.specSession,
+          this.projectId,
+          content,
+          this.buildExportYaml(),
+          this.buildCurrentYaml(),
+        );
+        this.specPersist.markHydrated();
+        rememberProjectWorkspaceBundle(
+          this.projectId,
+          project,
+          content,
+          loaded,
+          this.specSession,
+          this.workspaceStore,
+        );
+        this.autoSaveEnabled = true;
+        this.loading.set(false);
+        this.lintBadge.refresh(this.projectId, this.destroyRef);
+
+        if (this.route.snapshot.queryParamMap.get('tab') === 'code') {
+          this.activeTab.set('code');
+          this.codeEditor?.notifyFormRevision();
         }
-      });
+
+        this.lintFocus.applyPendingFocusOnLanding();
+      } catch {
+        this.loading.set(false);
+        this.toast.show('Could not load project spec.', { variant: 'danger' });
+        void this.router.navigate(['/workspace/projects']);
+      }
+    });
   }
 
   private applyInfoLintFocus(
@@ -692,6 +705,7 @@ export class ProjectInfoPage implements OnInit {
       preferredFieldId,
       resolveInfoFormFieldId,
     );
+
     if (!fieldId) {
       return;
     }
@@ -701,6 +715,7 @@ export class ProjectInfoPage implements OnInit {
 
   private setServers(servers: OpenApiServerForm[]): void {
     this.servers.clear({ emitEvent: false });
+
     for (const server of servers) {
       this.servers.push(this.createServerGroup(server.url, server.description), {
         emitEvent: false,
@@ -710,6 +725,7 @@ export class ProjectInfoPage implements OnInit {
 
   private setExtensions(extensions: OpenApiInfoForm['extensions']): void {
     this.extensions.clear({ emitEvent: false });
+
     for (const row of extensions) {
       this.extensions.push(this.createExtensionGroup(row.key, row.value), {
         emitEvent: false,
@@ -742,11 +758,7 @@ export class ProjectInfoPage implements OnInit {
     return {
       ...extras,
       documentTag: documentTag || undefined,
-      tags: buildDocumentTags(
-        documentTag,
-        this.endpointsSnapshot()?.endpoints ?? [],
-        extras.tags,
-      ),
+      tags: buildDocumentTags(documentTag, this.endpointsSnapshot()?.endpoints ?? [], extras.tags),
     };
   }
 
@@ -768,6 +780,7 @@ export class ProjectInfoPage implements OnInit {
 
   private applyYamlEditorText(text: string): boolean {
     const applied = applyExportYamlToSpecState(text, this.studioExtensions());
+
     if (!applied.ok) {
       return false;
     }
@@ -805,9 +818,11 @@ export class ProjectInfoPage implements OnInit {
 
     const yaml = this.buildCurrentYaml();
     applyCodeEditorYaml(this.specSession, this.projectId, text, yaml);
+
     if (this.autoSaveEnabled) {
       this.specPersist.enqueue();
     }
+
     return true;
   }
 
@@ -832,6 +847,7 @@ export class ProjectInfoPage implements OnInit {
     if (!this.autoSaveEnabled || this.loading()) {
       return;
     }
+
     applyFormExport(
       this.specSession,
       this.projectId,
@@ -841,6 +857,7 @@ export class ProjectInfoPage implements OnInit {
   }
 
   private applyPersistedSpec(saved: ProjectSpecPersistSaved): void {
+    this.versionConflict.set('');
     this.specExtras.set(saved.snapshots.specExtras);
     this.needsSnapshot.set(saved.snapshots.needs);
     this.endpointsSnapshot.set(saved.snapshots.endpoints);

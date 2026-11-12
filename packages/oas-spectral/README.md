@@ -121,3 +121,57 @@ Call `ensureDefaultRulesetCache()` once before linting, or pass an explicit `rul
 - `@apiora/oas-diagnostics` - result mapping and summaries
 - `@apiora/oas-parser` - fast validation on typing (`checkOpenApi`)
 - `@apiora/contracts` - cached lint HTTP response shape
+
+## Immutable ruleset bundles (linter v2)
+
+```ts
+import { prepareRulesetBundle, lintOpenApiContent } from '@apiora/oas-spectral';
+import { writeFile } from 'node:fs/promises';
+
+// Root bounds all allowed dependencies, including the Needs overlay.
+const bundle = await prepareRulesetBundle(
+  sourceRoot,
+  'fixtures/business-bpce/ruleset.yaml',
+  [], // Optional auxiliary resources, relative to sourceRoot.
+);
+const path = `${immutableDirectory}/${bundle.hash}.json`;
+await writeFile(path, bundle.bytes, { flag: 'wx' });
+const diagnostics = await lintOpenApiContent(yaml, {
+  rulesetRef: { kind: 'bundle', path, hash: bundle.hash },
+});
+```
+
+The artifact is one JSON object (`manifest`, `files` containing base64 bytes), ready
+for immutable object storage without an archive/extraction dependency. Its format-1
+manifest contains the entry, sorted POSIX relative paths, byte lengths, SHA-256
+checksums and Spectral runtime versions. The bundle identity is SHA-256 of the
+UTF-8 `JSON.stringify(manifest)` emitted by the preparer (fixed property order).
+An eventual transport checksum is SHA-256 of `bundle.bytes`, a separate value.
+Absolute source paths, timestamps and filesystem ordering are excluded.
+
+Spectral's existing YAML migrator and Rollup bundler collect `extends`, implicit
+`functions/*.js` and transitive `.js`/`.mjs` imports. Needs is included through the
+entry overlay; it must be inside the allowed root. Other auxiliary files must be
+listed explicitly. No BPCE fixture is duplicated. Every delivered byte is checked
+before compilation, then read through an in-memory filesystem at a fixed virtual
+root. The source tree is no longer required. Install bundle objects immutably:
+never overwrite a path already used for a given hash.
+
+Only local static module imports and engine-provided Spectral builtins are
+accepted. Remote imports/extends, arbitrary packages, dynamic imports, `require`
+and symlinks are rejected explicitly. Additional packages must be vendored as
+local ESM before preparation; no CDN fallback is available. Runtime versions must
+match the manifest. Spectral builtins and their own dependencies belong to the
+pinned engine image/lockfile, not to this source bundle. Version checks do not
+replace pinning that image by digest.
+
+These functions execute approved internal JavaScript; they are not a sandbox.
+Blocking resolution does not prove that arbitrary JavaScript cannot perform I/O
+(e.g. through globals). The reference tests forbid socket connections; deployment
+still requires the egress policy specified in the architecture. Files accessed
+dynamically by custom JavaScript are not discovered automatically.
+
+OpenAPI document `$ref` resolution is separate: this bundle neither vendors those
+resources nor changes the legacy missing document-source-URI behavior. The future
+S3 document resolver must supply that context explicitly. S3 upload, catalogue
+registration/promotion, bounded caches and fanout are outside this first lot.

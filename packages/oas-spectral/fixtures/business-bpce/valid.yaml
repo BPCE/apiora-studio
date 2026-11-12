@@ -1,0 +1,122 @@
+openapi: 3.0.3
+info:
+  title: Customer Records
+  description: Manage customer records and retrieve their current status.
+  version: 1.0.0
+  contact:
+    name: Customer support
+    email: support@example.com
+    url: https://example.com/support
+  x-internal-id: CustomerRecords
+  x-business-exposure: true
+  x-domain: retail
+servers:
+  - url: https://api.groupebpce.com/{domain}/customerRecords/v1
+    variables:
+      domain:
+        default: retail
+        description: Functional domain.
+tags:
+  - name: customers
+    description: Access customer records.
+paths:
+  /customers:
+    get:
+      operationId: getCustomers
+      summary: List customers
+      description: Retrieve the customer records available to the caller.
+      tags:
+        - customers
+      security:
+        - oauth2CustomerAccess:
+            - customerRecords:READ
+      responses:
+        "200":
+          description: Available customer records.
+          content:
+            application/json:
+              schema:
+                type: object
+                description: Customer collection.
+                required:
+                  - items
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    description: Available customers.
+                    maxItems: 100
+                    items:
+                      $ref: "#/components/schemas/Customer"
+              example:
+                items:
+                  - customerId: C123
+        "401":
+          description: Request could not be completed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: Request could not be completed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Request could not be completed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Request could not be completed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  securitySchemes:
+    oauth2CustomerAccess:
+      type: oauth2
+      description: Customer record access.
+      flows:
+        authorizationCode:
+          authorizationUrl: https://identity.example.com/authorize
+          tokenUrl: https://identity.example.com/token
+          scopes:
+            customerRecords:READ: Read customer records
+          refreshUrl: https://identity.example.com/refresh
+  schemas:
+    Customer:
+      type: object
+      description: A customer record.
+      additionalProperties: false
+      required:
+        - customerId
+      properties:
+        customerId:
+          type: string
+          description: Unique customer identifier.
+          minLength: 1
+          maxLength: 32
+          pattern: ^[A-Z0-9]+$
+          example: C123
+      example:
+        customerId: C123
+    Problem:
+      type: object
+      description: Failure details.
+      required:
+        - message
+      additionalProperties: false
+      properties:
+        message:
+          type: string
+          description: Failure reason.
+          minLength: 1
+          maxLength: 255
+          pattern: ^.+$
+          example: Request rejected
+      example:
+        message: Request rejected

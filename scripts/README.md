@@ -4,12 +4,13 @@ Utility scripts for local development and stress testing.
 
 YAML fixtures written under `scripts/` are **gitignored**. Keep the generators in the repo and regenerate locally when needed.
 
-## k6 lint load test (prod-like Docker)
+## k6 lint load test (isolated local target)
 
 See **[k6/README.md](./k6/README.md)** for:
 
-1. `pnpm docker:up:loadtest` (Compose overlay: 2 CPU / 2 GiB on backend)
-2. `k6 run … scripts/k6/lint-load.js` (10 VUs PUT `/spec` + poll `/lint`)
+1. Build the backend and linter using the commands in the guide.
+2. `pnpm k6:local` (1 VU, 3 saves, dedicated PostgreSQL/S3 and primary Piscina).
+3. Review this functional validation before running higher load levels.
 
 Do not run against production.
 

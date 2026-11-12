@@ -1,3 +1,4 @@
+import { RulesetVersionSchema } from '@apiora/contracts';
 import {
   Body,
   Controller,
@@ -46,6 +47,9 @@ import { ListRulesetsUseCase } from '@modules/ruleset/domain/use-cases/list-rule
 import { SyncRulesetUseCase } from '@modules/ruleset/domain/use-cases/sync-ruleset.use-case';
 import { UpdateRulesetUseCase } from '@modules/ruleset/domain/use-cases/update-ruleset.use-case';
 
+import { RulesetCatalogueService } from '../../domain/services/ruleset-catalogue.service';
+import { PromoteRulesetRequestDto } from '../dtos/requests/promote-ruleset-request.dto';
+
 import type { CreateRulesetModel } from '@modules/ruleset/domain/models/create-ruleset.model';
 import type {
   RulesetDetailModel,
@@ -64,6 +68,7 @@ export class AdminRulesetController {
     private readonly deleteRulesetUseCase: DeleteRulesetUseCase,
     private readonly getRulesetUseCase: GetRulesetUseCase,
     private readonly listRulesetsUseCase: ListRulesetsUseCase,
+    private readonly catalogue: RulesetCatalogueService,
     private readonly syncRulesetUseCase: SyncRulesetUseCase,
     private readonly updateRulesetUseCase: UpdateRulesetUseCase,
   ) {}
@@ -140,24 +145,36 @@ export class AdminRulesetController {
   @Post(':rulesetId/sync')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary:
-      'Re-sync a Git-backed ruleset from its stored repository (builtins cannot be synced)',
+    summary: 'Build and store a candidate immutable bundle without promotion',
   })
-  @ApiParam({ name: 'rulesetId', format: 'uuid' })
-  @ApiOkResponse({ type: RulesetDetailResponseDto })
-  @ApiBadRequestResponse({ type: ErrorResponseDto })
-  @ApiNotFoundResponse({ type: ErrorResponseDto })
-  @ApiUnauthorizedResponse({ type: ErrorResponseDto })
-  @ApiForbiddenResponse({ type: ErrorResponseDto })
   async sync(
     @Param('rulesetId', ParseUUIDPipe) rulesetId: string,
     @Body() dto: SyncRulesetRequestDto,
-  ): Promise<RulesetDetailResponseDto> {
-    const ruleset: RulesetDetailModel = await this.syncRulesetUseCase.execute(
-      rulesetId,
-      { gitToken: dto.gitToken },
+  ) {
+    return RulesetVersionSchema.parse(
+      await this.syncRulesetUseCase.execute(rulesetId, {
+        gitToken: dto.gitToken,
+      }),
     );
-    return RulesetDetailResponseMapper.toResponse(ruleset);
+  }
+
+  @Get(':rulesetId/versions')
+  async versions(@Param('rulesetId', ParseUUIDPipe) rulesetId: string) {
+    return (await this.catalogue.versions.list(rulesetId)).map((version) =>
+      RulesetVersionSchema.parse(version),
+    );
+  }
+
+  @Post(':rulesetId/promotions')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Promote a stored version and durably schedule relints',
+  })
+  async promote(
+    @Param('rulesetId', ParseUUIDPipe) rulesetId: string,
+    @Body() dto: PromoteRulesetRequestDto,
+  ) {
+    return this.catalogue.promote(rulesetId, dto.versionId, dto.makeDefault);
   }
 
   @Delete(':rulesetId')

@@ -1,8 +1,44 @@
+import { SHADOW_ENGINE_ID_PATTERN } from '@apiora/lint-persistence';
 import { z } from 'zod';
 
 const BCRYPT_HASH_REGEX = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
 
 const baseConfigSchema = z.object({
+  APIORA_S3_ENDPOINT: z.string().url().default('http://localhost:8333'),
+  APIORA_S3_BUCKET: z.string().min(1).default('apiora-dev'),
+  APIORA_S3_REGION: z.string().min(1).default('us-east-1'),
+  APIORA_S3_ACCESS_KEY_ID: z.string().min(1).default('test'),
+  APIORA_S3_SECRET_ACCESS_KEY: z.string().min(1).default('test'),
+  APIORA_S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('true'),
+  APIORA_S3_PROJECT_IDS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.string().uuid())),
+  APIORA_LINTER_SHADOW_PROJECT_IDS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.string().uuid())),
+  APIORA_LINTER_ENGINE_ID: z
+    .string()
+    .regex(SHADOW_ENGINE_ID_PATTERN)
+    .optional(),
+  APIORA_LINTER_SHADOW_ENGINE_ID: z
+    .string()
+    .regex(SHADOW_ENGINE_ID_PATTERN)
+    .optional(),
+  APIORA_LINT_RULESET_VERSION_ID: z.string().uuid().optional(),
   PORT: z.coerce.number().default(3000),
 
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),

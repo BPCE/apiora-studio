@@ -1,3 +1,4 @@
+import { isProjectLintPending } from '../../utils/lint/core/project-lint-display.util';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -97,6 +98,7 @@ export class ProjectLinterPanelComponent {
     effect(() => {
       const projectId = this.projectId();
       const refreshToken = this.refreshToken();
+
       if (!projectId) {
         return;
       }
@@ -131,6 +133,7 @@ export class ProjectLinterPanelComponent {
 
     effect(() => {
       const highlighted = this.highlightedLintDiagnostic();
+
       if (!highlighted) {
         return;
       }
@@ -151,19 +154,40 @@ export class ProjectLinterPanelComponent {
 
   protected readonly isLintPending = computed(() => {
     const lint = this.lint();
-    return Boolean(lint && !lint.lintedAt && !this.lintWaitTimedOut());
+    return Boolean(lint && isProjectLintPending(lint) && !this.lintWaitTimedOut());
   });
+
+  protected lintStatusMessage(): string {
+    const lint = this.lint();
+
+    if (lint?.status === 'degraded')
+      return 'The latest analysis is partial. Previous complete diagnostics are retained.';
+
+    if (lint?.status === 'failed')
+      return 'The latest analysis failed. Previous complete diagnostics are retained.';
+
+    if (lint?.lintedAt && isProjectLintPending(lint))
+      return 'Analysis in progress. Showing the previous complete diagnostics.';
+
+    return '';
+  }
 
   protected emptyMessage(): string {
     const lint = this.lint();
+
     if (!lint) {
       return '';
     }
+
+    if (lint.status === 'degraded' || lint.status === 'failed') return this.lintStatusMessage();
+
+    if (lint.status === 'idle') return 'No analysis has been requested yet.';
 
     if (!lint.lintedAt) {
       if (this.lintWaitTimedOut()) {
         return 'Spectral lint is still running on the server. Switch tabs or come back shortly to refresh.';
       }
+
       return 'Spectral lint is running. Results will appear shortly.';
     }
 
@@ -178,6 +202,7 @@ export class ProjectLinterPanelComponent {
     if (!diagnostic.path) {
       return diagnostic.code;
     }
+
     return `${diagnostic.code} · ${diagnostic.path}`;
   }
 
@@ -200,9 +225,11 @@ export class ProjectLinterPanelComponent {
     if (severity === 'error') {
       return 'Filter errors';
     }
+
     if (severity === 'warn') {
       return 'Filter warnings';
     }
+
     return 'Filter info';
   }
 
@@ -210,9 +237,11 @@ export class ProjectLinterPanelComponent {
     if (severity === 'error') {
       return 'Errors';
     }
+
     if (severity === 'warn') {
       return 'Warnings';
     }
+
     return 'Info';
   }
 
@@ -241,6 +270,7 @@ export class ProjectLinterPanelComponent {
 
   private fillUntilScrollable(): void {
     const list = this.listRef()?.nativeElement;
+
     if (!list || !this.hasMoreDiagnostics()) {
       return;
     }
@@ -257,6 +287,7 @@ export class ProjectLinterPanelComponent {
 
     const root = this.listRef()?.nativeElement;
     const sentinel = this.loadMoreSentinelRef()?.nativeElement;
+
     if (!root || !sentinel || !this.hasMoreDiagnostics()) {
       return;
     }
@@ -277,6 +308,7 @@ export class ProjectLinterPanelComponent {
   ): void {
     const diagnostics = this.displayedDiagnostics();
     const index = diagnostics.findIndex((entry) => lintDiagnosticsMatch(entry, highlighted));
+
     if (index < 0 || index < this.visibleCount()) {
       return;
     }
@@ -303,7 +335,8 @@ export class ProjectLinterPanelComponent {
       .subscribe({
         next: (response) => {
           this.applyLint(response);
-          if (!response.lintedAt) {
+
+          if (isProjectLintPending(response)) {
             this.pollLintUntilReady(projectId);
           }
         },
@@ -332,8 +365,9 @@ export class ProjectLinterPanelComponent {
           if (generation !== this.pollGeneration) {
             return false;
           }
+
           this.applyLint(response);
-          return !response.lintedAt;
+          return isProjectLintPending(response);
         }, true),
         takeUntilDestroyed(this.destroyRef),
       )
@@ -342,8 +376,10 @@ export class ProjectLinterPanelComponent {
           if (generation !== this.pollGeneration) {
             return;
           }
+
           const lint = this.lint();
-          if (lint && !lint.lintedAt) {
+
+          if (lint && isProjectLintPending(lint)) {
             this.lintWaitTimedOut.set(true);
           }
         },
@@ -352,6 +388,7 @@ export class ProjectLinterPanelComponent {
 
   private applyLint(response: ProjectLintResponse): void {
     const current = this.lint();
+
     if (this.shouldKeepStaleLint(current, response)) {
       return;
     }
@@ -370,8 +407,6 @@ export class ProjectLinterPanelComponent {
     current: ProjectLintResponse | null,
     response: ProjectLintResponse,
   ): boolean {
-    return Boolean(
-      current?.lintedAt && !response.lintedAt && response.diagnostics.length === 0,
-    );
+    return Boolean(current?.lintedAt && !response.lintedAt && response.diagnostics.length === 0);
   }
 }

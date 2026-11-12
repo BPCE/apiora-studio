@@ -5,17 +5,12 @@ import {
 import {
   detectSpecIdentity,
   parseOpenApiInfoFieldsFromYaml,
+  updateOpenApiInfoTitleInYaml,
   validateProjectSpecYaml,
 } from '@apiora/oas-parser';
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  PROJECT_LINT_PORT,
-  PROJECT_PORT,
-  STORAGE_PORT,
-} from '@shared/tokens/port.tokens';
+import { PROJECT_PORT } from '@shared/tokens/port.tokens';
 import { parse, stringify } from 'yaml';
-
-import type { StoragePort } from '@shared/ports/storage.port';
 
 import {
   DEFAULT_PROJECT_DOCUMENT_VERSION,
@@ -26,21 +21,20 @@ import {
   SPEC_FAMILIES,
   SUPPORTED_CREATE_PROJECT_TYPES,
 } from '@common/consts/project.const';
-import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 import { slugify } from '@common/utils/slugify.util';
 import { ensureProjectIdentityAvailable } from '@modules/project/domain/helpers/ensure-project-identity-available';
-import { ProjectLintSchedulerService } from '@modules/project/domain/services/project-lint-scheduler.service';
+import { ProjectSpecRevisionService as SnapshotProducer } from '@modules/project/domain/services/project-spec-revision.service';
 
 import {
   ProjectNotFoundError,
   ProjectValidationError,
 } from '../errors/project.error';
+import { SaveProjectSpecUseCase } from './save-project-spec.use-case';
 
 import type { ProjectType, SpecFamily } from '@common/consts/project.const';
 import type { ImportProjectModel } from '../models/import-project.model';
 import type { ProjectModel } from '../models/project.model';
 import type { ProjectPort } from '../ports/project.port';
-import type { ProjectLintPort } from '../ports/project-lint.port';
 
 export interface ImportProjectResult {
   project: ProjectModel;
@@ -51,10 +45,8 @@ export interface ImportProjectResult {
 export class ImportProjectUseCase {
   constructor(
     @Inject(PROJECT_PORT) private readonly projectPort: ProjectPort,
-    @Inject(STORAGE_PORT) private readonly storagePort: StoragePort,
-    @Inject(PROJECT_LINT_PORT)
-    private readonly projectLintPort: ProjectLintPort,
-    private readonly projectLintScheduler: ProjectLintSchedulerService,
+    private readonly snapshotProducer: SnapshotProducer,
+    private readonly saveSpec: SaveProjectSpecUseCase,
   ) {}
 
   async execute(model: ImportProjectModel): Promise<ImportProjectResult> {
@@ -68,6 +60,7 @@ export class ImportProjectUseCase {
 
     const yaml = this.normalizeToYaml(model.content);
     const validation = validateProjectSpecYaml(yaml);
+
     if (!validation.valid) {
       throw new ProjectValidationError(validation.message);
     }
@@ -82,6 +75,8 @@ export class ImportProjectUseCase {
         title,
         yaml,
         specVersion,
+        expectedRevision: model.expectedRevision,
+        saveRequestId: model.saveRequestId,
       });
       return { project, created: false };
     }
@@ -125,17 +120,18 @@ export class ImportProjectUseCase {
       currentStep: DEFAULT_PROJECT_STEP,
     });
 
-    const storageKey = buildProjectSpecStorageKey(
+    await this.snapshotProducer.ensureSnapshot(
       project.workspaceId,
       project.id,
+      input.yaml,
     );
-    await this.storagePort.writeText(storageKey, input.yaml);
-    this.projectLintScheduler.schedule(project.workspaceId, project.id);
 
     return project;
   }
 
   private async replaceExisting(input: {
+    expectedRevision?: bigint;
+    saveRequestId?: string;
     workspaceId: string;
     projectId: string;
     title: string;
@@ -146,78 +142,34 @@ export class ImportProjectUseCase {
       input.workspaceId,
       input.projectId,
     );
+
     if (!project) {
       throw new ProjectNotFoundError(input.projectId);
     }
 
-    const info = parseOpenApiInfoFieldsFromYaml(input.yaml);
-    const documentVersion = info.version ?? project.documentVersion;
-    const nextTitle =
-      input.title !== project.title ? input.title : project.title;
-    const nextSlug =
-      input.title !== project.title ? slugify(input.title) : project.slug;
-    const nextSpecVersion = input.specVersion;
-
-    await ensureProjectIdentityAvailable(this.projectPort, {
+    await this.saveSpec.execute({
       workspaceId: input.workspaceId,
-      slug: nextSlug,
-      specVersion: nextSpecVersion,
-      documentVersion,
-      excludeProjectId: project.id,
+      projectId: input.projectId,
+      content: updateOpenApiInfoTitleInYaml(input.yaml, input.title),
+      expectedRevision: input.expectedRevision,
+      saveRequestId: input.saveRequestId,
     });
-
-    const storageKey = buildProjectSpecStorageKey(
+    return (await this.projectPort.findById(
       input.workspaceId,
       input.projectId,
-    );
-    await this.storagePort.writeText(storageKey, input.yaml);
-
-    const patch: {
-      title?: string;
-      slug?: string;
-      specVersion?: string;
-      documentVersion?: string;
-    } = {};
-    if (nextTitle !== project.title) {
-      patch.title = nextTitle;
-      if (nextSlug !== project.slug) {
-        patch.slug = nextSlug;
-      }
-    }
-    if (nextSpecVersion !== project.specVersion) {
-      patch.specVersion = nextSpecVersion;
-    }
-    if (documentVersion !== project.documentVersion) {
-      patch.documentVersion = documentVersion;
-    }
-
-    const updated =
-      Object.keys(patch).length > 0
-        ? await this.projectPort.update(
-            input.workspaceId,
-            input.projectId,
-            patch,
-          )
-        : project;
-
-    if (!updated) {
-      throw new ProjectNotFoundError(input.projectId);
-    }
-
-    await this.projectLintPort.markPending(input.projectId);
-    this.projectLintScheduler.schedule(input.workspaceId, input.projectId);
-
-    return updated;
+    ))!;
   }
 
   private normalizeToYaml(content: string): string {
     const withoutBom = content.replace(/^\uFEFF/, '');
     const trimmed = withoutBom.trim();
+
     if (!trimmed) {
       throw new ProjectValidationError('Spec content must not be empty');
     }
 
     let parsed: unknown;
+
     try {
       parsed = parse(trimmed);
     } catch (error) {
@@ -243,17 +195,21 @@ export class ImportProjectUseCase {
     yaml: string,
   ): string {
     const trimmed = explicitTitle?.trim();
+
     if (trimmed) {
       return trimmed;
     }
 
     try {
       const parsed = parse(yaml);
+
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         const info = (parsed as Record<string, unknown>)['info'];
+
         if (info && typeof info === 'object' && !Array.isArray(info)) {
           const rawTitle = (info as Record<string, unknown>)['title'];
           const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
+
           if (title) {
             return title;
           }
@@ -269,10 +225,12 @@ export class ImportProjectUseCase {
   private resolveSpecVersion(projectType: ProjectType, yaml: string): string {
     try {
       const parsed = parse(yaml);
+
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         const version = detectSpecIdentity(
           parsed as Record<string, unknown>,
         ).version;
+
         if (version) {
           this.validateSpecVersion(projectType, version);
           return version;
@@ -319,6 +277,7 @@ export class ImportProjectUseCase {
 
   private resolveSpecFamily(projectType: ProjectType): SpecFamily {
     const specFamily = projectType === 'rest' ? 'openapi' : projectType;
+
     if (!(SPEC_FAMILIES as readonly string[]).includes(specFamily)) {
       throw new ProjectValidationError(
         `Unsupported spec family: ${specFamily}`,

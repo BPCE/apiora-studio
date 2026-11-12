@@ -1,0 +1,5 @@
+extends:
+  - ./rulesets/main-businessapi-release-ruleset.yaml
+  - ../../rules/apiora-needs-ruleset.yaml
+
+rules: {}
