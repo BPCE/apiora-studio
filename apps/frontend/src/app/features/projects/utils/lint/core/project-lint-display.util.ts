@@ -125,3 +125,14 @@ export const sortLintDiagnosticsByDefaultSeverity = (
 export function isProjectLintPending(lint: ProjectLintResponse): boolean {
   return lint.status ? lint.status === 'queued' || lint.status === 'running' : !lint.lintedAt;
 }
+
+export function projectLintStatusMessage(lint: ProjectLintResponse): string {
+  if (lint.status === 'degraded')
+    return 'The latest analysis is partial. Previous complete diagnostics are retained.';
+
+  if (lint.status === 'failed')
+    return 'The latest analysis failed. Previous complete diagnostics are retained.';
+
+  const message = lint.status === 'queued' ? 'Analysis queued.' : 'Analysis in progress.';
+  return lint.lintedAt ? `${message} Showing the previous complete diagnostics.` : message;
+}

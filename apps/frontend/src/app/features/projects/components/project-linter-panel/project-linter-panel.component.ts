@@ -30,6 +30,7 @@ import {
   lintSeverityToFilter,
   lintSeverityToProblemSeverity,
   PENDING_PROJECT_LINT_RESPONSE,
+  projectLintStatusMessage,
   sortLintDiagnosticsByDefaultSeverity,
   type LinterSeverityFilter,
 } from '../../utils/lint/core/project-lint-display.util';
@@ -160,14 +161,13 @@ export class ProjectLinterPanelComponent {
   protected lintStatusMessage(): string {
     const lint = this.lint();
 
-    if (lint?.status === 'degraded')
-      return 'The latest analysis is partial. Previous complete diagnostics are retained.';
-
-    if (lint?.status === 'failed')
-      return 'The latest analysis failed. Previous complete diagnostics are retained.';
-
-    if (lint?.lintedAt && isProjectLintPending(lint))
-      return 'Analysis in progress. Showing the previous complete diagnostics.';
+    if (
+      lint &&
+      (lint.status === 'degraded' ||
+        lint.status === 'failed' ||
+        (lint.lintedAt && isProjectLintPending(lint)))
+    )
+      return projectLintStatusMessage(lint);
 
     return '';
   }
@@ -185,10 +185,10 @@ export class ProjectLinterPanelComponent {
 
     if (!lint.lintedAt) {
       if (this.lintWaitTimedOut()) {
-        return 'Spectral lint is still running on the server. Switch tabs or come back shortly to refresh.';
+        return `${projectLintStatusMessage(lint)} Refresh to check the latest status.`;
       }
 
-      return 'Spectral lint is running. Results will appear shortly.';
+      return projectLintStatusMessage(lint);
     }
 
     if (lint.diagnostics.length === 0) {
