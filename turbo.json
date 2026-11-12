@@ -3,10 +3,16 @@
   "futureFlags": {
     "affectedUsingTaskInputs": true
   },
+  "globalEnv": ["CI_NODE_VERSION"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**", "dist-app/**", "build/**"]
+    },
+    "@apiora/frontend#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/version.txt"],
+      "outputs": ["dist/**"]
     },
     "@apiora/design-tokens#build": {
       "dependsOn": ["^build"],
