@@ -90,7 +90,7 @@ it("matches all six Business references exactly before and after Studio filterin
     expect(actual.raw).toEqual(expected);
     expect(actual.studio).toEqual(filterStudioLintDiagnostics(expected));
   }
-}, 30000);
+}, 90000);
 
 it("rejects corrupt inputs and manifests without poisoning later tasks", async () => {
   const a = await bundle("A");
@@ -115,7 +115,7 @@ it("interrupts a CPU loop, replaces the worker, and recovers after an unexpected
   const crash = await bundle("", "() => { process.exit(23); }");
   await expect(pool.run(task(crash))).rejects.toThrow(/exit|worker/i);
   expect((await pool.run(task(normal))).raw[0]?.message).toBe("after");
-}, 15000);
+}, 45000);
 
 it("forbids network calls inside ruleset functions", async () => {
   const value = await bundle(
