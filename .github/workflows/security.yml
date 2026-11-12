@@ -28,7 +28,7 @@ jobs:
     steps:
       - name: Checkout exact commit
         id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.revision }}
           persist-credentials: false
@@ -41,7 +41,7 @@ jobs:
 
       - name: Check workflow security with zizmor
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
-        uses: zizmorcore/zizmor-action@85b2b9fb8e3325e7a23d7d0a9d7ba5ae0f999e3e
+        uses: zizmorcore/zizmor-action@85b2b9fb8e3325e7a23d7d0a9d7ba5ae0f999e3e # v0.7.1
         with:
           inputs: .github/workflows
           version: 1.31.1
@@ -49,14 +49,22 @@ jobs:
           advanced-security: false
           annotations: true
 
+      - name: Validate Renovate configuration
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: |
+          docker run --rm --volume "$PWD:/repo:ro" --workdir /repo \
+            ghcr.io/renovatebot/renovate:44.165.1@sha256:455f4169a364a4c8bdc38a08694e3509649f3d7cb9aaea35c86946b38015ac47 \
+            renovate-config-validator --strict --no-global .github/renovate.json 2>&1 | tee "$RUNNER_TEMP/renovate-validation.log"
+
       - name: Retain workflow diagnostics
         if: ${{ always() && steps.checkout.outcome == 'success' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: workflow-security-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/actionlint.log
             ${{ runner.temp }}/zizmor
+            ${{ runner.temp }}/renovate-validation.log
           if-no-files-found: error
           retention-days: 30
 
@@ -68,7 +76,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout exact commit and history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.revision }}
           fetch-depth: 0
