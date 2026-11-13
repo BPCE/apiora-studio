@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.1](https://github.com/BPCE/apiora-studio/compare/v0.28.0...v0.28.1) (2026-11-13)
+
+
+### Bug Fixes
+
+* **e2e:** restore backend and frontend suites after linter contract ([#156](https://github.com/BPCE/apiora-studio/issues/156)) ([587985f](https://github.com/BPCE/apiora-studio/commit/587985f745a10d7dc540e1c84e3d81bd3851a1d2))
+
 ## [0.28.0](https://github.com/BPCE/apiora-studio/compare/v0.27.2...v0.28.0) (2026-11-13)
 
 
