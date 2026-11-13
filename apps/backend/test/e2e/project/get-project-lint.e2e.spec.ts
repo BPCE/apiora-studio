@@ -11,7 +11,11 @@ import {
   loginAsWorkspace,
 } from '../../support/auth-e2e';
 import { createE2EApp } from '../../support/create-e2e-app';
+import { startLinterConsumer } from '../../support/linter-consumer-e2e';
+import { putProjectSpec } from '../../support/spec-save-e2e';
 import { TestDatabaseManager } from '../../support/test-database-manager';
+
+import type { LinterConsumerHandle } from '../../support/linter-consumer-e2e';
 
 const SPEC_WITH_LINT_WARNINGS = `openapi: 3.0.3
 info:
@@ -56,7 +60,7 @@ const pollProjectLint = async (
   app: INestApplication<App>,
   projectId: string,
   token: string,
-  maxAttempts = 15,
+  maxAttempts = 100,
 ): Promise<request.Response> => {
   let lastResponse: request.Response | null = null;
 
@@ -65,12 +69,16 @@ const pollProjectLint = async (
       .get(`/v1/projects/${projectId}/lint`)
       .set('Authorization', `Bearer ${token}`);
 
-    if (lastResponse.body?.lintedAt) {
+    if (
+      lastResponse.body?.lintedAt &&
+      (lastResponse.body.status === 'succeeded' ||
+        lastResponse.body.status === undefined)
+    ) {
       return lastResponse;
     }
 
     await new Promise((resolve) => {
-      setTimeout(resolve, 200);
+      setTimeout(resolve, 100);
     });
   }
 
@@ -80,11 +88,13 @@ const pollProjectLint = async (
 describe('[E2E] GET /v1/projects/:id/lint - project lint cache', () => {
   let app: INestApplication<App>;
   let workspaceToken: string;
+  let linter: LinterConsumerHandle | undefined;
   const testDatabaseManager = new TestDatabaseManager();
 
   beforeAll(async () => {
     const databaseUrl = await testDatabaseManager.start();
     process.env.DATABASE_URL = databaseUrl;
+    linter = startLinterConsumer();
   }, 120000);
 
   beforeEach(async () => {
@@ -136,11 +146,13 @@ describe('[E2E] GET /v1/projects/:id/lint - project lint cache', () => {
         })
         .expect(201);
 
-      await request(app.getHttpServer())
-        .put(`/v1/projects/${createResponse.body.id}/spec`)
-        .set('Authorization', `Bearer ${workspaceToken}`)
-        .send({ content: SPEC_WITH_LINT_WARNINGS })
-        .expect(200);
+      const putResponse = await putProjectSpec(
+        app,
+        workspaceToken,
+        createResponse.body.id,
+        SPEC_WITH_LINT_WARNINGS,
+      );
+      expect(putResponse.status).toBe(200);
 
       const lintResponse = await pollProjectLint(
         app,
@@ -174,11 +186,13 @@ describe('[E2E] GET /v1/projects/:id/lint - project lint cache', () => {
 
       const projectId = createResponse.body.id;
 
-      await request(app.getHttpServer())
-        .put(`/v1/projects/${projectId}/spec`)
-        .set('Authorization', `Bearer ${workspaceToken}`)
-        .send({ content: SPEC_WITH_LINT_WARNINGS })
-        .expect(200);
+      const firstPut = await putProjectSpec(
+        app,
+        workspaceToken,
+        projectId,
+        SPEC_WITH_LINT_WARNINGS,
+      );
+      expect(firstPut.status).toBe(200);
 
       const firstLintResponse = await pollProjectLint(
         app,
@@ -187,19 +201,26 @@ describe('[E2E] GET /v1/projects/:id/lint - project lint cache', () => {
       );
       expect(firstLintResponse.body.diagnostics.length).toBeGreaterThan(0);
 
-      await request(app.getHttpServer())
-        .put(`/v1/projects/${projectId}/spec`)
-        .set('Authorization', `Bearer ${workspaceToken}`)
-        .send({ content: SPEC_WITH_GENERIC_INFO_AND_APIORA_NEEDS })
-        .expect(200);
+      await linter?.stop();
+      linter = undefined;
+
+      const secondPut = await putProjectSpec(
+        app,
+        workspaceToken,
+        projectId,
+        SPEC_WITH_GENERIC_INFO_AND_APIORA_NEEDS,
+      );
+      expect(secondPut.status).toBe(200);
 
       const staleLintResponse = await request(app.getHttpServer())
         .get(`/v1/projects/${projectId}/lint`)
         .set('Authorization', `Bearer ${workspaceToken}`)
         .expect(200);
 
-      expect(staleLintResponse.body.lintedAt).toBeNull();
-      expect(staleLintResponse.body.diagnostics).toEqual([]);
+      expect(staleLintResponse.body.stale).toBe(true);
+      expect(['queued', 'running']).toContain(staleLintResponse.body.status);
+
+      linter = startLinterConsumer();
     });
 
     it('should apply studio lint policy on GET /lint (Apiora info only)', async () => {
@@ -213,11 +234,13 @@ describe('[E2E] GET /v1/projects/:id/lint - project lint cache', () => {
         })
         .expect(201);
 
-      await request(app.getHttpServer())
-        .put(`/v1/projects/${createResponse.body.id}/spec`)
-        .set('Authorization', `Bearer ${workspaceToken}`)
-        .send({ content: SPEC_WITH_GENERIC_INFO_AND_APIORA_NEEDS })
-        .expect(200);
+      const putResponse = await putProjectSpec(
+        app,
+        workspaceToken,
+        createResponse.body.id,
+        SPEC_WITH_GENERIC_INFO_AND_APIORA_NEEDS,
+      );
+      expect(putResponse.status).toBe(200);
 
       const lintResponse = await pollProjectLint(
         app,
@@ -256,6 +279,7 @@ describe('[E2E] GET /v1/projects/:id/lint - project lint cache', () => {
   });
 
   afterAll(async () => {
+    await linter?.stop();
     await resetDb();
     await testDatabaseManager.stop();
   }, 120000);

@@ -91,16 +91,12 @@ test.describe('OpenAPI contract sync', () => {
       await openProjectStep(page, 'info');
       await waitForInfoLoaded(page);
       await page.getByRole('button', { name: /Linter/ }).click();
-      await expect(page.locator('app-project-linter-panel')).toContainText(/running|in progress/i);
+      const panel = page.locator('app-project-linter-panel');
+      await expect(panel).toContainText(/running|in progress/i);
       failed = true;
-      await expect(page.locator('app-project-linter-panel')).toContainText(
-        'The latest analysis failed. Previous complete diagnostics are retained.',
-      );
-      await expect(page.locator('app-project-linter-panel [aria-busy="true"]')).toHaveCount(0);
-      if (retainDiagnostics)
-        await expect(page.locator('app-project-linter-panel')).toContainText(
-          'Previous complete diagnostic',
-        );
+      await expect(panel).toContainText('Analysis failed. Please try again.');
+      await expect(panel.locator('[aria-busy="true"]')).toHaveCount(0);
+      await expect(panel.locator('apiora-problem-item')).toHaveCount(0);
       await page.screenshot({ path: testInfo.outputPath('lint-failed.png'), fullPage: true });
     });
   }
