@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/BPCE/apiora-studio/compare/v0.27.2...v0.28.0) (2026-11-13)
+
+
+### Features
+
+* **studio:** show linter elapsed time and English run meta ([#154](https://github.com/BPCE/apiora-studio/issues/154)) ([29f081e](https://github.com/BPCE/apiora-studio/commit/29f081ea99e3ef10b84bf13cbb3a19d9f6eb1014))
+
 ## [0.27.2](https://github.com/BPCE/apiora-studio/compare/v0.27.1...v0.27.2) (2026-11-13)
 
 
