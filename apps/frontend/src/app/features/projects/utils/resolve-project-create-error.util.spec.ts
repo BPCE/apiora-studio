@@ -77,7 +77,7 @@ describe('409 error identities', () => {
     expect(resolveProjectSpecPersistError(error, 'Could not save.')).toContain(message);
     expect(resolveProjectSpecPersistError(error, 'Could not save.')).toContain(
       code === 'RULESET_VERSION_UNAVAILABLE'
-        ? 'brouillon local est conservé'
+        ? 'local draft is preserved'
         : 'draft is preserved',
     );
   });
@@ -124,11 +124,9 @@ describe('ruleset autosave configuration messages', () => {
       ),
     ).toBe(PROJECT_RULESET_CONFIGURATION_ERROR_MESSAGE);
     expect(PROJECT_RULESET_CONFIGURATION_ERROR_MESSAGE).toContain(
-      "La validation de cette API n'est pas encore configurée. Veuillez contacter l'administrateur.",
+      'Validation for this API is not configured yet. Please contact an administrator.',
     );
-    expect(PROJECT_RULESET_CONFIGURATION_ERROR_MESSAGE).toContain(
-      'La sauvegarde automatique a échoué.',
-    );
+    expect(PROJECT_RULESET_CONFIGURATION_ERROR_MESSAGE).toContain('Automatic save failed.');
   });
 
   it('does not classify an unrelated 409 as configuration or version collision', () => {

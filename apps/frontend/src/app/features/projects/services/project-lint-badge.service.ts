@@ -15,10 +15,17 @@ import { ProjectsService } from './projects.service';
  * Keeps the aside Linter badge count fresh without mounting the full panel.
  * Cleared with the rest of project client state on logout / workspace switch.
  */
+type LintRunMeta = {
+  projectId: string;
+  lintedAt: string;
+  durationMs: number;
+};
+
 @Injectable({ providedIn: 'root' })
 export class ProjectLintBadgeService {
   private readonly projectsService = inject(ProjectsService);
   private readonly issueCountSig = signal(0);
+  private readonly runMetaSig = signal<LintRunMeta | null>(null);
   private pollGeneration = 0;
   private activeProjectId: string | null = null;
 
@@ -28,10 +35,26 @@ export class ProjectLintBadgeService {
     this.issueCountSig.set(count);
   }
 
+  /** Remember measured runtime so remounted panels stay consistent. */
+  setRunMeta(projectId: string, lintedAt: string, durationMs: number): void {
+    this.runMetaSig.set({ projectId, lintedAt, durationMs });
+  }
+
+  runDurationMs(projectId: string, lintedAt: string | null | undefined): number | null {
+    const meta = this.runMetaSig();
+
+    if (!meta || !lintedAt || meta.projectId !== projectId || meta.lintedAt !== lintedAt) {
+      return null;
+    }
+
+    return meta.durationMs;
+  }
+
   clear(): void {
     this.pollGeneration += 1;
     this.activeProjectId = null;
     this.issueCountSig.set(0);
+    this.runMetaSig.set(null);
   }
 
   /**

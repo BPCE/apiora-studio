@@ -59,6 +59,16 @@
   flex-shrink: 0;
 }
 
+.project-linter-panel__meta {
+  margin: 0;
+  padding: 0.35rem 1rem 0;
+  flex-shrink: 0;
+  font-size: 0.625rem;
+  line-height: 1.35;
+  color: var(--apiora-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .project-linter-panel__ruleset {
   flex-shrink: 0;
   max-width: min(14rem, 42%);
