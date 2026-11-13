@@ -50,6 +50,8 @@ overrides:
   browserslist: 4.29.0
   'colord@2': 2.9.7
   compression: 1.8.2
+  # Upstream 4.3.1 is the last release and stays inside GHSA-gcqx-w48m-w2h4.
+  deepmerge: npm:@shivammathur/deepmerge@4.3.2
   'dompurify@3': 3.4.17
   esbuild: 0.28.2
   'fast-uri@3': 3.1.9
@@ -113,4 +115,5 @@ patchedDependencies:
 
 minimumReleaseAgeExclude:
   - '@hono/node-server@2.1.8'
+  - '@shivammathur/deepmerge@4.3.2'
   - glob@14.0.6
