@@ -33,14 +33,14 @@ describe('project lint status', () => {
 describe('project lint status messages', () => {
   it('distinguishes queued, running and failed without suggesting queued work is executing', () => {
     expect(projectLintStatusMessage({ ...PENDING_PROJECT_LINT_RESPONSE, status: 'queued' })).toBe(
-      'Analyse en attente…',
+      'Analysis queued…',
     );
     expect(projectLintStatusMessage({ ...PENDING_PROJECT_LINT_RESPONSE, status: 'running' })).toBe(
-      'Analyse en cours…',
+      'Analysis in progress…',
     );
     expect(
       projectLintStatusMessage({ ...PENDING_PROJECT_LINT_RESPONSE, status: 'failed' }),
-    ).toContain('L’analyse a échoué');
+    ).toContain('Analysis failed');
   });
 
   it('does not suggest that historical diagnostics are displayed during pending work', () => {
@@ -50,6 +50,6 @@ describe('project lint status messages', () => {
         status: 'queued',
         lintedAt: '2026-11-01T00:00:00Z',
       }),
-    ).toBe('Analyse en attente…');
+    ).toBe('Analysis queued…');
   });
 });

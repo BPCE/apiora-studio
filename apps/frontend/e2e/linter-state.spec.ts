@@ -61,7 +61,7 @@ test('shows only current diagnostics while switching rulesets and reaching termi
 
   await panel.getByRole('button', { name: 'Ruleset: Business API' }).click();
   await panel.getByRole('option', { name: 'Universal', exact: true }).click();
-  await expect(panel.getByText('Analyse en attente…')).toBeVisible();
+  await expect(panel.getByText(/Analysis queued · \d+ s/)).toBeVisible();
   await expect(panel.locator('apiora-problem-item')).toHaveCount(0);
   await expect(panel.locator('.project-linter-panel__filters')).toHaveCount(0);
   await expect(tab).not.toContainText('(1)');
@@ -78,7 +78,7 @@ test('shows only current diagnostics while switching rulesets and reaching termi
     ).toBeLessThan(2);
 
   result = { ...result, status: 'running' };
-  await expect(panel.getByText('Analyse en cours…')).toBeVisible();
+  await expect(panel.getByText(/Analysis in progress · \d+ s/)).toBeVisible();
   await expect(panel.locator('apiora-problem-item')).toHaveCount(0);
   result = {
     ...previous,
@@ -103,8 +103,8 @@ test('shows only current diagnostics while switching rulesets and reaching termi
     await expect(
       panel.getByText(
         status === 'failed'
-          ? 'L’analyse a échoué. Veuillez réessayer.'
-          : 'L’analyse est partielle. Aucun résultat complet n’est disponible pour cette analyse.',
+          ? 'Analysis failed. Please try again.'
+          : 'Analysis is partial. No complete result is available for this run.',
       ),
     ).toBeVisible();
   }

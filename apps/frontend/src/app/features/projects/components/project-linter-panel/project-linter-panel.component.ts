@@ -14,7 +14,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProblemItemComponent, ProblemListComponent } from '@apiora/angular-ui';
 import type { ProjectLintDiagnosticResponse, ProjectLintResponse } from '@apiora/contracts';
-import { concatMap, from, takeWhile, timer } from 'rxjs';
+import { concatMap, from, interval, takeWhile, timer } from 'rxjs';
 
 import { ProjectLintBadgeService } from '../../services/project-lint-badge.service';
 import { ProjectLintNavigationService } from '../../services/project-lint-navigation.service';
@@ -36,6 +36,10 @@ import {
 } from '../../utils/lint/core/project-lint-display.util';
 import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
 import { PROJECT_LINT_POLL_DELAYS_MS } from '../../utils/lint/core/project-lint-poll.const';
+import {
+  formatLintRunMeta,
+  formatLintRunMetaTitle,
+} from '../../utils/lint/core/project-lint-run-meta.util';
 
 const LINT_ISSUES_BATCH_SIZE = 20;
 
@@ -70,8 +74,39 @@ export class ProjectLinterPanelComponent {
   protected readonly activeSeverityFilter = signal<LinterSeverityFilter | null>(null);
   protected readonly visibleCount = signal(LINT_ISSUES_BATCH_SIZE);
   protected readonly severityFilters = LINTER_SEVERITY_FILTERS;
+  protected readonly nowMs = signal(Date.now());
+  protected readonly lastRunDurationMs = signal<number | null>(null);
+  protected readonly pendingElapsedSec = signal(0);
+  private readonly pendingClockEpoch = signal(0);
 
   protected readonly severityCounts = computed(() => countLintIssuesBySeverity(this.diagnostics()));
+
+  protected readonly lintMetaLabel = computed(() => {
+    if (!this.hasCurrentResult()) {
+      return '';
+    }
+
+    const lintedAt = this.lint()?.lintedAt;
+
+    return formatLintRunMeta({
+      lintedAt,
+      durationMs: this.resolvedRunDurationMs(lintedAt),
+      nowMs: this.nowMs(),
+    });
+  });
+
+  protected readonly lintMetaTitle = computed(() => {
+    if (!this.hasCurrentResult()) {
+      return '';
+    }
+
+    const lintedAt = this.lint()?.lintedAt;
+
+    return formatLintRunMetaTitle({
+      lintedAt,
+      durationMs: this.resolvedRunDurationMs(lintedAt),
+    });
+  });
 
   protected readonly displayedDiagnostics = computed(() => {
     const filter = this.activeSeverityFilter();
@@ -95,8 +130,36 @@ export class ProjectLinterPanelComponent {
 
   private loadMoreObserver: IntersectionObserver | null = null;
   private pollGeneration = 0;
+  private waitStartedAtMs: number | null = null;
+  private measureWait = false;
+  private lastSeenRefreshToken = -1;
 
   constructor() {
+    // Minute-granularity labels; tick often enough to cross the boundary promptly.
+    timer(0, 15_000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.hasCurrentResult()) {
+          this.nowMs.set(Date.now());
+        }
+      });
+
+    effect((onCleanup) => {
+      this.pendingClockEpoch();
+
+      if (!this.isLintPending()) {
+        this.pendingElapsedSec.set(0);
+        return;
+      }
+
+      const startedAtMs = Date.now();
+      this.pendingElapsedSec.set(0);
+      const sub = interval(1_000).subscribe(() => {
+        this.pendingElapsedSec.set(Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)));
+      });
+      onCleanup(() => sub.unsubscribe());
+    });
+
     effect(() => {
       const projectId = this.projectId();
       const refreshToken = this.refreshToken();
@@ -105,12 +168,18 @@ export class ProjectLinterPanelComponent {
         return;
       }
 
-      if (refreshToken === 0) {
+      const previousToken = this.lastSeenRefreshToken;
+      this.lastSeenRefreshToken = refreshToken;
+
+      // Remount with a leftover refreshToken must fetch, not invent a "save" wait.
+      if (previousToken < 0) {
         this.fetchLint(projectId);
         return;
       }
 
-      this.refreshLintAfterSave(projectId);
+      if (refreshToken !== previousToken) {
+        this.refreshLintAfterSave(projectId);
+      }
     });
 
     effect(() => {
@@ -170,11 +239,17 @@ export class ProjectLinterPanelComponent {
     if (!lint) return '';
 
     if (this.lintWaitTimedOut())
-      return 'L’analyse prend plus de temps que prévu. Actualisez pour vérifier son état.';
+      return 'Analysis is taking longer than expected. Refresh to check its status.';
 
     if (lint.status === 'idle') return 'No analysis has been requested yet.';
     if (!canDisplayProjectLint(lint)) return projectLintStatusMessage(lint);
     return lint.diagnostics.length === 0 ? 'No Spectral issues found.' : '';
+  }
+
+  protected pendingStatusLabel(): string {
+    const phase =
+      this.lint()?.status === 'running' ? 'Analysis in progress' : 'Analysis queued';
+    return `${phase} · ${this.pendingElapsedSec()} s`;
   }
 
   protected problemMeta(diagnostic: ProjectLintDiagnosticResponse): string {
@@ -302,9 +377,17 @@ export class ProjectLinterPanelComponent {
   protected clearPendingLint(): void {
     this.pollGeneration++;
     this.lintWaitTimedOut.set(false);
+    this.waitStartedAtMs = null;
+    this.measureWait = false;
+    this.lastRunDurationMs.set(null);
     this.lint.set(PENDING_PROJECT_LINT_RESPONSE);
-    this.lintBadge.clear();
+    this.lintBadge.setCount(0);
     this.issueCountChange.emit(0);
+    this.pendingClockEpoch.update((epoch) => epoch + 1);
+  }
+
+  private resolvedRunDurationMs(lintedAt: string | null | undefined): number | null {
+    return this.lastRunDurationMs() ?? this.lintBadge.runDurationMs(this.projectId(), lintedAt);
   }
 
   private fetchLint(projectId: string): void {
@@ -319,6 +402,7 @@ export class ProjectLinterPanelComponent {
           this.applyLint(response);
 
           if (isProjectLintPending(response)) {
+            this.measureWait = true;
             this.pollLintUntilReady(projectId);
           }
         },
@@ -330,11 +414,17 @@ export class ProjectLinterPanelComponent {
 
   private refreshLintAfterSave(projectId: string): void {
     this.clearPendingLint();
+    this.measureWait = true;
+    this.waitStartedAtMs = Date.now();
     this.pollLintUntilReady(projectId);
   }
 
   private pollLintUntilReady(projectId: string): void {
     const generation = ++this.pollGeneration;
+
+    if (this.measureWait && this.waitStartedAtMs == null) {
+      this.waitStartedAtMs = Date.now();
+    }
 
     from(PROJECT_LINT_POLL_DELAYS_MS)
       .pipe(
@@ -374,7 +464,25 @@ export class ProjectLinterPanelComponent {
       this.lintWaitTimedOut.set(false);
     }
 
+    if (isProjectLintPending(response) && this.measureWait && this.waitStartedAtMs == null) {
+      this.waitStartedAtMs = Date.now();
+    }
+
+    if (
+      canDisplayProjectLint(response) &&
+      this.measureWait &&
+      this.waitStartedAtMs != null &&
+      response.lintedAt
+    ) {
+      const durationMs = Math.max(0, Date.now() - this.waitStartedAtMs);
+      this.lastRunDurationMs.set(durationMs);
+      this.lintBadge.setRunMeta(this.projectId(), response.lintedAt, durationMs);
+      this.waitStartedAtMs = null;
+      this.measureWait = false;
+    }
+
     this.lint.set(response);
+    this.nowMs.set(Date.now());
     const count = countLintIssues(this.diagnostics());
     this.lintBadge.setCount(count);
     this.issueCountChange.emit(count);

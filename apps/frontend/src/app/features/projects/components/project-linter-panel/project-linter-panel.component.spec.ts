@@ -49,7 +49,7 @@ const complete: ProjectLintResponse = {
   rulesetId: business.id,
 };
 
-function setup() {
+function setup(options: { refreshToken?: number } = {}) {
   const requests: Subject<ProjectLintResponse>[] = [];
   const getLint = vi.fn<ProjectsService['getLint']>(() => {
     const response = new Subject<ProjectLintResponse>();
@@ -72,6 +72,9 @@ function setup() {
   });
   const fixture = TestBed.createComponent(ProjectLinterPanelComponent);
   fixture.componentRef.setInput('projectId', 'isolated-project');
+  if (options.refreshToken != null) {
+    fixture.componentRef.setInput('refreshToken', options.refreshToken);
+  }
   fixture.detectChanges();
   fixture.componentInstance.activeRulesetIdChange.subscribe((id) => {
     fixture.componentRef.setInput('activeRulesetId', id);
@@ -106,12 +109,15 @@ describe('ProjectLinterPanelComponent current results', () => {
     const s = setup();
     s.respond(0, { ...complete, status: 'queued', stale: true });
     s.hidden();
-    expect(s.element.textContent).toContain('Analyse en attente…');
+    expect(s.element.textContent).toContain('Analysis queued · 0 s');
     expect(s.element.querySelector('[aria-busy="true"]')).not.toBeNull();
     await vi.advanceTimersByTimeAsync(0);
     s.respond(1, { ...complete, status: 'running', stale: true });
     s.hidden();
-    expect(s.element.textContent).toContain('Analyse en cours…');
+    expect(s.element.textContent).toContain('Analysis in progress · 0 s');
+    await vi.advanceTimersByTimeAsync(3_000);
+    s.fixture.detectChanges();
+    expect(s.element.textContent).toContain('Analysis in progress · 3 s');
     await vi.advanceTimersByTimeAsync(150);
     s.respond(2, { ...complete, diagnostics: [{ ...diagnostic, message: 'Current diagnostic' }] });
     expect(s.element.textContent).toContain('Current diagnostic');
@@ -180,7 +186,7 @@ describe('ProjectLinterPanelComponent current results', () => {
     s.update.mock.results[0].value.error(new Error('selection failed'));
     s.fixture.detectChanges();
     s.hidden();
-    expect(s.element.textContent).toContain('L’analyse a échoué');
+    expect(s.element.textContent).toContain('Analysis failed');
     expect(s.element.querySelector('[aria-busy="true"]')).toBeNull();
     s.fixture.componentRef.setInput('refreshToken', 1);
     s.fixture.detectChanges();
@@ -198,11 +204,90 @@ describe('ProjectLinterPanelComponent current results', () => {
     expect(s.element.querySelector('[aria-busy="true"]')).toBeNull();
   });
 
+  it('shows measured duration and relative completion time after a polled run', async () => {
+    vi.setSystemTime(new Date('2026-11-13T10:05:00.000Z'));
+    const s = setup();
+    s.respond(0, { ...complete, status: 'queued', stale: true });
+    await vi.advanceTimersByTimeAsync(0);
+    s.respond(1, { ...complete, status: 'running', stale: true });
+    await vi.advanceTimersByTimeAsync(150);
+    s.respond(2, {
+      ...complete,
+      lintedAt: '2026-11-13T10:05:00.150Z',
+      diagnostics: [{ ...diagnostic, message: 'Current diagnostic' }],
+    });
+    const meta = s.element.querySelector('.project-linter-panel__meta');
+    expect(meta?.textContent?.trim()).toBe('Linted just now · took 0.2s');
+    expect(meta?.getAttribute('title')).toContain('runtime 0.2s');
+  });
+
+  it('shows only relative time for an already published result', () => {
+    vi.setSystemTime(new Date('2026-11-13T10:05:00.000Z'));
+    const s = setup();
+    s.respond(0, {
+      ...complete,
+      lintedAt: '2026-11-13T10:04:00.000Z',
+      diagnostics: [],
+    });
+    const meta = s.element.querySelector('.project-linter-panel__meta');
+    expect(meta?.textContent?.trim()).toBe('Linted 1 minute ago');
+    expect(meta?.getAttribute('title')).not.toContain('runtime');
+  });
+
+  it('does not invent a save wait when remounted with a leftover refresh token', () => {
+    vi.setSystemTime(new Date('2026-11-13T10:05:00.000Z'));
+    const s = setup({ refreshToken: 3 });
+    s.respond(0, {
+      ...complete,
+      lintedAt: '2026-11-13T10:04:00.000Z',
+      diagnostics: [],
+    });
+    const meta = s.element.querySelector('.project-linter-panel__meta');
+    expect(meta?.textContent?.trim()).toBe('Linted 1 minute ago');
+    expect(meta?.textContent).not.toContain('took');
+    expect(s.requests).toHaveLength(1);
+  });
+
+  it('keeps the measured runtime when the panel remounts for the same lintedAt', async () => {
+    vi.setSystemTime(new Date('2026-11-13T10:05:00.000Z'));
+    const s = setup();
+    s.respond(0, { ...complete, status: 'queued', stale: true });
+    await vi.advanceTimersByTimeAsync(0);
+    s.respond(1, { ...complete, status: 'running', stale: true });
+    await vi.advanceTimersByTimeAsync(150);
+    s.respond(2, {
+      ...complete,
+      lintedAt: '2026-11-13T10:05:00.150Z',
+      diagnostics: [{ ...diagnostic, message: 'Current diagnostic' }],
+    });
+    expect(s.element.querySelector('.project-linter-panel__meta')?.textContent?.trim()).toBe(
+      'Linted just now · took 0.2s',
+    );
+
+    s.fixture.destroy();
+    const remount = TestBed.createComponent(ProjectLinterPanelComponent);
+    remount.componentRef.setInput('projectId', 'isolated-project');
+    remount.detectChanges();
+    expect(s.requests).toHaveLength(4);
+    s.requests[3].next({
+      ...complete,
+      lintedAt: '2026-11-13T10:05:00.150Z',
+      diagnostics: [{ ...diagnostic, message: 'Current diagnostic' }],
+    });
+    s.requests[3].complete();
+    remount.detectChanges();
+    expect(
+      (remount.nativeElement as HTMLElement)
+        .querySelector('.project-linter-panel__meta')
+        ?.textContent?.trim(),
+    ).toBe('Linted just now · took 0.2s');
+  });
+
   it('does not display a successful but stale publication', () => {
     const s = setup();
     s.respond(0, { ...complete, stale: true });
     s.hidden();
-    expect(s.element.textContent).toContain('dépassée');
+    expect(s.element.textContent).toContain('outdated');
     expect(s.element.querySelector('[aria-busy="true"]')).toBeNull();
   });
   it('stops the spinner when the existing polling schedule times out', async () => {
@@ -214,6 +299,6 @@ describe('ProjectLinterPanelComponent current results', () => {
     s.fixture.detectChanges();
     s.hidden();
     expect(s.element.querySelector('[aria-busy="true"]')).toBeNull();
-    expect(s.element.textContent).toContain('Actualisez');
+    expect(s.element.textContent).toContain('Refresh');
   });
 });

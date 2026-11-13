@@ -4,8 +4,8 @@ export const PROJECT_ALREADY_EXISTS_MESSAGE =
 export const PROJECT_VERSION_ALREADY_EXISTS_MESSAGE = 'This version already exists.';
 
 export const PROJECT_RULESET_CONFIGURATION_ERROR_MESSAGE =
-  "La validation de cette API n'est pas encore configurée. Veuillez contacter l'administrateur. " +
-  'La sauvegarde automatique a échoué. Votre brouillon local est conservé.';
+  'Validation for this API is not configured yet. Please contact an administrator. ' +
+  'Automatic save failed. Your local draft is preserved.';
 
 export function resolveProjectCreateError(error: unknown): string {
   const message = readHttpErrorMessage(error);

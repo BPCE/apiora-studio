@@ -139,12 +139,12 @@ export function canDisplayProjectLint(lint: ProjectLintResponse): boolean {
 
 export function projectLintStatusMessage(lint: ProjectLintResponse): string {
   if (lint.status === 'degraded')
-    return 'L’analyse est partielle. Aucun résultat complet n’est disponible pour cette analyse.';
+    return 'Analysis is partial. No complete result is available for this run.';
 
-  if (lint.status === 'failed') return 'L’analyse a échoué. Veuillez réessayer.';
+  if (lint.status === 'failed') return 'Analysis failed. Please try again.';
 
   if (lint.status === 'superseded' || (lint.stale && lint.status === 'succeeded'))
-    return 'Cette analyse est dépassée. Aucun résultat courant n’est disponible.';
+    return 'This analysis is outdated. No current result is available.';
 
-  return lint.status === 'running' ? 'Analyse en cours…' : 'Analyse en attente…';
+  return lint.status === 'running' ? 'Analysis in progress…' : 'Analysis queued…';
 }
