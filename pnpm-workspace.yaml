@@ -37,60 +37,80 @@ strictDepBuilds: false
 # @angular/* packages — bump the 21.2 lockfile together instead.
 overrides:
   '@babel/core@7': 7.29.7
-  '@hono/node-server@1': 1.19.17
+  # 1.19.x stays inside GHSA-rmxm-3fg6-px4f. The SDK accepts ^2.0.5.
+  '@hono/node-server@1': 2.1.8
+  '@modelcontextprotocol/sdk': 1.32.2
   '@sigstore/core@3': 3.2.1
-  '@vitest/mocker@4': 4.1.11
-  'body-parser@1': 1.20.8
+  '@vitest/mocker@4': 4.1.12
+  'body-parser@1': 1.20.9
   'body-parser@2': 2.4.0
   'brace-expansion@1': 1.1.21
   'brace-expansion@2': 2.1.7
   'brace-expansion@5': 5.0.12
   browserslist: 4.29.0
   'colord@2': 2.9.7
+  compression: 1.8.2
   'dompurify@3': 3.4.17
   esbuild: 0.28.2
-  'fast-uri@3': 3.1.8
+  'fast-uri@3': 3.1.9
+  follow-redirects: 1.16.3
   form-data: 4.0.6
+  # 10.x and 13.x stay inside GHSA-3g3m-2fjr-6pw4. 7.x is outside the range.
+  'glob@10': 14.0.6
+  'glob@13': 14.0.6
   '@grpc/grpc-js': 1.14.5
-  hono: 4.13.8
+  hono: 4.13.18
   'http-proxy-middleware@2': 2.0.10
   'http-proxy-middleware@3': 3.0.7
   'image-size@2': 2.0.4
   immutable: 5.1.9
-  ip-address: 10.7.2
-  'joi@17': 17.13.8
+  ip-address: 10.7.6
+  'joi@17': 17.13.9
+  katex: 0.18.2
   'js-yaml@3': 3.15.2
   'js-yaml@4': 4.3.2
-  'launch-editor@2': 2.14.1
+  'launch-editor@2': 2.14.2
   'markdown-it@14': 14.3.3
   'mermaid@11': 11.17.2
   'multer@2': 2.5.0
   'nanoid@3': 3.3.19
+  # 9.x and 10.x stay inside GHSA-g3hv-75wg-m249. 3.x and 5.x are outside the range.
+  'minimatch@9': 11.0.8
+  'minimatch@10': 11.0.8
   'pacote@21': 21.5.1
   'piscina@5': 5.3.2
   'postcss@8': 8.5.28
+  'postcss-selector-parser@6': 6.1.5
   'postcss-selector-parser@7': 7.1.6
   'protobufjs@7': 7.6.5
-  'qs@6': 6.16.0
-  serialize-javascript: 7.0.5
-  shell-quote: 1.10.0
+  'qs@6': 6.16.1
+  serialize-javascript: 7.1.4
+  shell-quote: 1.11.0
+  source-map-js: 1.2.2
   'uuid@8': 11.1.1
   'uuid@10': 11.1.1
   'sigstore@4': 4.1.1
   'svgo@3': 3.3.5
   'tar@7': 7.5.22
   tmp: 0.2.7
-  'undici@6': 6.28.1
-  'undici@7': 7.29.1
-  'vite@7': 7.3.6
+  # Docusaurus 3.10 still requests tinypool 1.x, which has no patched release.
+  tinypool: 2.1.2
+  'undici@6': 6.29.1
+  'undici@7': 7.30.2
+  'vite@7': 7.3.7
   'vitest@4': 4.1.11
   websocket-driver: 0.7.5
   'webpack-dev-middleware': 7.4.6
   'webpack-dev-server@5': 5.2.6
   'ws@8': 8.21.3
+  'zod@4': 4.6.7
 
 # The khroma patch is only needed where mermaid is installed. Backend images omit it.
 allowUnusedPatches: true
 
 patchedDependencies:
   khroma@2.1.0: patches/khroma@2.1.0.patch
+
+minimumReleaseAgeExclude:
+  - '@hono/node-server@2.1.8'
+  - glob@14.0.6
