@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.2](https://github.com/BPCE/apiora-studio/compare/v0.27.1...v0.27.2) (2026-11-13)
+
+
+### Bug Fixes
+
+* **deps:** pin Dependabot alerts to patched releases ([#151](https://github.com/BPCE/apiora-studio/issues/151)) ([14a366d](https://github.com/BPCE/apiora-studio/commit/14a366d9e03f68985e18c8a45f77e7550a1c5272))
+
 ## [0.27.1](https://github.com/BPCE/apiora-studio/compare/v0.27.0...v0.27.1) (2026-11-12)
 
 
