@@ -11,6 +11,7 @@ import {
   loginAsWorkspace,
 } from '../../support/auth-e2e';
 import { createE2EApp } from '../../support/create-e2e-app';
+import { importReplaceProject } from '../../support/spec-save-e2e';
 import { TestDatabaseManager } from '../../support/test-database-manager';
 
 const IMPORT_YAML = `openapi: 3.0.3
@@ -129,14 +130,13 @@ describe('[E2E] POST /v1/projects/import - import OpenAPI', () => {
         })
         .expect(201);
 
-      const response = await request(app.getHttpServer())
-        .post('/v1/projects/import')
-        .set('Authorization', `Bearer ${workspaceToken}`)
-        .send({
-          projectId: created.body.id,
-          content: IMPORT_YAML,
-        })
-        .expect(200);
+      const response = await importReplaceProject(
+        app,
+        workspaceToken,
+        created.body.id,
+        IMPORT_YAML,
+      );
+      expect(response.status).toBe(200);
 
       expect(response.body.id).toBe(created.body.id);
       expect(response.body.title).toBe('Payments API');
