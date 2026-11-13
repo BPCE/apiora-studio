@@ -1,0 +1,84 @@
+name: Source and workflow security
+
+on:
+  workflow_call:
+    inputs:
+      revision:
+        description: Exact commit to check
+        required: true
+        type: string
+      base:
+        description: Exclusive base of the Git history to scan for secrets
+        required: true
+        type: string
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  workflows:
+    name: Check workflow syntax and security
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact commit
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+
+      - name: Check workflow syntax with actionlint
+        run: |
+          docker run --rm --volume "$PWD:/repo:ro" --workdir /repo \
+            rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
+            -color 2>&1 | tee "$RUNNER_TEMP/actionlint.log"
+
+      - name: Check workflow security with zizmor
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: zizmorcore/zizmor-action@85b2b9fb8e3325e7a23d7d0a9d7ba5ae0f999e3e
+        with:
+          inputs: .github/workflows
+          version: 1.31.1
+          min-severity: medium
+          advanced-security: false
+          annotations: true
+
+      - name: Retain workflow diagnostics
+        if: ${{ always() && steps.checkout.outcome == 'success' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: workflow-security-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/actionlint.log
+            ${{ runner.temp }}/zizmor
+          if-no-files-found: error
+          retention-days: 30
+
+  secrets:
+    name: Scan new commits for secrets
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact commit and history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan commit history with TruffleHog
+        uses: docker://ghcr.io/trufflesecurity/trufflehog:3.99.2@sha256:47a84bc18a0d04a165498bbbd3bacfd84176661cbc91f8e0f85467f6a771e99a
+        with:
+          args: >-
+            git file:///github/workspace
+            --since-commit=${{ inputs.base }}
+            --branch=${{ inputs.revision }}
+            --no-update --no-verification --fail-on-scan-errors --fail --github-actions

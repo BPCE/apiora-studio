@@ -130,7 +130,7 @@ jobs:
         id: checksums
         working-directory: application-reports
         run: |
-          sha256sum *.json > application-SHA256SUMS
+          sha256sum -- *.json > application-SHA256SUMS
           printf 'manifest_sha256=%s\n' "$(sha256sum application-SHA256SUMS | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
       - name: Retain SBOMs and license reports even when blocked

@@ -97,6 +97,15 @@ jobs:
     with:
       revision: ${{ github.sha }}
 
+  security:
+    name: Source and workflow security
+    permissions:
+      contents: read
+    uses: ./.github/workflows/security.yml
+    with:
+      revision: ${{ github.sha }}
+      base: ${{ github.event.before }}
+
   quality-gate:
     name: Quality gate
     if: ${{ always() }}
@@ -104,6 +113,7 @@ jobs:
       - release
       - release-quality
       - application-sboms
+      - security
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -112,11 +122,13 @@ jobs:
           RELEASE_RESULT: ${{ needs.release.result }}
           QUALITY_RESULT: ${{ needs.release-quality.result }}
           SBOMS_RESULT: ${{ needs.application-sboms.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
         run: |
           if [[ "$RELEASE_RESULT" != "success" ]] \
             || [[ "$QUALITY_RESULT" != "success" ]] \
-            || [[ "$SBOMS_RESULT" != "success" ]]; then
-            echo "::error::Required checks failed: release=$RELEASE_RESULT, quality=$QUALITY_RESULT, sboms=$SBOMS_RESULT"
+            || [[ "$SBOMS_RESULT" != "success" ]] \
+            || [[ "$SECURITY_RESULT" != "success" ]]; then
+            echo "::error::Required checks failed: release=$RELEASE_RESULT, quality=$QUALITY_RESULT, sboms=$SBOMS_RESULT, security=$SECURITY_RESULT"
             exit 1
           fi
 
@@ -323,9 +335,9 @@ jobs:
             jq --raw-output '.body // ""' "$RUNNER_TEMP/release.json"
             printf '\n## Container images\n\n'
             printf '| Component | Package | Version |\n| --- | --- | --- |\n'
-            printf '| Backend | [GHCR](%s/%s/pkgs/container/apiora-studio-backend) | `%s:%s` |\n' \
+            printf "| Backend | [GHCR](%s/%s/pkgs/container/apiora-studio-backend) | \`%s:%s\` |\n" \
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$BACKEND_IMAGE" "$VERSION"
-            printf '| Frontend | [GHCR](%s/%s/pkgs/container/apiora-studio-frontend) | `%s:%s` |\n' \
+            printf "| Frontend | [GHCR](%s/%s/pkgs/container/apiora-studio-frontend) | \`%s:%s\` |\n" \
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$FRONTEND_IMAGE" "$VERSION"
             printf '\n### Pull by immutable digest\n\n```sh\n'
             printf 'docker pull %s@%s\n' "$BACKEND_IMAGE" "$BACKEND_DIGEST" "$FRONTEND_IMAGE" "$FRONTEND_DIGEST"

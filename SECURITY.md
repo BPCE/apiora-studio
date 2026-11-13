@@ -45,6 +45,16 @@ SBOMs and JSON license reports remain available as workflow artifacts for 30 day
 
 ## Operational notes
 
+### Secrets and workflow checks
+
+TruffleHog scans the commits between the PR base and the tested revision, or between the previous and current commit on `main`. This includes secrets introduced and then removed within that range. All detected findings and scan errors block the quality gate. Verification against credential providers is disabled: suspected credentials are not sent to third-party APIs. GitHub annotations identify the detector and source location without including the credential value; raw secret reports are not uploaded as artifacts.
+
+Findings require individual review, and a real exposed secret must be revoked or rotated before removing it from code.
+
+Actionlint checks workflow syntax, expressions and shell commands. Zizmor blocks findings of MEDIUM or HIGH severity and scanner failures; its checks include online audits for known vulnerable actions. Lower-severity recommendations are reviewed separately. In particular, the newer `$/` self-repository syntax is not yet accepted by actionlint 1.7.12; reusable workflows continue to use the supported same-commit `./.github/workflows/` form. The workflow diagnostic artifacts are retained for 30 days.
+
+### Local configuration
+
 - Never commit `.env` or `.env.secrets`. Use the committed `.env.example` / `.env.secrets.example` files as templates.
 - Do not ship default admin credentials. Generate `ADMIN_PASSWORD_HASH` locally (`pnpm --filter @apiora/backend admin:hash-password`).
 - Product security design (JWT, tenant isolation, storage paths) is documented in [`docs/architecture/07-security-and-deployment.md`](./docs/architecture/07-security-and-deployment.md) and [`apps/backend/docs/06-security-and-operations.md`](./apps/backend/docs/06-security-and-operations.md).
