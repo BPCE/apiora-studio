@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.1](https://github.com/BPCE/apiora-studio/compare/v0.27.0...v0.27.1) (2026-11-12)
+
+
+### Bug Fixes
+
+* **linter:** align local dev, heartbeats, and pending studio diagnostics ([#147](https://github.com/BPCE/apiora-studio/issues/147)) ([9cb9395](https://github.com/BPCE/apiora-studio/commit/9cb9395ccfee037fc7fa34289828277443b7db4f))
+
 ## [0.27.0](https://github.com/BPCE/apiora-studio/compare/v0.26.7...v0.27.0) (2026-11-12)
 
 
