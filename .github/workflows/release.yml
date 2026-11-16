@@ -48,7 +48,7 @@ jobs:
 
       - name: Manage release pull request and draft release
         id: release
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           target-branch: main
@@ -215,7 +215,7 @@ jobs:
       APPLICATION_MANIFEST_SHA256: ${{ needs.application-sboms.outputs.manifest_sha256 }}
     steps:
       - name: Download immutable SBOM artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           artifact-ids: ${{ needs.publish-backend-sbom.outputs.artifact_id }},${{ needs.publish-frontend-sbom.outputs.artifact_id }},${{ needs.application-sboms.outputs.artifact_id }}
           path: ${{ runner.temp }}/release-assets
@@ -267,10 +267,10 @@ jobs:
           done
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
