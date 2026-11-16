@@ -53,6 +53,12 @@ Findings require individual review, and a real exposed secret must be revoked or
 
 Actionlint checks workflow syntax, expressions and shell commands. Zizmor blocks findings of MEDIUM or HIGH severity and scanner failures; its checks include online audits for known vulnerable actions. Lower-severity recommendations are reviewed separately. In particular, the newer `$/` self-repository syntax is not yet accepted by actionlint 1.7.12; reusable workflows continue to use the supported same-commit `./.github/workflows/` form. The workflow diagnostic artifacts are retained for 30 days.
 
+### Monitoring published releases
+
+The `Released artifact security` workflow rescans the latest stable release daily and can be dispatched for a specific stable tag. It verifies the downloaded application and image SBOMs against GitHub release asset digests, then scans the application inventories and the exact registry image digests with fresh Grype advisory data. HIGH/CRITICAL findings and scan errors fail the workflow; reports and source references are retained for 30 days. This workflow never rebuilds or republishes images.
+
+Maintainers should enable GitHub Actions failure notifications and review the failing component's report. A new finding is fixed through a normal PR and a new release. Rescanning does not remove previously published images or patch existing deployments.
+
 ### Local configuration
 
 - Never commit `.env` or `.env.secrets`. Use the committed `.env.example` / `.env.secrets.example` files as templates.
