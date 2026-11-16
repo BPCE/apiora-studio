@@ -7,7 +7,6 @@
     "docker:pinDigests"
   ],
   "timezone": "Europe/Paris",
-  "schedule": ["* 0-5 * * 1"],
   "prConcurrentLimit": 3,
   "prHourlyLimit": 2,
   "automerge": false,
