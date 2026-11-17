@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Keep autosave HTTP contract scenarios on the same isolated PostgreSQL/S3 setup. */
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 
@@ -37,6 +38,7 @@ import { CreateProjectUseCase } from '@modules/project/domain/use-cases/create-p
 import { DeleteProjectUseCase } from '@modules/project/domain/use-cases/delete-project.use-case';
 import { GetProjectUseCase } from '@modules/project/domain/use-cases/get-project.use-case';
 import { GetProjectLintUseCase } from '@modules/project/domain/use-cases/get-project-lint.use-case';
+import { GetProjectLintDiagnosticsUseCase } from '@modules/project/domain/use-cases/get-project-lint-diagnostics.use-case';
 import { GetProjectSpecUseCase } from '@modules/project/domain/use-cases/get-project-spec.use-case';
 import { ImportProjectUseCase } from '@modules/project/domain/use-cases/import-project.use-case';
 import { ListProjectsUseCase } from '@modules/project/domain/use-cases/list-projects.use-case';
@@ -586,10 +588,11 @@ describe('Revision-aware autosave (real isolated PostgreSQL and S3)', () => {
           DeleteProjectUseCase,
           GetProjectUseCase,
           GetProjectLintUseCase,
+          GetProjectLintDiagnosticsUseCase,
           ImportProjectUseCase,
           ListProjectsUseCase,
           UpdateProjectUseCase,
-        ].map((provide) => ({ provide, useValue: {} })),
+        ].map((useCase) => ({ provide: useCase, useValue: {} })),
       ],
     }).compile();
     const app = module.createNestApplication();

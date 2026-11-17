@@ -28,6 +28,7 @@ import { CheckOasRequestDto } from '@modules/oas-check/api/dtos/requests/check-o
 import { CheckOasResponseDto } from '@modules/oas-check/api/dtos/responses/check-oas-response.dto';
 import { OasCheckExceptionFilter } from '@modules/oas-check/api/filters/oas-check-exception.filter';
 import { CheckOasUseCase } from '@modules/oas-check/domain/use-cases/check-oas.use-case';
+import { GetOasCheckUseCase } from '@modules/oas-check/domain/use-cases/get-oas-check.use-case';
 
 @Controller({ path: 'oas/check', version: API_VERSION })
 @ApiTags('OAS Check')
@@ -35,7 +36,10 @@ import { CheckOasUseCase } from '@modules/oas-check/domain/use-cases/check-oas.u
 @Workspace()
 @UseFilters(OasCheckExceptionFilter)
 export class OasCheckController {
-  constructor(private readonly checkOasUseCase: CheckOasUseCase) {}
+  constructor(
+    private readonly checkOasUseCase: CheckOasUseCase,
+    private readonly getOasCheckUseCase: GetOasCheckUseCase,
+  ) {}
 
   @Post()
   @HttpCode(HttpStatus.ACCEPTED)
@@ -61,6 +65,6 @@ export class OasCheckController {
     @WorkspaceId() workspaceId: string,
     @Param('jobId', new ParseUUIDPipe()) jobId: string,
   ): Promise<CheckOasResponseDto> {
-    return this.checkOasUseCase.get(workspaceId, jobId);
+    return this.getOasCheckUseCase.execute(workspaceId, jobId);
   }
 }

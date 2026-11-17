@@ -63,11 +63,12 @@ import { ListProjectsResponseMapper } from '@modules/project/api/mappers/respons
 import { ProjectResponseMapper } from '@modules/project/api/mappers/responses/project-response.mapper';
 import { ProjectSpecResponseMapper } from '@modules/project/api/mappers/responses/project-spec-response.mapper';
 import { prefersRawYaml } from '@modules/project/api/utils/prefers-raw-yaml.util';
-import { parseSpecRevisionEtag } from '@modules/project/domain/services/project-spec-revision.service';
+import { parseSpecRevisionEtag } from '@modules/project/domain/helpers/spec-revision-etag';
 import { CreateProjectUseCase } from '@modules/project/domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from '@modules/project/domain/use-cases/delete-project.use-case';
 import { GetProjectUseCase } from '@modules/project/domain/use-cases/get-project.use-case';
 import { GetProjectLintUseCase } from '@modules/project/domain/use-cases/get-project-lint.use-case';
+import { GetProjectLintDiagnosticsUseCase } from '@modules/project/domain/use-cases/get-project-lint-diagnostics.use-case';
 import { GetProjectSpecUseCase } from '@modules/project/domain/use-cases/get-project-spec.use-case';
 import { ImportProjectUseCase } from '@modules/project/domain/use-cases/import-project.use-case';
 import { ListProjectsUseCase } from '@modules/project/domain/use-cases/list-projects.use-case';
@@ -92,6 +93,7 @@ export class ProjectController {
     private readonly getProjectUseCase: GetProjectUseCase,
     private readonly getProjectSpecUseCase: GetProjectSpecUseCase,
     private readonly getProjectLintUseCase: GetProjectLintUseCase,
+    private readonly getProjectLintDiagnosticsUseCase: GetProjectLintDiagnosticsUseCase,
     private readonly saveProjectSpecUseCase: SaveProjectSpecUseCase,
     private readonly updateProjectUseCase: UpdateProjectUseCase,
     private readonly deleteProjectUseCase: DeleteProjectUseCase,
@@ -272,7 +274,7 @@ export class ProjectController {
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Query() query: ProjectLintDiagnosticsQueryDto,
   ): Promise<ProjectLintDiagnosticsResponseDto> {
-    return await this.getProjectLintUseCase.diagnostics(
+    return await this.getProjectLintDiagnosticsUseCase.execute(
       workspaceId,
       projectId,
       query,

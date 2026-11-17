@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { DestroyRef, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
@@ -8,12 +10,14 @@ import type { ProjectLintResponse, ProjectLintDiagnosticResponse } from '@apiora
 import { ProjectLintBadgeService } from './project-lint-badge.service';
 import { ProjectsService } from './projects.service';
 
+const PUBLISHED_LINT_JOB_ID = randomUUID();
+
 function lintResponse(
   partial: Partial<ProjectLintResponse> & { diagnostics?: ProjectLintDiagnosticResponse[] } = {},
 ): ProjectLintResponse {
   const { diagnostics, ...metadata } = partial;
   return {
-    publicationId: '11111111-1111-4111-8111-111111111111',
+    publicationId: PUBLISHED_LINT_JOB_ID,
     requestedJobId: null,
     requestedGeneration: '1',
     total: diagnostics?.length ?? 0,

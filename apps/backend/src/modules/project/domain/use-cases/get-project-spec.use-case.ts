@@ -10,10 +10,8 @@ import {
   ProjectNotFoundError,
   ProjectSpecNotFoundError,
 } from '../errors/project.error';
-import {
-  ProjectSpecRevisionService,
-  specEtag,
-} from '../services/project-spec-revision.service';
+import { specEtag } from '../helpers/spec-revision-etag';
+import { ProjectSpecRevisionService } from '../services/project-spec-revision.service';
 
 import type {
   ProjectSpecFormat,

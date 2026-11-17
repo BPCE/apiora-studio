@@ -28,7 +28,6 @@ import {
   SpecSavePreconditionRequiredError,
   SpecRulesetVersionError,
   ProjectSlugAlreadyExistsError,
-  LintPublicationChangedError,
   ProjectNotFoundError,
   ProjectSpecNotFoundError,
   ProjectValidationError,

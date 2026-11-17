@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
@@ -19,8 +21,13 @@ import { ProjectsService } from '../../services/projects.service';
 import { ProjectRulesetPickerComponent } from '../project-ruleset-picker/project-ruleset-picker.component';
 import { ProjectLinterPanelComponent } from './project-linter-panel.component';
 
+const BUSINESS_RULESET_ID = randomUUID();
+const BUSINESS_VERSION_ID = randomUUID();
+const UNIVERSAL_RULESET_ID = randomUUID();
+const PUBLISHED_LINT_JOB_ID = randomUUID();
+
 const business: Ruleset = {
-  id: '11111111-1111-4111-8111-111111111111',
+  id: BUSINESS_RULESET_ID,
   name: 'Business API',
   slug: 'bpce-business-api',
   description: '',
@@ -29,11 +36,11 @@ const business: Ruleset = {
   git: null,
   createdAt: '2026-11-12T00:00:00Z',
   updatedAt: '2026-11-12T00:00:00Z',
-  activeVersionId: '22222222-2222-4222-8222-222222222222',
+  activeVersionId: BUSINESS_VERSION_ID,
 };
 const universal: Ruleset = {
   ...business,
-  id: '33333333-3333-4333-8333-333333333333',
+  id: UNIVERSAL_RULESET_ID,
   name: 'Universal',
   slug: 'bpce-universal',
   isPlatformDefault: false,
@@ -51,7 +58,7 @@ const complete: ProjectLintResponse = {
   lintedAt: '2026-11-12T00:00:00Z',
   hasErrors: true,
   summary: { error: 1, warn: 0, info: 0, hint: 0 },
-  publicationId: '22222222-2222-4222-8222-222222222222',
+  publicationId: PUBLISHED_LINT_JOB_ID,
   requestedJobId: null,
   requestedGeneration: '1',
   total: 1,

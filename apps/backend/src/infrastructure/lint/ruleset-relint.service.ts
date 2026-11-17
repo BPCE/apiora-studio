@@ -4,17 +4,16 @@ import { RULESET_VERSION_PORT, STORAGE_PORT } from '@shared/tokens/port.tokens';
 import type { StoragePort } from '@shared/ports/storage.port';
 
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
+import { SpecRevisionConflictError } from '@modules/project/domain/ports/spec-revision.port';
+import { ProjectSpecRevisionService } from '@modules/project/domain/services/project-spec-revision.service';
 import { promotionRequestId } from '@modules/ruleset/domain/helpers/promotion-request-id';
-
-import { SpecRevisionConflictError } from '../ports/spec-revision.port';
-import { ProjectSpecRevisionService } from './project-spec-revision.service';
 
 import type {
   RulesetPromotion,
   RulesetVersionPort,
 } from '@modules/ruleset/domain/ports/ruleset-version.port';
 
-/** Durable fanout and isolated project retries; no promotion activates spec storage. */
+/** Durable promotion fanout and isolated project retries. Nest timer only; lease fencing stays in the port. */
 @Injectable()
 export class RulesetRelintService {
   private readonly logger = new Logger(RulesetRelintService.name);
