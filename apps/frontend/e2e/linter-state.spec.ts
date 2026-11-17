@@ -1,8 +1,16 @@
+import { randomUUID } from 'node:crypto';
+
 import { expect, test } from '@playwright/test';
 import type { ProjectLintResponse, Ruleset } from '@apiora/contracts';
 
 import { seedWorkspaceAuth } from './fixtures/auth';
 import { E2E_PROJECT_ID, installMockedProjectApi, openProjectStep } from './fixtures/project';
+
+const BUSINESS_RULESET_ID = randomUUID();
+const BUSINESS_VERSION_ID = randomUUID();
+const UNIVERSAL_RULESET_ID = randomUUID();
+const PREVIOUS_PUBLICATION_ID = randomUUID();
+const CURRENT_PUBLICATION_ID = randomUUID();
 
 test('shows only current diagnostics while switching rulesets and reaching terminal states', async ({
   page,
@@ -10,20 +18,20 @@ test('shows only current diagnostics while switching rulesets and reaching termi
   await seedWorkspaceAuth(page);
   await installMockedProjectApi(page);
   const business: Ruleset = {
-    id: '33333333-3333-4333-8333-333333333333',
+    id: BUSINESS_RULESET_ID,
     name: 'Business API',
     slug: 'bpce-business-api',
     description: '',
     source: 'builtin',
     isPlatformDefault: true,
     git: null,
-    activeVersionId: '55555555-5555-4555-8555-555555555555',
+    activeVersionId: BUSINESS_VERSION_ID,
     createdAt: '2026-11-12T00:00:00Z',
     updatedAt: '2026-11-12T00:00:00Z',
   };
   const universal: Ruleset = {
     ...business,
-    id: '44444444-4444-4444-8444-444444444444',
+    id: UNIVERSAL_RULESET_ID,
     name: 'Universal',
     slug: 'bpce-universal',
     isPlatformDefault: false,
@@ -36,7 +44,7 @@ test('shows only current diagnostics while switching rulesets and reaching termi
     hasErrors: true,
     summary: { error: 1, warn: 0, info: 0, hint: 0 },
     rulesetId: business.id,
-    publicationId: '66666666-6666-4666-8666-666666666666',
+    publicationId: PREVIOUS_PUBLICATION_ID,
     requestedJobId: null,
     requestedGeneration: '1',
     total: 1,
@@ -95,7 +103,7 @@ test('shows only current diagnostics while switching rulesets and reaching termi
   result = {
     ...previous,
     rulesetId: universal.id,
-    publicationId: '77777777-7777-4777-8777-777777777777',
+    publicationId: CURRENT_PUBLICATION_ID,
   };
   await expect(panel.getByText('Current Universal diagnostic')).toBeVisible();
   await expect(panel.getByText('Previous Business diagnostic')).toHaveCount(0);

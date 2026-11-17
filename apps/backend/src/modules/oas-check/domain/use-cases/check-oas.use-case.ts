@@ -21,8 +21,4 @@ export class CheckOasUseCase {
 
     return this.jobs.create(workspaceId, model);
   }
-
-  get(workspaceId: string, jobId: string) {
-    return this.jobs.get(workspaceId, jobId);
-  }
 }

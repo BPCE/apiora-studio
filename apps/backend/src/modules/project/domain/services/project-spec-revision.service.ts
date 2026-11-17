@@ -16,7 +16,7 @@ import type { StoragePort } from '@shared/ports/storage.port';
 
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 
-import { ProjectValidationError } from '../errors/project.error';
+import { specEtag } from '../helpers/spec-revision-etag';
 import {
   SpecRevisionConflictError,
   SpecSavePreconditionRequiredError,
@@ -31,23 +31,6 @@ import type { PersistProjectLintModel } from '../models/persist-project-lint.mod
 import type { SaveProjectSpecModel } from '../models/save-project-spec.model';
 import type { SpecRevisionPort } from '../ports/spec-revision.port';
 import type { SpecSnapshotPort } from '../ports/spec-snapshot.port';
-
-export const specEtag = (projectId: string, revision: bigint) =>
-  `"${projectId}:${revision}"`;
-
-export function parseSpecRevisionEtag(
-  projectId: string,
-  etag: string | undefined,
-): bigint | undefined {
-  if (etag === undefined) return undefined;
-
-  const match = /^"([0-9a-f-]{36}):(0|[1-9][0-9]*)"$/i.exec(etag);
-
-  if (!match || match[1] !== projectId)
-    throw new ProjectValidationError('Invalid If-Match');
-
-  return BigInt(match[2]);
-}
 
 @Injectable()
 export class ProjectSpecRevisionService {
@@ -89,7 +72,7 @@ export class ProjectSpecRevisionService {
   }
 
   async assertLegacyWriteCurrent(workspaceId: string, projectId: string) {
-    if (await this.current(workspaceId, projectId))
+    if (await this.revisions.current(workspaceId, projectId))
       throw new SpecRevisionConflictError(
         'Specification storage changed the save protocol; reload before retrying',
       );
@@ -111,12 +94,8 @@ export class ProjectSpecRevisionService {
       : null;
   }
 
-  async current(workspaceId: string, projectId: string) {
-    return this.revisions.current(workspaceId, projectId);
-  }
-
   async read(workspaceId: string, projectId: string) {
-    const current = await this.current(workspaceId, projectId);
+    const current = await this.revisions.current(workspaceId, projectId);
 
     if (!current) return null;
 
@@ -131,7 +110,7 @@ export class ProjectSpecRevisionService {
     projectId: string,
     content?: string,
   ) {
-    if (await this.current(workspaceId, projectId)) return;
+    if (await this.revisions.current(workspaceId, projectId)) return;
 
     const yaml =
       content ??

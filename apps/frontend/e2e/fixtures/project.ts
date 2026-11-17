@@ -1,9 +1,13 @@
-import type { Page, Route } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const E2E_PROJECT_ID = '11111111-1111-4111-8111-111111111111';
-export const E2E_WORKSPACE_ID = '22222222-2222-4222-8222-222222222222';
+import type { Page, Route } from '@playwright/test';
+
+export const E2E_PROJECT_ID = randomUUID();
+export const E2E_WORKSPACE_ID = randomUUID();
+export const E2E_PUBLICATION_ID = randomUUID();
+export const E2E_REQUESTED_JOB_ID = randomUUID();
 
 export const MINIMAL_SPEC_YAML = `openapi: 3.0.3
 info:
@@ -47,8 +51,8 @@ function emptyLint() {
     lintedAt: new Date().toISOString(),
     hasErrors: false,
     summary: { error: 0, warn: 0, info: 0, hint: 0 },
-    publicationId: E2E_PROJECT_ID,
-    requestedJobId: E2E_PROJECT_ID,
+    publicationId: E2E_PUBLICATION_ID,
+    requestedJobId: E2E_REQUESTED_JOB_ID,
     requestedGeneration: '1',
     total: 0,
     rulesetId: null,

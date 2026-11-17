@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { DestroyRef, signal } from '@angular/core';
 import { type Observable, map, of, Subject, take, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +21,8 @@ import {
 } from './resolve-project-create-error.util';
 import { applyCodeEditorYaml, applyFormExport } from './project-spec-session.engine';
 
-const PROJECT_ID = 'p1';
+const WORKSPACE_ID = randomUUID();
+const PROJECT_ID = randomUUID();
 
 const PASTED_YAML = `openapi: 3.0.2
 info:
@@ -63,7 +66,7 @@ paths: {}
 function sampleProject(): Project {
   return {
     id: PROJECT_ID,
-    workspaceId: 'w1',
+    workspaceId: WORKSPACE_ID,
     title: 'rere',
     slug: 'rere',
     description: '',

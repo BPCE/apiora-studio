@@ -53,19 +53,21 @@ import * as schema from '@infrastructure/database/schema';
 import { SpecRevisionAdapter } from '@infrastructure/database/spec-revision.adapter';
 import { CheckJobAdapter } from '@infrastructure/lint/check-job.adapter';
 import { LintTransitionService } from '@infrastructure/lint/lint-transition.service';
+import { RulesetRelintService as PrimaryRelintService } from '@infrastructure/lint/ruleset-relint.service';
 import { ShadowLintProducerService } from '@infrastructure/lint/shadow-lint-producer.service';
 import { S3RulesetBundleAdapter } from '@infrastructure/storage/s3-ruleset-bundle.adapter';
 import { S3SpecSnapshotAdapter } from '@infrastructure/storage/s3-spec-snapshot.adapter';
 import { OasCheckController } from '@modules/oas-check/api/controllers/oas-check.controller';
 import { summarizeOasDiagnostics } from '@modules/oas-check/domain/helpers/summarize-oas-diagnostics';
 import { CheckOasUseCase } from '@modules/oas-check/domain/use-cases/check-oas.use-case';
+import { GetOasCheckUseCase } from '@modules/oas-check/domain/use-cases/get-oas-check.use-case';
 import { ProjectController } from '@modules/project/api/controllers/project.controller';
 import { ProjectSpecRevisionService } from '@modules/project/domain/services/project-spec-revision.service';
-import { RulesetRelintService as PrimaryRelintService } from '@modules/project/domain/services/ruleset-relint.service';
 import { CreateProjectUseCase } from '@modules/project/domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from '@modules/project/domain/use-cases/delete-project.use-case';
 import { GetProjectUseCase } from '@modules/project/domain/use-cases/get-project.use-case';
 import { GetProjectLintUseCase } from '@modules/project/domain/use-cases/get-project-lint.use-case';
+import { GetProjectLintDiagnosticsUseCase } from '@modules/project/domain/use-cases/get-project-lint-diagnostics.use-case';
 import { GetProjectSpecUseCase } from '@modules/project/domain/use-cases/get-project-spec.use-case';
 import { ImportProjectUseCase } from '@modules/project/domain/use-cases/import-project.use-case';
 import { ListProjectsUseCase } from '@modules/project/domain/use-cases/list-projects.use-case';
@@ -1425,11 +1427,16 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
       controllers: [ProjectController, OasCheckController],
       providers: [
         CheckOasUseCase,
+        GetOasCheckUseCase,
         { provide: CHECK_JOB_PORT, useValue: checkJobs },
         { provide: PrimarySaveProjectSpecUseCase, useValue: saveUseCase },
         {
           provide: GetProjectLintUseCase,
           useValue: new GetProjectLintUseCase(lint),
+        },
+        {
+          provide: GetProjectLintDiagnosticsUseCase,
+          useValue: new GetProjectLintDiagnosticsUseCase(lint),
         },
         ...[
           CreateProjectUseCase,
