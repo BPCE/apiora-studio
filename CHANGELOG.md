@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/BPCE/apiora-studio/compare/v0.28.1...v0.29.0) (2026-11-17)
+
+
+### Features
+
+* **lint:** page lint diagnostics and cache summary reads ([#161](https://github.com/BPCE/apiora-studio/issues/161)) ([bd75d22](https://github.com/BPCE/apiora-studio/commit/bd75d22db55be4ffc0c6ae2c50292e058c44dfe7))
+
 ## [0.28.1](https://github.com/BPCE/apiora-studio/compare/v0.28.0...v0.28.1) (2026-11-13)
 
 
