@@ -28,3 +28,9 @@ export class ProjectValidationError extends Error {
     this.name = 'ProjectValidationError';
   }
 }
+
+export class LintPublicationChangedError extends Error {
+  constructor() {
+    super('The lint publication is no longer current.');
+  }
+}

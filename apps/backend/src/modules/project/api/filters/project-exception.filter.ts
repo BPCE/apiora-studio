@@ -8,6 +8,7 @@ import {
 import type { Response } from 'express';
 
 import {
+  LintPublicationChangedError,
   ProjectNotFoundError,
   ProjectSlugAlreadyExistsError,
   ProjectSpecNotFoundError,
@@ -21,11 +22,13 @@ import {
 } from '@modules/project/domain/ports/spec-revision.port';
 
 @Catch(
+  LintPublicationChangedError,
   SpecRevisionConflictError,
   SpecSaveIdentityConflictError,
   SpecSavePreconditionRequiredError,
   SpecRulesetVersionError,
   ProjectSlugAlreadyExistsError,
+  LintPublicationChangedError,
   ProjectNotFoundError,
   ProjectSpecNotFoundError,
   ProjectValidationError,
@@ -33,6 +36,15 @@ import {
 export class ProjectExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const response = host.switchToHttp().getResponse<Response>();
+
+    if (exception instanceof LintPublicationChangedError) {
+      response.status(HttpStatus.CONFLICT).json({
+        statusCode: HttpStatus.CONFLICT,
+        code: 'LINT_PUBLICATION_CHANGED',
+        message: exception.message,
+      });
+      return;
+    }
 
     if (
       exception instanceof SpecRevisionConflictError ||

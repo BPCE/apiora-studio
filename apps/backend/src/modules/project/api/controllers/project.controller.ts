@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Headers,
   HttpCode,
   HttpStatus,
@@ -45,9 +46,11 @@ import { ParsePositiveIntWithDefaultPipe } from '@common/pipes/parse-positive-in
 import { Workspace, WorkspaceId } from '@infrastructure/security/decorators';
 import { CreateProjectRequestDto } from '@modules/project/api/dtos/requests/create-project-request.dto';
 import { ImportProjectRequestDto } from '@modules/project/api/dtos/requests/import-project-request.dto';
+import { ProjectLintDiagnosticsQueryDto } from '@modules/project/api/dtos/requests/project-lint-diagnostics-query.dto';
 import { PutProjectSpecRequestDto } from '@modules/project/api/dtos/requests/put-project-spec-request.dto';
 import { UpdateProjectRequestDto } from '@modules/project/api/dtos/requests/update-project-request.dto';
 import { ListProjectsResponseDto } from '@modules/project/api/dtos/responses/list-projects-response.dto';
+import { ProjectLintDiagnosticsResponseDto } from '@modules/project/api/dtos/responses/project-lint-diagnostics-response.dto';
 import { ProjectLintResponseDto } from '@modules/project/api/dtos/responses/project-lint-response.dto';
 import { ProjectResponseDto } from '@modules/project/api/dtos/responses/project-response.dto';
 import { ProjectSpecResponseDto } from '@modules/project/api/dtos/responses/project-spec-response.dto';
@@ -57,7 +60,6 @@ import { ImportProjectRequestMapper } from '@modules/project/api/mappers/request
 import { PutProjectSpecRequestMapper } from '@modules/project/api/mappers/requests/put-project-spec-request.mapper';
 import { UpdateProjectRequestMapper } from '@modules/project/api/mappers/requests/update-project-request.mapper';
 import { ListProjectsResponseMapper } from '@modules/project/api/mappers/responses/list-projects-response.mapper';
-import { ProjectLintResponseMapper } from '@modules/project/api/mappers/responses/project-lint-response.mapper';
 import { ProjectResponseMapper } from '@modules/project/api/mappers/responses/project-response.mapper';
 import { ProjectSpecResponseMapper } from '@modules/project/api/mappers/responses/project-spec-response.mapper';
 import { prefersRawYaml } from '@modules/project/api/utils/prefers-raw-yaml.util';
@@ -74,7 +76,6 @@ import { UpdateProjectUseCase } from '@modules/project/domain/use-cases/update-p
 
 import type { ListProjectsModel } from '@modules/project/domain/models/list-projects.model';
 import type { ProjectModel } from '@modules/project/domain/models/project.model';
-import type { ProjectLintModel } from '@modules/project/domain/models/project-lint.model';
 import type { ProjectSpecFormat } from '@modules/project/domain/models/project-spec.model';
 import type { ProjectSpecModel } from '@modules/project/domain/models/project-spec.model';
 
@@ -238,13 +239,44 @@ export class ProjectController {
   async getLint(
     @WorkspaceId() workspaceId: string,
     @Param('projectId', ParseUUIDPipe) projectId: string,
-  ): Promise<ProjectLintResponseDto> {
-    const lint: ProjectLintModel = await this.getProjectLintUseCase.execute(
+    @Headers('if-none-match') etag: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ProjectLintResponseDto | undefined> {
+    const result = await this.getProjectLintUseCase.execute(
       workspaceId,
       projectId,
+      etag,
     );
+    response.setHeader('ETag', result.etag);
+    response.setHeader('Cache-Control', 'private, no-cache');
+    response.vary('Authorization');
+    if (result.notModified) {
+      response.status(HttpStatus.NOT_MODIFIED);
+      return;
+    }
+    return result.body;
+  }
 
-    return ProjectLintResponseMapper.toResponse(lint);
+  @Get(':projectId/lint/diagnostics')
+  @Header('Cache-Control', 'private, no-store')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Read a bounded page from the current complete lint publication',
+  })
+  @ApiOkResponse({ type: ProjectLintDiagnosticsResponseDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  async getLintDiagnostics(
+    @WorkspaceId() workspaceId: string,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Query() query: ProjectLintDiagnosticsQueryDto,
+  ): Promise<ProjectLintDiagnosticsResponseDto> {
+    return await this.getProjectLintUseCase.diagnostics(
+      workspaceId,
+      projectId,
+      query,
+    );
   }
 
   @Put(':projectId/spec')

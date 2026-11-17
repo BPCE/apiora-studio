@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
 
+import type { ProjectLintDiagnosticsQuery } from '@apiora/contracts';
+
 import { getDb } from '@infrastructure/database/drizzle.client';
 import {
   effectiveVersionSql,
@@ -14,12 +16,29 @@ import {
 import { PersistProjectLintEntityMapper } from '@modules/project/spi/mappers/persist-project-lint-entity.mapper';
 import { ProjectLintDomainMapper } from '@modules/project/spi/mappers/project-lint-domain.mapper';
 
+import {
+  readLintDiagnostics,
+  readLintSummary,
+} from './project-lint-read.queries';
+
 import type { PersistProjectLintModel } from '@modules/project/domain/models/persist-project-lint.model';
 import type { ProjectLintModel } from '@modules/project/domain/models/project-lint.model';
 import type { ProjectLintPort } from '@modules/project/domain/ports/project-lint.port';
 
 @Injectable()
 export class ProjectLintAdapter implements ProjectLintPort {
+  readSummary(workspaceId: string, projectId: string, etag?: string) {
+    return readLintSummary(getDb(), workspaceId, projectId, etag);
+  }
+
+  readDiagnostics(
+    workspaceId: string,
+    projectId: string,
+    query: ProjectLintDiagnosticsQuery,
+  ) {
+    return readLintDiagnostics(getDb(), workspaceId, projectId, query);
+  }
+
   async findByProjectId(projectId: string): Promise<ProjectLintModel | null> {
     const db = getDb();
     const [row] = await db

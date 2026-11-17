@@ -3,19 +3,25 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { ProjectLintResponse } from '@apiora/contracts';
+import type { ProjectLintResponse, ProjectLintDiagnosticResponse } from '@apiora/contracts';
 
 import { ProjectLintBadgeService } from './project-lint-badge.service';
 import { ProjectsService } from './projects.service';
 
-function lintResponse(partial: Partial<ProjectLintResponse> = {}): ProjectLintResponse {
+function lintResponse(
+  partial: Partial<ProjectLintResponse> & { diagnostics?: ProjectLintDiagnosticResponse[] } = {},
+): ProjectLintResponse {
+  const { diagnostics, ...metadata } = partial;
   return {
+    publicationId: '11111111-1111-4111-8111-111111111111',
+    requestedJobId: null,
+    requestedGeneration: '1',
+    total: diagnostics?.length ?? 0,
     lintedAt: partial.lintedAt === undefined ? '2026-01-01T00:00:00.000Z' : partial.lintedAt,
     hasErrors: partial.hasErrors ?? false,
     summary: partial.summary ?? { error: 0, warn: 0, info: 0, hint: 0 },
-    diagnostics: partial.diagnostics ?? [],
     rulesetId: partial.rulesetId ?? null,
-    ...partial,
+    ...metadata,
   };
 }
 

@@ -39,7 +39,10 @@ const sampleLint: ProjectLintResponse = {
   lintedAt: '2026-08-25T10:00:00.000Z',
   hasErrors: true,
   summary: { error: 2, warn: 1, info: 0, hint: 0 },
-  diagnostics: [],
+  publicationId: '11111111-1111-4111-8111-111111111111',
+  requestedJobId: null,
+  requestedGeneration: '1',
+  total: 0,
   rulesetId: null,
 };
 

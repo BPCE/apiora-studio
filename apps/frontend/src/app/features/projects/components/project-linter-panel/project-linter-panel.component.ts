@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,8 +14,13 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProblemItemComponent, ProblemListComponent } from '@apiora/angular-ui';
-import type { ProjectLintDiagnosticResponse, ProjectLintResponse } from '@apiora/contracts';
+import type {
+  ProjectLintDiagnosticItem,
+  ProjectLintDiagnosticResponse,
+  ProjectLintResponse,
+} from '@apiora/contracts';
 import { concatMap, from, interval, takeWhile, timer } from 'rxjs';
+import type { Subscription } from 'rxjs';
 
 import { ProjectLintBadgeService } from '../../services/project-lint-badge.service';
 import { ProjectLintNavigationService } from '../../services/project-lint-navigation.service';
@@ -22,17 +28,12 @@ import { ProjectsService } from '../../services/projects.service';
 import { ProjectRulesetPickerComponent } from '../project-ruleset-picker/project-ruleset-picker.component';
 import {
   canDisplayProjectLint,
-  countLintIssues,
   isProjectLintPending,
-  countLintIssuesBySeverity,
-  lintDiagnosticKey,
   lintDiagnosticsMatch,
   LINTER_SEVERITY_FILTERS,
-  lintSeverityToFilter,
   lintSeverityToProblemSeverity,
   PENDING_PROJECT_LINT_RESPONSE,
   projectLintStatusMessage,
-  sortLintDiagnosticsByDefaultSeverity,
 } from '../../utils/lint/core/project-lint-display.util';
 import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
 import { PROJECT_LINT_POLL_DELAYS_MS } from '../../utils/lint/core/project-lint-poll.const';
@@ -72,14 +73,26 @@ export class ProjectLinterPanelComponent {
   protected readonly lint = signal<ProjectLintResponse | null>(null);
   protected readonly lintWaitTimedOut = signal(false);
   protected readonly activeSeverityFilter = signal<LinterSeverityFilter | null>(null);
-  protected readonly visibleCount = signal(LINT_ISSUES_BATCH_SIZE);
+  protected readonly items = signal<ProjectLintDiagnosticItem[]>([]);
+  protected readonly pageLoading = signal(false);
+  protected readonly pageError = signal('');
+  private readonly nextCursor = signal<string | null>(null);
+  private pageGeneration = 0;
+  private pageSubscription?: Subscription;
   protected readonly severityFilters = LINTER_SEVERITY_FILTERS;
   protected readonly nowMs = signal(Date.now());
   protected readonly lastRunDurationMs = signal<number | null>(null);
   protected readonly pendingElapsedSec = signal(0);
   private readonly pendingClockEpoch = signal(0);
 
-  protected readonly severityCounts = computed(() => countLintIssuesBySeverity(this.diagnostics()));
+  protected readonly severityCounts = computed(() => {
+    const summary = this.lint()?.summary;
+    return {
+      error: summary?.error ?? 0,
+      warn: summary?.warn ?? 0,
+      info: (summary?.info ?? 0) + (summary?.hint ?? 0),
+    };
+  });
 
   protected readonly lintMetaLabel = computed(() => {
     if (!this.hasCurrentResult()) {
@@ -108,22 +121,8 @@ export class ProjectLinterPanelComponent {
     });
   });
 
-  protected readonly displayedDiagnostics = computed(() => {
-    const filter = this.activeSeverityFilter();
-    const diagnostics = this.diagnostics().filter((diagnostic) =>
-      filter ? lintSeverityToFilter(diagnostic.severity) === filter : true,
-    );
-
-    return sortLintDiagnosticsByDefaultSeverity(diagnostics);
-  });
-
-  protected readonly visibleDiagnostics = computed(() =>
-    this.displayedDiagnostics().slice(0, this.visibleCount()),
-  );
-
-  protected readonly hasMoreDiagnostics = computed(
-    () => this.visibleCount() < this.displayedDiagnostics().length,
-  );
+  protected readonly visibleDiagnostics = this.items.asReadonly();
+  protected readonly hasMoreDiagnostics = computed(() => this.nextCursor() !== null);
 
   private readonly listRef = viewChild<ElementRef<HTMLElement>>('listRef');
   private readonly loadMoreSentinelRef = viewChild<ElementRef<HTMLElement>>('loadMoreSentinel');
@@ -183,23 +182,16 @@ export class ProjectLinterPanelComponent {
     });
 
     effect(() => {
-      this.displayedDiagnostics();
-      this.visibleCount.set(LINT_ISSUES_BATCH_SIZE);
-    });
-
-    effect(() => {
-      this.displayedDiagnostics();
-      this.visibleCount();
+      this.items();
+      this.pageLoading();
       this.hasMoreDiagnostics();
-      queueMicrotask(() => {
-        this.syncLoadMoreObserver();
-        this.fillUntilScrollable();
-      });
+      queueMicrotask(() => this.syncLoadMoreObserver());
     });
 
     this.destroyRef.onDestroy(() => {
       this.loadMoreObserver?.disconnect();
       this.loadMoreObserver = null;
+      this.pageSubscription?.unsubscribe();
     });
 
     effect(() => {
@@ -208,8 +200,6 @@ export class ProjectLinterPanelComponent {
       if (!highlighted) {
         return;
       }
-
-      this.ensureHighlightedVisible(highlighted);
 
       queueMicrotask(() => {
         document
@@ -221,7 +211,7 @@ export class ProjectLinterPanelComponent {
 
   protected diagnostics(): ProjectLintDiagnosticResponse[] {
     const lint = this.lint();
-    return lint && canDisplayProjectLint(lint) ? lint.diagnostics : [];
+    return lint && canDisplayProjectLint(lint) ? this.items() : [];
   }
 
   protected readonly isLintPending = computed(() => {
@@ -236,6 +226,8 @@ export class ProjectLinterPanelComponent {
 
   protected emptyMessage(): string {
     const lint = this.lint();
+    if (this.pageError()) return '';
+    if (this.pageLoading()) return 'Loading diagnostics…';
     if (!lint) return '';
 
     if (this.lintWaitTimedOut())
@@ -243,12 +235,13 @@ export class ProjectLinterPanelComponent {
 
     if (lint.status === 'idle') return 'No analysis has been requested yet.';
     if (!canDisplayProjectLint(lint)) return projectLintStatusMessage(lint);
-    return lint.diagnostics.length === 0 ? 'No Spectral issues found.' : '';
+    if (this.activeSeverityFilter() && this.items().length === 0)
+      return 'No issues match this filter.';
+    return lint.total === 0 ? 'No Spectral issues found.' : '';
   }
 
   protected pendingStatusLabel(): string {
-    const phase =
-      this.lint()?.status === 'running' ? 'Analysis in progress' : 'Analysis queued';
+    const phase = this.lint()?.status === 'running' ? 'Analysis in progress' : 'Analysis queued';
     return `${phase} · ${this.pendingElapsedSec()} s`;
   }
 
@@ -272,7 +265,8 @@ export class ProjectLinterPanelComponent {
 
   protected toggleSeverityFilter(severity: LinterSeverityFilter): void {
     this.activeSeverityFilter.update((current) => (current === severity ? null : severity));
-    this.visibleCount.set(LINT_ISSUES_BATCH_SIZE);
+    this.resetPages();
+    this.loadPage();
   }
 
   protected severityFilterLabel(severity: LinterSeverityFilter): string {
@@ -309,30 +303,64 @@ export class ProjectLinterPanelComponent {
     this.activeRulesetIdChange.emit(nextId);
   }
 
-  protected diagnosticTrackKey(diagnostic: ProjectLintDiagnosticResponse): string {
-    return lintDiagnosticKey(diagnostic);
+  protected diagnosticTrackKey(diagnostic: ProjectLintDiagnosticItem): string {
+    return `${this.lint()?.publicationId}:${diagnostic.ordinal}`;
   }
 
   private loadMoreDiagnostics(): void {
-    if (!this.hasMoreDiagnostics()) {
-      return;
-    }
-
-    const total = this.displayedDiagnostics().length;
-    this.visibleCount.update((count) => Math.min(count + LINT_ISSUES_BATCH_SIZE, total));
+    if (this.hasMoreDiagnostics()) this.loadPage();
   }
 
-  private fillUntilScrollable(): void {
-    const list = this.listRef()?.nativeElement;
+  private resetPages(): void {
+    this.pageGeneration++;
+    this.pageSubscription?.unsubscribe();
+    this.items.set([]);
+    this.nextCursor.set(null);
+    this.pageLoading.set(false);
+    this.pageError.set('');
+  }
 
-    if (!list || !this.hasMoreDiagnostics()) {
+  private loadPage(): void {
+    const publicationId = this.lint()?.publicationId;
+    if (!publicationId || !this.hasCurrentResult() || this.pageLoading() || this.pageError())
       return;
-    }
-
-    if (list.scrollHeight <= list.clientHeight + 1) {
-      this.loadMoreDiagnostics();
-      queueMicrotask(() => this.fillUntilScrollable());
-    }
+    const generation = this.pageGeneration;
+    this.pageLoading.set(true);
+    this.pageSubscription = this.projectsService
+      .getLintDiagnostics(this.projectId(), {
+        publicationId,
+        limit: LINT_ISSUES_BATCH_SIZE,
+        severity: this.activeSeverityFilter() ?? undefined,
+        cursor: this.nextCursor() ?? undefined,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          if (
+            generation !== this.pageGeneration ||
+            page.publicationId !== this.lint()?.publicationId
+          )
+            return;
+          this.items.update((items) => [...items, ...page.items]);
+          this.nextCursor.set(page.nextCursor);
+          this.pageLoading.set(false);
+        },
+        error: (error: unknown) => {
+          if (generation !== this.pageGeneration) return;
+          this.pageLoading.set(false);
+          if (
+            error instanceof HttpErrorResponse &&
+            error.status === 409 &&
+            error.error?.code === 'LINT_PUBLICATION_CHANGED'
+          ) {
+            this.fetchLint(this.projectId());
+          } else {
+            this.pageError.set(
+              'Could not load diagnostics. Change the filter or refresh to try again.',
+            );
+          }
+        },
+      });
   }
 
   private syncLoadMoreObserver(): void {
@@ -357,31 +385,15 @@ export class ProjectLinterPanelComponent {
     this.loadMoreObserver.observe(sentinel);
   }
 
-  private ensureHighlightedVisible(
-    highlighted: Pick<ProjectLintDiagnosticResponse, 'code' | 'path' | 'message'>,
-  ): void {
-    const diagnostics = this.displayedDiagnostics();
-    const index = diagnostics.findIndex((entry) => lintDiagnosticsMatch(entry, highlighted));
-
-    if (index < 0 || index < this.visibleCount()) {
-      return;
-    }
-
-    const nextCount = Math.min(
-      Math.ceil((index + 1) / LINT_ISSUES_BATCH_SIZE) * LINT_ISSUES_BATCH_SIZE,
-      diagnostics.length,
-    );
-    this.visibleCount.set(nextCount);
-  }
-
   protected clearPendingLint(): void {
+    this.resetPages();
     this.pollGeneration++;
     this.lintWaitTimedOut.set(false);
     this.waitStartedAtMs = null;
     this.measureWait = false;
     this.lastRunDurationMs.set(null);
     this.lint.set(PENDING_PROJECT_LINT_RESPONSE);
-    this.lintBadge.setCount(0);
+    this.lintBadge.invalidate();
     this.issueCountChange.emit(0);
     this.pendingClockEpoch.update((epoch) => epoch + 1);
   }
@@ -481,9 +493,19 @@ export class ProjectLinterPanelComponent {
       this.measureWait = false;
     }
 
+    const previousPublication = this.lint()?.publicationId;
+    const wasCurrent = this.hasCurrentResult();
     this.lint.set(response);
+    if (
+      !canDisplayProjectLint(response) ||
+      !wasCurrent ||
+      response.publicationId !== previousPublication
+    ) {
+      this.resetPages();
+      if (canDisplayProjectLint(response)) this.loadPage();
+    }
     this.nowMs.set(Date.now());
-    const count = countLintIssues(this.diagnostics());
+    const count = canDisplayProjectLint(response) ? response.total : 0;
     this.lintBadge.setCount(count);
     this.issueCountChange.emit(count);
   }

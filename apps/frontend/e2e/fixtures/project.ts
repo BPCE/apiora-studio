@@ -47,7 +47,10 @@ function emptyLint() {
     lintedAt: new Date().toISOString(),
     hasErrors: false,
     summary: { error: 0, warn: 0, info: 0, hint: 0 },
-    diagnostics: [],
+    publicationId: E2E_PROJECT_ID,
+    requestedJobId: E2E_PROJECT_ID,
+    requestedGeneration: '1',
+    total: 0,
     rulesetId: null,
   };
 }

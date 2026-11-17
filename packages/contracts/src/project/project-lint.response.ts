@@ -23,6 +23,8 @@ export const ProjectLintDiagnosticResponseSchema = z.object({
   code: z.string().meta({ example: "operation-operationId" }),
   path: z.string().meta({ example: "#/paths/~1payments/get" }),
   message: z.string().meta({ example: 'Operation must have "operationId".' }),
+  line: z.number().int().nonnegative().optional(),
+  column: z.number().int().nonnegative().optional(),
 });
 
 export type ProjectLintDiagnosticResponse = z.infer<
@@ -51,8 +53,37 @@ export const ProjectLintResponseSchema = z.object({
   }),
   hasErrors: z.boolean().meta({ example: true }),
   summary: ProjectLintSummaryResponseSchema,
-  diagnostics: z.array(ProjectLintDiagnosticResponseSchema),
+  publicationId: uuidField().nullable(),
+  requestedJobId: uuidField().nullable(),
+  requestedGeneration: z.string().regex(/^\d+$/),
+  total: countField(0),
   rulesetId: uuidField().nullable(),
 });
 
 export type ProjectLintResponse = z.infer<typeof ProjectLintResponseSchema>;
+
+export const ProjectLintDiagnosticsQuerySchema = z.object({
+  publicationId: z.uuid(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  severity: z.enum(["error", "warn", "info"]).optional(),
+  cursor: z.string().max(2048).optional(),
+});
+
+export const ProjectLintDiagnosticsResponseSchema = z.object({
+  publicationId: z.uuid(),
+  items: z.array(
+    ProjectLintDiagnosticResponseSchema.extend({
+      ordinal: z.number().int().positive(),
+    }),
+  ),
+  nextCursor: z.string().nullable(),
+});
+
+export type ProjectLintDiagnosticsQuery = z.infer<
+  typeof ProjectLintDiagnosticsQuerySchema
+>;
+export type ProjectLintDiagnosticsResponse = z.infer<
+  typeof ProjectLintDiagnosticsResponseSchema
+>;
+export type ProjectLintDiagnosticItem =
+  ProjectLintDiagnosticsResponse["items"][number];

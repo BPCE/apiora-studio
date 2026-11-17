@@ -8,7 +8,10 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
 import { PLATFORM_RULESET_PRESETS } from '@apiora/contracts';
-import { filterStudioLintDiagnostics } from '@apiora/oas-diagnostics';
+import {
+  buildLintSummary,
+  filterStudioLintDiagnostics,
+} from '@apiora/oas-diagnostics';
 import { gitCloneShallow, lintOpenApiContent } from '@apiora/oas-spectral';
 import {
   CreateBucketCommand,
@@ -1426,7 +1429,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
         { provide: PrimarySaveProjectSpecUseCase, useValue: saveUseCase },
         {
           provide: GetProjectLintUseCase,
-          useValue: new GetProjectLintUseCase(projects, lint),
+          useValue: new GetProjectLintUseCase(lint),
         },
         ...[
           CreateProjectUseCase,
@@ -1543,6 +1546,25 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
         const expected = await referenceRunner.lintContentAnalysis(content, {
           rulesetBundle: bundle,
         });
+        expect(response.body).not.toHaveProperty('diagnostics');
+        expect(response.body.total).toBe(expected.studio.length);
+        expect(response.body.summary).toEqual(
+          buildLintSummary(expected.studio),
+        );
+        const page = await request(http)
+          .get(`/v1/projects/${p.id}/lint/diagnostics`)
+          .query({ publicationId: response.body.publicationId })
+          .expect(200);
+        const rank = (severity: string) =>
+          severity === 'error' ? 1 : severity === 'warn' ? 2 : 0;
+        const ordered = expected.studio
+          .map((diagnostic, index) => ({ ...diagnostic, ordinal: index + 1 }))
+          .sort(
+            (left, right) =>
+              rank(left.severity) - rank(right.severity) ||
+              left.ordinal - right.ordinal,
+          );
+        expect(page.body.items).toEqual(ordered.slice(0, 20));
         const job = (
           await pool.query(
             'SELECT j.* FROM lint_jobs j JOIN project_lint_state s ON s.published_job_id=j.id WHERE s.project_id=$1',

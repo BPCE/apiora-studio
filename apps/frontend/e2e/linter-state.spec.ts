@@ -36,11 +36,22 @@ test('shows only current diagnostics while switching rulesets and reaching termi
     hasErrors: true,
     summary: { error: 1, warn: 0, info: 0, hint: 0 },
     rulesetId: business.id,
-    diagnostics: [
-      { code: 'old', path: '#/info', severity: 'error', message: 'Previous Business diagnostic' },
-    ],
+    publicationId: '66666666-6666-4666-8666-666666666666',
+    requestedJobId: null,
+    requestedGeneration: '1',
+    total: 1,
   };
   let result = previous;
+  let message = 'Previous Business diagnostic';
+  await page.route(`**/v1/projects/${E2E_PROJECT_ID}/lint/diagnostics*`, (route) =>
+    route.fulfill({
+      json: {
+        publicationId: result.publicationId,
+        items: [{ ordinal: 1, code: 'rule', severity: 'error', path: '#/info', message }],
+        nextCursor: null,
+      },
+    }),
+  );
   await page.route('**/v1/rulesets', (route) =>
     route.fulfill({ json: { items: [business, universal] } }),
   );
@@ -80,10 +91,11 @@ test('shows only current diagnostics while switching rulesets and reaching termi
   result = { ...result, status: 'running' };
   await expect(panel.getByText(/Analysis in progress · \d+ s/)).toBeVisible();
   await expect(panel.locator('apiora-problem-item')).toHaveCount(0);
+  message = 'Current Universal diagnostic';
   result = {
     ...previous,
     rulesetId: universal.id,
-    diagnostics: [{ ...previous.diagnostics[0], message: 'Current Universal diagnostic' }],
+    publicationId: '77777777-7777-4777-8777-777777777777',
   };
   await expect(panel.getByText('Current Universal diagnostic')).toBeVisible();
   await expect(panel.getByText('Previous Business diagnostic')).toHaveCount(0);

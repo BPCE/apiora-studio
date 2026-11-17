@@ -5,7 +5,6 @@ import { catchError, concatMap, from, of, takeWhile, timer } from 'rxjs';
 
 import {
   canDisplayProjectLint,
-  countLintIssues,
   isProjectLintPending,
 } from '../utils/lint/core/project-lint-display.util';
 import { PROJECT_LINT_POLL_DELAYS_MS } from '../utils/lint/core/project-lint-poll.const';
@@ -50,10 +49,14 @@ export class ProjectLintBadgeService {
     return meta.durationMs;
   }
 
-  clear(): void {
+  invalidate(): void {
     this.pollGeneration += 1;
     this.activeProjectId = null;
     this.issueCountSig.set(0);
+  }
+
+  clear(): void {
+    this.invalidate();
     this.runMetaSig.set(null);
   }
 
@@ -124,9 +127,7 @@ export class ProjectLintBadgeService {
   }
 
   private applyResponse(response: ProjectLintResponse): void {
-    this.issueCountSig.set(
-      canDisplayProjectLint(response) ? countLintIssues(response.diagnostics) : 0,
-    );
+    this.issueCountSig.set(canDisplayProjectLint(response) ? response.total : 0);
   }
 
   private isCurrent(generation: number, projectId: string): boolean {
