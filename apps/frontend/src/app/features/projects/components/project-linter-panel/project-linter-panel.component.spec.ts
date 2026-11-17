@@ -1,8 +1,14 @@
 import { signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ToastService } from '@apiora/angular-ui';
-import type { ProjectLintResponse, Ruleset } from '@apiora/contracts';
+import type {
+  ProjectLintResponse,
+  ProjectLintDiagnosticResponse,
+  ProjectLintDiagnosticsResponse,
+  Ruleset,
+} from '@apiora/contracts';
 import { of, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -45,7 +51,10 @@ const complete: ProjectLintResponse = {
   lintedAt: '2026-11-12T00:00:00Z',
   hasErrors: true,
   summary: { error: 1, warn: 0, info: 0, hint: 0 },
-  diagnostics: [diagnostic],
+  publicationId: '22222222-2222-4222-8222-222222222222',
+  requestedJobId: null,
+  requestedGeneration: '1',
+  total: 1,
   rulesetId: business.id,
 };
 
@@ -56,12 +65,19 @@ function setup(options: { refreshToken?: number } = {}) {
     requests.push(response);
     return response;
   });
+  const getLintDiagnostics = vi.fn<ProjectsService['getLintDiagnostics']>(() =>
+    of({
+      publicationId: complete.publicationId!,
+      items: [{ ...diagnostic, ordinal: 1 }],
+      nextCursor: null,
+    }),
+  );
   const update = vi.fn(() => new Subject<{ activeRulesetId: string | null }>());
   TestBed.configureTestingModule({
     imports: [ProjectLinterPanelComponent],
     providers: [
       ProjectLintBadgeService,
-      { provide: ProjectsService, useValue: { getLint, update } },
+      { provide: ProjectsService, useValue: { getLint, getLintDiagnostics, update } },
       {
         provide: RulesetsApiService,
         useValue: { listWorkspace: () => of({ items: [business, universal] }) },
@@ -84,8 +100,22 @@ function setup(options: { refreshToken?: number } = {}) {
   const element: HTMLElement = fixture.nativeElement;
   const picker = fixture.debugElement.query(By.directive(ProjectRulesetPickerComponent))
     .componentInstance as { selectRuleset(ruleset: Ruleset): void };
-  const respond = (index: number, response: ProjectLintResponse) => {
-    requests[index].next(response);
+  const respond = (
+    index: number,
+    response: ProjectLintResponse & { diagnostics?: ProjectLintDiagnosticResponse[] },
+  ) => {
+    const { diagnostics, ...metadata } = response;
+    if (diagnostics) {
+      getLintDiagnostics.mockReturnValue(
+        of({
+          publicationId: metadata.publicationId!,
+          items: diagnostics.map((diagnostic, index) => ({ ...diagnostic, ordinal: index + 1 })),
+          nextCursor: null,
+        }),
+      );
+      metadata.total = diagnostics.length;
+    }
+    requests[index].next(metadata);
     requests[index].complete();
     fixture.detectChanges();
   };
@@ -95,7 +125,18 @@ function setup(options: { refreshToken?: number } = {}) {
     expect(badge.issueCount()).toBe(0);
     expect(element.querySelector('app-project-ruleset-picker')).not.toBeNull();
   };
-  return { fixture, getLint, requests, update, element, picker, badge, respond, hidden };
+  return {
+    fixture,
+    getLint,
+    getLintDiagnostics,
+    requests,
+    update,
+    element,
+    picker,
+    badge,
+    respond,
+    hidden,
+  };
 }
 
 describe('ProjectLinterPanelComponent current results', () => {
@@ -272,7 +313,6 @@ describe('ProjectLinterPanelComponent current results', () => {
     s.requests[3].next({
       ...complete,
       lintedAt: '2026-11-13T10:05:00.150Z',
-      diagnostics: [{ ...diagnostic, message: 'Current diagnostic' }],
     });
     s.requests[3].complete();
     remount.detectChanges();
@@ -300,5 +340,97 @@ describe('ProjectLinterPanelComponent current results', () => {
     s.hidden();
     expect(s.element.querySelector('[aria-busy="true"]')).toBeNull();
     expect(s.element.textContent).toContain('Refresh');
+  });
+  it('loads bounded pages, keeps global counts and preserves duplicate occurrences', () => {
+    const s = setup();
+    const first = new Subject<ProjectLintDiagnosticsResponse>();
+    const second = new Subject<ProjectLintDiagnosticsResponse>();
+    s.getLintDiagnostics.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    s.respond(0, { ...complete, total: 40, summary: { error: 40, warn: 0, info: 0, hint: 0 } });
+    expect(s.getLintDiagnostics).toHaveBeenCalledTimes(1);
+    expect(s.getLintDiagnostics.mock.calls[0][1]).toMatchObject({
+      limit: 20,
+      publicationId: complete.publicationId,
+    });
+    first.next({
+      publicationId: complete.publicationId!,
+      items: Array.from({ length: 20 }, (_, index) => ({ ...diagnostic, ordinal: index + 1 })),
+      nextCursor: 'next',
+    });
+    first.complete();
+    s.fixture.detectChanges();
+    expect(s.element.querySelectorAll('apiora-problem-item')).toHaveLength(20);
+    expect(s.badge.issueCount()).toBe(40);
+    const panel = s.fixture.componentInstance as unknown as { loadMoreDiagnostics(): void };
+    panel.loadMoreDiagnostics();
+    panel.loadMoreDiagnostics();
+    expect(s.getLintDiagnostics).toHaveBeenCalledTimes(2);
+    expect(s.getLintDiagnostics.mock.calls[1][1].cursor).toBe('next');
+    second.next({
+      publicationId: complete.publicationId!,
+      items: [{ ...diagnostic, ordinal: 21 }],
+      nextCursor: null,
+    });
+    s.fixture.detectChanges();
+    expect(s.element.querySelectorAll('apiora-problem-item')).toHaveLength(21);
+    expect(s.badge.issueCount()).toBe(40);
+  });
+
+  it('discards old pages when the severity filter changes', () => {
+    const s = setup();
+    const old = new Subject<ProjectLintDiagnosticsResponse>();
+    const current = new Subject<ProjectLintDiagnosticsResponse>();
+    s.getLintDiagnostics.mockReturnValueOnce(old).mockReturnValueOnce(current);
+    s.respond(0, complete);
+    const panel = s.fixture.componentInstance as unknown as {
+      toggleSeverityFilter(value: 'warn'): void;
+    };
+    panel.toggleSeverityFilter('warn');
+    old.next({
+      publicationId: complete.publicationId!,
+      items: [{ ...diagnostic, ordinal: 1 }],
+      nextCursor: null,
+    });
+    expect(s.getLintDiagnostics.mock.calls[1][1]).toMatchObject({ severity: 'warn' });
+    current.next({ publicationId: complete.publicationId!, items: [], nextCursor: null });
+    s.fixture.detectChanges();
+    expect(s.element.querySelectorAll('apiora-problem-item')).toHaveLength(0);
+    expect(s.element.textContent).not.toContain('Previous diagnostic');
+    expect(s.badge.issueCount()).toBe(1);
+  });
+
+  it('reloads metadata after publication conflict without mixing pages', () => {
+    const s = setup();
+    const page = new Subject<ProjectLintDiagnosticsResponse>();
+    s.getLintDiagnostics.mockReturnValueOnce(page);
+    s.respond(0, complete);
+    page.error(new HttpErrorResponse({ status: 409, error: { code: 'LINT_PUBLICATION_CHANGED' } }));
+    s.fixture.detectChanges();
+    s.hidden();
+    expect(s.requests).toHaveLength(2);
+    s.respond(1, { ...complete, status: 'queued', publicationId: null, stale: true, total: 0 });
+    expect(s.element.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+  it('does not automatically retry a failed next page', () => {
+    const s = setup();
+    const first = new Subject<ProjectLintDiagnosticsResponse>();
+    const second = new Subject<ProjectLintDiagnosticsResponse>();
+    s.getLintDiagnostics.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    s.respond(0, complete);
+    first.next({
+      publicationId: complete.publicationId!,
+      items: [{ ...diagnostic, ordinal: 1 }],
+      nextCursor: 'next',
+    });
+    first.complete();
+    const panel = s.fixture.componentInstance as unknown as { loadMoreDiagnostics(): void };
+    panel.loadMoreDiagnostics();
+    second.error(new HttpErrorResponse({ status: 503 }));
+    s.fixture.detectChanges();
+    panel.loadMoreDiagnostics();
+    expect(s.getLintDiagnostics).toHaveBeenCalledTimes(2);
+    expect(s.element.querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not load diagnostics',
+    );
   });
 });

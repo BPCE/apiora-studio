@@ -16,7 +16,10 @@ export const PENDING_PROJECT_LINT_RESPONSE: ProjectLintResponse = {
   lintedAt: null,
   hasErrors: false,
   summary: { error: 0, warn: 0, info: 0, hint: 0 },
-  diagnostics: [],
+  publicationId: null,
+  requestedJobId: null,
+  requestedGeneration: '0',
+  total: 0,
   rulesetId: null,
 };
 
@@ -124,12 +127,13 @@ export const sortLintDiagnosticsByDefaultSeverity = (
 };
 
 export function isProjectLintPending(lint: ProjectLintResponse): boolean {
-  return lint.status ? lint.status === 'queued' || lint.status === 'running' : !lint.lintedAt;
+  return lint.status === 'queued' || lint.status === 'running';
 }
 
 /** Historical publications remain persisted, but only current complete results are visible. */
 export function canDisplayProjectLint(lint: ProjectLintResponse): boolean {
   return Boolean(
+    lint.publicationId &&
     lint.lintedAt &&
     !lint.stale &&
     (!lint.status || lint.status === 'succeeded') &&

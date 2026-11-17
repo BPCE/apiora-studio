@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import {
   ListProjectsResponseSchema,
   ProjectLintResponseSchema,
+  ProjectLintDiagnosticsResponseSchema,
   ProjectSchema,
   ProjectSpecResponseSchema,
 } from '@apiora/contracts';
@@ -14,6 +15,8 @@ import type {
   ListProjectsResponse,
   Project,
   ProjectLintResponse,
+  ProjectLintDiagnosticsQuery,
+  ProjectLintDiagnosticsResponse,
   ProjectSpecResponse,
   UpdateProjectRequest,
 } from '@apiora/contracts';
@@ -132,6 +135,22 @@ export class ProjectsService {
     return this.http
       .get<unknown>(`${API_BASE_URL}/projects/${projectId}/lint`)
       .pipe(map((res) => ProjectLintResponseSchema.parse(res)));
+  }
+
+  getLintDiagnostics(
+    projectId: string,
+    query: ProjectLintDiagnosticsQuery,
+  ): Observable<ProjectLintDiagnosticsResponse> {
+    return this.http
+      .get<unknown>(`${API_BASE_URL}/projects/${projectId}/lint/diagnostics`, {
+        params: {
+          publicationId: query.publicationId,
+          limit: query.limit,
+          ...(query.severity ? { severity: query.severity } : {}),
+          ...(query.cursor ? { cursor: query.cursor } : {}),
+        },
+      })
+      .pipe(map((response) => ProjectLintDiagnosticsResponseSchema.parse(response)));
   }
 
   update(projectId: string, body: UpdateProjectRequest): Observable<Project> {

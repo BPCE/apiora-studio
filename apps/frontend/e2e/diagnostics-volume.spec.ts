@@ -1,187 +1,172 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import type { ProjectLintResponse } from '@apiora/contracts';
+
 import { seedWorkspaceAuth } from './fixtures/auth';
 
-// Explicit local benchmark only. API requests go to its isolated backend, never developer data.
-test('inspect a complete benchmark result in the real Angular UI', async ({ page }, testInfo) => {
-  test.skip(!process.env['BENCHMARK_SESSION'], 'Requires a live isolated benchmark review session');
+type Session = { baseUrl: string; token: string; projectId: string };
+const sessionsPath = process.env['BENCHMARK_SESSIONS'];
+const sessions: Partial<Record<'small' | 'large', Session>> = sessionsPath
+  ? (JSON.parse(readFileSync(sessionsPath, 'utf8')) as Record<'small' | 'large', Session>)
+  : {};
 
-  test.setTimeout(150_000);
-  const sessionPath = process.env['BENCHMARK_SESSION']!;
-  const session = JSON.parse(readFileSync(sessionPath, 'utf8')) as {
-    baseUrl: string;
-    token: string;
-    projectId: string;
-  };
-  expect(session.baseUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
-  const output = dirname(sessionPath);
-  const start = performance.now();
-  const response = await fetch(`${session.baseUrl}/v1/projects/${session.projectId}/lint`, {
-    headers: { Authorization: `Bearer ${session.token}` },
-  });
-  expect(response.status).toBe(200);
-  const headersMs = performance.now() - start;
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  const readMs = performance.now() - start;
-  const parseStart = performance.now();
-  const result = JSON.parse(new TextDecoder().decode(bytes));
-  const nodeParseMs = performance.now() - parseStart;
-  expect(result.status).toBe('succeeded');
-  expect(result.quality).toBe('complete');
-  expect(result.stale).toBe(false);
-  const publications = JSON.parse(readFileSync(join(output, 'job-timings.json'), 'utf8'));
-  const publication = publications.at(-1);
-  expect(publication.project_id).toBe(session.projectId);
-  expect(publication.status).toBe('succeeded');
-  expect(result.diagnostics.length).toBe(publication.studio_diagnostic_count);
-  expect(Object.values(result.summary).reduce((sum: number, count) => sum + Number(count), 0)).toBe(
-    result.diagnostics.length,
-  );
-  writeFileSync(
-    join(output, 'http-measurements.json'),
-    JSON.stringify(
-      {
-        projectId: session.projectId,
-        diagnostics: result.diagnostics.length,
-        bytes: bytes.length,
-        contentLength: response.headers.get('content-length'),
-        contentEncoding: response.headers.get('content-encoding'),
-        headersMs,
-        readMs,
-        nodeParseMs,
-      },
-      null,
-      2,
-    ),
-  );
-  const downloads: { bytes: number; ms: number }[] = [];
-  const blockedWrites: string[] = [];
-  await seedWorkspaceAuth(page);
-  await page.route('**/*', async (route) => {
-    const url = new URL(route.request().url());
-    if (url.hostname === '127.0.0.1' && url.port === String(process.env['E2E_PORT'] ?? 4200))
-      await route.continue();
-    else await route.abort();
-  });
-  await page.addInitScript(() => {
-    const tasks: number[] = [];
-    (window as unknown as { auditLongTasks: number[] }).auditLongTasks = tasks;
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) tasks.push(entry.duration);
-    }).observe({ type: 'longtask', buffered: true });
-  });
-  await page.route('**/v1/**', async (route) => {
-    if (route.request().method() !== 'GET') {
-      blockedWrites.push(route.request().method() + ' ' + new URL(route.request().url()).pathname);
-      await route.abort();
-      return;
-    }
-    const url = new URL(route.request().url());
-    const started = performance.now();
-    const actual = await route.fetch({
-      url: session.baseUrl + url.pathname + url.search,
-      headers: { Authorization: `Bearer ${session.token}` },
-      timeout: 60_000,
+// Requires explicit isolated benchmark sessions. Never calls development/remote APIs.
+for (const label of ['small', 'large'] as const) {
+  test(`reads bounded diagnostics in Chromium: ${label}`, async ({ page }) => {
+    const session = sessions[label];
+    test.skip(!session, 'Requires BENCHMARK_SESSIONS from an isolated validation session');
+    if (!session || !sessionsPath) return;
+    expect(session.baseUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    const headers = { Authorization: `Bearer ${session.token}` };
+    const response = await fetch(`${session.baseUrl}/v1/projects/${session.projectId}/lint`, {
+      headers,
     });
-    if (url.pathname.endsWith('/lint')) {
-      downloads.push({ bytes: (await actual.body()).length, ms: performance.now() - started });
+    expect(response.status).toBe(200);
+    const summary = (await response.json()) as ProjectLintResponse;
+    expect(summary).not.toHaveProperty('diagnostics');
+    expect(summary).toMatchObject({ status: 'succeeded', quality: 'complete', stale: false });
+    expect(summary.publicationId).not.toBeNull();
+
+    // Check ordinary browser revalidation before route interception disables its HTTP cache.
+    const cacheSession = await page.context().newCDPSession(page);
+    await cacheSession.send('Network.enable');
+    const summaryRequests = new Set<string>();
+    const cacheStatuses: number[] = [];
+    cacheSession.on('Network.requestWillBeSent', (event) => {
+      if (event.request.url.endsWith(`/projects/${session.projectId}/lint`))
+        summaryRequests.add(event.requestId);
+    });
+    cacheSession.on('Network.responseReceivedExtraInfo', (event) => {
+      if (summaryRequests.has(event.requestId)) cacheStatuses.push(event.statusCode);
+    });
+    await page.goto(`${session.baseUrl}/v1/health/ready`);
+    await page.evaluate(async ({ projectId, token }) => {
+      for (let index = 0; index < 2; index++) {
+        const response = await fetch(`/v1/projects/${projectId}/lint`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) throw new Error('Summary revalidation failed');
+        await response.text();
+      }
+    }, session);
+    await expect.poll(() => cacheStatuses).toContain(304);
+    await cacheSession.detach();
+
+    await seedWorkspaceAuth(page);
+    await page.route('**/*', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.hostname === '127.0.0.1' && url.port === String(process.env['E2E_PORT'] ?? 4200))
+        await route.continue();
+      else await route.abort();
+    });
+    const downloads: { kind: string; bytes: number; ms: number; items?: number }[] = [];
+    const writes: string[] = [];
+    await page.route('**/v1/**', async (route) => {
+      const request = route.request();
+      if (request.method() !== 'GET') {
+        writes.push(request.method());
+        await route.abort();
+        return;
+      }
+      const url = new URL(request.url());
+      const started = performance.now();
+      const actual = await route.fetch({
+        url: session.baseUrl + url.pathname + url.search,
+        headers,
+      });
+      if (url.pathname.includes('/lint')) {
+        const bytes = await actual.body();
+        const body = JSON.parse(bytes.toString());
+        expect(body).not.toHaveProperty('diagnostics');
+        if (url.pathname.endsWith('/diagnostics')) {
+          expect(body.publicationId).toBe(summary.publicationId);
+          expect(body.items.length).toBeLessThanOrEqual(20);
+          downloads.push({
+            kind: 'page',
+            bytes: bytes.length,
+            ms: performance.now() - started,
+            items: body.items.length,
+          });
+        } else
+          downloads.push({ kind: 'summary', bytes: bytes.length, ms: performance.now() - started });
+      }
+      await route.fulfill({ response: actual });
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Performance.enable');
+    const metrics = async () =>
+      Object.fromEntries(
+        (await cdp.send('Performance.getMetrics')).metrics.map(
+          (metric: { name: string; value: number }) => [metric.name, metric.value],
+        ),
+      );
+    const before = await metrics();
+    const opened = performance.now();
+    await page.goto(`/workspace/projects/${session.projectId}/info`);
+    await expect(page.locator('#api-title')).toBeVisible({ timeout: 60000 });
+    const tab = page.getByRole('button', { name: /Linter/ });
+    await tab.click();
+    const panel = page.locator('app-project-linter-panel');
+    const rows = panel.locator('apiora-problem-item');
+    const expectedRows = Math.min(20, summary.total);
+    await expect(rows).toHaveCount(expectedRows, { timeout: 60000 });
+    const openMs = performance.now() - opened;
+    await expect(tab).toContainText(String(summary.total));
+    const initial = await metrics();
+    await cdp.send('HeapProfiler.collectGarbage');
+    const retained = await metrics();
+    const initialPageRequests = downloads.filter((download) => download.kind === 'page').length;
+    expect(initialPageRequests).toBe(1);
+    if (summary.total > 20) {
+      await panel.locator('.project-linter-panel__list').hover();
+      await page.mouse.wheel(0, 1500);
+      await expect.poll(() => rows.count()).toBeGreaterThan(20);
+      await panel.getByRole('button', { name: 'Filter errors', exact: true }).click();
+      await expect(rows).toHaveCount(Math.min(20, summary.summary.error));
+      await expect(tab).toContainText(String(summary.total));
     }
-    await route.fulfill({ response: actual });
-  });
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Performance.enable');
-  const metrics = async () =>
-    Object.fromEntries(
-      (await cdp.send('Performance.getMetrics')).metrics.map(
-        (m: { name: string; value: number }) => [m.name, m.value],
-      ),
-    );
-  const before = await metrics();
-  const opened = performance.now();
-  await page.goto(`/workspace/projects/${session.projectId}/info`);
-  await expect(page.locator('#api-title')).toBeVisible({ timeout: 90_000 });
-  await page.getByRole('button', { name: /Linter/ }).click();
-  const panel = page.locator('app-project-linter-panel');
-  await expect(panel.locator('apiora-problem-item').first()).toBeVisible({ timeout: 60_000 });
-  const initialUiMs = performance.now() - opened;
-  const loaded = await metrics();
-  const initialRows = await panel.locator('apiora-problem-item').count();
-  writeFileSync(
-    join(output, 'ui-measurements.json'),
-    JSON.stringify(
-      {
-        stage: 'initial-panel',
-        initialUiMs,
-        initialRows,
-        before,
-        loaded,
-        downloads,
-        blockedWrites,
-      },
-      null,
-      2,
-    ),
-  );
-  await expect(page.getByRole('button', { name: /Linter/ })).toContainText(
-    String(result.diagnostics.length),
-  );
-  const filterStart = performance.now();
-  await panel.getByRole('button', { name: 'Filter errors', exact: true }).click();
-  await expect(panel.locator('apiora-problem-item').first()).toBeVisible();
-  const filterMs = performance.now() - filterStart;
-  const list = panel.locator('.project-linter-panel__list');
-  await list.hover();
-  await page.mouse.wheel(0, 1200);
-  await expect
-    .poll(() => panel.locator('apiora-problem-item').count())
-    .toBeGreaterThan(initialRows);
-  const rowsAfterScroll = await panel.locator('apiora-problem-item').count();
-  const codeStart = performance.now();
-  await page.getByRole('button', { name: 'Code Editor', exact: true }).click();
-  await expect(page.locator('.ace_editor')).toBeVisible({ timeout: 60_000 });
-  await page.locator('.ace_text-input').press('ArrowDown');
-  const codeOpenMs = performance.now() - codeStart;
-  const after = await metrics();
-  const longTasks = await page.evaluate(
-    () => (window as unknown as { auditLongTasks: number[] }).auditLongTasks,
-  );
-  const evidence = {
-    browserVersion: page.context().browser()?.version(),
-    publication: {
-      jobId: publication.id,
-      revision: publication.spec_revision,
-      generation: publication.generation,
-      snapshotHash: publication.content_hash,
-      bundleHash: publication.bundle_hash,
-      engineId: publication.engine_id,
-    },
-    projectId: session.projectId,
-    status: result.status,
-    quality: result.quality,
-    diagnostics: result.diagnostics.length,
-    http: {
-      bytes: bytes.length,
-      contentLength: response.headers.get('content-length'),
-      contentEncoding: response.headers.get('content-encoding'),
-      headersMs,
-      readMs,
-      nodeParseMs,
-    },
-    browser: {
-      initialUiMs,
-      filterMs,
-      codeOpenMs,
-      initialRows,
-      rowsAfterScroll,
+    expect(
+      downloads
+        .filter((download) => download.kind === 'summary')
+        .every((download) => download.bytes < 2048),
+    ).toBe(true);
+    expect(
+      downloads
+        .filter((download) => download.kind === 'page')
+        .every((download) => download.bytes < 65536),
+    ).toBe(true);
+    expect(writes).toEqual([]);
+    const evidence = {
+      label,
+      publicationId: summary.publicationId,
+      total: summary.total,
+      browserVersion: page.context().browser()?.version(),
+      openMs,
+      initialRows: expectedRows,
+      initialPageRequests,
+      cacheStatuses,
       before,
-      loaded,
-      after,
-      longTasks,
+      initial,
+      retained,
+      after: await metrics(),
       downloads,
-      blockedWrites,
-    },
-  };
-  writeFileSync(join(output, 'ui-measurements.json'), JSON.stringify(evidence, null, 2));
-  await page.screenshot({ path: testInfo.outputPath('large-diagnostics.png'), fullPage: true });
-});
+      writes,
+    };
+    writeFileSync(
+      join(dirname(sessionsPath), `${label}-browser.json`),
+      JSON.stringify(evidence, null, 2),
+    );
+    await page.screenshot({ path: join(dirname(sessionsPath), `${label}-paginated.png`) });
+    console.log(
+      JSON.stringify({
+        label,
+        openMs,
+        total: summary.total,
+        initialHeapMiB: initial['JSHeapUsedSize'] / 1024 / 1024,
+        retainedHeapMiB: retained['JSHeapUsedSize'] / 1024 / 1024,
+        downloads,
+      }),
+    );
+  });
+}
