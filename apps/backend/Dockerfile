@@ -1,6 +1,11 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24.22.1-alpine3.24@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS node-runtime
+ARG NODE_IMAGE=node:24.22.1-alpine3.24@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53
+
+FROM ${NODE_IMAGE} AS node-runtime
+
+# The ARM64 source build omits LICENSE. Copy only the licence from the same pinned release.
+FROM --platform=linux/amd64 ${NODE_IMAGE} AS node-license
 
 FROM node-runtime AS base
 
@@ -61,7 +66,7 @@ ENV HOME=/home/node
 WORKDIR /app
 
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
-COPY --from=node-runtime /usr/local/LICENSE /usr/local/share/licenses/node/LICENSE
+COPY --from=node-license /usr/local/LICENSE /usr/local/share/licenses/node/LICENSE
 
 # Git is required to cache the public ruleset repository on first startup.
 RUN apk upgrade --no-cache \
