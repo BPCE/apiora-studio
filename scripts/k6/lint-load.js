@@ -28,6 +28,13 @@ if (
 const putMs = new Trend("put_spec_ms", true);
 const readyMs = new Trend("save_to_result_ms", true);
 const queueMs = new Trend("postgres_queue_ms", true);
+const processingMs = new Trend("claim_to_result_ms", true);
+const observedMs = new Trend("save_to_sql_observed_ms", true);
+const summaryMs = new Trend("lint_summary_ms", true);
+const summaryBytes = new Trend("lint_summary_bytes");
+const pageMs = new Trend("lint_first_page_ms", true);
+const pageBytes = new Trend("lint_first_page_bytes");
+const verificationMs = new Trend("diagnostics_verification_ms", true);
 const accepted = new Counter("saves_accepted");
 const completed = new Counter("piscina_jobs_complete");
 const errors = new Rate("save_error_rate");
@@ -133,7 +140,12 @@ export function setup() {
 }
 let project;
 let etag;
+let observationStopped = false;
 export default function (data) {
+  if (observationStopped) {
+    sleep(1);
+    return;
+  }
   try {
     if (!project) {
       project = data.projects[__VU - 1];
@@ -220,27 +232,76 @@ export default function (data) {
               job.requested_job_id === job.id,
             "Result is not the corresponding current publication",
           );
+          observedMs.add(Date.now() - start);
+          const verificationStart = Date.now();
           const visible = http.get(`${BASE}/v1/projects/${project}/lint`, {
             headers: headers(),
             tags: { name: "get_lint" },
           });
+          summaryMs.add(visible.timings.duration);
+          summaryBytes.add(visible.body.length);
+          const summary = visible.json();
           must(
             visible.status === 200 &&
-              visible.json("quality") === "complete" &&
-              visible.json("stale") === false,
-            "Published result unavailable in Studio API",
+              summary.status === "succeeded" &&
+              summary.quality === "complete" &&
+              summary.stale === false &&
+              summary.publicationId === job.id &&
+              summary.requestedJobId === job.id &&
+              summary.requestedGeneration === ack.lintGeneration &&
+              summary.diagnostics === undefined &&
+              ["error", "warn", "info", "hint"].every(
+                (severity) =>
+                  summary.summary[severity] === job.expected_summary[severity],
+              ) &&
+              summary.total ===
+                Object.values(job.expected_summary).reduce((a, b) => a + b, 0),
+            "Lightweight summary does not match the exact publication/counts",
           );
-          const tuples = (items) =>
-            items
-              .map((d) =>
-                JSON.stringify([d.code, d.severity, d.path, d.message]),
-              )
-              .sort();
+          const pageUrl = `${BASE}/v1/projects/${project}/lint/diagnostics?publicationId=${job.id}&limit=20`;
+          const first = http.get(pageUrl, {
+            headers: headers(),
+            tags: { name: "lint_first_page" },
+          });
+          pageMs.add(first.timings.duration);
+          pageBytes.add(first.body.length);
+          // Normalize object key order only. Array order, duplicates and positions must match.
+          const canonical = (items) =>
+            JSON.stringify(
+              items.map((item) =>
+                Object.fromEntries(
+                  Object.keys(item)
+                    .sort()
+                    .map((key) => [key, item[key]]),
+                ),
+              ),
+            );
+          const page = first.json();
           must(
-            JSON.stringify(tuples(visible.json("diagnostics"))) ===
-              JSON.stringify(tuples(job.diagnostics)),
-            "Visible diagnostics differ (code/severity/path/message, preserving duplicates)",
+            first.status === 200 &&
+              page.publicationId === job.id &&
+              canonical(page.items) ===
+                canonical(job.expected_items.slice(0, 20)),
+            "First diagnostic page differs from the published job",
           );
+          if (__ITER === 0 && page.nextCursor) {
+            const next = http.get(
+              `${pageUrl}&cursor=${encodeURIComponent(page.nextCursor)}`,
+              {
+                headers: headers(),
+                tags: { name: "lint_second_page" },
+              },
+            );
+            must(
+              next.status === 200 &&
+                next.json("publicationId") === job.id &&
+                canonical(next.json("items")) ===
+                  canonical(job.expected_items.slice(20, 40)),
+              "Second diagnostic page differs from the published job",
+            );
+          }
+          verificationMs.add(Date.now() - verificationStart);
+          processingMs.add(Number(job.processing_ms));
           readyMs.add(Date.now() - start);
           queueMs.add(Number(job.queue_ms));
           completed.add(1);
@@ -258,6 +319,10 @@ export default function (data) {
               quality: job.result_quality,
             }),
           );
+          if (job.stop_requested) {
+            observationStopped = true;
+            console.log(`BENCHMARK_STOP_READY:${project}`);
+          }
           done = true;
           break;
         }

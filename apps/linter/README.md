@@ -55,6 +55,20 @@ Same S3 configuration as the backend: `APIORA_S3_BUCKET`, `APIORA_S3_ENDPOINT`, 
 
 One CPU analysis per worker. Admission occurs before I/O; saturation or recycling returns `LinterBusyError`, which the consumer must handle without over-claiming. Piscina also has a bounded queue. Timeout cancellation actually replaces the interrupted worker without parent-thread fallback. Bootstrap checks the worker file and protocol; an incomplete distribution fails startup. `SIGINT`/`SIGTERM` stop admissions, drain work, then cancel after the grace period.
 
+## Local two-worker experiment
+
+The existing `APIORA_LINTER_THREADS` setting controls both the fixed Piscina pool and the number of consumer loops. It defaults to **1**. To opt into two workers locally, with the usual database, S3 and exact engine identity already configured:
+
+```sh
+APIORA_LINTER_THREADS=2 pnpm --filter @apiora/linter start --consume
+```
+
+No separate consumer-concurrency setting is required. Both loops share one `Linter` and one pool, with one CPU task per thread. At most two jobs are admitted, including input downloads and result finalization; the consumer checks available pool slots before claiming. Two active consumer jobs do not necessarily mean two simultaneous Spectral calls: a job may still be reading inputs or recording its result.
+
+Each claimed job retains its own lease token, heartbeat, abort controller and conditional finalization. Shutdown stops claims and drains admitted work. Compiled caches remain private to each thread. Recycling stops admissions and drains the whole pool before replacing it; it does not discard another worker's admitted analysis.
+
+The configured count is rejected if CPU quota, affinity or the constrained-memory estimate cannot support it. Measure total RSS, cgroup memory and CPU throttling before sizing deployments: two worker heaps are not the process memory budget. This opt-in command changes no production default or deployment configuration.
+
 ## Integrity, cache and limits
 
 `@apiora/lint-storage` extracts the S3 helper already used by the backend: same references, conditional writes and SHA-256 checks. Linter reads are bounded during streaming and support cancellation. Each worker rechecks both bodies; the existing loader checks the manifest, every file and Spectral dependency versions before compilation.

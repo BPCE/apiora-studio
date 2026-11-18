@@ -81,7 +81,7 @@ describe('AdminWorkspacesPage', () => {
     expect(req.request.body.email).toBe('owner@test.com');
     expect(req.request.body.password).toBe('OwnerPass-123');
     req.flush({
-      id: '22222222-2222-4222-8222-222222222222',
+      id: '550e8400-e29b-41d4-a716-446655440000',
       name: 'Retail',
       slug: 'retail',
       email: 'owner@test.com',
@@ -184,7 +184,7 @@ describe('AdminWorkspacesPage', () => {
 
     page.workspaces.set([
       {
-        id: '33333333-3333-4333-8333-333333333333',
+        id: '6ba7b810-9dad-41d1-80b4-00c04fd430c8',
         name: 'Blocked Co',
         slug: 'blocked-co',
         email: 'owner@test.com',
@@ -194,7 +194,7 @@ describe('AdminWorkspacesPage', () => {
       },
     ]);
     page.openEditWorkspaceModal({
-      id: '33333333-3333-4333-8333-333333333333',
+      id: '6ba7b810-9dad-41d1-80b4-00c04fd430c8',
       name: 'Blocked Co',
       email: 'owner@test.com',
       status: 'active',
@@ -202,12 +202,12 @@ describe('AdminWorkspacesPage', () => {
     page.toggleWorkspaceStatus();
 
     const req = httpMock.expectOne(
-      `${API_BASE_URL}/workspaces/33333333-3333-4333-8333-333333333333/status`,
+      `${API_BASE_URL}/workspaces/6ba7b810-9dad-41d1-80b4-00c04fd430c8/status`,
     );
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ status: 'archived' });
     req.flush({
-      id: '33333333-3333-4333-8333-333333333333',
+      id: '6ba7b810-9dad-41d1-80b4-00c04fd430c8',
       name: 'Blocked Co',
       slug: 'blocked-co',
       email: 'owner@test.com',

@@ -11,7 +11,7 @@ describe('guidelines catalog util', () => {
 
   it('sorts by catalogue position, last activity, then by title', () => {
     const older = {
-      id: '11111111-1111-4111-8111-111111111111',
+      id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
       title: 'Versioning',
       content: 'Use /v1.',
       position: 1,
@@ -19,7 +19,7 @@ describe('guidelines catalog util', () => {
       updatedAt: '2026-01-01T00:00:00.000Z',
     };
     const newer = {
-      id: '22222222-2222-4222-8222-222222222222',
+      id: '550e8400-e29b-41d4-a716-446655440000',
       title: 'Pagination',
       content: 'Use cursors.',
       position: 0,

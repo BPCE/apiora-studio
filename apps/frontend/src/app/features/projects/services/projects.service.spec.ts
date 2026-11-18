@@ -8,8 +8,8 @@ import { API_BASE_URL } from '../../../core/config/api-url';
 import { ProjectsService } from './projects.service';
 
 const sampleProject: Project = {
-  id: '11111111-1111-4111-8111-111111111111',
-  workspaceId: '22222222-2222-4222-8222-222222222222',
+  id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+  workspaceId: '550e8400-e29b-41d4-a716-446655440000',
   title: 'Alpha',
   slug: 'alpha',
   description: '',
@@ -67,7 +67,7 @@ describe('ProjectsService', () => {
   it('creates a project via POST', () => {
     const project: Project = {
       ...sampleProject,
-      id: '33333333-3333-4333-8333-333333333333',
+      id: '6ba7b810-9dad-41d1-80b4-00c04fd430c8',
       title: 'Beta',
       slug: 'beta',
     };
@@ -83,7 +83,7 @@ describe('ProjectsService', () => {
   it('imports a project via POST /projects/import', () => {
     const project: Project = {
       ...sampleProject,
-      id: '44444444-4444-4444-8444-444444444444',
+      id: '7d444840-9dc0-41d1-b245-5c55b25aa778',
       title: 'Payments API',
       slug: 'payments-api',
     };

@@ -8,7 +8,7 @@ import { RulesetsCatalogService, type RulesetFormInput } from './rulesets-catalo
 import { RulesetsApiService } from './rulesets-api.service';
 
 const rulesetDetail: RulesetDetail = {
-  id: '11111111-1111-4111-8111-111111111111',
+  id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
   name: 'API rules',
   slug: 'api-rules',
   description: '',

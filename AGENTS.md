@@ -21,7 +21,7 @@ When adding a package under `packages/`, copy an existing library package such a
 - `src/index.ts` only re-exports. Put each operation in its own file, the same way `@apiora/oas-parser` and `@apiora/oas-diagnostics` do. Do not leave the implementation in the barrel.
 - A new app under `apps/` follows the nearest existing app: `license: "Apache-2.0"`, a description, and a README. Do not leave those out.
 
-## Clean Architecture / Hexagonal Architecture
+## Hexagonal Architecture
 
 These rules apply to NestJS application modules under `apps/backend` (and the same shapes elsewhere when they appear).
 

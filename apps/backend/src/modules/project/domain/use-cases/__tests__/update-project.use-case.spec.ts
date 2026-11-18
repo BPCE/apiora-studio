@@ -97,7 +97,7 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
   });
 
   it('sets activeRulesetId and schedules a re-lint', async () => {
-    const rulesetId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const rulesetId = 'b1888c84-d104-4515-8689-9099f69eebbc';
     const project = buildProjectModel();
     const updatedProject = buildProjectModel({ activeRulesetId: rulesetId });
 
@@ -142,7 +142,7 @@ describe('[UNIT] UpdateProjectUseCase - update project metadata', () => {
       useCase.execute({
         workspaceId: project.workspaceId,
         projectId: project.id,
-        activeRulesetId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        activeRulesetId: 'c2999d95-e215-4626-979a-a1aa07affccd',
       }),
     ).rejects.toBeInstanceOf(ProjectValidationError);
   });

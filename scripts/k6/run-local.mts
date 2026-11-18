@@ -1,9 +1,9 @@
 // Local-only k6 harness: isolated Compose volumes, real application processes and SELECTs.
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, statfs, writeFile } from "node:fs/promises";
 import { openSync, closeSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpus, loadavg, tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { createServer } from "node:http";
 import { spawn, execFile } from "node:child_process";
@@ -47,6 +47,38 @@ const samples: {
   rssKiB: number;
 }[] = [];
 const queueSamples: Record<string, unknown>[] = [];
+const storageSamples: Record<string, unknown>[] = [];
+const storageSizeSql = `SELECT
+            clock_timestamp() AS sampled_at,
+            pg_database_size(current_database())::text AS database_bytes,
+            pg_total_relation_size('lint_jobs')::text AS jobs_relation_bytes,
+            pg_total_relation_size('project_lint_state')::text AS state_relation_bytes,
+            count(*)::int AS job_count,
+            coalesce(sum(pg_column_size(result_diagnostics)),0)::text AS studio_stored_bytes,
+            coalesce(sum(pg_column_size(result_raw_diagnostics)),0)::text AS raw_stored_bytes
+            FROM lint_jobs`;
+const endurance = process.env.BENCHMARK_ENDURANCE === "true";
+const trace = process.env.BENCHMARK_TRACE === "true";
+const hostSamples: Record<string, unknown>[] = [];
+const completedForTrace = new Set<string>();
+let fastJobs = 0;
+let slowJobs = 0;
+let diagnosticStop: string | undefined;
+let traceStopRequested = false;
+const stoppedProjects = new Set<string>();
+let dockerSampling: Promise<void> | undefined;
+const dockerSamples: Record<string, unknown>[] = [];
+let loadGenerator: ReturnType<typeof spawn> | undefined;
+let safetyStop: string | undefined;
+
+function stopLoad(reason: string, safety = true) {
+  if (safetyStop || diagnosticStop) return;
+
+  if (safety) safetyStop = reason;
+  else diagnosticStop = reason;
+  console.error(`Benchmark stop: ${reason}`);
+  loadGenerator?.kill("SIGINT"); // Diagnostic stops wait for verified, parked VUs; services drain their own work.
+}
 const secret = randomUUID();
 let pool: InstanceType<typeof Pool> | undefined;
 let s3;
@@ -205,12 +237,41 @@ try {
     APIORA_S3_FORCE_PATH_STYLE: "true",
     APIORA_S3_ACCESS_KEY_ID: "benchmark",
     APIORA_S3_SECRET_ACCESS_KEY: "benchmark-local-only",
+    ...(trace
+      ? { BENCHMARK_TRACE_FILE: join(artifacts, "pipeline.jsonl") }
+      : {}),
   };
   const back = start("backend", join(backend, "dist/src/main.js"), env);
   const lintFd = openSync(join(artifacts, "linter.log"), "w", 0o600);
+  // Node lifecycle events observe real thread replacement without changing engine code or limits.
+  const workerObserver = `
+    import { isMainThread } from 'node:worker_threads';
+    if (isMainThread) process.on('worker', (worker) => {
+      const threadId = worker.threadId;
+      const record = (event, code) => process.stderr.write(JSON.stringify({
+        event, time: new Date().toISOString(), threadId, code,
+        rssBytes: process.memoryUsage().rss
+      }) + '\\n');
+      record('benchmark-worker-created');
+      worker.once('online', () => record('benchmark-worker-online'));
+      worker.once('exit', (code) => record('benchmark-worker-exit', code));
+    });
+  `;
   const linter = spawn(
     process.execPath,
-    [join(root, "apps/linter/dist/main.js"), "--consume"],
+    [
+      ...(trace
+        ? ["--import", join(root, "scripts/k6/trace-pipeline.mjs")]
+        : []),
+      ...(endurance
+        ? [
+            "--import",
+            `data:text/javascript,${encodeURIComponent(workerObserver)}`,
+          ]
+        : []),
+      join(root, "apps/linter/dist/main.js"),
+      "--consume",
+    ],
     { cwd: root, env, stdio: ["ignore", lintFd, lintFd] },
   );
   closeSync(lintFd);
@@ -301,7 +362,25 @@ try {
         j.engine_id,j.policy_id,j.protocol_version,j.publication_mode,j.status,j.result_quality,j.attempt_count,
         j.created_at,j.available_at,j.started_at,j.finished_at,
         r.content_hash,v.bundle_hash,s.published_job_id,s.published_generation,s.published_spec_revision,
-        s.published_ruleset_version_id,s.published_engine_id,s.published_policy_id,s.requested_job_id,s.diagnostics,
+        s.published_ruleset_version_id,s.published_engine_id,s.published_policy_id,s.requested_job_id,
+        CASE WHEN j.status='succeeded' THEN (
+          SELECT jsonb_build_object(
+            'error',count(*) FILTER (WHERE d->>'severity'='error'),
+            'warn',count(*) FILTER (WHERE d->>'severity'='warn'),
+            'info',count(*) FILTER (WHERE d->>'severity'='info'),
+            'hint',count(*) FILTER (WHERE d->>'severity'='hint'))
+          FROM jsonb_array_elements(j.result_diagnostics) d
+        ) END AS expected_summary,
+        CASE WHEN j.status='succeeded' THEN (
+          SELECT jsonb_agg(value || jsonb_build_object('ordinal',ordinal) ORDER BY rank,ordinal)
+          FROM (
+            SELECT value,ordinal,CASE value->>'severity'
+              WHEN 'info' THEN 0 WHEN 'hint' THEN 0 WHEN 'error' THEN 1 ELSE 2 END AS rank
+            FROM jsonb_array_elements(j.result_diagnostics) WITH ORDINALITY d(value,ordinal)
+            ORDER BY rank,ordinal LIMIT 40
+          ) selected
+        ) END AS expected_items,
+        extract(epoch from (j.finished_at-j.started_at))*1000 AS processing_ms,
         extract(epoch from (j.started_at-j.created_at))*1000 AS queue_ms
         FROM lint_jobs j JOIN projects p ON p.id=j.project_id
         JOIN project_spec_revisions r ON r.project_id=j.project_id AND r.revision=j.spec_revision
@@ -312,10 +391,28 @@ try {
       );
 
       if (rows.length > 1) throw new Error("Ambiguous benchmark request");
+      const job = rows[0];
+      if (
+        trace &&
+        job?.status === "succeeded" &&
+        job.result_quality === "complete" &&
+        job.published_job_id === job.id &&
+        !completedForTrace.has(job.id)
+      ) {
+        completedForTrace.add(job.id);
+        if (Number(job.processing_ms) < 3000) fastJobs++;
+        if (Number(job.processing_ms) > 5000) slowJobs++;
+        if (fastJobs >= 10 && slowJobs >= 10 && !diagnosticStop)
+          traceStopRequested = true;
+      }
 
       res
         .writeHead(200, { "Content-Type": "application/json" })
-        .end(JSON.stringify(rows[0] ?? {}));
+        .end(
+          JSON.stringify(
+            rows[0] ? { ...rows[0], stop_requested: traceStopRequested } : {},
+          ),
+        );
     } catch {
       res.writeHead(503).end();
     }
@@ -344,6 +441,15 @@ try {
             });
         }
       })
+      .then(() => {
+        if (!endurance) return;
+
+        for (const point of samples.slice(-2)) {
+          const limitMiB = point.pid === linter.pid ? 3072 : 2048;
+          if (point.rssKiB > limitMiB * 1024)
+            stopLoad(`Process ${point.pid} RSS exceeded ${limitMiB} MiB`);
+        }
+      })
       .catch(() => {
         /* resource sampling unavailable on this host */
       })
@@ -360,6 +466,111 @@ try {
           [workspace.id, engineId],
         );
         queueSamples.push(rows[0]);
+        if (trace && (back.exitCode !== null || linter.exitCode !== null))
+          stopLoad("Observed application PID exited");
+        if (trace && queueSamples.length % 15 === 0 && !dockerSampling) {
+          dockerSampling = exec("docker", [
+            "stats",
+            "--no-stream",
+            "--format",
+            "{{json .}}",
+            `${project}-postgres-1`,
+            `${project}-seaweedfs-1`,
+          ])
+            .then(async ({ stdout }) => {
+              dockerSamples.push({
+                time: new Date().toISOString(),
+                containers: stdout
+                  .trim()
+                  .split("\n")
+                  .map((line) => JSON.parse(line)),
+              });
+              await writeFile(
+                join(artifacts, "docker-samples.json"),
+                JSON.stringify(dockerSamples, null, 2),
+              );
+            })
+            .catch((error: unknown) => {
+              console.error("Docker observation unavailable", String(error));
+            })
+            .finally(() => {
+              dockerSampling = undefined;
+            });
+        }
+        if (trace && queueSamples.length % 5 === 0) {
+          const before = new Date().toISOString();
+          const [vm, swap, pressure, postgres] = await Promise.all([
+            exec("vm_stat", []),
+            exec("sysctl", ["vm.swapusage"]),
+            exec("memory_pressure", ["-Q"]),
+            pool.query(`SELECT
+              (SELECT row_to_json(d) FROM pg_stat_database d WHERE datname=current_database()) AS database,
+              (SELECT row_to_json(b) FROM pg_stat_bgwriter b) AS bgwriter,
+              current_setting('track_io_timing') AS track_io_timing,
+              (SELECT json_agg(a) FROM (SELECT backend_type,state,wait_event_type,wait_event,count(*)
+                FROM pg_stat_activity WHERE datname=current_database()
+                GROUP BY backend_type,state,wait_event_type,wait_event) a) AS activity`),
+          ]);
+          const cpuTimes = cpus().reduce(
+            (sum, item) => {
+              for (const [key, value] of Object.entries(item.times))
+                sum[key] = (sum[key] ?? 0) + value;
+              return sum;
+            },
+            {} as Record<string, number>,
+          );
+          hostSamples.push({
+            before,
+            after: new Date().toISOString(),
+            cpuTimes,
+            load: loadavg(),
+            vm: vm.stdout,
+            swap: swap.stdout,
+            pressure: pressure.stdout,
+            postgres: postgres.rows[0],
+          });
+          await writeFile(
+            join(artifacts, "host-samples.json"),
+            JSON.stringify(hostSamples, null, 2),
+          );
+        }
+        if (
+          endurance &&
+          (queueSamples.length === 1 || queueSamples.length % 60 === 0)
+        ) {
+          const { rows: sizes } = await pool.query(storageSizeSql);
+          const disk = await statfs(root);
+          const hostFreeBytes = disk.bavail * disk.bsize;
+          const pressure = await exec("memory_pressure", ["-Q"]);
+          const freePercent = Number(
+            pressure.stdout.match(/free percentage: (\d+)%/)?.[1],
+          );
+          storageSamples.push({
+            ...sizes[0],
+            hostFreeBytes,
+            memoryFreePercent: Number.isFinite(freePercent)
+              ? freePercent
+              : null,
+          });
+          await Promise.all([
+            writeFile(
+              join(artifacts, "storage-samples.json"),
+              JSON.stringify(storageSamples, null, 2),
+            ),
+            writeFile(
+              join(artifacts, "resources.json"),
+              JSON.stringify(samples, null, 2),
+            ),
+            writeFile(
+              join(artifacts, "queue-samples.json"),
+              JSON.stringify(queueSamples, null, 2),
+            ),
+          ]);
+          if (hostFreeBytes < 5 * 1024 ** 3)
+            stopLoad("Host free disk fell below 5 GiB");
+          if (Number.isFinite(freePercent) && freePercent < 10)
+            stopLoad("System memory free percentage fell below 10%");
+        }
       })
       .catch(() => {
         /* A sampling failure is not a successful measurement. */
@@ -408,6 +619,8 @@ try {
       ALLOW_10_VUS: process.env.ALLOW_10_VUS || "false",
     },
   });
+  loadGenerator = k6;
+  if (safetyStop) k6.kill("SIGINT");
   let output = "";
   k6.stdout!.on("data", (chunk) => {
     output += chunk;
@@ -416,6 +629,17 @@ try {
   k6.stderr!.on("data", (chunk) => {
     output += chunk;
     process.stderr.write(chunk);
+    if (traceStopRequested && !diagnosticStop) {
+      for (const match of output.matchAll(
+        /BENCHMARK_STOP_READY:([a-f0-9-]{36})/g,
+      ))
+        stoppedProjects.add(match[1]);
+      if (stoppedProjects.size === Number(process.env.VUS || "1"))
+        stopLoad(
+          "Captured at least ten slow and ten fast jobs; all VUs verified and parked",
+          false,
+        );
+    }
   });
   const exit = await new Promise<number | null>((done, reject) => {
     k6.on("error", reject);
@@ -423,6 +647,7 @@ try {
   });
   clearInterval(sampler);
   await sampling;
+  await dockerSampling;
   await writeFile(join(artifacts, "k6.log"), output);
   await writeFile(
     join(artifacts, "resources.json"),
@@ -432,6 +657,14 @@ try {
     join(artifacts, "queue-samples.json"),
     JSON.stringify(queueSamples, null, 2),
   );
+  if (endurance) {
+    const { rows } = await pool.query(storageSizeSql);
+    storageSamples.push(rows[0]);
+    await writeFile(
+      join(artifacts, "storage-samples.json"),
+      JSON.stringify(storageSamples, null, 2),
+    );
+  }
   const { rows: timings } = await pool.query(
     `SELECT j.id,j.request_id,j.project_id,j.spec_revision,j.generation,
     j.publication_mode,j.status,j.result_quality,j.attempt_count,j.engine_id,j.ruleset_version_id,v.bundle_hash,
@@ -486,6 +719,10 @@ try {
         dataset: process.env.DATASET || "small",
         threads: 1,
         workerHeapMb: Number(env.APIORA_LINTER_WORKER_HEAP_MB),
+        endurance,
+        trace,
+        diagnosticStop: diagnosticStop ?? null,
+        safetyStop: safetyStop ?? null,
         jobRetriesFromPostgres: timings.reduce(
           (sum: number, job: { attempt_count: number }) =>
             sum + Math.max(0, job.attempt_count - 1),
@@ -534,7 +771,16 @@ try {
     }
   }
 
-  if (exit !== 0) throw new Error(`k6 failed (${exit}); inspect ${artifacts}`);
+  if (exit !== 0) {
+    const summary: {
+      metrics: Record<string, { thresholds?: Record<string, { ok: boolean }> }>;
+    } = JSON.parse(await readFile(summaryPath, "utf8"));
+    const failedThreshold = Object.values(summary.metrics).some((metric) =>
+      Object.values(metric.thresholds ?? {}).some((threshold) => !threshold.ok),
+    );
+    if (!diagnosticStop || exit !== 105 || failedThreshold)
+      throw new Error(`k6 failed (${exit}); inspect ${artifacts}`);
+  }
 } finally {
   clearInterval(sampler);
   await sampling;

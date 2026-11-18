@@ -64,7 +64,7 @@ describe('[UNIT] CreateRulesetUseCase', () => {
   it('imports from Git source then inserts an uploaded catalogue row', async () => {
     rulesetPort.findBySlug.mockResolvedValue(null);
     const created = {
-      id: '11111111-1111-4111-8111-111111111111',
+      id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
       name: 'Retail API rules',
       slug: 'retail-api-rules',
       description: 'Retail',
@@ -121,7 +121,7 @@ describe('[UNIT] CreateRulesetUseCase', () => {
   it('passes a private token to the clone without persisting it', async () => {
     rulesetPort.findBySlug.mockResolvedValue(null);
     rulesetPort.insert.mockResolvedValue({
-      id: '22222222-2222-4222-8222-222222222222',
+      id: '550e8400-e29b-41d4-a716-446655440000',
       name: 'Private API rules',
       slug: 'private-api-rules',
       description: '',
@@ -141,6 +141,7 @@ describe('[UNIT] CreateRulesetUseCase', () => {
 
     await useCase.execute({
       name: 'Private API rules',
+      description: '',
       repoUrl: 'https://github.com/org/repo.git',
       gitToken: 'read-token',
     });
@@ -161,6 +162,7 @@ describe('[UNIT] CreateRulesetUseCase', () => {
     await expect(
       useCase.execute({
         name: 'Private API rules',
+        description: '',
         repoUrl: 'https://github.com/org/repo.git',
         gitToken: 'read-token',
       }),
