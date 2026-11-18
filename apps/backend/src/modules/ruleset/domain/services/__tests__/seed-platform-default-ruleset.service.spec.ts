@@ -34,14 +34,14 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
   let service: SeedPlatformDefaultRulesetService;
 
   const legacy: RulesetModel = {
-    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    id: 'b1888c84-d104-4515-8689-9099f69eebbc',
     name: 'Apiora platform default',
     slug: 'apiora-platform-default',
     description: 'Legacy single platform default',
     source: 'builtin',
     isPlatformDefault: true,
     storageKey:
-      'catalog/rulesets-global/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/ruleset.yaml',
+      'catalog/rulesets-global/b1888c84-d104-4515-8689-9099f69eebbc/ruleset.yaml',
     git: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),

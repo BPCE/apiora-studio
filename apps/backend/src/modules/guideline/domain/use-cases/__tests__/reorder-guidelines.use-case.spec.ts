@@ -12,7 +12,7 @@ describe('[UNIT] ReorderGuidelinesUseCase', () => {
   const guidelinePort: MockProxy<GuidelinePort> = mock<GuidelinePort>();
 
   const a = {
-    id: '11111111-1111-4111-8111-111111111111',
+    id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
     title: 'A',
     content: 'a',
     position: 0,
@@ -20,7 +20,7 @@ describe('[UNIT] ReorderGuidelinesUseCase', () => {
     updatedAt: new Date('2026-08-26T10:00:00.000Z'),
   };
   const b = {
-    id: '22222222-2222-4222-8222-222222222222',
+    id: '550e8400-e29b-41d4-a716-446655440000',
     title: 'B',
     content: 'b',
     position: 1,

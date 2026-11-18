@@ -17,14 +17,14 @@ describe('[UNIT] DeleteGuidelineUseCase', () => {
   });
 
   it('deletes an existing guideline', async () => {
-    const id = '11111111-1111-4111-8111-111111111111';
+    const id = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
     guidelinePort.deleteById.calledWith(id).mockResolvedValue(true);
 
     await expect(useCase.execute(id)).resolves.toBeUndefined();
   });
 
   it('throws when the guideline does not exist', async () => {
-    const id = '11111111-1111-4111-8111-111111111111';
+    const id = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
     guidelinePort.deleteById.calledWith(id).mockResolvedValue(false);
 
     await expect(useCase.execute(id)).rejects.toBeInstanceOf(

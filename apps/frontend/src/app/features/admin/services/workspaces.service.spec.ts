@@ -53,7 +53,7 @@ describe('WorkspacesService', () => {
 
   it('creates a workspace', () => {
     const workspace: Workspace = {
-      id: '11111111-1111-4111-8111-111111111111',
+      id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
       name: 'Acme',
       slug: 'acme',
       email: 'owner@test.com',
@@ -99,7 +99,7 @@ describe('WorkspacesService', () => {
 
   it('updates a workspace status', () => {
     const workspace: Workspace = {
-      id: '11111111-1111-4111-8111-111111111111',
+      id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
       name: 'Acme',
       slug: 'acme',
       email: 'owner@test.com',

@@ -43,7 +43,7 @@ import type * as ConsumerModule from "../src/consumer.js";
 import type * as EngineModule from "../src/engine.js";
 import type * as LinterModule from "../src/linter.js";
 import type { Linter as LinterType } from "../src/linter.js";
-import type { LintRequest } from "../src/model.js";
+import type { LintRequest, LintResult } from "../src/model.js";
 
 // Load the compiled distribution while checking its API against source types.
 const { ShadowConsumer } = (await import(
@@ -481,6 +481,107 @@ describe("PostgreSQL shadow consumer with real S3 and Piscina", () => {
     });
     expect(await instance.processOnce()).toBe(false);
   });
+
+  it("drains two overlapping primary analyses with independent leases in one pool", async () => {
+    const input = await request(`() => {
+      const started = performance.timeOrigin + performance.now();
+      const deadline = performance.now() + 3000;
+      while (performance.now() < deadline) {}
+      return [{ message: started + ":" + (performance.timeOrigin + performance.now()) }];
+    }`);
+    const first = await seed(input, false, ENGINE_ID);
+    const second = await seed(input, false, ENGINE_ID);
+    const app = await create({ APIORA_LINTER_THREADS: "2" });
+    const instance = new ShadowConsumer(
+      queue,
+      app,
+      config({ APIORA_LINTER_LEASE_MS: "2000" }),
+      2,
+      "primary",
+    );
+    consumers.push(instance);
+    const renew = vi.spyOn(queue, "renew");
+    const claim = vi.spyOn(queue, "claim");
+    const executions: LintResult[] = [];
+    const run = app.run.bind(app);
+    const execution = vi
+      .spyOn(app, "run")
+      .mockImplementation(async (...args) => {
+        const result = await run(...args);
+        executions.push(result);
+        return result;
+      });
+    const running = instance.run();
+
+    try {
+      await until(async () =>
+        [first.source.id, second.source.id].every((id) =>
+          renew.mock.calls.some(([jobId]) => jobId === id),
+        ),
+      );
+      const attempts = await Promise.all([
+        job(first.source.id),
+        job(second.source.id),
+      ]);
+      expect(attempts.map((attempt) => attempt.status)).toEqual([
+        "running",
+        "running",
+      ]);
+      expect(new Set(attempts.map((attempt) => attempt.lease_token)).size).toBe(
+        2,
+      );
+      expect(await instance.processOnce()).toBe(false);
+
+      // Stop claims while both analyses are still running, then drain and publish both.
+      await instance.close();
+      await running;
+      expect(claim).toHaveBeenCalledTimes(2);
+      expect(executions).toHaveLength(2);
+      expect(new Set(executions.map((result) => result.threadId)).size).toBe(2);
+      const spans = executions.map((result) => {
+        const diagnostic = result.raw.find((item) => item.code === "test");
+        if (!diagnostic) throw new Error("Missing execution timing diagnostic");
+        const [start, end] = diagnostic.message.split(":").map(Number);
+        if (start === undefined || end === undefined)
+          throw new Error("Missing execution span");
+        return { start, end };
+      });
+      expect(Math.max(...spans.map((span) => span.start))).toBeLessThan(
+        Math.min(...spans.map((span) => span.end)),
+      );
+      for (const seeded of [first, second]) {
+        const finished = await job(seeded.source.id);
+        expect(finished).toMatchObject({
+          status: "succeeded",
+          result_quality: "complete",
+          attempt_count: 1,
+        });
+        expect(await state(seeded.projectId)).toMatchObject({
+          published_job_id: seeded.source.id,
+          published_spec_revision: "1",
+          published_generation: "1",
+          diagnostics: finished.result_diagnostics,
+        });
+        expect(await job(seeded.shadow.id)).toMatchObject({
+          status: "queued",
+          attempt_count: 0,
+        });
+        const attempt = attempts.find((item) => item.id === seeded.source.id);
+        expect(
+          renew.mock.calls
+            .filter(([id]) => id === seeded.source.id)
+            .every(([, token]) => token === attempt?.lease_token),
+        ).toBe(true);
+      }
+      expect(await instance.processOnce()).toBe(false);
+    } finally {
+      await instance.close();
+      await running;
+      execution.mockRestore();
+      renew.mockRestore();
+      claim.mockRestore();
+    }
+  }, 20000);
 
   it("keeps the last complete publication for a degraded primary result", async () => {
     const s = await seed(

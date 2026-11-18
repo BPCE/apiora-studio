@@ -8,7 +8,7 @@ import { ProjectsService } from '../../services/projects.service';
 import { ProjectRulesetPickerComponent } from './project-ruleset-picker.component';
 
 const pending: Ruleset = {
-  id: '11111111-1111-4111-8111-111111111111',
+  id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
   name: 'Main',
   slug: 'bpce-main',
   description: '',
@@ -24,7 +24,7 @@ describe('Project ruleset readiness', () => {
   it('disables unready versions and only persists a ready selection', () => {
     const ready = {
       ...pending,
-      id: '22222222-2222-4222-8222-222222222222',
+      id: '550e8400-e29b-41d4-a716-446655440000',
       name: 'Ready',
       slug: 'ready',
       activeVersionId: pending.id,
