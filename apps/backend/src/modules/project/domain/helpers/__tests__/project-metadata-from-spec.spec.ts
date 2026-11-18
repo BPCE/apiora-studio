@@ -1,10 +1,5 @@
-import {
-  detectSpecIdentity,
-  parseOpenApiInfoFieldsFromYaml,
-} from '@apiora/oas-parser';
 import { parse } from 'yaml';
 
-import { slugify } from '@common/utils/slugify.util';
 import {
   buildProjectMetadataPatch,
   buildProjectMetadataPatchFromSpec,
@@ -83,59 +78,79 @@ paths: {}
 });
 
 describe('prepared metadata', () => {
-  const project = buildProjectModel();
-  const contents = [
-    'openapi: 3.0.3\ninfo: {title: Demo, version: 2.0.0, description: " Details "}',
-    'swagger: "2.0"\ninfo: {title: Demo}',
-    '{}',
-    'info: null',
-    'info: {version: 12, title: false, description: [x]}',
-    'info: {title: "", version: "", description: ""}',
-    'base: &base {title: Alias, version: 1.0.0}\ninfo: *base',
-    'external: {$ref: "missing.yaml"}',
-    '[]',
-    '42',
-    'not: [valid',
+  const project = buildProjectModel({
+    title: 'Existing API',
+    slug: 'existing-api',
+    documentVersion: '1.0.0',
+    description: 'Existing description',
+    specVersion: '3.0.3',
+  });
+  const clearedInfo = { title: '', documentVersion: '', description: '' };
+  const cases = [
+    {
+      name: 'trimmed OpenAPI info',
+      content:
+        'openapi: 3.0.3\ninfo: {title: Demo, version: 2.0.0, description: " Details "}',
+      expected: {
+        title: 'Demo',
+        slug: 'demo',
+        documentVersion: '2.0.0',
+        description: 'Details',
+      },
+    },
+    {
+      name: 'Swagger version',
+      content: 'swagger: "2.0"\ninfo: {title: Demo}',
+      expected: {
+        ...clearedInfo,
+        title: 'Demo',
+        slug: 'demo',
+        specVersion: '2.0',
+      },
+    },
+    { name: 'empty document', content: '{}', expected: clearedInfo },
+    { name: 'null info', content: 'info: null', expected: clearedInfo },
+    {
+      name: 'non-string fields',
+      content: 'info: {version: 12, title: false, description: [x]}',
+      expected: clearedInfo,
+    },
+    {
+      name: 'empty strings',
+      content: 'info: {title: "", version: "", description: ""}',
+      expected: clearedInfo,
+    },
+    {
+      name: 'aliased info',
+      content: 'base: &base {title: Alias, version: 1.0.0}\ninfo: *base',
+      expected: { title: 'Alias', slug: 'alias', description: '' },
+    },
+    {
+      name: 'unresolved external reference',
+      content: 'external: {$ref: "missing.yaml"}',
+      expected: clearedInfo,
+    },
+    { name: 'array root', content: '[]', expected: clearedInfo },
+    { name: 'scalar root', content: '42', expected: clearedInfo },
   ];
 
-  it.each(contents)(
-    'matches the previous two-pass metadata for %j',
-    (content) => {
-      let parsed: unknown;
-      try {
-        parsed = parse(content);
-      } catch {
-        expect(buildProjectMetadataPatchFromSpec(project, content)).toEqual({});
-        return;
-      }
-      const info = parseOpenApiInfoFieldsFromYaml(content);
-      const expected: Record<string, unknown> = {};
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const version = detectSpecIdentity(
-          parsed as Record<string, unknown>,
-        ).version;
-        if (version && version !== project.specVersion)
-          expected.specVersion = version;
-      }
-      if (info.description !== project.description)
-        expected.description = info.description;
-      if ((info.version ?? '') !== project.documentVersion)
-        expected.documentVersion = info.version ?? '';
-      const nextTitle = info.title ?? '';
-      if (nextTitle !== project.title) {
-        expected.title = nextTitle;
-        if (nextTitle) {
-          const slug = slugify(nextTitle);
-          if (slug && slug !== project.slug) expected.slug = slug;
-        }
-      }
-      const actual = buildProjectMetadataPatchFromSpec(project, content);
-      expect(actual).toEqual(expected);
-      expect(
-        buildProjectMetadataPatch(project, prepareProjectSpecMetadata(parsed)),
-      ).toEqual(actual);
-    },
-  );
+  it.each(cases)('preserves metadata for $name', ({ content, expected }) => {
+    expect(buildProjectMetadataPatchFromSpec(project, content)).toEqual(
+      expected,
+    );
+    expect(
+      buildProjectMetadataPatch(
+        project,
+        prepareProjectSpecMetadata(parse(content)),
+      ),
+    ).toEqual(expected);
+  });
+
+  it('leaves metadata unchanged when YAML cannot be parsed', () => {
+    expect(buildProjectMetadataPatchFromSpec(project, 'not: [valid')).toEqual(
+      {},
+    );
+  });
 
   it('compares prepared fields against the current locked metadata, not an earlier project', () => {
     const prepared = prepareProjectSpecMetadata(

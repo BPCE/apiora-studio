@@ -29,7 +29,23 @@ const schema = require(
   join(backend, "dist/src/infrastructure/database/schema.js"),
 );
 const bcrypt = require("bcrypt");
+const docker = process.env.BENCHMARK_DOCKER === "true";
+const burst = process.env.BURST === "true";
+const saveTrace = process.env.BENCHMARK_SAVE_TRACE;
+if (saveTrace && (!docker || !burst))
+  throw new Error("Save tracing is restricted to an isolated Docker burst");
+if (
+  burst &&
+  (!docker ||
+    process.env.VUS !== "20" ||
+    process.env.ITERATIONS !== "1" ||
+    process.env.DURATION)
+)
+  throw new Error(
+    "Burst requires isolated Docker, 20 VUs, one iteration and no duration",
+  );
 const runId = randomUUID();
+const databasePassword = randomUUID();
 const project = `apiora-k6-${runId}`;
 const composeArgs = [
   "compose",
@@ -37,6 +53,7 @@ const composeArgs = [
   project,
   "-f",
   join(root, "compose.loadtest.yaml"),
+  ...(docker ? ["--profile", "applications"] : []),
 ];
 const artifacts = await mkdtemp(join(tmpdir(), "apiora-k6-"));
 const children: ReturnType<typeof spawn>[] = [];
@@ -47,6 +64,7 @@ const samples: {
   rssKiB: number;
 }[] = [];
 const queueSamples: Record<string, unknown>[] = [];
+const measurementErrors: string[] = [];
 const storageSamples: Record<string, unknown>[] = [];
 const storageSizeSql = `SELECT
             clock_timestamp() AS sampled_at,
@@ -68,8 +86,11 @@ let traceStopRequested = false;
 const stoppedProjects = new Set<string>();
 let dockerSampling: Promise<void> | undefined;
 const dockerSamples: Record<string, unknown>[] = [];
+const containerServices = ["backend", "linter-a", "linter-b"];
+const containerPrefix = `${project}-`;
 let loadGenerator: ReturnType<typeof spawn> | undefined;
 let safetyStop: string | undefined;
+let measurementStartedAt: number | undefined;
 
 function stopLoad(reason: string, safety = true) {
   if (safetyStop || diagnosticStop) return;
@@ -90,6 +111,11 @@ async function compose(...args: string[]) {
   return (
     await exec("docker", [...composeArgs, ...args], {
       maxBuffer: 4 * 1024 * 1024,
+      env: {
+        ...process.env,
+        APIORA_BENCHMARK_IMAGE: `apiora-k6-app:${runId}`,
+        APIORA_BENCHMARK_DB_PASSWORD: databasePassword,
+      },
     })
   ).stdout.trim();
 }
@@ -134,6 +160,13 @@ async function api(base: string, path: string, body: unknown, token?: string) {
 }
 
 try {
+  if (
+    process.env.VUS === "20" &&
+    (!docker || process.env.ALLOW_20_VUS !== "true")
+  )
+    throw new Error(
+      "20 VUs require isolated Docker mode and explicit approval",
+    );
   if (Number(process.versions.node.split(".")[0]) !== 24)
     throw new Error("Node.js 24 required");
 
@@ -147,17 +180,48 @@ try {
       "Unset PROJECT_ID, BASE_URL and DATABASE_URL; this runner creates its own isolated target",
     );
 
-  await compose("up", "-d", "--wait", "--wait-timeout", "120");
+  if (docker) {
+    const disk = await statfs(root);
+    if (disk.bavail * disk.bsize < 15 * 1024 ** 3)
+      throw new Error("At least 15 GiB host disk space required");
+    console.log(`Building isolated benchmark image; artifacts: ${artifacts}`);
+    await compose("build", "backend");
+  }
+  await compose(
+    "up",
+    "-d",
+    "--wait",
+    "--wait-timeout",
+    "120",
+    "postgres",
+    "seaweedfs",
+  );
   const pgPort = (await compose("port", "postgres", "5432")).split(":").at(-1);
   const s3Port = (await compose("port", "seaweedfs", "8333")).split(":").at(-1);
-  const databaseUrl = `postgresql://benchmark:benchmark-local-only@127.0.0.1:${pgPort}/apiora_k6`;
-  pool = new Pool({ connectionString: databaseUrl, max: 3 });
+  const databaseUrl = new URL("postgresql://127.0.0.1/apiora_k6");
+  databaseUrl.username = "benchmark";
+  databaseUrl.password = databasePassword;
+  if (!pgPort || !s3Port) throw new Error("Missing isolated service port");
+  databaseUrl.port = pgPort;
+  pool = new Pool({ connectionString: databaseUrl.href, max: 3 });
   const db = drizzle(pool, { schema });
   await migrate(db, { migrationsFolder: join(backend, "drizzle") });
-  const { stdout } = await exec(process.execPath, [
-    join(root, "apps/linter/dist/main.js"),
-    "--engine-id",
-  ]);
+  const { stdout } = docker
+    ? {
+        stdout: await compose(
+          "run",
+          "--rm",
+          "--no-deps",
+          "linter-a",
+          "node",
+          "apps/linter/dist/main.js",
+          "--engine-id",
+        ),
+      }
+    : await exec(process.execPath, [
+        join(root, "apps/linter/dist/main.js"),
+        "--engine-id",
+      ]);
   const engineId = stdout.trim();
 
   if (
@@ -208,14 +272,14 @@ try {
   await bundles.read(version);
   await versions.promote(rulesetId, version.id);
   const port = await freePort();
-  const base = `http://127.0.0.1:${port}`;
+  let base = `http://127.0.0.1:${port}`;
   const password = randomUUID();
   const env: NodeJS.ProcessEnv = {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
     NODE_ENV: "test",
     PORT: String(port),
-    DATABASE_URL: databaseUrl,
+    DATABASE_URL: databaseUrl.href,
     JWT_SECRET: randomUUID(),
     ADMIN_EMAIL: "admin@benchmark.invalid",
     ADMIN_PASSWORD_HASH: await bcrypt.hash(password, 10),
@@ -241,45 +305,120 @@ try {
       ? { BENCHMARK_TRACE_FILE: join(artifacts, "pipeline.jsonl") }
       : {}),
   };
-  const back = start("backend", join(backend, "dist/src/main.js"), env);
+  const back = docker
+    ? undefined
+    : start("backend", join(backend, "dist/src/main.js"), env);
   const lintFd = openSync(join(artifacts, "linter.log"), "w", 0o600);
-  // Node lifecycle events observe real thread replacement without changing engine code or limits.
-  const workerObserver = `
-    import { isMainThread } from 'node:worker_threads';
-    if (isMainThread) process.on('worker', (worker) => {
-      const threadId = worker.threadId;
-      const record = (event, code) => process.stderr.write(JSON.stringify({
-        event, time: new Date().toISOString(), threadId, code,
-        rssBytes: process.memoryUsage().rss
-      }) + '\\n');
-      record('benchmark-worker-created');
-      worker.once('online', () => record('benchmark-worker-online'));
-      worker.once('exit', (code) => record('benchmark-worker-exit', code));
-    });
-  `;
-  const linter = spawn(
-    process.execPath,
-    [
-      ...(trace
-        ? ["--import", join(root, "scripts/k6/trace-pipeline.mjs")]
-        : []),
-      ...(endurance
-        ? [
-            "--import",
-            `data:text/javascript,${encodeURIComponent(workerObserver)}`,
-          ]
-        : []),
-      join(root, "apps/linter/dist/main.js"),
-      "--consume",
-    ],
-    { cwd: root, env, stdio: ["ignore", lintFd, lintFd] },
-  );
+  const linter = docker
+    ? undefined
+    : spawn(
+        process.execPath,
+        [
+          ...(trace
+            ? ["--import", join(root, "scripts/k6/trace-pipeline.mjs")]
+            : []),
+          ...(endurance
+            ? ["--import", join(root, "scripts/k6/observe-linter.mjs")]
+            : []),
+          join(root, "apps/linter/dist/main.js"),
+          "--consume",
+        ],
+        { cwd: root, env, stdio: ["ignore", lintFd, lintFd] },
+      );
   closeSync(lintFd);
-  children.push(linter);
+  if (linter) children.push(linter);
+  if (docker) {
+    const dockerDatabaseUrl = new URL(databaseUrl);
+    dockerDatabaseUrl.hostname = "postgres";
+    dockerDatabaseUrl.port = "5432";
+    const dockerEnv = {
+      ...env,
+      PATH: undefined,
+      HOME: undefined,
+      PORT: "3000",
+      DATABASE_URL: dockerDatabaseUrl.href,
+      BENCHMARK_OBSERVE_QUEUE: "true",
+      APIORA_S3_ENDPOINT: "http://seaweedfs:8333",
+      APIORA_STORAGE_ROOT: "/tmp/apiora",
+      APIORA_RULESET_PATH:
+        "/workspace/packages/oas-spectral/fixtures/business-bpce/ruleset.yaml",
+      APIORA_LINTER_WORKER_HEAP_MB: "768",
+      APIORA_LINTER_POLL_MS: "1000",
+      BENCHMARK_TRACE_FILE: undefined,
+    };
+    if (saveTrace)
+      await writeFile(
+        join(artifacts, "save-trace.cjs"),
+        await readFile(saveTrace),
+        { mode: 0o600 },
+      );
+    const override = join(artifacts, "compose-applications.json");
+    await writeFile(
+      override,
+      JSON.stringify({
+        services: Object.fromEntries(
+          containerServices.map((name) => [
+            name,
+            {
+              environment: Object.fromEntries(
+                Object.entries(dockerEnv).map(([key, value]) => [
+                  key,
+                  value?.replaceAll("$", () => "$$"),
+                ]),
+              ),
+              ...(name === "backend"
+                ? saveTrace
+                  ? {
+                      volumes: [
+                        `${resolve(saveTrace)}:/benchmark-save-trace.cjs:ro`,
+                      ],
+                      command: [
+                        "node",
+                        "--require",
+                        "/benchmark-save-trace.cjs",
+                        "apps/backend/dist/src/main.js",
+                      ],
+                    }
+                  : {}
+                : {
+                    command: [
+                      "node",
+                      "--import",
+                      "/workspace/scripts/k6/observe-linter.mjs",
+                      "apps/linter/dist/main.js",
+                      "--consume",
+                    ],
+                  }),
+            },
+          ]),
+        ),
+      }),
+      { mode: 0o600 },
+    );
+    composeArgs.push("-f", override);
+    await compose("up", "-d", "backend", "linter-a", "linter-b");
+    base = `http://127.0.0.1:${(await compose("port", "backend", "3000")).split(":").at(-1)}`;
+    await writeFile(
+      join(artifacts, "containers.json"),
+      await compose("ps", "--format", "json"),
+    );
+  }
   let ready = false;
 
   for (let attempt = 0; attempt < 120; attempt++) {
-    if (back.exitCode !== null || linter.exitCode !== null)
+    if (docker && attempt % 10 === 0) {
+      const states = await compose("ps", "--all", "--format", "json");
+      if (
+        states
+          .split("\n")
+          .filter(Boolean)
+          .some((line) => JSON.parse(line).State === "exited")
+      )
+        throw new Error(
+          "Benchmark application exited; inspect retained container logs",
+        );
+    }
+    if (!docker && (back!.exitCode !== null || linter!.exitCode !== null))
       throw new Error("Application exited; inspect local logs");
 
     try {
@@ -315,7 +454,7 @@ try {
   });
   await pool.end();
   pool = new Pool({
-    connectionString: databaseUrl,
+    connectionString: databaseUrl.href,
     max: 2,
     options: "-c default_transaction_read_only=on",
   });
@@ -340,9 +479,15 @@ try {
             WHERE p.workspace_id=$1 AND j.status IN ('queued','running')) AS ready`,
           [workspace.id],
         );
+        if (
+          rows[0]?.ready &&
+          measurementStartedAt === undefined &&
+          (!burst || url.searchParams.get("measure") === "true")
+        )
+          measurementStartedAt = Date.now() + (burst ? 5000 : 0);
         res
           .writeHead(200, { "Content-Type": "application/json" })
-          .end(JSON.stringify(rows[0]));
+          .end(JSON.stringify({ ...rows[0], startAt: measurementStartedAt }));
         return;
       }
 
@@ -422,12 +567,16 @@ try {
   sampler = setInterval(() => {
     if (sampling) return;
 
-    sampling = exec("ps", [
-      "-p",
-      `${back.pid},${linter.pid}`,
-      "-o",
-      "pid=,%cpu=,rss=",
-    ])
+    sampling = (
+      docker
+        ? Promise.resolve({ stdout: "" })
+        : exec("ps", [
+            "-p",
+            `${back?.pid},${linter?.pid}`,
+            "-o",
+            "pid=,%cpu=,rss=",
+          ])
+    )
       .then(async ({ stdout }) => {
         for (const line of stdout.trim().split("\n")) {
           const [pid, cpu, rss] = line.trim().split(/\s+/).map(Number);
@@ -445,7 +594,7 @@ try {
         if (!endurance) return;
 
         for (const point of samples.slice(-2)) {
-          const limitMiB = point.pid === linter.pid ? 3072 : 2048;
+          const limitMiB = point.pid === linter?.pid ? 3072 : 2048;
           if (point.rssKiB > limitMiB * 1024)
             stopLoad(`Process ${point.pid} RSS exceeded ${limitMiB} MiB`);
         }
@@ -459,6 +608,7 @@ try {
           count(*) FILTER (WHERE j.status='queued')::int AS queued,
           count(*) FILTER (WHERE j.status='queued' AND j.available_at<=clock_timestamp())::int AS eligible,
           count(*) FILTER (WHERE j.status='running')::int AS running,
+          count(*) FILTER (WHERE j.status='running' AND j.lease_expires_at<=clock_timestamp())::int AS expired_running,
           coalesce(max(extract(epoch FROM (clock_timestamp()-j.available_at))*1000)
             FILTER (WHERE j.status='queued' AND j.available_at<=clock_timestamp()),0) AS oldest_eligible_ms
           FROM lint_jobs j JOIN projects p ON p.id=j.project_id
@@ -466,9 +616,17 @@ try {
           [workspace.id, engineId],
         );
         queueSamples.push(rows[0]);
-        if (trace && (back.exitCode !== null || linter.exitCode !== null))
+        if (
+          trace &&
+          !docker &&
+          (back!.exitCode !== null || linter!.exitCode !== null)
+        )
           stopLoad("Observed application PID exited");
-        if (trace && queueSamples.length % 15 === 0 && !dockerSampling) {
+        if (
+          (trace || docker) &&
+          queueSamples.length % (docker ? 5 : 15) === 0 &&
+          !dockerSampling
+        ) {
           dockerSampling = exec("docker", [
             "stats",
             "--no-stream",
@@ -476,9 +634,28 @@ try {
             "{{json .}}",
             `${project}-postgres-1`,
             `${project}-seaweedfs-1`,
+            ...(docker
+              ? containerServices.map((name) => `${containerPrefix}${name}-1`)
+              : []),
           ])
             .then(async ({ stdout }) => {
+              const cgroups = docker
+                ? await Promise.all(
+                    containerServices.map(async (service) => ({
+                      service,
+                      data: await compose(
+                        "exec",
+                        "-T",
+                        service,
+                        "sh",
+                        "-c",
+                        "cat /sys/fs/cgroup/cpu.stat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.events; grep VmRSS /proc/1/status",
+                      ),
+                    })),
+                  )
+                : [];
               dockerSamples.push({
+                cgroups,
                 time: new Date().toISOString(),
                 containers: stdout
                   .trim()
@@ -491,13 +668,14 @@ try {
               );
             })
             .catch((error: unknown) => {
+              measurementErrors.push(`Docker observation: ${String(error)}`);
               console.error("Docker observation unavailable", String(error));
             })
             .finally(() => {
               dockerSampling = undefined;
             });
         }
-        if (trace && queueSamples.length % 5 === 0) {
+        if ((trace || docker) && queueSamples.length % 5 === 0) {
           const before = new Date().toISOString();
           const [vm, swap, pressure, postgres] = await Promise.all([
             exec("vm_stat", []),
@@ -535,7 +713,7 @@ try {
           );
         }
         if (
-          endurance &&
+          (endurance || docker) &&
           (queueSamples.length === 1 || queueSamples.length % 60 === 0)
         ) {
           const { rows: sizes } = await pool.query(storageSizeSql);
@@ -566,14 +744,15 @@ try {
               JSON.stringify(queueSamples, null, 2),
             ),
           ]);
-          if (hostFreeBytes < 5 * 1024 ** 3)
-            stopLoad("Host free disk fell below 5 GiB");
+          if (hostFreeBytes < (docker ? 15 : 5) * 1024 ** 3)
+            stopLoad(`Host free disk fell below ${docker ? 15 : 5} GiB`);
           if (Number.isFinite(freePercent) && freePercent < 10)
             stopLoad("System memory free percentage fell below 10%");
         }
       })
-      .catch(() => {
-        /* A sampling failure is not a successful measurement. */
+      .catch((error: unknown) => {
+        measurementErrors.push(String(error));
+        console.error("Resource observation failed", String(error));
       })
       .finally(() => {
         sampling = undefined;
@@ -581,7 +760,24 @@ try {
   }, 1000);
   let specFile = "";
 
-  if (process.env.DATASET === "large") {
+  let smallSpecFile = "";
+  if (process.env.DATASET === "mixed") {
+    smallSpecFile = join(artifacts, "openapi-1k.yaml");
+    specFile = join(artifacts, "openapi-10k.yaml");
+    for (const [groups, output] of [
+      ["0", smallSpecFile],
+      ["37", specFile],
+    ] as const)
+      await exec("python3", [
+        join(root, "scripts/generate-petstore-large.py"),
+        "--groups",
+        groups,
+        "--variants",
+        "0",
+        "--output",
+        output,
+      ]);
+  } else if (process.env.DATASET === "large") {
     if (process.env.SPEC_FILE) {
       specFile = resolve(process.env.SPEC_FILE);
     } else {
@@ -598,27 +794,42 @@ try {
     throw new Error("DATASET must be small or large");
 
   const summaryPath = join(artifacts, "k6-summary.json");
-  const k6 = spawn("k6", ["run", join(root, "scripts/k6/lint-load.js")], {
-    cwd: root,
-    stdio: ["ignore", "pipe", "pipe"],
-    env: {
-      PATH: process.env.PATH,
-      HOME: process.env.HOME,
-      BENCHMARK_BASE_URL: base,
-      BENCHMARK_SQL_URL: `http://127.0.0.1:${sqlPort}`,
-      BENCHMARK_TOKEN: secret,
-      BENCHMARK_AUTH: auth.token,
-      RUN_ID: runId,
-      BUNDLE_HASH: prepared.hash,
-      ENGINE_ID: engineId,
-      SPEC_FILE: specFile,
-      BENCHMARK_SUMMARY_PATH: summaryPath,
-      VUS: process.env.VUS || "1",
-      ITERATIONS: process.env.ITERATIONS || "3",
-      ...(process.env.DURATION ? { DURATION: process.env.DURATION } : {}),
-      ALLOW_10_VUS: process.env.ALLOW_10_VUS || "false",
+  const k6 = spawn(
+    "k6",
+    [
+      "run",
+      ...(endurance
+        ? ["--out", `json=${join(artifacts, "k6-samples.jsonl")}`]
+        : []),
+      join(root, "scripts/k6/lint-load.js"),
+    ],
+    {
+      cwd: root,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        BENCHMARK_BASE_URL: base,
+        BENCHMARK_SQL_URL: `http://127.0.0.1:${sqlPort}`,
+        BENCHMARK_TOKEN: secret,
+        BENCHMARK_AUTH: auth.token,
+        RUN_ID: runId,
+        BUNDLE_HASH: prepared.hash,
+        ENGINE_ID: engineId,
+        SPEC_FILE: specFile,
+        SPEC_SMALL_FILE: smallSpecFile,
+        DATASET: process.env.DATASET || "small",
+        THINK_TIME: process.env.THINK_TIME || (docker ? "true" : "false"),
+        BURST: burst ? "true" : "false",
+        ALLOW_20_VUS: process.env.ALLOW_20_VUS || "false",
+        BENCHMARK_SUMMARY_PATH: summaryPath,
+        VUS: process.env.VUS || "1",
+        ITERATIONS: process.env.ITERATIONS || "3",
+        ...(process.env.DURATION ? { DURATION: process.env.DURATION } : {}),
+        ALLOW_10_VUS: process.env.ALLOW_10_VUS || "false",
+      },
     },
-  });
+  );
   loadGenerator = k6;
   if (safetyStop) k6.kill("SIGINT");
   let output = "";
@@ -645,6 +856,7 @@ try {
     k6.on("error", reject);
     k6.on("exit", done);
   });
+  const measurementEndedAt = Date.now();
   clearInterval(sampler);
   await sampling;
   await dockerSampling;
@@ -672,15 +884,22 @@ try {
     jsonb_array_length(j.result_diagnostics) AS studio_diagnostic_count,
     octet_length(j.result_raw_diagnostics::text) AS raw_json_bytes,
     octet_length(j.result_diagnostics::text) AS studio_json_bytes,
-    r.content_hash,j.created_at,j.available_at,j.started_at,j.finished_at,
+    r.content_hash,j.lease_owner,j.last_error_code,j.created_at,j.available_at,j.started_at,j.finished_at,
     extract(epoch FROM (j.available_at-j.created_at))*1000 AS eligibility_delay_ms,
     extract(epoch FROM (j.started_at-j.available_at))*1000 AS eligible_to_claim_ms,
     extract(epoch FROM (j.finished_at-j.started_at))*1000 AS claimed_to_settlement_ms
     FROM lint_jobs j JOIN projects p ON p.id=j.project_id
     JOIN project_spec_revisions r ON r.project_id=j.project_id AND r.revision=j.spec_revision AND r.save_request_id=j.request_id
     JOIN ruleset_versions v ON v.id=j.ruleset_version_id
-    WHERE p.workspace_id=$1 AND r.revision>1 ORDER BY j.created_at,j.id`,
-    [workspace.id],
+    WHERE p.workspace_id=$1 AND r.revision>1
+    AND ($2::timestamptz IS NULL OR j.created_at >= $2)
+    ORDER BY j.created_at,j.id`,
+    [
+      workspace.id,
+      burst && measurementStartedAt !== undefined
+        ? new Date(measurementStartedAt)
+        : null,
+    ],
   );
   await writeFile(
     join(artifacts, "job-timings.json"),
@@ -712,13 +931,33 @@ try {
       {
         runId,
         composeProject: project,
-        node: process.version,
+        node: docker
+          ? (await compose("exec", "-T", "backend", "node", "--version")).trim()
+          : process.version,
+        harnessNode: process.version,
+        measurement:
+          measurementStartedAt === undefined
+            ? null
+            : {
+                startedAt: new Date(measurementStartedAt).toISOString(),
+                endedAt: new Date(measurementEndedAt).toISOString(),
+                durationMs: measurementEndedAt - measurementStartedAt,
+                // k6 counter rates include setup; use this window for useful throughput.
+                verifiedPublications: JSON.parse(
+                  await readFile(summaryPath, "utf8"),
+                ).metrics.piscina_jobs_complete.count,
+              },
         engineId,
         bundleHash: prepared.hash,
         versionId: version.id,
         dataset: process.env.DATASET || "small",
+        docker,
+        burst,
+        saveTrace: Boolean(saveTrace),
+        measurementErrors,
+        consumers: docker ? 2 : 1,
         threads: 1,
-        workerHeapMb: Number(env.APIORA_LINTER_WORKER_HEAP_MB),
+        workerHeapMb: docker ? 768 : Number(env.APIORA_LINTER_WORKER_HEAP_MB),
         endurance,
         trace,
         diagnosticStop: diagnosticStop ?? null,
@@ -771,6 +1010,22 @@ try {
     }
   }
 
+  if (docker) {
+    for (const service of containerServices) {
+      await writeFile(
+        join(artifacts, `${service}.log`),
+        await compose("logs", "--no-color", "--no-log-prefix", service),
+      );
+      const { stdout } = await exec("docker", [
+        "inspect",
+        `${containerPrefix}${service}-1`,
+      ]);
+      // Inspect contains synthetic credentials; keep it private and do not publish it.
+      await writeFile(join(artifacts, `${service}-inspect.json`), stdout, {
+        mode: 0o600,
+      });
+    }
+  }
   if (exit !== 0) {
     const summary: {
       metrics: Record<string, { thresholds?: Record<string, { ok: boolean }> }>;
@@ -788,6 +1043,17 @@ try {
     sqlServer.listening ? sqlServer.close(() => done()) : done(),
   );
 
+  if (docker) {
+    // Drain only this run's applications before stopping its isolated dependencies.
+    await compose("stop", "-t", "35", "backend", "linter-a", "linter-b").catch(
+      () => {},
+    );
+    for (const service of containerServices)
+      await writeFile(
+        join(artifacts, `${service}.log`),
+        await compose("logs", "--no-color", "--no-log-prefix", service),
+      ).catch(() => {});
+  }
   for (const child of children) child.kill("SIGTERM");
 
   await Promise.all(

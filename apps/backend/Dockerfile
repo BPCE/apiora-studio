@@ -51,6 +51,15 @@ RUN pnpm --filter @apiora/oas-diagnostics build \
 RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
   pnpm deploy --filter @apiora/backend --prod /prod/backend
 
+# Local benchmark only. The production runtime below is unchanged.
+FROM build AS benchmark
+
+COPY apps/linter ./apps/linter
+RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
+  pnpm install --frozen-lockfile --filter @apiora/linter... \
+  && pnpm --filter @apiora/linter build
+COPY scripts/k6 ./scripts/k6
+
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime
 
 ENV NODE_ENV=production

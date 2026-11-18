@@ -44,6 +44,130 @@ need it. Do not merge `compose.loadtest.yaml` with `compose.yaml` or use
 `pnpm docker:down` to manage dedicated runs. Development publication configuration
 is unchanged.
 
+## Docker multi-consumer smoke and prepared 20-VU stage
+
+Use the same runner and scenario with the optional applications profile of
+`compose.loadtest.yaml`. It builds the `benchmark` target of the existing backend
+Dockerfile locally. The production runtime target and development services are
+unchanged. No image is pushed. The benchmark image includes development build
+packages and is not a production runtime image.
+
+```sh
+pnpm exec turbo run build --filter=@apiora/backend --filter=@apiora/linter
+BENCHMARK_DOCKER=true DATASET=mixed VUS=5 ITERATIONS=3 pnpm k6:local
+```
+
+Each invocation creates a unique Compose project, image tag, database, S3 bucket
+namespace and volumes. There are two independent primary consumers sharing the
+queue, each with one Piscina thread, 768 MiB old-generation heap and 1000 ms idle
+polling. Backend and both consumers receive the identity printed by the built
+Linux executable, never a host-runtime engine identity. Application runtime Node
+comes from the existing pinned Dockerfile; it currently differs from the older
+Node 24.15.0 isolated benchmarks. `run.json` records both runtime and harness Node.
+
+| Service             | CPU limit | RAM limit |
+| ------------------- | --------: | --------: |
+| Backend             |         1 |  1536 MiB |
+| PostgreSQL          |         1 |     1 GiB |
+| SeaweedFS           |       0.5 |   768 MiB |
+| Each of two linters |         2 |     2 GiB |
+
+Linter memory+swap is capped at 2 GiB. CPU limits are quotas, not dedicated cores;
+container limits are not reservations. These limits sum to 6.5 CPU / 7.25 GiB,
+sharing the Docker Desktop VM with existing services. Verify the VM budget and
+observed usage before increasing load. The runner retains its host-memory guard
+and stops if sampled host free disk falls below 15 GiB. It never stops unrelated
+containers or deletes any volume.
+
+`DATASET=mixed` runs the existing generator into temporary files: 1034 lines for
+1k and 10062 for 10k. Every fifth VU uses 10k; the others use 1k (80/20). Actual
+saved bytes include the existing deterministic project title and descriptive
+extension; each request's exact SHA-256 is verified. Contract sizes have separate
+save/queue/processing/end-to-end counters and percentiles. Do not treat pooled
+percentiles as homogeneous-workload results.
+
+With Docker mode, each iteration browses projects, reads its assigned project's
+metadata and YAML/ETag, thinks for 2–4 seconds, saves, polls the lightweight lint
+status alongside exact SQL verification, reads the first two diagnostic pages,
+then thinks for 3–5 seconds. `info.version` remains stable. The next save waits
+for the preceding exact publication. VUs share the synthetic workspace account;
+this exercises active HTTP sessions, not separate user-account/RBAC performance
+or browser rendering. Twenty VUs permit at most twenty outstanding requests;
+only two Spectral analyses can run simultaneously.
+
+`docker-samples.json` records container CPU/memory, application RSS and cgroup
+CPU/memory/OOM counters. Linter logs record worker lifecycle, claims, finalization,
+failed renewals/recovery and cumulative process CPU/RSS through a benchmark-only
+preload. Application code is unchanged. Queue and job timings remain separate
+from host observations. An absent sample is not a zero measurement. CPU-regime
+changes must be assessed by contract size and time; never attribute them to the
+queue solely from the end-to-end duration.
+
+Use the verified-publication count divided by `run.json.measurement.durationMs`
+for active-window throughput. Native k6 counter rates include setup, including
+initial promotion/fanout drain, and must not be reported as active throughput.
+The optional 20-VU preparation budget is longer because existing creation intents
+are drained sequentially by the backend; no application timer is changed.
+
+After review only, the following command prepares and runs one 20-VU stage; it is
+**not invoked automatically**:
+
+```sh
+BENCHMARK_DOCKER=true DATASET=mixed VUS=20 ALLOW_20_VUS=true DURATION=2m pnpm k6:local
+```
+
+For repeatability, additionally set `EXPECTED_ENGINE_ID` and `EXPECTED_BUNDLE_HASH`
+from the approved `run.json`. A mismatching build or bundle aborts preparation.
+The 5-VU smoke validates functionality, not sustained capacity. A Docker Desktop
+result does not establish BPCE/OpenShift production capacity. Large 82k/100k
+contracts, a burst scenario and 50 VUs are outside this mixed-workload stage.
+
+The runner generates one fresh database password per run and supplies it to both
+PostgreSQL and the application processes. Manual Compose starts retain a clearly
+local-only default; never use this file for a deployed environment. See
+[the benchmark security note](../../SECURITY.md#local-benchmark-credentials).
+
+Generated Compose environment and Docker inspect files contain only synthetic
+credentials, are private local artifacts, and must not be published.
+
+## Observation checks without load
+
+After building the workspace packages, validate the benchmark-only preload with:
+
+```sh
+node --check scripts/k6/run-local.mts
+node --test scripts/k6/observe-linter.test.mjs
+```
+
+These checks exercise JSON-line output with a real worker and verify that queue
+observation preserves arguments, return values and errors. They do not run a
+Spectral analysis or a load scenario.
+
+## One-save burst (explicit approval required)
+
+Use the same isolated Docker bench, without `DURATION`:
+
+```sh
+BENCHMARK_DOCKER=true DATASET=mixed VUS=20 ALLOW_20_VUS=true \
+BURST=true ITERATIONS=1 EXPECTED_ENGINE_ID=<approved-engine-id> \
+EXPECTED_BUNDLE_HASH=<approved-bundle-hash> pnpm k6:local
+```
+
+Setup first creates the projects, drains creation intents, saves the full 16/4
+baseline contracts and verifies their complete primary publications. It prepares
+all measured bodies, hashes, UUIDs and ETags before requesting a common release
+five seconds ahead. Each VU then makes exactly one useful conditional save, with
+no navigation or think time before it. New-revision snapshot writes remain part
+of the measured PUT. Publication checks, diagnostic pages and the idempotent
+replay remain enabled. The replay is not a second useful save.
+
+Burst result records include client `startedAt` and `acceptedAt` millisecond
+timestamps; `burst-accepted` records survive a later publication timeout. Measure
+actual dispatch, acknowledgement and SQL-creation dispersion separately. A common
+release is not proof of simultaneous network arrival. SQL job timings exclude
+baseline preparation using the release timestamp. The run measurement includes
+verification/replays; use `finished_at` for queue settlement, not process exit.
+
 ## Guarantees and metrics
 
 Every save has a new UUID, ETag/`If-Match` and deterministic bytes (run/VU/iteration).

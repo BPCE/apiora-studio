@@ -64,3 +64,21 @@ Maintainers should enable GitHub Actions failure notifications and review the fa
 - Never commit `.env` or `.env.secrets`. Use the committed `.env.example` / `.env.secrets.example` files as templates.
 - Do not ship default admin credentials. Generate `ADMIN_PASSWORD_HASH` locally (`pnpm --filter @apiora/backend admin:hash-password`).
 - Product security design (JWT, tenant isolation, storage paths) is documented in [`docs/architecture/07-security-and-deployment.md`](./docs/architecture/07-security-and-deployment.md) and [`apps/backend/docs/06-security-and-operations.md`](./apps/backend/docs/06-security-and-operations.md).
+
+### Local benchmark credentials
+
+The isolated k6 runner generates a fresh PostgreSQL password for every invocation
+and passes it to its own Compose project. It does not read development database
+credentials. Generated application configuration and container inspections contain
+these disposable credentials and must remain private local artifacts.
+
+The unverified Postgres finding in PR #165 refers to the former hardcoded
+`benchmark-local-only` password in the runner's `DATABASE_URL`. That value was
+synthetic, used only for the newly created local `apiora_k6` database, and was not
+a BPCE or production credential. The standalone Compose file retains this explicit
+local-only default for manual use; the runner always overrides it.
+
+The workflow scans commit history, so replacing the URL does not remove a finding
+from earlier PR commits. Review that finding individually; do not disable the
+scanner, add a blanket exclusion, or assume a clean working-tree scan clears the
+historical alert. Any history cleanup requires separate maintainer approval.
