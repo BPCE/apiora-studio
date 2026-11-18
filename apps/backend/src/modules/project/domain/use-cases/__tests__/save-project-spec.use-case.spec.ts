@@ -46,7 +46,12 @@ describe('SaveProjectSpecUseCase — immutable producer only', () => {
     };
     revisions.save.mockResolvedValue(saved);
     expect(await useCase.execute(input)).toEqual(saved);
-    expect(revisions.save).toHaveBeenCalledWith(input);
+    expect(revisions.save).toHaveBeenCalledWith(input, {
+      title: 'Test',
+      version: '1.0.0',
+      description: '',
+      specVersion: '3.0.3',
+    });
     expect(storage.writeText).not.toHaveBeenCalled();
     expect(lint.markPending).not.toHaveBeenCalled();
   });

@@ -28,6 +28,7 @@ import type {
   RulesetVersionPort,
 } from '@modules/ruleset/domain/ports/ruleset-version.port';
 import type { PersistProjectLintModel } from '../models/persist-project-lint.model';
+import type { ProjectSpecMetadata } from '../models/project-spec-metadata.model';
 import type { SaveProjectSpecModel } from '../models/save-project-spec.model';
 import type { SpecRevisionPort } from '../ports/spec-revision.port';
 import type { SpecSnapshotPort } from '../ports/spec-snapshot.port';
@@ -130,7 +131,7 @@ export class ProjectSpecRevisionService {
     });
   }
 
-  async save(model: SaveProjectSpecModel) {
+  async save(model: SaveProjectSpecModel, metadata?: ProjectSpecMetadata) {
     if (!model.saveRequestId || model.expectedRevision === undefined)
       throw new SpecSavePreconditionRequiredError(
         'If-Match and saveRequestId are required',
@@ -143,6 +144,7 @@ export class ProjectSpecRevisionService {
       saveRequestId: model.saveRequestId,
       expectedRevision: model.expectedRevision,
       rulesetVersionId: version,
+      metadata,
     };
     const existing = await this.revisions.replay(input);
     const ack =

@@ -1,12 +1,10 @@
-import {
-  detectSpecIdentity,
-  parseOpenApiInfoFieldsFromYaml,
-} from '@apiora/oas-parser';
+import { detectSpecIdentity, parseOpenApiInfoFields } from '@apiora/oas-parser';
 import { parse } from 'yaml';
 
 import { slugify } from '@common/utils/slugify.util';
 
 import type { ProjectModel } from '../models/project.model';
+import type { ProjectSpecMetadata } from '../models/project-spec-metadata.model';
 import type { UpdateProjectPatchModel } from '../models/update-project-patch.model';
 
 type ProjectMetadataSnapshot = Pick<
@@ -18,23 +16,40 @@ export function buildProjectMetadataPatchFromSpec(
   project: ProjectMetadataSnapshot,
   content: string,
 ): UpdateProjectPatchModel {
-  const patch: UpdateProjectPatchModel = {};
+  const metadata = readProjectSpecMetadata(content);
+  return metadata ? buildProjectMetadataPatch(project, metadata) : {};
+}
 
-  let parsed: unknown;
+export function readProjectSpecMetadata(
+  content: string,
+): ProjectSpecMetadata | null {
   try {
-    parsed = parse(content);
+    return prepareProjectSpecMetadata(parse(content));
   } catch {
-    return patch;
+    return null;
+  }
+}
+
+export function prepareProjectSpecMetadata(
+  document: unknown,
+): ProjectSpecMetadata {
+  return {
+    ...parseOpenApiInfoFields(document),
+    specVersion: isSpecMapping(document)
+      ? detectSpecIdentity(document).version
+      : null,
+  };
+}
+
+export function buildProjectMetadataPatch(
+  project: ProjectMetadataSnapshot,
+  info: ProjectSpecMetadata,
+): UpdateProjectPatchModel {
+  const patch: UpdateProjectPatchModel = {};
+  if (info.specVersion && info.specVersion !== project.specVersion) {
+    patch.specVersion = info.specVersion;
   }
 
-  if (isSpecMapping(parsed)) {
-    const specVersion = detectSpecIdentity(parsed).version;
-    if (specVersion && specVersion !== project.specVersion) {
-      patch.specVersion = specVersion;
-    }
-  }
-
-  const info = parseOpenApiInfoFieldsFromYaml(content);
   if (info.description !== project.description) {
     patch.description = info.description;
   }

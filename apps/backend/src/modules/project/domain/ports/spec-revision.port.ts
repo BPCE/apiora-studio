@@ -2,6 +2,7 @@ import type { ShadowAnalysis } from '@apiora/lint-persistence';
 
 import type { PromotionLease } from '@modules/ruleset/domain/ports/ruleset-version.port';
 import type { PersistProjectLintModel } from '../models/persist-project-lint.model';
+import type { ProjectSpecMetadata } from '../models/project-spec-metadata.model';
 import type { SpecSnapshotReference } from './spec-snapshot.port';
 
 export interface SaveSpecInput {
@@ -11,6 +12,7 @@ export interface SaveSpecInput {
   expectedRevision: bigint;
   content: string;
   rulesetVersionId?: string;
+  metadata?: ProjectSpecMetadata;
 }
 
 export interface SaveSpecAck {

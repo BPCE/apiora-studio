@@ -6,7 +6,10 @@ import type { ShadowAnalysis } from '@apiora/lint-persistence';
 import type { drizzle } from 'drizzle-orm/node-postgres';
 
 import { ProjectNotFoundError } from '@modules/project/domain/errors/project.error';
-import { buildProjectMetadataPatchFromSpec } from '@modules/project/domain/helpers/project-metadata-from-spec';
+import {
+  buildProjectMetadataPatch,
+  readProjectSpecMetadata,
+} from '@modules/project/domain/helpers/project-metadata-from-spec';
 import {
   SpecRevisionConflictError,
   SpecRulesetVersionError,
@@ -72,6 +75,8 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
       reference.byteLength !== Buffer.byteLength(input.content)
     )
       throw new Error('Snapshot does not match save content');
+
+    const metadata = input.metadata ?? readProjectSpecMetadata(input.content);
 
     return this.db
       .transaction(async (tx) => {
@@ -146,7 +151,7 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
         await tx
           .update(projects)
           .set({
-            ...buildProjectMetadataPatchFromSpec(project, input.content),
+            ...(metadata ? buildProjectMetadataPatch(project, metadata) : {}),
             specRevision: revision,
             updatedAt: new Date(),
           })

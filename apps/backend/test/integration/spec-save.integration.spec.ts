@@ -215,6 +215,44 @@ describe('Revision-aware autosave (real isolated PostgreSQL and S3)', () => {
     expect(scheduler.schedule.mock.calls).toHaveLength(0);
   });
 
+  it('applies prepared metadata to the locked project even when metadata changes during upload', async () => {
+    await pool.query(
+      "UPDATE projects SET title='Saved',slug='saved',description='' WHERE id=$1",
+      [input.projectId],
+    );
+    const put = snapshots.put.bind(snapshots);
+    const upload = jest
+      .spyOn(snapshots, 'put')
+      .mockImplementationOnce(async (...args) => {
+        const reference = await put(...args);
+        await pool.query(
+          "UPDATE projects SET title='Changed',slug='changed',description='Changed during upload' WHERE id=$1",
+          [input.projectId],
+        );
+        return reference;
+      });
+    try {
+      await save.execute(input);
+      expect(
+        (
+          await pool.query(
+            'SELECT title,slug,description,spec_revision FROM projects WHERE id=$1',
+            [input.projectId],
+          )
+        ).rows[0],
+      ).toEqual({
+        title: 'Saved',
+        slug: 'saved',
+        description: '',
+        spec_revision: '1',
+      });
+      expect(await count('lint_jobs')).toBe(1);
+      expect(await count('project_spec_revisions')).toBe(1);
+    } finally {
+      upload.mockRestore();
+    }
+  });
+
   it('accepts only one of two concurrent saves from the same revision', async () => {
     const results = await Promise.allSettled([
       save.execute(input),
