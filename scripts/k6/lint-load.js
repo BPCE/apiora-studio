@@ -9,6 +9,18 @@ const SQL = __ENV.BENCHMARK_SQL_URL;
 const VUS = Number(__ENV.VUS || 1);
 const TIMEOUT = Number(__ENV.LINT_TIMEOUT_MS || 120000);
 const large = __ENV.SPEC_FILE ? open(__ENV.SPEC_FILE) : null;
+const small = __ENV.SPEC_SMALL_FILE ? open(__ENV.SPEC_SMALL_FILE) : null;
+const mixed = __ENV.DATASET === "mixed";
+const burst = __ENV.BURST === "true";
+if (
+  burst &&
+  (VUS !== 20 || !mixed || __ENV.DURATION || Number(__ENV.ITERATIONS) !== 1)
+)
+  throw new Error(
+    "Burst requires 20 VUs, mixed data, one iteration and no duration",
+  );
+const dataset = () =>
+  mixed ? (__VU % 5 === 0 ? "10k" : "1k") : large ? "large" : "small";
 if (
   __ENV.PROJECT_ID ||
   !/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE || "") ||
@@ -20,10 +32,11 @@ if (
   );
 }
 if (
-  ![1, 2, 5, 10].includes(VUS) ||
-  (VUS === 10 && __ENV.ALLOW_10_VUS !== "true")
+  ![1, 2, 5, 10, 20].includes(VUS) ||
+  (VUS === 10 && __ENV.ALLOW_10_VUS !== "true") ||
+  (VUS === 20 && __ENV.ALLOW_20_VUS !== "true")
 ) {
-  throw new Error("Invalid VUS or 10 VUs not explicitly approved");
+  throw new Error("Invalid VUS or 10/20 VUs not explicitly approved");
 }
 const putMs = new Trend("put_spec_ms", true);
 const readyMs = new Trend("save_to_result_ms", true);
@@ -45,7 +58,7 @@ const timeouts = new Counter("lint_timeouts");
 const replays = new Counter("idempotent_replays");
 const statuses = new Counter("job_outcomes");
 export const options = {
-  setupTimeout: "180s",
+  setupTimeout: burst ? "420s" : VUS === 20 ? "300s" : "180s",
   scenarios: {
     saves: __ENV.DURATION
       ? {
@@ -63,6 +76,30 @@ export const options = {
   },
   summaryTrendStats: ["min", "med", "p(50)", "p(95)", "p(99)", "max"],
   thresholds: {
+    ...Object.fromEntries(
+      [
+        "list_projects",
+        "get_project",
+        "get_spec",
+        "put_spec",
+        "get_lint",
+        "lint_first_page",
+        "lint_second_page",
+        "save_replay",
+      ].map((name) => [`http_req_duration{name:${name}}`, []]),
+    ),
+    ...Object.fromEntries(
+      ["1k", "10k"].flatMap((size) =>
+        [
+          "put_spec_ms",
+          "save_to_result_ms",
+          "postgres_queue_ms",
+          "claim_to_result_ms",
+          "saves_accepted",
+          "piscina_jobs_complete",
+        ].map((name) => [`${name}{dataset:${size}}`, []]),
+      ),
+    ),
     save_error_rate: ["rate==0"],
     lint_timeouts: ["count==0"],
     checks: ["rate==1"],
@@ -85,11 +122,12 @@ function headers() {
     "Content-Type": "application/json",
   };
 }
-function yaml(projectId, iteration) {
-  const description = `benchmark ${__ENV.RUN_ID} vu ${__VU} iteration ${iteration}`;
-  if (large)
+function yaml(projectId, iteration, vu = __VU) {
+  const description = `benchmark ${__ENV.RUN_ID} vu ${vu} iteration ${iteration}`;
+  const source = mixed && vu % 5 !== 0 ? small : large;
+  if (source)
     return (
-      large.replace(
+      source.replace(
         "  title: Swagger Petstore Large",
         `  title: k6 large ${projectId}`,
       ) + `\nx-k6-description: ${JSON.stringify(description)}\n`
@@ -126,14 +164,83 @@ export function setup() {
   }
   // Drain initial project jobs and durable promotion/creation intents before measuring saves.
   // Otherwise an initial fanout may legitimately supersede the first measured generation.
-  const deadline = Date.now() + 150000;
+  waitUntilReady();
+  if (!burst) return { projects };
+
+  // Store and lint the full baseline contracts before releasing the measured writes.
+  const burstSaves = projects.map((projectId, index) => {
+    const spec = http.get(`${BASE}/v1/projects/${projectId}/spec`, {
+      headers: headers(),
+      tags: { name: "prepare" },
+    });
+    must(spec.status === 200, "Cannot read baseline ETag");
+    const baselineContent = yaml(projectId, -1, index + 1);
+    const baselineRequestId = uuid();
+    const baseline = http.put(
+      `${BASE}/v1/projects/${projectId}/spec`,
+      JSON.stringify({
+        content: baselineContent,
+        saveRequestId: baselineRequestId,
+      }),
+      {
+        headers: {
+          ...headers(),
+          "If-Match": spec.headers.Etag || spec.headers.ETag,
+        },
+        tags: { name: "prepare" },
+      },
+    );
+    must(
+      spec.status === 200 && baseline.status === 200,
+      "Baseline snapshot preparation failed",
+    );
+    const content = yaml(projectId, 0, index + 1);
+    const requestId = uuid();
+    return {
+      projectId,
+      baselineRequestId,
+      baselineHash: crypto.sha256(baselineContent, "hex"),
+      etag: baseline.json("etag"),
+      requestId,
+      hash: crypto.sha256(content, "hex"),
+      body: JSON.stringify({ content, saveRequestId: requestId }),
+    };
+  });
+  waitUntilReady();
+  for (const prepared of burstSaves) {
+    const result = http.get(
+      `${SQL}/result?projectId=${prepared.projectId}&requestId=${prepared.baselineRequestId}`,
+      {
+        headers: { Authorization: `Bearer ${__ENV.BENCHMARK_TOKEN}` },
+        tags: { name: "prepare" },
+      },
+    );
+    const job = result.json();
+    must(
+      result.status === 200 &&
+        job.status === "succeeded" &&
+        job.result_quality === "complete" &&
+        job.publication_mode === "primary" &&
+        job.published_job_id === job.id &&
+        job.requested_job_id === job.id &&
+        job.content_hash === prepared.baselineHash &&
+        job.bundle_hash === __ENV.BUNDLE_HASH &&
+        job.engine_id === __ENV.ENGINE_ID,
+      "Prepared snapshot has no matching complete primary publication",
+    );
+  }
+  const ready = waitUntilReady(true);
+  return { projects, burstSaves, burstStartAt: ready.startAt };
+}
+function waitUntilReady(measure = false) {
+  const deadline = Date.now() + (VUS === 20 ? 270000 : 150000);
   while (Date.now() < deadline) {
-    const ready = http.get(`${SQL}/ready`, {
+    const ready = http.get(`${SQL}/ready${measure ? "?measure=true" : ""}`, {
       headers: { Authorization: `Bearer ${__ENV.BENCHMARK_TOKEN}` },
       tags: { name: "prepare" },
     });
     must(ready.status === 200, "Preparation SQL read failed");
-    if (ready.json("ready")) return { projects };
+    if (ready.json("ready")) return ready.json();
     sleep(0.5);
   }
   throw new Error("Initial jobs/promotions did not drain before benchmark");
@@ -150,27 +257,56 @@ export default function (data) {
     if (!project) {
       project = data.projects[__VU - 1];
       must(!!project, "No synthetic project assigned to this VU");
+    }
+    const prepared = data.burstSaves?.[__VU - 1];
+    const tags = { dataset: dataset() };
+    if (!burst && __ENV.THINK_TIME === "true") {
+      const listing = http.get(`${BASE}/v1/projects?limit=20`, {
+        headers: headers(),
+        tags: { name: "list_projects", ...tags },
+      });
+      must(listing.status === 200, "Cannot browse projects");
+      const metadata = http.get(`${BASE}/v1/projects/${project}`, {
+        headers: headers(),
+        tags: { name: "get_project", ...tags },
+      });
+      must(
+        metadata.status === 200 && metadata.json("id") === project,
+        "Cannot consult assigned project",
+      );
+    }
+    if (!burst) {
       const spec = http.get(`${BASE}/v1/projects/${project}/spec`, {
         headers: headers(),
-        tags: { name: "get_spec" },
+        tags: { name: "get_spec", dataset: dataset() },
       });
       must(spec.status === 200, "Cannot get initial ETag");
       etag = spec.headers.Etag || spec.headers.ETag || spec.json("etag");
       must(!!etag, "Initial ETag missing");
     }
-    const requestId = uuid();
-    const content = yaml(project, __ITER);
-    const hash = crypto.sha256(content, "hex");
-    const body = JSON.stringify({ content, saveRequestId: requestId });
+    if (!burst && __ENV.THINK_TIME === "true") sleep(2 + ((__VU + __ITER) % 3));
+    const requestId = prepared?.requestId ?? uuid();
+    const content = prepared ? null : yaml(project, __ITER);
+    const hash = prepared?.hash ?? crypto.sha256(content, "hex");
+    const body =
+      prepared?.body ?? JSON.stringify({ content, saveRequestId: requestId });
+    if (prepared) etag = prepared.etag;
     const params = {
       headers: { ...headers(), "If-Match": etag },
-      tags: { name: "put_spec" },
+      tags: { name: "put_spec", dataset: dataset() },
     };
+    if (burst) {
+      must(
+        !!prepared && Number.isFinite(data.burstStartAt),
+        "Burst preparation missing",
+      );
+      sleep(Math.max(0, (data.burstStartAt - Date.now()) / 1000));
+    }
     const start = Date.now();
     let res;
     for (let attempt = 0; attempt < 3; attempt++) {
       res = http.put(`${BASE}/v1/projects/${project}/spec`, body, params);
-      putMs.add(res.timings.duration);
+      putMs.add(res.timings.duration, tags);
       const transient =
         res.status === 0 || res.status === 429 || res.status >= 500;
       retryRate.add(transient && attempt < 2);
@@ -188,7 +324,18 @@ export default function (data) {
       "Incomplete save acknowledgement",
     );
     etag = ack.etag;
-    accepted.add(1);
+    const acceptedAt = Date.now();
+    accepted.add(1, tags);
+    if (burst)
+      console.log(
+        JSON.stringify({
+          event: "burst-accepted",
+          projectId: project,
+          requestId,
+          startedAt: start,
+          acceptedAt,
+        }),
+      );
     const query = `projectId=${project}&requestId=${requestId}`;
     let done = false;
     let observedAttempts = 1;
@@ -202,6 +349,16 @@ export default function (data) {
         `Benchmark SQL read failed: ${result.status}`,
       );
       const job = result.json();
+      if (__ENV.THINK_TIME === "true") {
+        const status = http.get(`${BASE}/v1/projects/${project}/lint`, {
+          headers: headers(),
+          tags: { name: "get_lint", ...tags },
+        });
+        must(
+          status.status === 200 && status.json("diagnostics") === undefined,
+          "Lightweight polling failed",
+        );
+      }
       if (job.id) {
         jobRetries.add(Math.max(0, job.attempt_count - observedAttempts));
         observedAttempts = Math.max(observedAttempts, job.attempt_count);
@@ -236,7 +393,7 @@ export default function (data) {
           const verificationStart = Date.now();
           const visible = http.get(`${BASE}/v1/projects/${project}/lint`, {
             headers: headers(),
-            tags: { name: "get_lint" },
+            tags: { name: "get_lint", dataset: dataset() },
           });
           summaryMs.add(visible.timings.duration);
           summaryBytes.add(visible.body.length);
@@ -261,7 +418,7 @@ export default function (data) {
           const pageUrl = `${BASE}/v1/projects/${project}/lint/diagnostics?publicationId=${job.id}&limit=20`;
           const first = http.get(pageUrl, {
             headers: headers(),
-            tags: { name: "lint_first_page" },
+            tags: { name: "lint_first_page", dataset: dataset() },
           });
           pageMs.add(first.timings.duration);
           pageBytes.add(first.body.length);
@@ -284,12 +441,15 @@ export default function (data) {
                 canonical(job.expected_items.slice(0, 20)),
             "First diagnostic page differs from the published job",
           );
-          if (__ITER === 0 && page.nextCursor) {
+          if (
+            (__ITER === 0 || __ENV.THINK_TIME === "true") &&
+            page.nextCursor
+          ) {
             const next = http.get(
               `${pageUrl}&cursor=${encodeURIComponent(page.nextCursor)}`,
               {
                 headers: headers(),
-                tags: { name: "lint_second_page" },
+                tags: { name: "lint_second_page", dataset: dataset() },
               },
             );
             must(
@@ -301,13 +461,14 @@ export default function (data) {
             );
           }
           verificationMs.add(Date.now() - verificationStart);
-          processingMs.add(Number(job.processing_ms));
-          readyMs.add(Date.now() - start);
-          queueMs.add(Number(job.queue_ms));
-          completed.add(1);
+          processingMs.add(Number(job.processing_ms), tags);
+          readyMs.add(Date.now() - start, tags);
+          queueMs.add(Number(job.queue_ms), tags);
+          completed.add(1, tags);
           statuses.add(1, { mode: "primary", status: "succeeded" });
           console.log(
             JSON.stringify({
+              dataset: dataset(),
               projectId: project,
               requestId,
               jobId: job.id,
@@ -317,6 +478,7 @@ export default function (data) {
               bundleHash: job.bundle_hash,
               engineId: job.engine_id,
               quality: job.result_quality,
+              ...(burst ? { startedAt: start, acceptedAt } : {}),
             }),
           );
           if (job.stop_requested) {
@@ -337,7 +499,7 @@ export default function (data) {
     if (__ITER === 0) {
       const replay = http.put(`${BASE}/v1/projects/${project}/spec`, body, {
         ...params,
-        tags: { name: "save_replay" },
+        tags: { name: "save_replay", dataset: dataset() },
       });
       must(
         replay.status === 200 &&
@@ -348,7 +510,8 @@ export default function (data) {
       replays.add(1);
     }
     errors.add(false);
-    sleep(1);
+    if (!burst)
+      sleep(__ENV.THINK_TIME === "true" ? 3 + ((__VU + __ITER) % 3) : 1);
   } catch (error) {
     errors.add(true);
     throw error;

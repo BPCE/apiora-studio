@@ -3,10 +3,12 @@
 services:
   postgres:
     image: postgres:16.14-alpine3.24@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+    cpus: 1
+    mem_limit: 1g
     environment:
       POSTGRES_DB: apiora_k6
       POSTGRES_USER: benchmark
-      POSTGRES_PASSWORD: benchmark-local-only
+      POSTGRES_PASSWORD: ${APIORA_BENCHMARK_DB_PASSWORD:-benchmark-local-only}
     ports: ["127.0.0.1::5432"]
     volumes: ["postgres_data:/var/lib/postgresql/data"]
     healthcheck:
@@ -16,6 +18,8 @@ services:
       retries: 30
   seaweedfs:
     image: chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59
+    cpus: 0.5
+    mem_limit: 768m
     command: ["mini", "-dir=/data"]
     environment:
       AWS_ACCESS_KEY_ID: benchmark
@@ -36,6 +40,30 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+  backend:
+    profiles: [applications]
+    image: ${APIORA_BENCHMARK_IMAGE:-apiora-k6-app:local}
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      target: benchmark
+    command: [node, apps/backend/dist/src/main.js]
+    cpus: 1
+    mem_limit: 1536m
+    ports: ["127.0.0.1::3000"]
+    stop_grace_period: 35s
+  linter-a: &linter
+    profiles: [applications]
+    image: ${APIORA_BENCHMARK_IMAGE:-apiora-k6-app:local}
+    command: [node, apps/linter/dist/main.js, --consume]
+    hostname: linter-a
+    cpus: 2
+    mem_limit: 2g
+    memswap_limit: 2g
+    stop_grace_period: 35s
+  linter-b:
+    <<: *linter
+    hostname: linter-b
 volumes:
   postgres_data:
   seaweedfs_data:

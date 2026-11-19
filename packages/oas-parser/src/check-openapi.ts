@@ -1,4 +1,4 @@
-import { parse, parseDocument } from 'yaml';
+import { parse, parseDocument, YAMLParseError } from 'yaml';
 
 import type { CheckProblem } from '@apiora/oas-diagnostics';
 
@@ -74,20 +74,42 @@ export const checkOpenApi = (
   };
 };
 
-export const validateProjectSpecYaml = (
+export type ParseProjectSpecYamlResult =
+  | { valid: true; document: Record<string, unknown> }
+  | { valid: false; message: string };
+
+export const parseProjectSpecYaml = (
   content: string,
-): { valid: true } | { valid: false; message: string } => {
+): ParseProjectSpecYamlResult => {
   if (!content.trim()) {
     return { valid: false, message: 'Spec content must not be empty' };
   }
 
-  const result = checkOpenApi(content, { level: 'syntax' });
-  if (result.ok) {
-    return { valid: true };
+  let document: unknown;
+  try {
+    document = parse(content);
+  } catch (error) {
+    if (!(error instanceof YAMLParseError)) throw error;
+    return { valid: false, message: `Invalid YAML: ${error.message}` };
   }
 
-  return {
-    valid: false,
-    message: result.problems[0]?.message ?? 'Invalid OpenAPI YAML document',
-  };
+  if (
+    document === null ||
+    typeof document !== 'object' ||
+    Array.isArray(document)
+  ) {
+    return {
+      valid: false,
+      message: 'Spec must be a YAML object (OpenAPI document)',
+    };
+  }
+
+  return { valid: true, document: document as Record<string, unknown> };
+};
+
+export const validateProjectSpecYaml = (
+  content: string,
+): { valid: true } | { valid: false; message: string } => {
+  const result = parseProjectSpecYaml(content);
+  return result.valid ? { valid: true } : result;
 };

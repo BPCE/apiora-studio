@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24.22.1-alpine3.24@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS node-runtime
+FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS node-runtime
 
 FROM node-runtime AS base
 
@@ -50,6 +50,15 @@ RUN pnpm --filter @apiora/oas-diagnostics build \
 
 RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
   pnpm deploy --filter @apiora/backend --prod /prod/backend
+
+# Local benchmark only. The production runtime below is unchanged.
+FROM build AS benchmark
+
+COPY apps/linter ./apps/linter
+RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
+  pnpm install --frozen-lockfile --filter @apiora/linter... \
+  && pnpm --filter @apiora/linter build
+COPY scripts/k6 ./scripts/k6
 
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime
 

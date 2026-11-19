@@ -1,4 +1,4 @@
-import { validateProjectSpecYaml } from '@apiora/oas-parser';
+import { parseProjectSpecYaml } from '@apiora/oas-parser';
 import { Inject, Injectable } from '@nestjs/common';
 import { PROJECT_PORT } from '@shared/tokens/port.tokens';
 
@@ -6,6 +6,7 @@ import {
   ProjectNotFoundError,
   ProjectValidationError,
 } from '../errors/project.error';
+import { prepareProjectSpecMetadata } from '../helpers/project-metadata-from-spec';
 import { ProjectSpecRevisionService } from '../services/project-spec-revision.service';
 
 import type { ProjectSpecModel } from '../models/project-spec.model';
@@ -29,12 +30,15 @@ export class SaveProjectSpecUseCase {
       throw new ProjectNotFoundError(model.projectId);
     }
 
-    const validation = validateProjectSpecYaml(model.content);
+    const validation = parseProjectSpecYaml(model.content);
 
     if (!validation.valid) {
       throw new ProjectValidationError(validation.message);
     }
 
-    return this.specRevisions.save(model);
+    return this.specRevisions.save(
+      model,
+      prepareProjectSpecMetadata(validation.document),
+    );
   }
 }
