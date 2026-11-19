@@ -1,5 +1,6 @@
 // Only run through run-local.mts: no user projects, credentials or remote endpoints.
 import http from "k6/http";
+import execution from "k6/execution";
 import { check, sleep } from "k6";
 import crypto from "k6/crypto";
 import { Counter, Rate, Trend } from "k6/metrics";
@@ -32,11 +33,12 @@ if (
   );
 }
 if (
-  ![1, 2, 5, 10, 20].includes(VUS) ||
+  ![1, 2, 5, 10, 20, 50].includes(VUS) ||
   (VUS === 10 && __ENV.ALLOW_10_VUS !== "true") ||
-  (VUS === 20 && __ENV.ALLOW_20_VUS !== "true")
+  (VUS === 20 && __ENV.ALLOW_20_VUS !== "true") ||
+  (VUS === 50 && __ENV.ALLOW_50_VUS !== "true")
 ) {
-  throw new Error("Invalid VUS or 10/20 VUs not explicitly approved");
+  throw new Error("Invalid VUS or 10/20/50 VUs not explicitly approved");
 }
 const putMs = new Trend("put_spec_ms", true);
 const readyMs = new Trend("save_to_result_ms", true);
@@ -58,7 +60,13 @@ const timeouts = new Counter("lint_timeouts");
 const replays = new Counter("idempotent_replays");
 const statuses = new Counter("job_outcomes");
 export const options = {
-  setupTimeout: burst ? "420s" : VUS === 20 ? "300s" : "180s",
+  setupTimeout: burst
+    ? "420s"
+    : VUS === 50
+      ? "660s"
+      : VUS === 20
+        ? "300s"
+        : "180s",
   scenarios: {
     saves: __ENV.DURATION
       ? {
@@ -233,7 +241,9 @@ export function setup() {
   return { projects, burstSaves, burstStartAt: ready.startAt };
 }
 function waitUntilReady(measure = false) {
-  const deadline = Date.now() + (VUS === 20 ? 270000 : 150000);
+  // Fifty project intents need multiple passes of the existing five-second relint scheduler.
+  const deadline =
+    Date.now() + (VUS === 50 ? 630000 : VUS === 20 ? 270000 : 150000);
   while (Date.now() < deadline) {
     const ready = http.get(`${SQL}/ready${measure ? "?measure=true" : ""}`, {
       headers: { Authorization: `Bearer ${__ENV.BENCHMARK_TOKEN}` },
@@ -285,6 +295,8 @@ export default function (data) {
       must(!!etag, "Initial ETag missing");
     }
     if (!burst && __ENV.THINK_TIME === "true") sleep(2 + ((__VU + __ITER) % 3));
+    // A draining iteration may finish reading/thinking after the active window.
+    if (__ENV.DURATION && execution.scenario.progress >= 1) return;
     const requestId = prepared?.requestId ?? uuid();
     const content = prepared ? null : yaml(project, __ITER);
     const hash = prepared?.hash ?? crypto.sha256(content, "hex");
@@ -326,6 +338,20 @@ export default function (data) {
     etag = ack.etag;
     const acceptedAt = Date.now();
     accepted.add(1, tags);
+    console.log(
+      JSON.stringify({
+        event: "save-accepted",
+        scenarioStartedAt: execution.scenario.startTime,
+        projectId: project,
+        requestId,
+        revision: ack.specRevision,
+        generation: ack.lintGeneration,
+        snapshotHash: hash,
+        startedAt: start,
+        acceptedAt,
+        dataset: dataset(),
+      }),
+    );
     if (burst)
       console.log(
         JSON.stringify({
@@ -478,7 +504,9 @@ export default function (data) {
               bundleHash: job.bundle_hash,
               engineId: job.engine_id,
               quality: job.result_quality,
-              ...(burst ? { startedAt: start, acceptedAt } : {}),
+              startedAt: start,
+              acceptedAt,
+              verifiedAt: Date.now(),
             }),
           );
           if (job.stop_requested) {
