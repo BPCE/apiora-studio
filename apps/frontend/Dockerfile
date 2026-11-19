@@ -55,9 +55,13 @@ RUN pnpm --filter @apiora/oas-diagnostics build \
 
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine-slim@sha256:4ac59c85c8c46d9e91eaabd2122cda4923ba380cf11f4138e389f069bcdc77a3 AS runtime
 
+ENV NGINX_VERSION=1.30.7
+
 USER root
 
-RUN apk upgrade --no-cache
+# The base image pins nginx in /etc/apk/world and does not retain its vendor repository.
+RUN apk upgrade --no-cache \
+  && apk add --no-cache --repository https://nginx.org/packages/alpine/v3.24/main nginx=${NGINX_VERSION}-r1
 
 ENV API_UPSTREAM=backend:3000
 ENV DOCS_URL=https://docs.apiora.studio
