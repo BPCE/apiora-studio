@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.1](https://github.com/BPCE/apiora-studio/compare/v0.29.0...v0.29.1) (2026-11-19)
+
+
+### Bug Fixes
+
+* **security:** update Node and nginx production runtimes ([#167](https://github.com/BPCE/apiora-studio/issues/167)) ([f800d49](https://github.com/BPCE/apiora-studio/commit/f800d49241d8f2d6e1e086a6e480ec2e88f83aeb))
+
 ## [0.29.0](https://github.com/BPCE/apiora-studio/compare/v0.28.1...v0.29.0) (2026-11-17)
 
 
