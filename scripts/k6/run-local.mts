@@ -167,6 +167,13 @@ try {
     throw new Error(
       "20 VUs require isolated Docker mode and explicit approval",
     );
+  if (
+    process.env.VUS === "50" &&
+    (!docker || process.env.ALLOW_50_VUS !== "true")
+  )
+    throw new Error(
+      "50 VUs require isolated Docker mode and explicit approval",
+    );
   if (Number(process.versions.node.split(".")[0]) !== 24)
     throw new Error("Node.js 24 required");
 
@@ -822,6 +829,7 @@ try {
         THINK_TIME: process.env.THINK_TIME || (docker ? "true" : "false"),
         BURST: burst ? "true" : "false",
         ALLOW_20_VUS: process.env.ALLOW_20_VUS || "false",
+        ALLOW_50_VUS: process.env.ALLOW_50_VUS || "false",
         BENCHMARK_SUMMARY_PATH: summaryPath,
         VUS: process.env.VUS || "1",
         ITERATIONS: process.env.ITERATIONS || "3",
@@ -856,6 +864,32 @@ try {
     k6.on("error", reject);
     k6.on("exit", done);
   });
+  // Preserve accepted work even if k6 times out or a latency threshold fails.
+  const drainStartedAt = Date.now();
+  const drainDeadline = drainStartedAt + 180000;
+  let pendingJobs: Record<string, unknown>[] = [];
+  do {
+    const { rows } = await pool.query(
+      `SELECT j.id,j.request_id,j.status FROM lint_jobs j JOIN projects p ON p.id=j.project_id
+       WHERE p.workspace_id=$1 AND j.status IN ('queued','running')`,
+      [workspace.id],
+    );
+    pendingJobs = rows;
+    if (!rows.length) break;
+    await sleep(1000);
+  } while (Date.now() < drainDeadline);
+  await writeFile(
+    join(artifacts, "drain.json"),
+    JSON.stringify(
+      {
+        startedAt: new Date(drainStartedAt).toISOString(),
+        endedAt: new Date().toISOString(),
+        pendingJobs,
+      },
+      null,
+      2,
+    ),
+  );
   const measurementEndedAt = Date.now();
   clearInterval(sampler);
   await sampling;
