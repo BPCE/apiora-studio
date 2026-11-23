@@ -150,7 +150,7 @@ jobs:
           fi
 
   publish-images:
-    name: Validate and publish both images
+    name: Validate and publish application images
     needs:
       - release
       - quality-gate
@@ -202,6 +202,24 @@ jobs:
     secrets:
       registry_token: ${{ secrets.GITHUB_TOKEN }}
 
+  publish-linter-sbom:
+    name: Publish linter SBOM
+    needs:
+      - release
+      - publish-images
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/publish-sbom.yml
+    with:
+      component: linter
+      image: ${{ needs.publish-images.outputs.linter_image }}
+      digest: ${{ needs.publish-images.outputs.linter_digest }}
+      version: ${{ needs.release.outputs.version }}
+    secrets:
+      registry_token: ${{ secrets.GITHUB_TOKEN }}
+
   finalize-release:
     name: Attach SBOMs, tag images and publish release
     needs:
@@ -209,6 +227,7 @@ jobs:
       - publish-images
       - publish-backend-sbom
       - publish-frontend-sbom
+      - publish-linter-sbom
       - application-sboms
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
@@ -227,14 +246,18 @@ jobs:
       BACKEND_DIGEST: ${{ needs.publish-images.outputs.backend_digest }}
       FRONTEND_IMAGE: ${{ needs.publish-images.outputs.frontend_image }}
       FRONTEND_DIGEST: ${{ needs.publish-images.outputs.frontend_digest }}
+      LINTER_IMAGE: ${{ needs.publish-images.outputs.linter_image }}
+      LINTER_DIGEST: ${{ needs.publish-images.outputs.linter_digest }}
+      LINTER_ENGINE_ID: ${{ needs.publish-images.outputs.linter_engine_id }}
       BACKEND_SHA256: ${{ needs.publish-backend-sbom.outputs.sbom_sha256 }}
       FRONTEND_SHA256: ${{ needs.publish-frontend-sbom.outputs.sbom_sha256 }}
+      LINTER_SHA256: ${{ needs.publish-linter-sbom.outputs.sbom_sha256 }}
       APPLICATION_MANIFEST_SHA256: ${{ needs.application-sboms.outputs.manifest_sha256 }}
     steps:
       - name: Download immutable SBOM artifacts
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          artifact-ids: ${{ needs.publish-backend-sbom.outputs.artifact_id }},${{ needs.publish-frontend-sbom.outputs.artifact_id }},${{ needs.application-sboms.outputs.artifact_id }}
+          artifact-ids: ${{ needs.publish-backend-sbom.outputs.artifact_id }},${{ needs.publish-frontend-sbom.outputs.artifact_id }},${{ needs.publish-linter-sbom.outputs.artifact_id }},${{ needs.application-sboms.outputs.artifact_id }}
           path: ${{ runner.temp }}/release-assets
           merge-multiple: true
           digest-mismatch: error
@@ -242,6 +265,7 @@ jobs:
       - name: Verify draft release, commit and SBOM checksums
         run: |
           set -euo pipefail
+          [[ "$LINTER_ENGINE_ID" =~ ^spectral-piscina-v1:[0-9a-f]{64}$ ]]
           gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > "$RUNNER_TEMP/release.json"
           jq --exit-status --arg tag "$RELEASE_TAG" \
             '.draft == true and .prerelease == false and .tag_name == $tag' \
@@ -251,9 +275,11 @@ jobs:
           printf '%s  %s\n' \
             "$BACKEND_SHA256" "apiora-studio-backend-$VERSION.spdx.json" \
             "$FRONTEND_SHA256" "apiora-studio-frontend-$VERSION.spdx.json" \
+            "$LINTER_SHA256" "apiora-studio-linter-$VERSION.spdx.json" \
             "$APPLICATION_MANIFEST_SHA256" application-SHA256SUMS \
             | sha256sum --check --strict
           sha256sum --check --strict application-SHA256SUMS
+          test -s apiora-studio-linter-production.spdx.json
 
       - name: Attach and verify SBOM release assets
         run: |
@@ -302,7 +328,8 @@ jobs:
             tags+=("$major")
           fi
 
-          for source in "$BACKEND_IMAGE@$BACKEND_DIGEST" "$FRONTEND_IMAGE@$FRONTEND_DIGEST"; do
+          sources=("$BACKEND_IMAGE@$BACKEND_DIGEST" "$FRONTEND_IMAGE@$FRONTEND_DIGEST" "$LINTER_IMAGE@$LINTER_DIGEST")
+          for source in "${sources[@]}"; do
             image="${source%@*}"
             digest="${source#*@}"
             for tag in "${tags[@]}"; do
@@ -331,7 +358,7 @@ jobs:
             done
           done
 
-          for source in "$BACKEND_IMAGE@$BACKEND_DIGEST" "$FRONTEND_IMAGE@$FRONTEND_DIGEST"; do
+          for source in "${sources[@]}"; do
             image="${source%@*}"
             digest="${source#*@}"
             tag_args=()
@@ -356,9 +383,17 @@ jobs:
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$BACKEND_IMAGE" "$VERSION"
             printf "| Frontend | [GHCR](%s/%s/pkgs/container/apiora-studio-frontend) | \`%s:%s\` |\n" \
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$FRONTEND_IMAGE" "$VERSION"
+            printf "| Linter | [GHCR](%s/%s/pkgs/container/apiora-studio-linter) | \`%s:%s\` |\n" \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$LINTER_IMAGE" "$VERSION"
             printf '\n### Pull by immutable digest\n\n```sh\n'
-            printf 'docker pull %s@%s\n' "$BACKEND_IMAGE" "$BACKEND_DIGEST" "$FRONTEND_IMAGE" "$FRONTEND_DIGEST"
+            printf 'docker pull %s@%s\n' \
+              "$BACKEND_IMAGE" "$BACKEND_DIGEST" \
+              "$FRONTEND_IMAGE" "$FRONTEND_DIGEST" \
+              "$LINTER_IMAGE" "$LINTER_DIGEST"
             printf '```\n'
+            printf '\n### Linter configuration\n\n'
+            printf 'Set the same value on the API and linter deployments.\n\n'
+            printf '%s\n' "\`\`\`dotenv" "APIORA_LINTER_ENGINE_ID=$LINTER_ENGINE_ID" "\`\`\`"
           } > "$RUNNER_TEMP/release-notes.md"
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
             --field body=@"$RUNNER_TEMP/release-notes.md" --field draft=false --raw-field make_latest=true \

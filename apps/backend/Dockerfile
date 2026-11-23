@@ -23,11 +23,12 @@ COPY packages/oas-diagnostics/package.json ./packages/oas-diagnostics/
 COPY packages/oas-parser/package.json ./packages/oas-parser/
 COPY packages/oas-spectral/package.json ./packages/oas-spectral/
 COPY apps/backend/package.json ./apps/backend/
+COPY apps/linter/package.json ./apps/linter/
 
 RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
-  pnpm install --frozen-lockfile --filter @apiora/backend...
+  pnpm install --frozen-lockfile --filter @apiora/backend... --filter @apiora/linter...
 
-FROM deps AS build
+FROM deps AS workspace-build
 
 # The deps stage already installed this filtered tree. A fresh install rejects the unused khroma patch.
 ENV pnpm_config_verify_deps_before_run=false
@@ -38,29 +39,48 @@ COPY packages/contracts ./packages/contracts
 COPY packages/oas-diagnostics ./packages/oas-diagnostics
 COPY packages/oas-parser ./packages/oas-parser
 COPY packages/oas-spectral ./packages/oas-spectral
-COPY apps/backend ./apps/backend
 
 RUN pnpm --filter @apiora/oas-diagnostics build \
   && pnpm --filter @apiora/oas-parser build \
   && pnpm --filter @apiora/oas-spectral build \
   && pnpm --filter @apiora/contracts build \
   && pnpm --filter @apiora/lint-storage build \
-  && pnpm --filter @apiora/lint-persistence build \
-  && pnpm --filter @apiora/backend build
+  && pnpm --filter @apiora/lint-persistence build
+
+FROM workspace-build AS build
+COPY apps/backend ./apps/backend
+RUN pnpm --filter @apiora/backend build
 
 RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
   pnpm deploy --filter @apiora/backend --prod /prod/backend
 
-# Local benchmark only. The production runtime below is unchanged.
-FROM build AS benchmark
-
+FROM workspace-build AS linter-build
 COPY apps/linter ./apps/linter
-RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
-  pnpm install --frozen-lockfile --filter @apiora/linter... \
-  && pnpm --filter @apiora/linter build
+RUN pnpm --filter @apiora/linter build
+
+FROM build AS benchmark
+COPY apps/linter ./apps/linter
+COPY --from=linter-build /workspace/apps/linter/dist ./apps/linter/dist
 COPY scripts/k6 ./scripts/k6
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime
+FROM linter-build AS linter-package
+RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
+  pnpm deploy --filter @apiora/linter --prod /prod/linter
+
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS alpine-runtime
+
+FROM alpine-runtime AS linter-runtime
+ENV NODE_ENV=production
+WORKDIR /app
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates libstdc++
+COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-runtime /usr/local/LICENSE /usr/local/share/licenses/node/LICENSE
+COPY --from=linter-package /prod/linter ./
+USER 1000:1000
+ENTRYPOINT ["node", "dist/main.js"]
+CMD ["--consume"]
+
+FROM alpine-runtime AS runtime
 
 ENV NODE_ENV=production
 ENV PORT=3000

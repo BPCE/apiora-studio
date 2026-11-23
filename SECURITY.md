@@ -17,17 +17,19 @@ Security fixes are applied on the latest released version of Apiora Studio (`mai
 
 ## CI inventories and release checks
 
-Every pull request builds and scans both container images with Grype. HIGH and CRITICAL vulnerabilities block the checks, including findings without a fix. Scanner errors also fail the job. The CI workflow validates pull requests. On every push to `main`, the Release workflow runs the full quality checks and dependency inventory once for that exact commit. If Release Please creates a draft, publication uses these same successful checks; neither image is published until they and both image scans succeed. Publication uses the locally scanned images without rebuilding them. The GitHub release becomes public after its assets and image tags have been verified.
+Every pull request builds and scans the backend, frontend and linter images with Grype. HIGH and CRITICAL vulnerabilities block the checks, including findings without a fix. Scanner errors also fail the job. On every push to `main`, the Release workflow runs the full quality checks and dependency inventory once for that exact commit. If Release Please creates a draft, publication requires those checks and all three image scans to pass. The workflow publishes the locally scanned images without rebuilding them. It publishes the GitHub release after verifying its assets and image tags.
 
-Syft produces five SPDX 2.3 inventories for each release:
+Syft produces seven SPDX 2.3 inventories for each release:
 
-| Inventory | Scope |
-| --- | --- |
-| `apiora-studio-backend-production.spdx.json` | Backend production dependencies, including transitive and workspace packages, isolated with `pnpm deploy --prod` |
-| `apiora-studio-frontend-production.spdx.json` | Frontend production dependencies before bundling, including transitive and workspace packages |
-| `apiora-studio-tooling.spdx.json` | Installed `devDependencies` of the workspace and their transitive dependencies, from a fresh `pnpm install --dev` |
-| `apiora-studio-backend-VERSION.spdx.json` | Published backend image, scanned by immutable digest, including OS and runtime components |
-| `apiora-studio-frontend-VERSION.spdx.json` | Published frontend image, scanned by immutable digest, including Nginx and OS components |
+| Inventory                                     | Scope                                                                                                             |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `apiora-studio-backend-production.spdx.json`  | Backend production dependencies, including transitive and workspace packages, isolated with `pnpm deploy --prod`  |
+| `apiora-studio-frontend-production.spdx.json` | Frontend production dependencies before bundling, including transitive and workspace packages                     |
+| `apiora-studio-linter-production.spdx.json`   | Linter worker production dependencies, including transitive and workspace packages                                |
+| `apiora-studio-tooling.spdx.json`             | Installed `devDependencies` of the workspace and their transitive dependencies, from a fresh `pnpm install --dev` |
+| `apiora-studio-backend-VERSION.spdx.json`     | Published backend image, scanned by immutable digest, including OS and runtime components                         |
+| `apiora-studio-frontend-VERSION.spdx.json`    | Published frontend image, scanned by immutable digest, including Nginx and OS components                          |
+| `apiora-studio-linter-VERSION.spdx.json`      | Published linter image, scanned by immutable digest, including OS and runtime components                          |
 
 Application and tooling inventories record the Git commit as their source version. They describe installed dependency packages, not the exact subset of JavaScript retained by the bundler. Production and tooling can share a transitive package. The tooling inventory covers packages declared as development dependencies; it does not represent every binary on the CI runner or the production dependencies of separately delivered documentation/Storybook applications.
 
@@ -35,13 +37,13 @@ The application catalog uses installed package manifests rather than the full mo
 
 The pnpm patch for `khroma@2.1.0` adds the missing `license: MIT` package metadata, matching the MIT license file distributed in that exact upstream package. This lets Trivy read the declared SPDX license without ignoring missing-license findings. It changes no executable code and can be removed when an upstream release includes the metadata.
 
-Grype scans both production application SBOMs with the same HIGH/CRITICAL threshold as the images. This also covers frontend dependencies whose npm metadata is no longer present in the final Nginx image. The JSON vulnerability reports are retained alongside the SBOMs.
+Grype scans all three production application SBOMs with the same HIGH/CRITICAL threshold as the images. This also covers frontend dependencies whose npm metadata is no longer present in the final Nginx image. The JSON vulnerability reports are retained alongside the SBOMs.
 
 Trivy reads these application SBOMs to produce license reports. Production checks permit the explicit permissive license list in [`.github/license-policy.yaml`](./.github/license-policy.yaml), plus OFL-1.1 for bundled fonts as described below. Other restrictive licenses and unknown or missing licenses block publication. SPDX license expressions are evaluated by Trivy; an expression containing an unknown license requires review. A permissive license missing from the list must be reviewed and added explicitly. Tooling license findings are reported without blocking, while failures to generate its inventory or report still fail CI. This license policy applies to application packages; image SBOMs retain the separate OS/runtime license inventory.
 
 The bundled Plus Jakarta Sans font is accepted under [OFL-1.1](https://openfontlicense.org/open-font-license-official-text/). The font retains its license and copyright notices; this does not change the application's Apache-2.0 license. Modified fonts require a separate review of the Reserved Font Name conditions. The policy classifies OFL-1.1 as `notice` for this use; this is not a general approval of copyleft software. Angular's generated `3rdpartylicenses.txt`, including the font notices, is copied into the frontend image and served at `/3rdpartylicenses.txt`.
 
-SBOMs and JSON license reports remain available as workflow artifacts for 30 days, including when the license checks fail. Successful releases attach the application reports, their checksum manifest, and both image SBOMs. Allowing a license does not discharge attribution, copyright, NOTICE, or other distribution obligations; this check is not a complete legal compliance assessment.
+SBOMs and JSON license reports remain available as workflow artifacts for 30 days, including when the license checks fail. Successful releases attach the application reports, their checksum manifest, and the three image SBOMs. Allowing a license does not discharge attribution, copyright, NOTICE, or other distribution obligations; this check is not a complete legal compliance assessment.
 
 ## Operational notes
 

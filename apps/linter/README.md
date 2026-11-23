@@ -38,6 +38,29 @@ In consumer mode, references come from PostgreSQL; the one-off CLI accepts the s
 
 ## Configuration
 
+### Container for OpenShift
+
+GitHub Actions builds the `linter-runtime` target from the same commit as the
+API and frontend. It packages the compiled worker and its production
+dependencies. Its default command consumes the primary queue.
+
+The release workflow publishes all three images under the same version in GHCR.
+Use the immutable image digests and the `APIORA_LINTER_ENGINE_ID` recorded in
+the release notes. Configure that same value on the API and linter.
+
+To build and check the linter locally:
+
+```sh
+docker build --platform linux/amd64 --target linter-runtime \
+  -f apps/backend/Dockerfile -t apiora-linter:local .
+docker run --rm --platform linux/amd64 apiora-linter:local --engine-id
+```
+
+The consumer has no HTTP listener. Verify a real job reaches `complete` before
+accepting a deployment. It reads snapshots and bundles from the same S3 bucket
+as the API and uses the same PostgreSQL database. The API migration Job owns
+schema changes. The linter does not need the API's persistent volume.
+
 Same S3 configuration as the backend: `APIORA_S3_BUCKET`, `APIORA_S3_ENDPOINT`, `APIORA_S3_REGION` (default `us-east-1`), `APIORA_S3_FORCE_PATH_STYLE` (default `true`), `APIORA_S3_ACCESS_KEY_ID`, `APIORA_S3_SECRET_ACCESS_KEY`. Without an explicit credential pair, the usual AWS SDK chain applies. Use SeaweedFS in development and Scality in BPCE; no development endpoint is imposed in code.
 
 | Variable                           | Default | Purpose                                                                                     |
