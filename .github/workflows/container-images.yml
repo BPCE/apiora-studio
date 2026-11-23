@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       publish:
-        description: Publish both images after successful validation
+        description: Publish all application images after successful validation
         type: boolean
         default: false
     secrets:
@@ -32,6 +32,15 @@ on:
       frontend_digest:
         description: Immutable digest of the published frontend image
         value: ${{ jobs.images.outputs.frontend_digest }}
+      linter_image:
+        description: Fully qualified linter image name
+        value: ${{ jobs.images.outputs.linter_image }}
+      linter_digest:
+        description: Immutable digest of the published linter image
+        value: ${{ jobs.images.outputs.linter_digest }}
+      linter_engine_id:
+        description: Engine identity emitted by the built linter image
+        value: ${{ jobs.images.outputs.linter_engine_id }}
 
 defaults:
   run:
@@ -39,18 +48,22 @@ defaults:
 
 jobs:
   images:
-    name: Build and scan both images
+    name: Build and scan application images
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       BACKEND_IMAGE: ghcr.io/bpce/apiora-studio-backend
       FRONTEND_IMAGE: ghcr.io/bpce/apiora-studio-frontend
+      LINTER_IMAGE: ghcr.io/bpce/apiora-studio-linter
       IMAGE_TAG: build-${{ github.run_id }}-${{ github.run_attempt }}
     outputs:
       backend_image: ${{ env.BACKEND_IMAGE }}
       backend_digest: ${{ steps.push-backend.outputs.digest }}
       frontend_image: ${{ env.FRONTEND_IMAGE }}
       frontend_digest: ${{ steps.push-frontend.outputs.digest }}
+      linter_image: ${{ env.LINTER_IMAGE }}
+      linter_digest: ${{ steps.push-linter.outputs.digest }}
+      linter_engine_id: ${{ steps.verify-linter.outputs.engine_id }}
     steps:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -69,6 +82,7 @@ jobs:
           context: .
           file: apps/backend/Dockerfile
           target: runtime
+          no-cache-filters: runtime
           platforms: linux/amd64
           provenance: false
           sbom: false
@@ -109,6 +123,53 @@ jobs:
             org.opencontainers.image.licenses=Apache-2.0
           cache-from: type=gha,scope=release-frontend-amd64
           cache-to: type=gha,mode=max,scope=release-frontend-amd64
+
+      - name: Build linter image locally
+        id: build-linter
+        if: ${{ !cancelled() && steps.builder.outcome == 'success' }}
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          target: linter-runtime
+          no-cache-filters: linter-runtime
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: false
+          load: true
+          tags: ${{ env.LINTER_IMAGE }}:${{ env.IMAGE_TAG }}
+          labels: |
+            org.opencontainers.image.title=Apiora Studio Linter
+            org.opencontainers.image.description=Standalone Spectral lint consumer for Apiora Studio
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.revision=${{ inputs.revision }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=Apache-2.0
+          cache-from: type=gha,scope=release-linter-amd64
+          cache-to: type=gha,mode=max,scope=release-linter-amd64
+
+      - name: Check the linter worker and record its engine ID
+        id: verify-linter
+        if: ${{ !cancelled() && steps.build-linter.outcome == 'success' }}
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          image="$LINTER_IMAGE:$IMAGE_TAG"
+          opts=(--rm --network none --read-only --user 1001230000:0 --cap-drop ALL --memory 1g --cpus 1)
+          engine_id="$(docker run "${opts[@]}" "$image" --engine-id)"
+          if [[ ! "$engine_id" =~ ^spectral-piscina-v1:[0-9a-f]{64}$ ]]; then
+            echo "::error::The linter image did not report a valid engine ID."
+            exit 1
+          fi
+          docker run "${opts[@]}" --env APIORA_S3_BUCKET=apiora-smoke --entrypoint node \
+            "$image" --input-type=module -e '
+              import { readConfig } from "./dist/config.js";
+              import { Linter } from "./dist/linter.js";
+              const linter = await Linter.create(readConfig());
+              await linter.close();
+            '
+          printf 'engine_id=%s\n' "$engine_id" >> "$GITHUB_OUTPUT"
 
       - name: Scan backend image
         id: scan-backend
@@ -152,6 +213,27 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Scan linter image
+        id: scan-linter
+        if: ${{ !cancelled() && steps.build-linter.outcome == 'success' }}
+        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        env:
+          GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
+        with:
+          image: docker:${{ env.LINTER_IMAGE }}:${{ env.IMAGE_TAG }}
+          grype-version: v0.120.1
+          severity-cutoff: high
+          output-format: json
+
+      - name: Retain linter vulnerability report
+        if: ${{ always() && steps.scan-linter.outputs.json != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: image-scan-linter-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.scan-linter.outputs.json }}
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Analyze the release images with ZAP
         if: ${{ inputs.publish }}
         timeout-minutes: 10
@@ -185,6 +267,17 @@ jobs:
         if: ${{ inputs.publish }}
         env:
           TAG: ${{ env.FRONTEND_IMAGE }}:${{ env.IMAGE_TAG }}
+        run: |
+          set -euo pipefail
+          docker push "$TAG"
+          digest="$(docker buildx imagetools inspect "$TAG" --format '{{json .Manifest}}' | jq -er '.digest')"
+          printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Publish scanned linter image
+        id: push-linter
+        if: ${{ inputs.publish }}
+        env:
+          TAG: ${{ env.LINTER_IMAGE }}:${{ env.IMAGE_TAG }}
         run: |
           set -euo pipefail
           docker push "$TAG"

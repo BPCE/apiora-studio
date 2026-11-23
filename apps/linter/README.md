@@ -34,11 +34,13 @@ The integration test starts isolated SeaweedFS 4.52 and actually runs the compil
 }
 ```
 
-In consumer mode, references come from PostgreSQL; the one-off CLI accepts the same model, never a mutable backend path. Manifest hash and transported object hash are distinct. JSON output includes raw/Studio diagnostics, engine/thread identity and cache counters useful for checks. No BPCE rule or business fixture is copied.
+In consumer mode, references come from PostgreSQL; the one-off CLI accepts the same model, never a mutable backend path. Manifest hash and transported object hash are distinct. JSON output includes raw/Studio diagnostics, engine/thread identity and cache counters useful for checks.
 
 ## Configuration
 
-Same S3 configuration as the backend: `APIORA_S3_BUCKET`, `APIORA_S3_ENDPOINT`, `APIORA_S3_REGION` (default `us-east-1`), `APIORA_S3_FORCE_PATH_STYLE` (default `true`), `APIORA_S3_ACCESS_KEY_ID`, `APIORA_S3_SECRET_ACCESS_KEY`. Without an explicit credential pair, the usual AWS SDK chain applies. Use SeaweedFS in development and Scality in BPCE; no development endpoint is imposed in code.
+For a container deployment, use the image digest and `APIORA_LINTER_ENGINE_ID` from the release notes.
+
+Same S3 configuration as the backend: `APIORA_S3_BUCKET`, `APIORA_S3_ENDPOINT`, `APIORA_S3_REGION` (default `us-east-1`), `APIORA_S3_FORCE_PATH_STYLE` (default `true`), `APIORA_S3_ACCESS_KEY_ID`, `APIORA_S3_SECRET_ACCESS_KEY`. Without an explicit credential pair, the usual AWS SDK chain applies.
 
 | Variable                           | Default | Purpose                                                                                     |
 | ---------------------------------- | ------- | ------------------------------------------------------------------------------------------- |
@@ -77,9 +79,9 @@ The bundle compiles in memory through the existing virtual filesystem, without e
 
 Node module caches are not assumed releasable. After a task/version threshold, the entire small pool rejects new admissions, finishes admitted tasks and is recreated. Threshold overshoot is bounded by already admitted tasks. This simple approach avoids a private API for individual worker removal; it may cause brief local unavailability, offset by multiple independent consumers.
 
-Ruleset dependencies come from the bundle, without remote fallback. Sockets and `fetch` are forbidden in the worker. Internal contract `$ref` remains supported; external `$ref` is explicitly rejected until an immutable document context is supplied. This check distinguishes ruleset imports from OpenAPI resources and does not alter BPCE rules. It is not a sandbox for hostile JavaScript.
+Ruleset dependencies come from the bundle, without remote fallback. Sockets and `fetch` are forbidden in the worker. Internal contract `$ref` remains supported; external `$ref` is explicitly rejected until an immutable document context is supplied. This check distinguishes ruleset imports from OpenAPI resources. It is not a sandbox for hostile JavaScript.
 
-The total memory budget must include the parent, S3 bodies in flight, inter-thread copies, compiled cache and native memory. The V8 limit alone is not complete OpenShift sizing. No production throughput or RSS budget is claimed without measurement.
+The total memory budget must include the parent, S3 bodies in flight, inter-thread copies, compiled cache and native memory. Measure production throughput and RSS before setting resource limits.
 
 ## Quality and failures
 
@@ -123,7 +125,7 @@ pnpm docker:db:up
 pnpm --filter @apiora/linter start --consume
 ```
 
-Run this command in a process separate from NestJS. It applies no migration and implicitly loads no `.env` file. On the host, S3 uses `http://localhost:8333`; inside the Compose network, `http://seaweedfs:8333`. This batch deploys no OpenShift service.
+Run this command in a process separate from NestJS. It applies no migration and implicitly loads no `.env` file. On the host, S3 uses `http://localhost:8333`; inside the Compose network, `http://seaweedfs:8333`.
 
 The backend now produces primary requests for all saves, creations, imports, selections and promotions. `APIORA_S3_PROJECT_IDS` is no longer a save switch. Filesystem projects are converted through existing durable fanout, in batches, with failure isolation and lease renewal. Historical reads remain possible before conversion. `LintTransitionService` replaces the current legacy request once with a new primary generation for the configured engine; complete diagnostics and old results are preserved. An in-flight legacy attempt is completed/fenced without legacy re-execution.
 
@@ -150,7 +152,7 @@ SIGTERM/SIGINT interrupts polling and new claims, maintains heartbeats for accep
 
 `@apiora/lint-persistence` centralizes existing schemas and operations; the backend re-exports them to preserve imports. Related definitions/FKs remain intact, without a truncated project table or second queue. **Only `apps/backend` generates, stores and runs migrations.** The linter never calls the migrator, including at bootstrap. Only tests apply backend migrations to isolated containers.
 
-Historical shadows remain readable. OpenShift sizing/deployment remains outside this batch.
+Historical shadows remain readable.
 
 ## Projectless checks and parity history
 
@@ -158,7 +160,7 @@ Historical shadows remain readable. OpenShift sizing/deployment remains outside 
 
 Tickets expire after 24 h (410, then 404 after purge). Small cleanup bounded to 25 rows/minute deletes tracked temporary objects, then rows, without touching active leases. S3 unavailability leaves the row retryable at the next cleanup. S3 writing always precedes PG insertion: no job references an absent snapshot. A crash between these steps can leave a `checks/` orphan. Plan an S3 lifecycle rule dedicated to this prefix with a delay longer than 24 h, e.g. two days, without deleting project snapshots/bundles; the backend does not replace bucket policy. This batch does not install the rule on SeaweedFS. No generic collector.
 
-Six Business BPCE fixtures and historical primary/shadow pairs remain testable without reactivating legacy in NestJS:
+Six business fixtures and historical primary/shadow pairs remain testable without reactivating legacy in NestJS:
 
 ```sh
 pnpm --filter @apiora/linter test:integration

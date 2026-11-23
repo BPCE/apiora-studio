@@ -81,6 +81,7 @@ jobs:
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm --filter @apiora/backend deploy --prod --ignore-scripts "$RUNNER_TEMP/backend-production"
           pnpm --filter @apiora/frontend deploy --prod --ignore-scripts "$RUNNER_TEMP/frontend-production"
+          pnpm --filter @apiora/linter deploy --prod --ignore-scripts "$RUNNER_TEMP/linter-production"
 
       - name: Inventory backend production dependencies
         id: backend
@@ -93,6 +94,12 @@ jobs:
         run: |
           syft scan "dir:$RUNNER_TEMP/frontend-production" --config .github/syft-application.yaml --source-name apiora-studio-frontend-production -o "spdx-json@2.3=$REPORTS/apiora-studio-frontend-production.spdx.json"
           trivy sbom --config .github/license-policy.yaml --scanners license --format json --output "$REPORTS/apiora-studio-frontend-production-licenses.json" "$REPORTS/apiora-studio-frontend-production.spdx.json"
+
+      - name: Inventory linter production dependencies
+        id: linter
+        run: |
+          syft scan "dir:$RUNNER_TEMP/linter-production" --config .github/syft-application.yaml --source-name apiora-studio-linter-production -o "spdx-json@2.3=$REPORTS/apiora-studio-linter-production.spdx.json"
+          trivy sbom --config .github/license-policy.yaml --scanners license --format json --output "$REPORTS/apiora-studio-linter-production-licenses.json" "$REPORTS/apiora-studio-linter-production.spdx.json"
 
       - name: Scan backend application dependencies
         if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
@@ -125,6 +132,22 @@ jobs:
       - name: Check frontend production licenses
         if: ${{ !cancelled() && steps.frontend.outcome == 'success' }}
         run: trivy convert --scanners license --severity UNKNOWN,MEDIUM,HIGH,CRITICAL --exit-code 1 "$REPORTS/apiora-studio-frontend-production-licenses.json"
+
+      - name: Scan linter application dependencies
+        if: ${{ !cancelled() && steps.linter.outcome == 'success' }}
+        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        env:
+          GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
+        with:
+          sbom: application-reports/apiora-studio-linter-production.spdx.json
+          grype-version: v0.120.1
+          severity-cutoff: high
+          output-format: json
+          output-file: application-reports/apiora-studio-linter-production-vulnerabilities.json
+
+      - name: Check linter production licenses
+        if: ${{ !cancelled() && steps.linter.outcome == 'success' }}
+        run: trivy convert --scanners license --severity UNKNOWN,MEDIUM,HIGH,CRITICAL --exit-code 1 "$REPORTS/apiora-studio-linter-production-licenses.json"
 
       - name: Record report checksums
         id: checksums
