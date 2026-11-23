@@ -152,6 +152,15 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Analyze the release images with ZAP
+        if: ${{ inputs.publish }}
+        timeout-minutes: 10
+        uses: ./.github/actions/passive-dast
+        with:
+          revision: ${{ inputs.revision }}
+          backend-image: ${{ env.BACKEND_IMAGE }}:${{ env.IMAGE_TAG }}
+          frontend-image: ${{ env.FRONTEND_IMAGE }}:${{ env.IMAGE_TAG }}
+
       - name: Log in to GitHub Container Registry after validation
         if: ${{ inputs.publish }}
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0

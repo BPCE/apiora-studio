@@ -1,0 +1,68 @@
+name: Passive DAST
+description: Generate ZAP reports for two locally loaded Apiora images
+inputs:
+  revision:
+    description: Exact commit built into the images
+    required: true
+  backend-image:
+    description: Local backend image reference
+    required: true
+  frontend-image:
+    description: Local frontend image reference
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Generate passive DAST reports
+      id: scan
+      shell: bash
+      env:
+        COMPOSE_FILE: .github/security/compose.dast.yaml
+        COMPOSE_PROJECT_NAME: apiora-dast
+        COMPOSE_DISABLE_ENV_FILE: "true"
+        DAST_REPORT_DIR: ${{ runner.temp }}/dast
+        DAST_BACKEND_IMAGE: ${{ inputs.backend-image }}
+        DAST_FRONTEND_IMAGE: ${{ inputs.frontend-image }}
+        REVISION: ${{ inputs.revision }}
+      run: |
+        install -d -m 0777 "$DAST_REPORT_DIR"
+        cleanup() {
+          local status=$?
+          if [[ "$status" != 0 ]]; then
+            docker compose logs --no-color --tail 80 postgres seaweedfs migrate backend frontend || true
+          fi
+          docker compose down --volumes --remove-orphans || exit 1
+        }
+        trap cleanup EXIT
+        export DAST_POSTGRES_PASSWORD
+        DAST_POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+        export DAST_ADMIN_PASSWORD DAST_ADMIN_PASSWORD_HASH DAST_JWT_SECRET ZAP_AUTH_HEADER_VALUE
+        DAST_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+        DAST_JWT_SECRET="$(openssl rand -hex 32)"
+        DAST_ADMIN_PASSWORD_HASH="$(docker compose run --rm --no-deps -T -e DAST_ADMIN_PASSWORD backend \
+          node -e 'process.stdout.write(require("bcrypt").hashSync(process.env.DAST_ADMIN_PASSWORD, 12))')"
+        docker compose up --no-build --wait --wait-timeout 180 frontend
+
+        login="$(jq -nc --arg password "$DAST_ADMIN_PASSWORD" '{email:"dast@example.test", $password}')"
+        token="$(docker compose exec -T frontend wget -qO- -T 15 --header='Content-Type: application/json' \
+          --post-data "$login" http://127.0.0.1:8080/v1/admin/auth/login | jq -er '.token | select(length > 0)')"
+        ZAP_AUTH_HEADER_VALUE="Bearer $token"
+        {
+          printf 'Commit: %s\nMode: passive, selected HTTP requests\n' "$REVISION"
+          docker image inspect --format '{{join .RepoTags ", "}} {{.Id}}' \
+            "$DAST_BACKEND_IMAGE" "$DAST_FRONTEND_IMAGE"
+        } > "$DAST_REPORT_DIR/scope.txt"
+        cp .github/security/zap-passive.yaml "$DAST_REPORT_DIR/plan.yaml"
+
+        docker compose run --rm -T zap
+        test -s "$DAST_REPORT_DIR/zap.html"
+        test -s "$DAST_REPORT_DIR/zap.json"
+
+    - name: Retain DAST reports
+      if: ${{ always() && steps.scan.outcome != 'skipped' }}
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: dast-zap-passive-${{ inputs.revision }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/dast
+        if-no-files-found: error
+        retention-days: 30

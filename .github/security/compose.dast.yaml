@@ -1,0 +1,103 @@
+x-backend-image: &backend-image ${DAST_BACKEND_IMAGE:-apiora-dast-backend:local}
+x-database-url: &database-url postgresql://dast@postgres:5432/dast
+x-database-password: &database-password ${DAST_POSTGRES_PASSWORD:-}
+
+services:
+  postgres:
+    image: postgres:16.14-alpine3.24@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+    environment:
+      POSTGRES_DB: dast
+      POSTGRES_USER: dast
+      POSTGRES_PASSWORD: *database-password
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "dast", "-d", "dast"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59
+    command: ["mini", "-dir=/data"]
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      S3_BUCKET: apiora-dast
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8333/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    image: *backend-image
+    pull_policy: never
+    command: ["node", "dist/src/infrastructure/database/migrate.js"]
+    environment:
+      DATABASE_URL: *database-url
+      PGPASSWORD: *database-password
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    image: *backend-image
+    pull_policy: never
+    build:
+      context: ../..
+      dockerfile: apps/backend/Dockerfile
+      target: runtime
+    environment:
+      DATABASE_URL: *database-url
+      PGPASSWORD: *database-password
+      ADMIN_EMAIL: dast@example.test
+      ADMIN_PASSWORD_HASH: ${DAST_ADMIN_PASSWORD_HASH:-}
+      JWT_SECRET: ${DAST_JWT_SECRET:-}
+      CORS_ORIGINS: http://frontend:8080
+      OPENAPI_SERVER_URL: http://frontend:8080
+      APIORA_S3_ENDPOINT: http://seaweedfs:8333
+      APIORA_S3_BUCKET: apiora-dast
+      APIORA_RULESET_PATH: /app/dast-ruleset.yaml
+      APIORA_LINTER_ENGINE_ID: spectral-piscina-v1:0000000000000000000000000000000000000000000000000000000000000000
+    volumes:
+      - type: bind
+        source: ../../packages/oas-spectral/rules/apiora-needs-ruleset.yaml
+        target: /app/dast-ruleset.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    image: ${DAST_FRONTEND_IMAGE:-apiora-dast-frontend:local}
+    pull_policy: never
+    build:
+      context: ../..
+      dockerfile: apps/frontend/Dockerfile
+      target: runtime
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:2.17.0@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af
+    command: ["zap.sh", "-cmd", "-silent", "-autorun", "/zap/plan.yaml"]
+    environment:
+      ZAP_AUTH_HEADER: Authorization
+      ZAP_AUTH_HEADER_VALUE: ${ZAP_AUTH_HEADER_VALUE:-}
+      ZAP_AUTH_HEADER_SITE: frontend
+    volumes:
+      - type: bind
+        source: ./zap-passive.yaml
+        target: /zap/plan.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - ${DAST_REPORT_DIR}:/zap/reports
+
+networks:
+  default:
+    internal: true
