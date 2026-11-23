@@ -391,9 +391,7 @@ jobs:
               "$FRONTEND_IMAGE" "$FRONTEND_DIGEST" \
               "$LINTER_IMAGE" "$LINTER_DIGEST"
             printf '```\n'
-            printf '\n### Linter configuration\n\n'
-            printf 'Set the same value on the API and linter deployments.\n\n'
-            printf '%s\n' "\`\`\`dotenv" "APIORA_LINTER_ENGINE_ID=$LINTER_ENGINE_ID" "\`\`\`"
+            printf "\nSet \`APIORA_LINTER_ENGINE_ID=%s\` on both the API and the linter.\n" "$LINTER_ENGINE_ID"
           } > "$RUNNER_TEMP/release-notes.md"
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
             --field body=@"$RUNNER_TEMP/release-notes.md" --field draft=false --raw-field make_latest=true \
