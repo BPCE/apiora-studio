@@ -49,8 +49,10 @@ runs:
         ZAP_AUTH_HEADER_VALUE="Bearer $token"
         {
           printf 'Commit: %s\nMode: passive, selected HTTP requests\n' "$REVISION"
-          docker image inspect --format '{{join .RepoTags ", "}} {{.Id}}' \
-            "$DAST_BACKEND_IMAGE" "$DAST_FRONTEND_IMAGE"
+          for image in "$DAST_BACKEND_IMAGE" "$DAST_FRONTEND_IMAGE"; do
+            image_id="$(docker image inspect --format '{{.Id}}' "$image")"
+            printf '%s %s\n' "$image" "$image_id"
+          done
         } > "$DAST_REPORT_DIR/scope.txt"
         cp .github/security/zap-passive.yaml "$DAST_REPORT_DIR/plan.yaml"
 
