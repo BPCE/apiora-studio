@@ -106,6 +106,16 @@ jobs:
       revision: ${{ github.sha }}
       base: ${{ github.event.before }}
 
+  sast:
+    name: Analyze release source
+    needs: release
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/sast.yml
+    with:
+      revision: ${{ needs.release.outputs.release_sha }}
+
   quality-gate:
     name: Quality gate
     if: ${{ always() }}
@@ -114,6 +124,7 @@ jobs:
       - release-quality
       - application-sboms
       - security
+      - sast
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -123,12 +134,18 @@ jobs:
           QUALITY_RESULT: ${{ needs.release-quality.result }}
           SBOMS_RESULT: ${{ needs.application-sboms.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
+          RELEASE_CREATED: ${{ needs.release.outputs.release_created }}
+          SAST_RESULT: ${{ needs.sast.result }}
         run: |
           if [[ "$RELEASE_RESULT" != "success" ]] \
             || [[ "$QUALITY_RESULT" != "success" ]] \
             || [[ "$SBOMS_RESULT" != "success" ]] \
             || [[ "$SECURITY_RESULT" != "success" ]]; then
             echo "::error::Required checks failed: release=$RELEASE_RESULT, quality=$QUALITY_RESULT, sboms=$SBOMS_RESULT, security=$SECURITY_RESULT"
+            exit 1
+          fi
+          if [[ "$RELEASE_CREATED" == "true" && "$SAST_RESULT" != "success" ]]; then
+            echo "::error::Release SAST failed: $SAST_RESULT"
             exit 1
           fi
 

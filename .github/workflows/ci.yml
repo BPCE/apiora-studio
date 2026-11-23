@@ -48,6 +48,14 @@ jobs:
       revision: ${{ github.sha }}
       base: ${{ github.event.pull_request.base.sha }}
 
+  sast:
+    name: Static application security
+    permissions:
+      contents: read
+    uses: ./.github/workflows/sast.yml
+    with:
+      revision: ${{ github.sha }}
+
   quality-gate:
     name: Quality gate
     if: ${{ always() }}
@@ -56,6 +64,7 @@ jobs:
       - images
       - application-sboms
       - security
+      - sast
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -65,11 +74,13 @@ jobs:
           IMAGES_RESULT: ${{ needs.images.result }}
           SBOMS_RESULT: ${{ needs.application-sboms.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
+          SAST_RESULT: ${{ needs.sast.result }}
         run: |
           if [[ "$QUALITY_RESULT" != "success" ]] \
             || [[ "$SBOMS_RESULT" != "success" ]] \
             || [[ "$IMAGES_RESULT" != "success" ]] \
-            || [[ "$SECURITY_RESULT" != "success" ]]; then
-            echo "::error::Required checks failed: quality=$QUALITY_RESULT, images=$IMAGES_RESULT, sboms=$SBOMS_RESULT, security=$SECURITY_RESULT"
+            || [[ "$SECURITY_RESULT" != "success" ]] \
+            || [[ "$SAST_RESULT" != "success" ]]; then
+            echo "::error::Required checks failed: quality=$QUALITY_RESULT, images=$IMAGES_RESULT, sboms=$SBOMS_RESULT, security=$SECURITY_RESULT, sast=$SAST_RESULT"
             exit 1
           fi

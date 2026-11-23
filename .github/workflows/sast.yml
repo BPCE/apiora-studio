@@ -1,0 +1,71 @@
+name: SAST
+
+on:
+  workflow_call:
+    inputs:
+      revision:
+        description: Exact commit to analyze
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sast:
+    name: SAST with Opengrep
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OPENGREP_VERSION: v2.0.0
+      OPENGREP_SHA256: 37e93f4da5fd04a18c5c1febbdd12f7e98dfccd4d0c9cf2593bcb25eeb462da0
+      RULES_REVISION: 83144bd2ec7d3200cda96347fa923f81c8ad8413
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+
+      - name: Download Opengrep and GitLab rules
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/opengrep" \
+            "https://github.com/opengrep/opengrep/releases/download/$OPENGREP_VERSION/opengrep_linux_x86"
+          printf '%s  %s\n' "$OPENGREP_SHA256" "$RUNNER_TEMP/opengrep" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/opengrep"
+          mkdir "$RUNNER_TEMP/sast-rules"
+          curl -fsSL --retry 3 \
+            "https://gitlab.com/gitlab-org/security-products/sast-rules/-/archive/$RULES_REVISION/sast-rules-$RULES_REVISION.tar.gz" \
+            | tar -xz --strip-components=1 -C "$RUNNER_TEMP/sast-rules"
+
+      - name: Generate SAST report
+        id: scan
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          mkdir "$RUNNER_TEMP/sast"
+          printf 'Commit: %s\nOpengrep: %s\nGitLab SAST rules: %s\n' \
+            "$REVISION" "$OPENGREP_VERSION" "$RULES_REVISION" > "$RUNNER_TEMP/sast/scope.txt"
+          "$RUNNER_TEMP/opengrep" scan --strict --json \
+            --output "$RUNNER_TEMP/sast/opengrep.json" \
+            --config "$RUNNER_TEMP/sast-rules/javascript" \
+            --config "$RUNNER_TEMP/sast-rules/rules/lgpl/javascript" \
+            apps packages
+          jq -e '(.errors | length) == 0 and (.paths.scanned |
+            any(startswith("apps/backend/")) and
+            any(startswith("apps/frontend/")) and
+            any(startswith("packages/")))' \
+            "$RUNNER_TEMP/sast/opengrep.json" >/dev/null
+
+      - name: Retain SAST report
+        if: ${{ always() && steps.scan.outcome != 'skipped' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sast-opengrep-${{ inputs.revision }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sast
+          if-no-files-found: error
+          retention-days: 30
