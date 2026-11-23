@@ -17,7 +17,7 @@ Security fixes are applied on the latest released version of Apiora Studio (`mai
 
 ## CI inventories and release checks
 
-Every pull request builds and scans the backend, frontend and linter images with Grype. HIGH and CRITICAL vulnerabilities block the checks, including findings without a fix. Scanner errors also fail the job. On every push to `main`, the Release workflow runs the full quality checks and dependency inventory once for that exact commit. If Release Please creates a draft, publication requires those checks and all three image scans to pass. The workflow publishes the locally scanned images without rebuilding them. It publishes the GitHub release after verifying its assets and image tags.
+Every pull request builds and scans the backend, frontend and linter images with Grype. HIGH and CRITICAL vulnerabilities block the checks, including findings without a fix. Findings covered by the [temporary image exceptions](.github/grype-image-exceptions.yml) are excluded from the image gates and retained in the JSON reports. The container workflow checks the UTC expiry date when it selects the policy for the image scans. Scanner errors also fail the job. On every push to `main`, the Release workflow runs the full quality checks and dependency inventory once for that exact commit. If Release Please creates a draft, publication requires those checks and all three image scans to pass. The workflow publishes the locally scanned images without rebuilding them. It publishes the GitHub release after verifying its assets and image tags.
 
 Syft produces seven SPDX 2.3 inventories for each release:
 

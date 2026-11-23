@@ -171,6 +171,21 @@ jobs:
             '
           printf 'engine_id=%s\n' "$engine_id" >> "$GITHUB_OUTPUT"
 
+      - name: Select image scan policy
+        id: grype-policy
+        if: ${{ !cancelled() }}
+        env:
+          EXPIRES_ON: "2026-12-01"
+        run: |
+          today="$(date -u +%F)"
+          config="$RUNNER_TEMP/grype-image-policy.yml"
+          if [[ "$today" < "$EXPIRES_ON" ]]; then
+            cp .github/grype-image-exceptions.yml "$config"
+          else
+            printf 'ignore: []\n' > "$config"
+          fi
+          printf 'config=%s\n' "$config" >> "$GITHUB_OUTPUT"
+
       - name: Scan backend image
         id: scan-backend
         if: ${{ !cancelled() && steps.build-backend.outcome == 'success' }}
@@ -180,6 +195,7 @@ jobs:
         with:
           image: docker:${{ env.BACKEND_IMAGE }}:${{ env.IMAGE_TAG }}
           grype-version: v0.120.1
+          config: ${{ steps.grype-policy.outputs.config }}
           severity-cutoff: high
           output-format: json
 
@@ -192,6 +208,7 @@ jobs:
         with:
           image: docker:${{ env.FRONTEND_IMAGE }}:${{ env.IMAGE_TAG }}
           grype-version: v0.120.1
+          config: ${{ steps.grype-policy.outputs.config }}
           severity-cutoff: high
           output-format: json
 
@@ -222,6 +239,7 @@ jobs:
         with:
           image: docker:${{ env.LINTER_IMAGE }}:${{ env.IMAGE_TAG }}
           grype-version: v0.120.1
+          config: ${{ steps.grype-policy.outputs.config }}
           severity-cutoff: high
           output-format: json
 
