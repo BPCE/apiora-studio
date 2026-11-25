@@ -252,6 +252,12 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Free local build cache before ZAP
+        if: ${{ inputs.publish }}
+        env:
+          BUILDER: ${{ steps.builder.outputs.name }}
+        run: docker buildx prune --builder "$BUILDER" --all --force
+
       - name: Analyze the release images with ZAP
         if: ${{ inputs.publish }}
         timeout-minutes: 10

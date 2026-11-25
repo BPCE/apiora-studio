@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      resume_tag:
+        description: Stable tag of an unpublished release draft to resume
+        type: string
+        required: true
 
 permissions: {}
 
@@ -17,8 +23,8 @@ concurrency:
 
 jobs:
   release:
-    name: Release Please
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    name: Prepare release
+    if: ${{ github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
       issues: write
@@ -26,14 +32,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
-      version: ${{ steps.release.outputs.version }}
-      release_id: ${{ steps.release.outputs.id }}
-      release_sha: ${{ steps.release.outputs.sha }}
+      release_created: ${{ steps.release.outputs.release_created || steps.resume.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name || steps.resume.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version || steps.resume.outputs.version }}
+      release_id: ${{ steps.release.outputs.id || steps.resume.outputs.id }}
+      release_sha: ${{ steps.release.outputs.sha || steps.resume.outputs.sha }}
+      security_base: ${{ steps.resume.outputs.base || github.event.before }}
     steps:
       - name: Refuse a full rerun of an unfinished release
-        if: ${{ github.run_attempt > 1 }}
+        if: ${{ github.event_name == 'push' && github.run_attempt > 1 }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -48,12 +55,51 @@ jobs:
 
       - name: Manage release pull request and draft release
         id: release
+        if: ${{ github.event_name == 'push' }}
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      - name: Resolve an unfinished release for the current version
+        id: resume
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RESUME_TAG: ${{ inputs.resume_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$RESUME_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          version="${RESUME_TAG#v}"
+          repo="repos/$GITHUB_REPOSITORY"
+          main_version="$(gh api -H 'Accept: application/vnd.github.raw+json' "$repo/contents/version.txt?ref=$GITHUB_SHA")"
+          if [[ "$version" != "$main_version" ]]; then
+            echo "::error::Only the current version on main can be resumed."
+            exit 1
+          fi
+
+          draft="$(gh release view "$RESUME_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json databaseId,isDraft,isPrerelease,tagName,targetCommitish,assets)"
+          if ! jq -e --arg tag "$RESUME_TAG" '
+            .tagName == $tag and .isDraft and .isPrerelease == false and (.assets | length == 0)
+          ' <<< "$draft" > /dev/null; then
+            echo "::error::The release must be a stable draft without assets. For partial publication, rerun the failed jobs."
+            exit 1
+          fi
+
+          sha="$(jq -er '.targetCommitish | select(test("^[0-9a-f]{40}$"))' <<< "$draft")"
+          commit="$(gh api "$repo/commits/tags/$RESUME_TAG")"
+          base="$(jq -er '.parents[0].sha' <<< "$commit")"
+          if [[ "$(jq -er '.sha' <<< "$commit")" != "$sha" ]] \
+            || [[ "$(gh api "$repo/compare/$sha...$GITHUB_SHA?per_page=1" --jq '.merge_base_commit.sha')" != "$sha" ]]; then
+            echo "::error::The draft tag must point to its original release commit on main."
+            exit 1
+          fi
+
+          printf 'release_created=true\ntag_name=%s\nversion=%s\nid=%s\nsha=%s\nbase=%s\n' \
+            "$RESUME_TAG" "$version" "$(jq -er '.databaseId' <<< "$draft")" "$sha" "$base" >> "$GITHUB_OUTPUT"
 
       - name: Validate release metadata
         if: ${{ steps.release.outputs.release_created == 'true' }}
@@ -84,7 +130,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/quality.yml
     with:
-      revision: ${{ github.sha }}
+      revision: ${{ needs.release.outputs.release_sha || github.sha }}
       full: true
 
   application-sboms:
@@ -95,16 +141,17 @@ jobs:
       contents: read
     uses: ./.github/workflows/application-sbom.yml
     with:
-      revision: ${{ github.sha }}
+      revision: ${{ needs.release.outputs.release_sha || github.sha }}
 
   security:
     name: Source and workflow security
+    needs: release
     permissions:
       contents: read
     uses: ./.github/workflows/security.yml
     with:
-      revision: ${{ github.sha }}
-      base: ${{ github.event.before }}
+      revision: ${{ needs.release.outputs.release_sha || github.sha }}
+      base: ${{ needs.release.outputs.security_base }}
 
   sast:
     name: Analyze release source
