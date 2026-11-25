@@ -5,6 +5,7 @@
 
 ### Continuous Integration
 
+* Publish the standalone linter image to GHCR alongside the backend and frontend.
 * **security:** add temporary OpenSSL image exceptions ([#173](https://github.com/BPCE/apiora-studio/issues/173)) ([150fb50](https://github.com/BPCE/apiora-studio/commit/150fb50b749bbda2d97245329270ca12baee03c1))
 
 ## [0.29.1](https://github.com/BPCE/apiora-studio/compare/v0.29.0...v0.29.1) (2026-11-19)
