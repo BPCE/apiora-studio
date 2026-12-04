@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/BPCE/apiora-studio/compare/v0.30.0...v0.31.0) (2026-12-04)
+
+
+### Features
+
+* **frontend:** standardize contract export filenames ([#176](https://github.com/BPCE/apiora-studio/issues/176)) ([acac9fb](https://github.com/BPCE/apiora-studio/commit/acac9fbc96255d01510a8764342330d6bea2790b))
+
 ## [0.30.0](https://github.com/BPCE/apiora-studio/compare/v0.29.1...v0.30.0) (2026-11-25)
 
 
