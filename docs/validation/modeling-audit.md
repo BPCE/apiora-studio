@@ -2,6 +2,8 @@
 
 Date: 2026-12-04. Branch: `feature/modeling-improvements`.
 
+See the subsequent [final diff and live-pipeline review](./modeling-final-review.md) for real backend measurements and confirmed P0 reproductions.
+
 ## Scope and evidence
 
 This audit covers the Angular Modeling workspace, `@apiora/studio-spec`, the
@@ -235,18 +237,24 @@ Final command results are recorded after implementation. Browser tests use an
 isolated API fixture and real Chromium interactions; they do not prove a live
 production database/S3/worker deployment.
 
-| Check                                                                   | Result                                              |
-| ----------------------------------------------------------------------- | --------------------------------------------------- |
-| `pnpm --filter @apiora/frontend test --watch=false`                     | 514 tests, 90 files passed                          |
-| `pnpm --filter @apiora/studio-spec test`                                | 153 tests, 16 files passed                          |
-| `pnpm --filter @apiora/frontend test:e2e modeling-improvements.spec.ts` | 9 browser tests passed                              |
-| Frontend application, spec and E2E `tsc --noEmit`                       | Passed                                              |
-| `pnpm --filter @apiora/studio-spec typecheck`                           | Passed                                              |
-| `pnpm --filter @apiora/frontend lint`                                   | Passed; 4 remaining existing accessibility warnings |
-| `pnpm --filter @apiora/studio-spec lint`                                | Passed                                              |
-| Changed files Prettier check                                            | Passed                                              |
-| `pnpm --filter @apiora/studio-spec build`                               | ESM, CJS and declaration builds passed              |
-| `NG_BUILD_MAX_WORKERS=2 pnpm --filter @apiora/frontend build`           | Passed; existing bundle-size/CommonJS warnings      |
-| `git diff --check`                                                      | Passed                                              |
+| Check                                                                                       | Result                                                               |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `pnpm --filter @apiora/frontend test --watch=false`                                         | 534 tests, 90 files passed                                           |
+| `pnpm --filter @apiora/studio-spec test`                                                    | 153 tests, 16 files passed                                           |
+| `pnpm --filter @apiora/frontend test:e2e modeling-improvements.spec.ts modeling-ux.spec.ts` | 19 browser tests passed                                              |
+| Frontend application, spec and E2E `tsc --noEmit`                                           | Passed                                                               |
+| `pnpm --filter @apiora/studio-spec typecheck`                                               | Passed                                                               |
+| `pnpm --filter @apiora/frontend lint`                                                       | Passed; 4 remaining existing accessibility warnings                  |
+| `pnpm --filter @apiora/studio-spec lint`                                                    | Passed                                                               |
+| Changed files Prettier check                                                                | One pre-existing modal-template formatting failure; see final review |
+| `pnpm --filter @apiora/studio-spec build`                                                   | ESM, CJS and declaration builds passed                               |
+| `NG_BUILD_MAX_WORKERS=2 pnpm --filter @apiora/frontend build`                               | Passed; existing bundle-size/CommonJS warnings                       |
+| `git diff --check`                                                                          | Passed                                                               |
 
 No dependency was added. No merge to main was performed.
+
+Final UX and delivery verification (2026-12-04) is recorded in the
+[final review](./modeling-final-review.md#delivery-readiness-verification--2026-12-04),
+including the strengthened single-save assertion and current remote Git state.
+The real-backend findings and both P0 ticket scopes are accepted; the P0 work and
+save-coalescing proposal remain outside this branch. No push or merge was made.

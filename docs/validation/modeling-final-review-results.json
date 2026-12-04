@@ -1,0 +1,954 @@
+{
+  "date": "2026-12-04",
+  "reviewedCommit": "093ea51",
+  "environment": {
+    "kind": "isolated real Nest/PostgreSQL/S3/Piscina",
+    "node": "24.15.0",
+    "engineId": "spectral-piscina-v1:e997212d60223dea8927ad9fcbb92da8743ad9e4caa04b18d5092df85eed33a6",
+    "ruleset": "deterministic local property-description rule",
+    "observer": "scripts/k6/trace-pipeline.mjs"
+  },
+  "scenarios": [
+    {
+      "scenario": "single-move",
+      "version": "3.0.3",
+      "passed": true,
+      "putRequests": 1,
+      "putStatuses": [200],
+      "baselineJobs": 2,
+      "jobsCreated": 1,
+      "claims": 1,
+      "spectralRuns": 1,
+      "dispatches": 1,
+      "statuses": ["succeeded"],
+      "hashes": [
+        "0085f3c0b1282d6c5c5d5d04669629cd515e6392c23bf3d1952334ccd5ad6004"
+      ],
+      "initialHash": "ea16dd988576eadc999754bd2c1b24555271bd41c97179e34f99058672244d1e",
+      "finalHash": "0085f3c0b1282d6c5c5d5d04669629cd515e6392c23bf3d1952334ccd5ad6004",
+      "finalRevision": "2",
+      "stableModelIds": true,
+      "stableFieldIds": true,
+      "selectedModelPreserved": true,
+      "expansionPreserved": true,
+      "canonicalMatchesExport": true,
+      "exportMatchesSaved": true,
+      "diagnosticPositionsMatch": true,
+      "downloadMatches": true,
+      "codeEditorMatches": true,
+      "duringDrag": [
+        {
+          "puts": 0,
+          "jobs": 0
+        }
+      ],
+      "publication": {
+        "requested_job_id": "d95ee66b-f3d0-4af6-8dcd-d8b1df74413c",
+        "published_job_id": "d95ee66b-f3d0-4af6-8dcd-d8b1df74413c",
+        "published_spec_revision": "2"
+      },
+      "diagnostics": {
+        "publicationId": "d95ee66b-f3d0-4af6-8dcd-d8b1df74413c",
+        "items": [
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/name",
+            "message": "Review properties need descriptions",
+            "line": 10,
+            "column": 14,
+            "ordinal": 1
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/id",
+            "message": "Review properties need descriptions",
+            "line": 11,
+            "column": 12,
+            "ordinal": 2
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address",
+            "message": "Review properties need descriptions",
+            "line": 12,
+            "column": 17,
+            "ordinal": 3
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/city",
+            "message": "Review properties need descriptions",
+            "line": 15,
+            "column": 18,
+            "ordinal": 4
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/street",
+            "message": "Review properties need descriptions",
+            "line": 16,
+            "column": 20,
+            "ordinal": 5
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Payment/properties/amount",
+            "message": "Review properties need descriptions",
+            "line": 21,
+            "column": 16,
+            "ordinal": 6
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "scenario": "cancelled",
+      "version": "3.0.3",
+      "passed": true,
+      "putRequests": 0,
+      "putStatuses": [],
+      "baselineJobs": 2,
+      "jobsCreated": 0,
+      "claims": 0,
+      "spectralRuns": 0,
+      "dispatches": 0,
+      "statuses": [],
+      "hashes": [],
+      "initialHash": "3f1795876f486dae45a8626322a95b52d7404e2025adab51ff0ce63271080ee0",
+      "finalHash": "3f1795876f486dae45a8626322a95b52d7404e2025adab51ff0ce63271080ee0",
+      "finalRevision": "1",
+      "stableModelIds": true,
+      "stableFieldIds": true,
+      "selectedModelPreserved": true,
+      "expansionPreserved": true,
+      "canonicalMatchesExport": true,
+      "exportMatchesSaved": true,
+      "diagnosticPositionsMatch": true,
+      "duringDrag": [
+        {
+          "puts": 0,
+          "jobs": 0
+        }
+      ],
+      "publication": {
+        "requested_job_id": "473ad993-2e5f-4e9d-84e7-0beabde66556",
+        "published_job_id": "473ad993-2e5f-4e9d-84e7-0beabde66556",
+        "published_spec_revision": "1"
+      },
+      "diagnostics": {
+        "publicationId": "473ad993-2e5f-4e9d-84e7-0beabde66556",
+        "items": [
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/id",
+            "message": "Review properties need descriptions",
+            "line": 10,
+            "column": 12,
+            "ordinal": 1
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/name",
+            "message": "Review properties need descriptions",
+            "line": 11,
+            "column": 14,
+            "ordinal": 2
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address",
+            "message": "Review properties need descriptions",
+            "line": 12,
+            "column": 17,
+            "ordinal": 3
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/city",
+            "message": "Review properties need descriptions",
+            "line": 15,
+            "column": 18,
+            "ordinal": 4
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/street",
+            "message": "Review properties need descriptions",
+            "line": 16,
+            "column": 20,
+            "ordinal": 5
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Payment/properties/amount",
+            "message": "Review properties need descriptions",
+            "line": 21,
+            "column": 16,
+            "ordinal": 6
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "scenario": "same-position",
+      "version": "3.0.3",
+      "passed": true,
+      "putRequests": 0,
+      "putStatuses": [],
+      "baselineJobs": 2,
+      "jobsCreated": 0,
+      "claims": 0,
+      "spectralRuns": 0,
+      "dispatches": 0,
+      "statuses": [],
+      "hashes": [],
+      "initialHash": "9d60c486dcfdd57970738dbd4de700feddea9a056e8d00e9ecdf0ef0b08e1efe",
+      "finalHash": "9d60c486dcfdd57970738dbd4de700feddea9a056e8d00e9ecdf0ef0b08e1efe",
+      "finalRevision": "1",
+      "stableModelIds": true,
+      "stableFieldIds": true,
+      "selectedModelPreserved": true,
+      "expansionPreserved": true,
+      "canonicalMatchesExport": true,
+      "exportMatchesSaved": true,
+      "diagnosticPositionsMatch": true,
+      "duringDrag": [
+        {
+          "puts": 0,
+          "jobs": 0
+        }
+      ],
+      "publication": {
+        "requested_job_id": "ef2db11c-98cf-4bec-8963-071a72269fbe",
+        "published_job_id": "ef2db11c-98cf-4bec-8963-071a72269fbe",
+        "published_spec_revision": "1"
+      },
+      "diagnostics": {
+        "publicationId": "ef2db11c-98cf-4bec-8963-071a72269fbe",
+        "items": [
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/id",
+            "message": "Review properties need descriptions",
+            "line": 10,
+            "column": 12,
+            "ordinal": 1
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/name",
+            "message": "Review properties need descriptions",
+            "line": 11,
+            "column": 14,
+            "ordinal": 2
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address",
+            "message": "Review properties need descriptions",
+            "line": 12,
+            "column": 17,
+            "ordinal": 3
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/city",
+            "message": "Review properties need descriptions",
+            "line": 15,
+            "column": 18,
+            "ordinal": 4
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/street",
+            "message": "Review properties need descriptions",
+            "line": 16,
+            "column": 20,
+            "ordinal": 5
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Payment/properties/amount",
+            "message": "Review properties need descriptions",
+            "line": 21,
+            "column": 16,
+            "ordinal": 6
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "scenario": "ten-rapid",
+      "version": "3.0.3",
+      "passed": true,
+      "putRequests": 2,
+      "putStatuses": [200, 200],
+      "baselineJobs": 2,
+      "jobsCreated": 2,
+      "claims": 2,
+      "spectralRuns": 2,
+      "dispatches": 2,
+      "statuses": ["superseded", "succeeded"],
+      "hashes": [
+        "3cc12dc7e702d673817000c732ef0f7b19936f1f1b778da9b8679f51d45b8ad0",
+        "91e897fe09e4a35f78de9fd8dd62709c4234510e136b62657f88af66643c72d5"
+      ],
+      "initialHash": "b564b55294948ca01c79287c523c76fbe7d22406692d501ef3489fdeb7df0053",
+      "finalHash": "91e897fe09e4a35f78de9fd8dd62709c4234510e136b62657f88af66643c72d5",
+      "finalRevision": "3",
+      "stableModelIds": true,
+      "stableFieldIds": true,
+      "selectedModelPreserved": true,
+      "expansionPreserved": true,
+      "canonicalMatchesExport": true,
+      "exportMatchesSaved": true,
+      "diagnosticPositionsMatch": true,
+      "duringDrag": [],
+      "publication": {
+        "requested_job_id": "0f13bd5e-94ed-4f62-bbcd-5729f29cba28",
+        "published_job_id": "0f13bd5e-94ed-4f62-bbcd-5729f29cba28",
+        "published_spec_revision": "3"
+      },
+      "diagnostics": {
+        "publicationId": "0f13bd5e-94ed-4f62-bbcd-5729f29cba28",
+        "items": [
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/id",
+            "message": "Review properties need descriptions",
+            "line": 10,
+            "column": 12,
+            "ordinal": 1
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/name",
+            "message": "Review properties need descriptions",
+            "line": 11,
+            "column": 14,
+            "ordinal": 2
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address",
+            "message": "Review properties need descriptions",
+            "line": 12,
+            "column": 17,
+            "ordinal": 3
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/city",
+            "message": "Review properties need descriptions",
+            "line": 15,
+            "column": 18,
+            "ordinal": 4
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/street",
+            "message": "Review properties need descriptions",
+            "line": 16,
+            "column": 20,
+            "ordinal": 5
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Payment/properties/amount",
+            "message": "Review properties need descriptions",
+            "line": 21,
+            "column": 16,
+            "ordinal": 6
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "scenario": "move-then-edit",
+      "version": "3.0.3",
+      "passed": true,
+      "putRequests": 2,
+      "putStatuses": [200, 200],
+      "baselineJobs": 2,
+      "jobsCreated": 2,
+      "claims": 1,
+      "spectralRuns": 1,
+      "dispatches": 1,
+      "statuses": ["superseded", "succeeded"],
+      "hashes": [
+        "2a1814c2a045c4624c3e42180c50c33ce86f679d2d99e93c24434a8a338799e4",
+        "2136bb1949d92d917a58dab3eecf81cff923d8d1301f9bd358bfcb7c727977a2"
+      ],
+      "initialHash": "cc14d58291c2c2e0d2d78b40fed058df5f4c38e1b6b33280e55debeeec41806f",
+      "finalHash": "2136bb1949d92d917a58dab3eecf81cff923d8d1301f9bd358bfcb7c727977a2",
+      "finalRevision": "3",
+      "stableModelIds": true,
+      "stableFieldIds": true,
+      "selectedModelPreserved": true,
+      "expansionPreserved": true,
+      "canonicalMatchesExport": true,
+      "exportMatchesSaved": true,
+      "diagnosticPositionsMatch": true,
+      "duringDrag": [],
+      "publication": {
+        "requested_job_id": "884163fd-34d1-485f-978b-c7091ccf7a08",
+        "published_job_id": "884163fd-34d1-485f-978b-c7091ccf7a08",
+        "published_spec_revision": "3"
+      },
+      "diagnostics": {
+        "publicationId": "884163fd-34d1-485f-978b-c7091ccf7a08",
+        "items": [
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/displayName",
+            "message": "Review properties need descriptions",
+            "line": 17,
+            "column": 21,
+            "ordinal": 1
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/id",
+            "message": "Review properties need descriptions",
+            "line": 20,
+            "column": 12,
+            "ordinal": 2
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address",
+            "message": "Review properties need descriptions",
+            "line": 23,
+            "column": 17,
+            "ordinal": 3
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/city",
+            "message": "Review properties need descriptions",
+            "line": 26,
+            "column": 18,
+            "ordinal": 4
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/street",
+            "message": "Review properties need descriptions",
+            "line": 28,
+            "column": 20,
+            "ordinal": 5
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Payment/properties/amount",
+            "message": "Review properties need descriptions",
+            "line": 35,
+            "column": 16,
+            "ordinal": 6
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "scenario": "move-inverse",
+      "version": "3.0.3",
+      "passed": true,
+      "putRequests": 2,
+      "putStatuses": [200, 200],
+      "baselineJobs": 2,
+      "jobsCreated": 2,
+      "claims": 1,
+      "spectralRuns": 1,
+      "dispatches": 1,
+      "statuses": ["superseded", "succeeded"],
+      "hashes": [
+        "5338c5244ac7222b7a1c5c5d5fbe54e33c302b53537a9e9f459e2fc9f2833234",
+        "589a27177840124b203da981d872058c30736b03c6788e21fa149a5c1cc4aca2"
+      ],
+      "initialHash": "ebd63f9d2750c3f57c4ecae1c9980997c3df57e69830b627c45c891cef2a872b",
+      "finalHash": "589a27177840124b203da981d872058c30736b03c6788e21fa149a5c1cc4aca2",
+      "finalRevision": "3",
+      "stableModelIds": true,
+      "stableFieldIds": true,
+      "selectedModelPreserved": true,
+      "expansionPreserved": true,
+      "canonicalMatchesExport": true,
+      "exportMatchesSaved": true,
+      "diagnosticPositionsMatch": true,
+      "duringDrag": [],
+      "publication": {
+        "requested_job_id": "99026c7b-da42-431a-8b2b-dfe59d76d255",
+        "published_job_id": "99026c7b-da42-431a-8b2b-dfe59d76d255",
+        "published_spec_revision": "3"
+      },
+      "diagnostics": {
+        "publicationId": "99026c7b-da42-431a-8b2b-dfe59d76d255",
+        "items": [
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/id",
+            "message": "Review properties need descriptions",
+            "line": 10,
+            "column": 12,
+            "ordinal": 1
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/name",
+            "message": "Review properties need descriptions",
+            "line": 11,
+            "column": 14,
+            "ordinal": 2
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address",
+            "message": "Review properties need descriptions",
+            "line": 12,
+            "column": 17,
+            "ordinal": 3
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/city",
+            "message": "Review properties need descriptions",
+            "line": 15,
+            "column": 18,
+            "ordinal": 4
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/street",
+            "message": "Review properties need descriptions",
+            "line": 16,
+            "column": 20,
+            "ordinal": 5
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Payment/properties/amount",
+            "message": "Review properties need descriptions",
+            "line": 21,
+            "column": 16,
+            "ordinal": 6
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "scenario": "late-ack",
+      "version": "3.0.3",
+      "passed": true,
+      "putRequests": 2,
+      "putStatuses": [200, 200],
+      "baselineJobs": 2,
+      "jobsCreated": 2,
+      "claims": 2,
+      "spectralRuns": 2,
+      "dispatches": 2,
+      "statuses": ["succeeded", "succeeded"],
+      "hashes": [
+        "dc7c2b96d7f28d143d59600d37c9d57ce2530830eb125486f50666251171525f",
+        "d10ab6bf038ed8d2359ee0ae123cfb657e7d9730dbcc0af0ec2e692ea28d425c"
+      ],
+      "initialHash": "55fef5d85be00274991e79f12cba0c381caa7256dfe36b3aaa534aff4889fe75",
+      "finalHash": "d10ab6bf038ed8d2359ee0ae123cfb657e7d9730dbcc0af0ec2e692ea28d425c",
+      "finalRevision": "3",
+      "stableModelIds": true,
+      "stableFieldIds": true,
+      "selectedModelPreserved": true,
+      "expansionPreserved": true,
+      "canonicalMatchesExport": true,
+      "exportMatchesSaved": true,
+      "diagnosticPositionsMatch": true,
+      "duringDrag": [],
+      "publication": {
+        "requested_job_id": "1747ee28-bec0-4839-8e53-dcd2ec7692b9",
+        "published_job_id": "1747ee28-bec0-4839-8e53-dcd2ec7692b9",
+        "published_spec_revision": "3"
+      },
+      "diagnostics": {
+        "publicationId": "1747ee28-bec0-4839-8e53-dcd2ec7692b9",
+        "items": [
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/id",
+            "message": "Review properties need descriptions",
+            "line": 10,
+            "column": 12,
+            "ordinal": 1
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/name",
+            "message": "Review properties need descriptions",
+            "line": 11,
+            "column": 14,
+            "ordinal": 2
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address",
+            "message": "Review properties need descriptions",
+            "line": 12,
+            "column": 17,
+            "ordinal": 3
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/city",
+            "message": "Review properties need descriptions",
+            "line": 15,
+            "column": 18,
+            "ordinal": 4
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/street",
+            "message": "Review properties need descriptions",
+            "line": 16,
+            "column": 20,
+            "ordinal": 5
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Payment/properties/amount",
+            "message": "Review properties need descriptions",
+            "line": 21,
+            "column": 16,
+            "ordinal": 6
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "scenario": "stale-precondition",
+      "version": "3.0.3",
+      "passed": true,
+      "putRequests": 1,
+      "putStatuses": [412],
+      "baselineJobs": 2,
+      "jobsCreated": 1,
+      "claims": 1,
+      "spectralRuns": 1,
+      "dispatches": 1,
+      "statuses": ["succeeded"],
+      "hashes": [
+        "049890104389b73df2b3866ba47980f8d56153f02a3a40417321c498fda3aed5"
+      ],
+      "initialHash": "d550599aa1138711b9a05f45fe0f78d3704cdac2f64f173b78cec93ede0cc4e8",
+      "finalHash": "049890104389b73df2b3866ba47980f8d56153f02a3a40417321c498fda3aed5",
+      "finalRevision": "2",
+      "stableModelIds": true,
+      "stableFieldIds": true,
+      "selectedModelPreserved": true,
+      "expansionPreserved": true,
+      "canonicalMatchesExport": true,
+      "exportMatchesSaved": false,
+      "diagnosticPositionsMatch": true,
+      "duringDrag": [],
+      "publication": {
+        "requested_job_id": "f540ca3f-2b3a-424c-a65c-7241336123fd",
+        "published_job_id": "f540ca3f-2b3a-424c-a65c-7241336123fd",
+        "published_spec_revision": "2"
+      },
+      "diagnostics": {
+        "publicationId": "f540ca3f-2b3a-424c-a65c-7241336123fd",
+        "items": [
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/id",
+            "message": "Review properties need descriptions",
+            "line": 10,
+            "column": 12,
+            "ordinal": 1
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/name",
+            "message": "Review properties need descriptions",
+            "line": 11,
+            "column": 14,
+            "ordinal": 2
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address",
+            "message": "Review properties need descriptions",
+            "line": 12,
+            "column": 17,
+            "ordinal": 3
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/city",
+            "message": "Review properties need descriptions",
+            "line": 15,
+            "column": 18,
+            "ordinal": 4
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/street",
+            "message": "Review properties need descriptions",
+            "line": 16,
+            "column": 20,
+            "ordinal": 5
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Payment/properties/amount",
+            "message": "Review properties need descriptions",
+            "line": 21,
+            "column": 16,
+            "ordinal": 6
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "scenario": "oas31-move",
+      "version": "3.1.0",
+      "passed": true,
+      "putRequests": 1,
+      "putStatuses": [200],
+      "baselineJobs": 2,
+      "jobsCreated": 1,
+      "claims": 1,
+      "spectralRuns": 1,
+      "dispatches": 1,
+      "statuses": ["succeeded"],
+      "hashes": [
+        "58d601e22eb4196598d37aa84ddd905423dbafa15afee1cccdfa4d36f255e59d"
+      ],
+      "initialHash": "c03061be15cf16cdcae35bda8099bcf2696afc280099a6889b64314e9507a35a",
+      "finalHash": "58d601e22eb4196598d37aa84ddd905423dbafa15afee1cccdfa4d36f255e59d",
+      "finalRevision": "2",
+      "stableModelIds": true,
+      "stableFieldIds": true,
+      "selectedModelPreserved": true,
+      "expansionPreserved": true,
+      "canonicalMatchesExport": true,
+      "exportMatchesSaved": true,
+      "diagnosticPositionsMatch": true,
+      "downloadMatches": true,
+      "codeEditorMatches": true,
+      "duringDrag": [],
+      "publication": {
+        "requested_job_id": "104b903c-ef04-43f1-813e-7b2880647f0a",
+        "published_job_id": "104b903c-ef04-43f1-813e-7b2880647f0a",
+        "published_spec_revision": "2"
+      },
+      "diagnostics": {
+        "publicationId": "104b903c-ef04-43f1-813e-7b2880647f0a",
+        "items": [
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/name",
+            "message": "Review properties need descriptions",
+            "line": 10,
+            "column": 14,
+            "ordinal": 1
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/id",
+            "message": "Review properties need descriptions",
+            "line": 11,
+            "column": 12,
+            "ordinal": 2
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address",
+            "message": "Review properties need descriptions",
+            "line": 12,
+            "column": 17,
+            "ordinal": 3
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/city",
+            "message": "Review properties need descriptions",
+            "line": 15,
+            "column": 18,
+            "ordinal": 4
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Customer/properties/address/properties/street",
+            "message": "Review properties need descriptions",
+            "line": 16,
+            "column": 20,
+            "ordinal": 5
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/components/schemas/Payment/properties/amount",
+            "message": "Review properties need descriptions",
+            "line": 21,
+            "column": 16,
+            "ordinal": 6
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "scenario": "swagger2-move",
+      "version": "2.0",
+      "passed": true,
+      "putRequests": 1,
+      "putStatuses": [200],
+      "baselineJobs": 2,
+      "jobsCreated": 1,
+      "claims": 1,
+      "spectralRuns": 1,
+      "dispatches": 1,
+      "statuses": ["succeeded"],
+      "hashes": [
+        "ef7f911db2d2e41141e3d803a3f40f9d59a0fe75e19b5921852ca53e1995b495"
+      ],
+      "initialHash": "49715a84c7b96d2b86b5e99aad02b79fafa7734a1c3a9e881f1da3d706353d38",
+      "finalHash": "ef7f911db2d2e41141e3d803a3f40f9d59a0fe75e19b5921852ca53e1995b495",
+      "finalRevision": "2",
+      "stableModelIds": true,
+      "stableFieldIds": true,
+      "selectedModelPreserved": true,
+      "expansionPreserved": true,
+      "canonicalMatchesExport": true,
+      "exportMatchesSaved": true,
+      "diagnosticPositionsMatch": true,
+      "downloadMatches": true,
+      "codeEditorMatches": true,
+      "duringDrag": [],
+      "publication": {
+        "requested_job_id": "8436273b-d375-4255-a14d-843ee45791c0",
+        "published_job_id": "8436273b-d375-4255-a14d-843ee45791c0",
+        "published_spec_revision": "2"
+      },
+      "diagnostics": {
+        "publicationId": "8436273b-d375-4255-a14d-843ee45791c0",
+        "items": [
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/definitions/Customer/properties/name",
+            "message": "Review properties need descriptions",
+            "line": 9,
+            "column": 12,
+            "ordinal": 1
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/definitions/Customer/properties/id",
+            "message": "Review properties need descriptions",
+            "line": 10,
+            "column": 10,
+            "ordinal": 2
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/definitions/Customer/properties/address",
+            "message": "Review properties need descriptions",
+            "line": 11,
+            "column": 15,
+            "ordinal": 3
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/definitions/Customer/properties/address/properties/city",
+            "message": "Review properties need descriptions",
+            "line": 14,
+            "column": 16,
+            "ordinal": 4
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/definitions/Customer/properties/address/properties/street",
+            "message": "Review properties need descriptions",
+            "line": 15,
+            "column": 18,
+            "ordinal": 5
+          },
+          {
+            "severity": "warn",
+            "code": "review-property-description",
+            "path": "#/definitions/Payment/properties/amount",
+            "message": "Review properties need descriptions",
+            "line": 20,
+            "column": 14,
+            "ordinal": 6
+          }
+        ],
+        "nextCursor": null
+      }
+    }
+  ]
+}
