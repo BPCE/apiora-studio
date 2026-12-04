@@ -48,12 +48,38 @@ describe('OasEditPage', () => {
   });
 
   it('builds a live preview from the editor YAML', () => {
-    page.onYamlChange(
-      'openapi: 3.0.3\ninfo:\n  title: Sandbox API\n  version: 1.0.0\npaths: {}\n',
-    );
+    page.onYamlChange('openapi: 3.0.3\ninfo:\n  title: Sandbox API\n  version: 1.0.0\npaths: {}\n');
     expect(page.preview().parseError).toBeNull();
     expect(page.preview().spec.info['title']).toBe('Sandbox API');
     expect(localStorage.getItem('Apiora-oas-edit-draft-v1')).toContain('Sandbox API');
+  });
+
+  it('downloads the named contract with its original content', async () => {
+    const content =
+      'openapi: 3.0.3\ninfo:\n  title: swiftGpiTracker\n  version: 1.2.0\npaths: {}\n';
+    const createUrl = vi.fn((_blob: Blob) => 'blob:contract-export');
+    vi.stubGlobal('URL', { createObjectURL: createUrl, revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      expect(this.download).toBe('swift-gpi-tracker-v1-oas3.yaml');
+      expect(this.href).toBe('blob:contract-export');
+    });
+    try {
+      page.onYamlChange(content);
+      page.exportYaml();
+      expect(click).toHaveBeenCalledOnce();
+      const blob = createUrl.mock.calls[0]?.[0];
+      const downloaded = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        if (blob) reader.readAsText(blob);
+      });
+      expect(downloaded).toBe(content);
+    } finally {
+      click.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('refuses to export invalid YAML', () => {

@@ -18,6 +18,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { InfoExtensionsCatalogService } from '../../../../core/info-extensions/info-extensions-catalog.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
+import { contractExportFilename } from '../../../../core/utils/contract-export-filename';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
 import { OpenApiYamlEditorComponent } from '../../components/openapi-yaml-editor/openapi-yaml-editor.component';
 import { ProjectGuidelinesPanelComponent } from '../../components/project-guidelines-panel/project-guidelines-panel.component';
@@ -584,7 +585,7 @@ export class ProjectInfoPage implements OnInit {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'openapi-spec.yaml';
+    anchor.download = contractExportFilename(yaml, 'yaml');
     anchor.click();
     URL.revokeObjectURL(url);
   }

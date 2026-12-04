@@ -293,6 +293,7 @@ x-apiora-needs:
     const downloadPromise = page.waitForEvent('download');
     await page.locator(selectors.exportButton).click();
     const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('rere-v1-oas3.yaml');
     const path = await download.path();
     expect(path).toBeTruthy();
     const content = readFileSync(path!, 'utf8');

@@ -52,6 +52,7 @@ import {
 } from '@apiora/studio-spec';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
+import { contractExportFilename } from '../../../../core/utils/contract-export-filename';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
 import { HorizontalUriScrollComponent } from '../../components/horizontal-uri-scroll/horizontal-uri-scroll.component';
 import {
@@ -630,7 +631,7 @@ export class ProjectModelingPage implements OnInit {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'openapi-spec.yaml';
+    anchor.download = contractExportFilename(yaml, 'yaml');
     anchor.click();
     URL.revokeObjectURL(url);
   }
