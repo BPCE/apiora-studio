@@ -52,7 +52,7 @@ overrides:
   compression: 1.8.2
   # Upstream 4.3.1 is the last release and stays inside GHSA-gcqx-w48m-w2h4.
   deepmerge: npm:@shivammathur/deepmerge@4.3.2
-  'dompurify@3': 3.4.17
+  'dompurify@3': 3.5.0
   esbuild: 0.28.2
   'fast-uri@3': 3.1.9
   follow-redirects: 1.16.3

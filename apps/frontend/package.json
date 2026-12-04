@@ -32,7 +32,7 @@
     "@apiora/studio-spec": "workspace:*",
     "@phosphor-icons/web": "^2.1.2",
     "ace-builds": "1.35.2",
-    "dompurify": "^3.4.16",
+    "dompurify": "^3.5.0",
     "js-yaml": "^4.1.0",
     "markdown-it": "^14.1.0",
     "markdown-it-multimd-table": "^4.2.3",

@@ -18,6 +18,7 @@ import { catchError, EMPTY, of } from 'rxjs';
 import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
+import { contractExportFilename } from '../../../../core/utils/contract-export-filename';
 import { ConfirmDialogComponent } from '../../../../shared/confirm-dialog/confirm-dialog.component';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
 import {
@@ -493,7 +494,7 @@ export class ProjectEndpointsPage implements OnInit {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'openapi-spec.yaml';
+    anchor.download = contractExportFilename(yaml, 'yaml');
     anchor.click();
     URL.revokeObjectURL(url);
   }
