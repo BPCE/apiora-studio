@@ -294,11 +294,23 @@ export function syncModelingSessionFromForm(host: ModelingSessionHost): boolean 
   const kind = host.editorKind();
   if ((kind === 'requestBody' || kind === 'response') && host.selectedEndpointSchema()?.unsupported)
     return false;
+  let exported: string;
+  let persisted: string;
+  try {
+    exported = host.buildExportYaml();
+    persisted = host.buildCurrentYaml();
+  } catch {
+    host.toast.show(
+      'Cannot safely project this contract in Modeling. Its content is preserved. Use Code Editor to correct unsupported values or reduce its complexity.',
+      { variant: 'danger' },
+    );
+    return false;
+  }
   const committed = commitModelingEdit(
     host.specSession,
     host.getProjectId(),
-    host.buildExportYaml(),
-    host.buildCurrentYaml(),
+    exported,
+    persisted,
     kind === 'requestBody' || kind === 'response'
       ? {
           kind,

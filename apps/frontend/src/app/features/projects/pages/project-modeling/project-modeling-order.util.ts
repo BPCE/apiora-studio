@@ -1,3 +1,4 @@
+import { inspectModelingYaml } from '../../utils/modeling-yaml-safety';
 import type { WritableSignal } from '@angular/core';
 
 import type {
@@ -41,7 +42,9 @@ export function prependModelingModel(host: ModelingOrderHost, model: ModelingMod
   let exportYaml: string;
   let doc: OpenApiDocument;
   try {
-    const document = parseDocument(mergeModelingStudioYaml(entry.exportYaml, entry.persistedYaml));
+    const source = mergeModelingStudioYaml(entry.exportYaml, entry.persistedYaml);
+    if (!inspectModelingYaml(source).safe) return false;
+    const document = parseDocument(source);
     if (document.errors.length) return false;
     if (!document.hasIn(path)) document.setIn(path, {});
     const schemas = document.getIn(path, true);

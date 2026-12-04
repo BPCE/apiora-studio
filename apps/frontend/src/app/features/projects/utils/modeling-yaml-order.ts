@@ -1,3 +1,4 @@
+import { inspectModelingYaml } from './modeling-yaml-safety';
 import { isMap, isScalar, isSeq, parseDocument } from 'yaml';
 
 export type ModelingYamlPath = (string | number)[];
@@ -20,7 +21,7 @@ export function reorderModelingYaml(
   if (from === to) return null;
   const started = performance.now();
   const document = parseDocument(source, { uniqueKeys: true });
-  if (document.errors.length) return null;
+  if (document.errors.length || !inspectModelingYaml(source, document).safe) return null;
   const parsed = performance.now();
   const parent = document.getIn(path, true);
   if (!isMap(parent) && !isSeq(parent)) return null;

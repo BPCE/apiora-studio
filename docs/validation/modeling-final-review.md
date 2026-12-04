@@ -3,6 +3,10 @@
 Date: 2026-12-04. Reviewed commit: `093ea51` on
 `feature/modeling-improvements`, compared with `main` (`acac9fb`).
 
+The user subsequently reopened the scope to implement both P0 fixes. The current
+[P0 validation](./modeling-p0-validation.md) supersedes the deferred-P0 statements
+below; those statements remain as historical review checkpoints.
+
 ## Review outcome
 
 No new blocking regression was found in the requested feature paths. The initial

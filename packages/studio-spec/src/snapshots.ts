@@ -1,3 +1,5 @@
+import { CORE_SCHEMA, load } from 'js-yaml';
+import { assertSafeModelingGraph, MODELING_UNSAFE_MESSAGE } from './modeling-graph-safety';
 import {
   APIORA_ENDPOINTS_VERSION,
   type OpenApiEndpointsDoc,
@@ -127,6 +129,13 @@ export function modelingSnapshotsFromProjectSnapshots(
 }
 
 export function loadSpecSnapshotsFromYaml(content: string): OpenApiProjectSpecSnapshots {
+  let raw: unknown;
+  try {
+    raw = load(content, { schema: CORE_SCHEMA });
+  } catch (error) {
+    if (error instanceof RangeError) throw new Error(MODELING_UNSAFE_MESSAGE);
+  }
+  assertSafeModelingGraph(raw);
   const specIdentity = parseOpenApiSpecIdentity(content);
   return completeProjectSpecSnapshots({
     specVersion: specIdentity.version,

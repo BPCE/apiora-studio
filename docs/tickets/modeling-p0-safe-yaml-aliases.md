@@ -1,7 +1,7 @@
 # P0 — Safely handle cyclic and shared YAML aliases in Modeling
 
-Status: scope approved; deferred to a separate ticket and not implemented in
-`feature/modeling-improvements`.
+Status: implemented locally in `feature/modeling-improvements`; awaiting final
+review before push. Evidence: [P0 validation](../validation/modeling-p0-validation.md).
 
 ## Invariant
 
@@ -22,9 +22,8 @@ pnpm --filter @apiora/studio-spec build
 node scripts/modeling-p0-repro.mjs cyclic
 ```
 
-The script isolates the reproduction in its own Node process and reports the
-exception without making a production write. This is a characterization, not an
-implementation of the fix.
+This records the original reproduction. The smoke script now asserts safe refusal
+instead of a RangeError; bounded subprocess and browser tests cover the fix.
 
 ## Reproduction fixture
 
@@ -81,16 +80,16 @@ all aliases reflect the change; the current UI must not silently choose one.
 
 ## Acceptance criteria
 
-- [ ] Supported shared/cyclic alias inputs never cause a stack overflow or hang.
-- [ ] Unsupported cycles produce an actionable English error/read-only state,
+- [x] Supported shared/cyclic alias inputs never cause a stack overflow or hang.
+- [x] Unsupported cycles produce an actionable English error/read-only state,
       preserving the contract and issuing no destructive save.
-- [ ] Every recursive parser, normalizer, builder and reconciliation path has a
+- [x] Every recursive parser, normalizer, builder and reconciliation path has a
       defined cycle policy, using node identity/visited tracking where appropriate.
-- [ ] Editing a supported neighbor leaves anchored/aliased subtrees unchanged.
-- [ ] Code Editor, persisted snapshot and export retain their semantics.
-- [ ] A circular `$ref` remains finite and editable as a reference.
-- [ ] Reorder cancellation/no-op and invalid anchor moves cause no PUT or lint job.
-- [ ] No modification to lint hashing, caches, deduplication, jobs or workers.
+- [x] Editing a supported neighbor leaves anchored/aliased subtrees unchanged.
+- [x] Code Editor, persisted snapshot and export retain their semantics.
+- [x] A circular `$ref` remains finite and editable as a reference.
+- [x] Reorder cancellation/no-op and invalid anchor moves cause no PUT or lint job.
+- [x] No modification to lint hashing, caches, deduplication, jobs or workers.
 
 ## Required tests
 

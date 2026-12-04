@@ -1,11 +1,11 @@
 /** Processing budgets, independent of how many levels the visual tree has expanded. */
 export const MODELING_GRAPH_LIMITS = { depth: 256, nodes: 1_000_000 } as const;
 export const MODELING_UNSAFE_MESSAGE =
-  'This YAML graph cannot be edited safely in Modeling. Its content is preserved. Use Code Editor to remove cycles or reduce nesting and alias expansion.';
+  'This YAML graph cannot be edited safely in Modeling. Its content is preserved. Use Code Editor to correct unsupported values, cycles or excessive nesting and alias expansion.';
 
 export interface ModelingGraphSafety {
   safe: boolean;
-  reason: 'cycle' | 'depth' | 'size' | 'expansion' | 'non-json' | null;
+  reason: 'cycle' | 'depth' | 'size' | 'expansion' | 'non-json' | 'precision' | null;
   shared: WeakSet<object>;
   expandedNodes: number;
 }
@@ -27,6 +27,14 @@ export function inspectModelingGraph(root: unknown): ModelingGraphSafety {
     const frame = stack.pop();
     if (frame && typeof frame.value === 'number' && !Number.isFinite(frame.value))
       return failure('non-json');
+    if (
+      frame &&
+      (typeof frame.value === 'bigint' ||
+        (typeof frame.value === 'number' &&
+          Number.isInteger(frame.value) &&
+          !Number.isSafeInteger(frame.value)))
+    )
+      return failure('precision');
     if (!frame || !frame.value || typeof frame.value !== 'object') continue;
     const value = frame.value;
     if (frame.depth > MODELING_GRAPH_LIMITS.depth) return failure('depth');

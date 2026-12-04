@@ -1,7 +1,7 @@
 # P0 — Preserve unsupported schemas during targeted Modeling edits
 
-Status: scope approved; deferred to a separate ticket and not implemented in
-`feature/modeling-improvements`.
+Status: implemented locally in `feature/modeling-improvements`; awaiting final
+review before push. Evidence: [P0 validation](../validation/modeling-p0-validation.md).
 
 ## Invariant
 
@@ -24,8 +24,8 @@ pnpm --filter @apiora/studio-spec build
 node scripts/modeling-p0-repro.mjs
 ```
 
-This characterization script intentionally reports defects; it is not the final
-regression test or an implementation of this ticket.
+The table below records the original defect. The script now asserts preservation;
+the package/component/browser regression suites cover the corrected behavior.
 
 | Untouched input                   | Rebuilt output after editing only a sibling description |
 | --------------------------------- | ------------------------------------------------------- |
@@ -88,16 +88,16 @@ schemas and numeric exclusive bounds belong to OAS 3.1, not Swagger 2.
 
 ## Acceptance criteria
 
-- [ ] Opening Modeling without an edit leaves contract semantics unchanged.
-- [ ] Editing one supported field preserves every untouched unsupported subtree.
-- [ ] Adding, renaming, deleting or reordering a supported sibling preserves them.
-- [ ] Unsupported content is opaque/read-only or receives an explicit supported
+- [x] Opening Modeling without an edit leaves contract semantics unchanged.
+- [x] Editing one supported field preserves every untouched unsupported subtree.
+- [x] Adding, renaming, deleting or reordering a supported sibling preserves them.
+- [x] Unsupported content is opaque/read-only or receives an explicit supported
       editor; no silent coercion is allowed.
-- [ ] Shared references and mixed composition/object keywords retain their meaning.
-- [ ] Canonical document, persisted YAML, Code Editor, preview and export agree.
-- [ ] A stale acknowledgement cannot restore an older schema projection.
-- [ ] Unsupported destructive operations are refused before any PUT is issued.
-- [ ] No changes to the linter or its identity/deduplication mechanisms.
+- [x] Shared references and mixed composition/object keywords retain their meaning.
+- [x] Canonical document, persisted YAML, Code Editor, preview and export agree.
+- [x] A stale acknowledgement cannot restore an older schema projection.
+- [x] Unsupported destructive operations are refused before any PUT is issued.
+- [x] No changes to the linter or its identity/deduplication mechanisms.
 
 ## Required tests
 

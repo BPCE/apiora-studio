@@ -1,4 +1,8 @@
-import { inspectModelingGraph, containsSharedModelingNode } from './modeling-graph-safety';
+import {
+  inspectModelingGraph,
+  containsSharedModelingNode,
+  MODELING_UNSAFE_MESSAGE,
+} from './modeling-graph-safety';
 import { buildSchemaFromModel, buildFieldSchema } from './modeling-schema-build';
 import { MODELING_SCHEMA_SOURCE } from './modeling-schema-source';
 import {
@@ -104,12 +108,17 @@ export function partitionSchemasForModeling(
 
 export function tryParseModelFromSchema(name: string, schema: unknown): ModelingModel | null {
   if (!inspectModelingGraph(schema).safe) return null;
-  const model = parseModelProjection(name, schema);
-  if (!model) return null;
-  return {
-    ...model,
-    [MODELING_SCHEMA_SOURCE]: { schema, projection: buildSchemaFromModel(model) },
-  };
+  try {
+    const model = parseModelProjection(name, schema);
+    if (!model) return null;
+    return {
+      ...model,
+      [MODELING_SCHEMA_SOURCE]: { schema, projection: buildSchemaFromModel(model) },
+    };
+  } catch (error) {
+    if (error instanceof Error && error.message === MODELING_UNSAFE_MESSAGE) return null;
+    throw error;
+  }
 }
 
 function parseModelProjection(name: string, schema: unknown): ModelingModel | null {

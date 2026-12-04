@@ -4,6 +4,10 @@ Date: 2026-12-04. Branch: `feature/modeling-improvements`.
 
 See the subsequent [final diff and live-pipeline review](./modeling-final-review.md) for real backend measurements and confirmed P0 reproductions.
 
+The subsequent [P0 implementation and validation](./modeling-p0-validation.md)
+records the now-implemented integrity/YAML fixes, expanded real tests and measured
+performance regressions. Original findings below are retained as audit evidence.
+
 ## Scope and evidence
 
 This audit covers the Angular Modeling workspace, `@apiora/studio-spec`, the

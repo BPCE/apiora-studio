@@ -3,7 +3,7 @@ import {
   MODELING_GRAPH_LIMITS,
   MODELING_UNSAFE_MESSAGE,
 } from '@apiora/studio-spec';
-import { isAlias, isMap, isSeq, parseDocument } from 'yaml';
+import { isAlias, isMap, isScalar, isSeq, parseDocument } from 'yaml';
 import type { Document, Node } from 'yaml';
 import type { ModelingYamlPath } from './modeling-yaml-order';
 
@@ -50,6 +50,7 @@ export function inspectModelingYaml(source: string, parsed?: Document.Parsed): M
         aliases.add(target);
       }
       if (isMap(entry.node)) {
+        if (entry.node.items.some((pair) => !isScalar(pair.key))) return refused;
         for (const pair of entry.node.items)
           if (pair.value && typeof pair.value === 'object')
             stack.push({

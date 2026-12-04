@@ -1,4 +1,5 @@
 import {
+  inspectModelingGraph,
   omitApioraStudioExtensions,
   stripApioraStudioExtensionsFromYaml,
   type OpenApiDocument,
@@ -30,7 +31,9 @@ function documentFromExportYaml(yaml: string): OpenApiDocument {
 }
 
 function snapshotSessionDoc(doc: OpenApiDocument): OpenApiDocument {
-  return structuredClone(doc);
+  return inspectModelingGraph(doc).safe
+    ? structuredClone(doc)
+    : createEmptyOpenApiPreviewDocument();
 }
 
 function withPreservedServerOps(
@@ -210,7 +213,7 @@ export function resolveSwaggerDoc(
 ): OpenApiDocument {
   const toDoc = (yaml: string): OpenApiDocument | null => {
     const parsed = tryParseOpenApiPreviewDocument(stripApioraStudioExtensionsFromYaml(yaml));
-    return parsed ? omitApioraStudioExtensions(parsed) : null;
+    return parsed && inspectModelingGraph(parsed).safe ? omitApioraStudioExtensions(parsed) : null;
   };
 
   if (options.codeEditorOpen) {

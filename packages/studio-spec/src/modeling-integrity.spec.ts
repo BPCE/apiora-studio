@@ -104,6 +104,12 @@ it('keeps inline schema provenance and boolean bodies opaque across persisted st
   const opaque = modelingEndpointSchemaFromOpenApiSchema(false);
   expect(opaque?.unsupported).toBe(true);
   expect(buildOpenApiSchemaFromModelingEndpointDoc(opaque)).toBe(false);
+  const scalar = modelingEndpointSchemaFromOpenApiSchema({ type: 'string', const: 'SEPA' });
+  expect(scalar?.unsupported).toBe(true);
+  expect(buildOpenApiSchemaFromModelingEndpointDoc(scalar)).toEqual({
+    type: 'string',
+    const: 'SEPA',
+  });
   const persisted =
     'openapi: 3.1.0\ninfo: { title: Inline API, version: 1.0.0 }\npaths:\n  /customers:\n    post:\n      requestBody:\n        content:\n          application/json:\n            schema: false\n      responses:\n        "200": { description: OK }\nx-apiora-modeling-request-bodies:\n  schemas:\n    POST:/customers:\n      sourceMode: inline\n      type: object\n      fields: []\n';
   const rehydrated = parseModelingRequestBodiesFromOpenApiYaml(persisted);

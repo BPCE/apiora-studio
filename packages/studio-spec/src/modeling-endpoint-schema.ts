@@ -93,7 +93,7 @@ export function buildOpenApiSchemaFromModelingEndpointDoc(
   doc: ModelingEndpointSchemaDoc | null | undefined,
 ): Record<string, unknown> | boolean | null {
   if (doc?.unsupported && doc[MODELING_SCHEMA_SOURCE])
-    return doc[MODELING_SCHEMA_SOURCE].schema as boolean;
+    return doc[MODELING_SCHEMA_SOURCE].schema as Record<string, unknown> | boolean;
   if (!doc || isModelingEndpointSchemaDocEmpty(doc)) {
     return null;
   }
@@ -193,25 +193,13 @@ export function modelingEndpointSchemaFromOpenApiSchema(
     });
   }
 
-  const hasArray = record['type'] === 'array' && record['items'] != null;
-  const hasComposition = ['allOf', 'oneOf', 'anyOf'].some((keyword) =>
-    Array.isArray(record[keyword]),
-  );
-  const propertiesRaw = record['properties'];
-  const hasProperties =
-    !!propertiesRaw &&
-    typeof propertiesRaw === 'object' &&
-    !Array.isArray(propertiesRaw) &&
-    Object.keys(propertiesRaw as Record<string, unknown>).length > 0;
-
-  if (!hasComposition && !hasProperties && !hasArray) {
-    return null;
-  }
-
   const model = tryParseModelFromSchema('EndpointSchema', schema);
-  if (!model) {
-    return null;
-  }
+  if (!model)
+    return {
+      ...createEmptyModelingEndpointSchemaDoc(),
+      unsupported: true,
+      [MODELING_SCHEMA_SOURCE]: { schema, projection: {} },
+    };
 
   return normalizeModelingEndpointSchemaDoc({
     sourceMode: 'inline',

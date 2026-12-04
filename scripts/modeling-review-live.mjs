@@ -138,12 +138,17 @@ async function pointerMove(page, cancel = false, same = false) {
     });
   if (cancel) await page.keyboard.press("Escape");
 }
-async function runScenario(name, action, version = "3.0.3") {
+async function runScenario(
+  name,
+  action,
+  version = "3.0.3",
+  fixture = sourceFor,
+) {
   if (selectedScenarios && !selectedScenarios.includes(name)) return;
   const title = `Modeling Review ${name} ${randomUUID().slice(0, 8)}`;
   const project = await api("/projects/import", {
     method: "POST",
-    body: JSON.stringify({ content: sourceFor(title, version) }),
+    body: JSON.stringify({ content: fixture(title, version) }),
   });
   await until(
     () =>
@@ -202,6 +207,15 @@ async function runScenario(name, action, version = "3.0.3") {
   const baseline = await settled(project.id);
   const before = await snapshot(page);
   const beforeSpec = await api(`/projects/${project.id}/spec`);
+  const baselineLint = await api(`/projects/${project.id}/lint`);
+  const baselineDiagnostics = await api(
+    `/projects/${project.id}/lint/diagnostics?limit=100&publicationId=${baselineLint.publicationId}`,
+  );
+  const baselineUnpositioned = new Set(
+    baselineDiagnostics.items
+      .filter((item) => item.line === undefined || item.line === null)
+      .map((item) => item.path),
+  );
   const traceOffset = readFileSync(
     `${state.directory}/trace.jsonl`,
     "utf8",
@@ -294,11 +308,45 @@ async function runScenario(name, action, version = "3.0.3") {
     });
     assert.equal(record.stableModelIds, true);
     assert.equal(record.stableFieldIds, true);
-    if (!["move-then-edit", "stale-precondition"].includes(name))
+    if (
+      !["move-then-edit", "stale-precondition"].includes(name) &&
+      !name.startsWith("p0-integrity") &&
+      name !== "p0-shared-neighbor"
+    )
       assert.deepEqual(
         publicDocument(saved.content),
         publicDocument(beforeSpec.content),
       );
+    if (name.startsWith("p0-integrity") || name === "p0-shared-neighbor") {
+      const expected = publicDocument(beforeSpec.content);
+      const catalog =
+        version === "2.0" ? expected.definitions : expected.components.schemas;
+      catalog.Customer.properties.name.description =
+        "Only this property changed";
+      assert.deepEqual(publicDocument(saved.content), expected);
+      assert.equal(record.putRequests, 1);
+      assert.equal(record.jobsCreated, 1);
+      assert.equal(record.spectralRuns, 1);
+      if (name === "p0-shared-neighbor") {
+        assert(saved.content.includes("&address"));
+        assert(saved.content.includes("Home: *address"));
+        assert(saved.content.includes("Work: *address"));
+        record.anchorsPreserved = true;
+      }
+      record.unrelatedSubtreesPreserved = true;
+    }
+    const swagger = await until(
+      () =>
+        page.evaluate(() => {
+          const element = document.querySelector("app-swagger-preview");
+          const preview = element && window.ng.getComponent(element);
+          return preview?.swaggerUi?.specSelectors?.specJson?.().toJS() ?? null;
+        }),
+      (value) => value !== null,
+      "Swagger UI specification loaded",
+    );
+    assert.deepEqual(swagger, publicDocument(after.exportYaml));
+    record.swaggerMatchesSession = true;
     assert.equal(record.canonicalMatchesExport, true);
     if (name === "stale-precondition") {
       assert.equal(record.exportMatchesSaved, false);
@@ -308,7 +356,7 @@ async function runScenario(name, action, version = "3.0.3") {
     assert.equal(record.selectedModelPreserved, true);
     assert.equal(record.expansionPreserved, true);
     assert.equal(errors.length, 0);
-    if (["cancelled", "same-position"].includes(name)) {
+    if (["cancelled", "same-position", "p0-refused-cycle"].includes(name)) {
       assert.equal(record.putRequests, 0);
       assert.equal(record.jobsCreated, 0);
       assert.equal(record.spectralRuns, 0);
@@ -329,14 +377,29 @@ async function runScenario(name, action, version = "3.0.3") {
     record.diagnosticPositionsMatch = diagnostics.items.every((item) => {
       if (item.code !== "review-property-description") return true;
       const property = item.path.split("/").pop();
+      if (item.line === undefined || item.line === null)
+        return baselineUnpositioned.has(item.path);
       return (
         Number.isInteger(item.line) &&
         saved.content.split("\n")[item.line - 1].includes(`${property}:`)
       );
     });
+    record.preexistingUnpositionedAliasPaths = diagnostics.items
+      .filter((item) => item.line === undefined || item.line === null)
+      .map((item) => item.path);
     assert.equal(record.diagnosticPositionsMatch, true);
     assert.equal(lint.stale, false);
-    if (["single-move", "oas31-move", "swagger2-move"].includes(name)) {
+    if (
+      [
+        "single-move",
+        "oas31-move",
+        "swagger2-move",
+        "p0-integrity-2",
+        "p0-integrity-30",
+        "p0-integrity-31",
+        "p0-shared-neighbor",
+      ].includes(name)
+    ) {
       const downloadPromise = page.waitForEvent("download");
       await page.getByRole("button", { name: "Export", exact: true }).click();
       const download = await downloadPromise;
@@ -475,6 +538,154 @@ try {
     },
     "2.0",
   );
+
+  const integrityFixture = (title, version) => {
+    const source = sourceFor(title, version);
+    const doc = parse(source);
+    const schemas =
+      version === "2.0" ? doc.definitions : doc.components.schemas;
+    schemas.Customer.properties.untouched =
+      version === "3.1.0"
+        ? {
+            type: ["string", "null"],
+            default: null,
+            example: null,
+            const: "SEPA",
+            "x-owner": "Payments",
+          }
+        : {
+            properties: { code: { type: "string" } },
+            additionalProperties: false,
+            "x-owner": "Payments",
+          };
+    if (version === "3.1.0") {
+      schemas.Customer.properties.denied = false;
+      schemas.Customer.properties.numeric = {
+        type: "number",
+        exclusiveMinimum: 0,
+      };
+    }
+    return frontend("yaml").stringify(doc);
+  };
+  const editDescription = async ({ page }) => {
+    const row = page
+      .locator(
+        "app-modeling-fields-tree > .fields-tree > app-modeling-field-row",
+      )
+      .nth(1);
+    await row.locator('[title="Field details"]').click();
+    await page
+      .locator("#detail-description")
+      .fill("Only this property changed");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+  };
+  for (const [suffix, version] of [
+    ["2", "2.0"],
+    ["30", "3.0.3"],
+    ["31", "3.1.0"],
+  ]) {
+    await runScenario(
+      `p0-integrity-${suffix}`,
+      editDescription,
+      version,
+      integrityFixture,
+    );
+  }
+  await runScenario(
+    "p0-shared-neighbor",
+    editDescription,
+    "3.1.0",
+    (title, version) =>
+      sourceFor(title, version) +
+      "    Address: &address\n      type: object\n      properties: { city: { type: string } }\n    Home: *address\n    Work: *address\n",
+  );
+  await runScenario("p0-refused-cycle", async ({ page }) => {
+    const applied = await page.evaluate(() => {
+      const component = window.ng.getComponent(
+        document.querySelector("app-project-modeling-page"),
+      );
+      return component.applyYamlEditorText(
+        "openapi: 3.1.0\ninfo: { title: Recursive API, version: 1.0.0 }\npaths: {}\ncomponents:\n  schemas:\n    Node: &node\n      type: object\n      properties: { self: *node }\n",
+      );
+    });
+    assert.equal(applied, false);
+  });
+
+  if (!selectedScenarios || selectedScenarios.includes("p0-retry-identity")) {
+    const project = await api("/projects/import", {
+      method: "POST",
+      body: JSON.stringify({
+        content: sourceFor(`Replay API ${randomUUID().slice(0, 8)}`),
+      }),
+    });
+    await until(
+      () =>
+        pool
+          .query(
+            "select count(*)::int as pending from ruleset_promotions where target_project_id=$1 and completed_at is null",
+            [project.id],
+          )
+          .then((result) => result.rows[0].pending),
+      (count) => count === 0,
+      "promotion drained",
+    );
+    const baseline = await settled(project.id);
+    const before = await api(`/projects/${project.id}/spec`);
+    const traceOffset = readFileSync(
+      `${state.directory}/trace.jsonl`,
+      "utf8",
+    ).length;
+    const identity = randomUUID();
+    const request = {
+      content: before.content + "\n# idempotent-replay\n",
+      saveRequestId: identity,
+    };
+    const first = await api(`/projects/${project.id}/spec`, {
+      method: "PUT",
+      headers: { "If-Match": before.etag },
+      body: JSON.stringify(request),
+    });
+    const replay = await api(`/projects/${project.id}/spec`, {
+      method: "PUT",
+      headers: { "If-Match": before.etag },
+      body: JSON.stringify(request),
+    });
+    assert.deepEqual(replay, first);
+    const completed = await settled(project.id);
+    const added = completed.filter(
+      (job) => !baseline.some((old) => old.id === job.id),
+    );
+    assert.equal(added.length, 1);
+    const saved = await api(`/projects/${project.id}/spec`);
+    assert.equal(saved.specRevision, String(Number(before.specRevision) + 1));
+    assert.equal(saved.content.trim(), request.content.trim());
+    const events = readFileSync(`${state.directory}/trace.jsonl`, "utf8")
+      .slice(traceOffset)
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+    const runs = events.filter(
+      (event) =>
+        event.phase === "spectral.run" &&
+        event.snapshotHash === added[0].content_hash,
+    );
+    assert.equal(runs.length, 1);
+    results.push({
+      scenario: "p0-retry-identity",
+      version: "3.0.3",
+      passed: true,
+      putRequests: 2,
+      jobsCreated: 1,
+      spectralRuns: 1,
+      revisionDelta: 1,
+      replayAcknowledgementMatches: true,
+    });
+    writeFileSync(
+      `${state.directory}/${resultFile}`,
+      JSON.stringify(results, null, 2),
+    );
+    console.log(JSON.stringify(results.at(-1)));
+  }
 } finally {
   await browser.close();
   await pool.end();

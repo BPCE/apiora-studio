@@ -87,6 +87,67 @@ for (const version of ['2.0', '3.0.3', '3.1.0']) {
   });
 }
 
+test('cyclic YAML is preserved in a read-only Modeling state without saving', async ({ page }) => {
+  await seedWorkspaceAuth(page);
+  const source =
+    'openapi: 3.1.0\ninfo: { title: Recursive API, version: 1.0.0 }\npaths: {}\ncomponents:\n  schemas:\n    Node: &node\n      type: object\n      properties: { self: *node }\n';
+  const api = await installMockedProjectApi(page, source);
+  let puts = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().endsWith('/spec')) puts += 1;
+  });
+  await openProjectStep(page, 'modeling');
+  await expect(page.getByRole('alert')).toContainText('This YAML graph cannot be edited safely');
+  await expect(page.getByTitle('Add model', { exact: true })).toBeDisabled();
+  await page.locator(selectors.codeTab).click();
+  await expect(page.locator(selectors.aceEditor)).toContainText('&node');
+  const promise = page.waitForEvent('download');
+  await page.locator(selectors.exportButton).click();
+  const file = await (await promise).path();
+  if (!file) throw new Error('Missing export');
+  expect(readFileSync(file, 'utf8').trim()).toBe(source.trim());
+  expect(api.getSpecContent()).toBe(source);
+  expect(puts).toBe(0);
+});
+
+test('editing a neighbor preserves shared anchors while their models remain read-only', async ({
+  page,
+}) => {
+  await seedWorkspaceAuth(page);
+  const source = `openapi: 3.1.0
+info: { title: Shared API, version: 1.0.0 }
+paths: {}
+components:
+  schemas:
+    Address: &address
+      type: object
+      properties: { city: { type: string } }
+    Home: *address
+    Work: *address
+    Customer:
+      type: object
+      properties: { label: { type: string } }
+`;
+  const api = await installMockedProjectApi(page, source);
+  await openProjectStep(page, 'modeling');
+  await expect(page.locator('.modeling-explorer__model-row')).toHaveCount(1);
+  await expect(page.locator('.modeling-explorer')).toContainText(
+    'Edit in Code Editor: Address, Home, Work',
+  );
+  await page.locator('input.field-row__name').fill('displayName');
+  await expect
+    .poll(() => parse(api.getSpecContent()).components.schemas.Customer.properties)
+    .toEqual({ displayName: { type: 'string' } });
+  const saved = api.getSpecContent();
+  expect(saved).toContain('&address');
+  expect(saved).toContain('Home: *address');
+  expect(saved).toContain('Work: *address');
+  const after = parse(saved).components.schemas;
+  expect(after.Address).toEqual(parse(source).components.schemas.Address);
+  expect(after.Address).toBe(after.Home);
+  expect(after.Home).toBe(after.Work);
+});
+
 test('deleting a referenced model is refused without coercing consumers or saving', async ({
   page,
 }) => {
