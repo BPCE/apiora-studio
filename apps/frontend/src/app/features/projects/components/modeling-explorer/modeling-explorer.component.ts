@@ -3,6 +3,7 @@ import { NgClass } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
+  computed,
   Component,
   ElementRef,
   inject,
@@ -83,6 +84,11 @@ export class ModelingExplorerComponent {
     return this.filteredModels().map((model) => model.id);
   }
   readonly models = input.required<ModelingModel[]>();
+  readonly safetyMessage = input<string | null>(null);
+  readonly unsupportedSchemas = input<Record<string, unknown>>({});
+  protected readonly unsupportedSchemaNames = computed(() =>
+    Object.keys(this.unsupportedSchemas()),
+  );
   readonly journeyRoutes = input<ModelingRouteListItem[]>([]);
   readonly projectId = input('');
   readonly parameters = input<ModelingParameter[]>([]);

@@ -1,5 +1,9 @@
+import { inspectModelingGraph, containsSharedModelingNode } from './modeling-graph-safety';
+import { buildSchemaFromModel, buildFieldSchema } from './modeling-schema-build';
+import { MODELING_SCHEMA_SOURCE } from './modeling-schema-source';
 import {
   createEmptySchemaEntryField,
+  createEmptyModelingField,
   createModelingFieldId,
   createModelingModelId,
   isCombinationFieldType,
@@ -74,15 +78,24 @@ function pickFieldExtras(record: Record<string, unknown>): Record<string, unknow
 export function partitionSchemasForModeling(
   schemas: Record<string, unknown>,
 ): ModelingSchemasPartition {
+  const safety = inspectModelingGraph(schemas);
   const models: ModelingModel[] = [];
   const passthroughSchemas: Record<string, unknown> = {};
 
   for (const [name, schema] of Object.entries(schemas)) {
-    const model = tryParseModelFromSchema(name, schema);
+    const model =
+      safety.safe && !containsSharedModelingNode(schema, safety.shared)
+        ? tryParseModelFromSchema(name, schema)
+        : null;
     if (model) {
       models.push(normalizeModelingModel(model));
     } else {
-      passthroughSchemas[name] = schema;
+      Object.defineProperty(passthroughSchemas, name, {
+        value: schema,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
     }
   }
 
@@ -90,13 +103,23 @@ export function partitionSchemasForModeling(
 }
 
 export function tryParseModelFromSchema(name: string, schema: unknown): ModelingModel | null {
+  if (!inspectModelingGraph(schema).safe) return null;
+  const model = parseModelProjection(name, schema);
+  if (!model) return null;
+  return {
+    ...model,
+    [MODELING_SCHEMA_SOURCE]: { schema, projection: buildSchemaFromModel(model) },
+  };
+}
+
+function parseModelProjection(name: string, schema: unknown): ModelingModel | null {
   if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
     return null;
   }
 
   const record = schema as Record<string, unknown>;
 
-  if (record['$ref']) {
+  if (record['$ref'] || Object.hasOwn(record, '$id')) {
     return null;
   }
 
@@ -119,7 +142,9 @@ export function tryParseModelFromSchema(name: string, schema: unknown): Modeling
   }
 
   if (record['type'] === 'array') {
-    const itemField = record['items'] ? parseFieldFromSchema('items', record['items'], []) : null;
+    const itemField = Object.hasOwn(record, 'items')
+      ? parseFieldFromSchema('items', record['items'], [])
+      : null;
     return {
       id: createModelingModelId(),
       name,
@@ -208,6 +233,39 @@ function parseFieldFromSchema(
   name: string,
   schema: unknown,
   requiredList: string[],
+): ModelingField {
+  const record =
+    schema && typeof schema === 'object' && !Array.isArray(schema)
+      ? (schema as Record<string, unknown>)
+      : null;
+  const type = record?.['type'];
+  const supported =
+    record &&
+    !Object.hasOwn(record, '$id') &&
+    typeof record['exclusiveMinimum'] !== 'number' &&
+    typeof record['exclusiveMaximum'] !== 'number' &&
+    !Array.isArray(type) &&
+    (MODELING_FIELD_TYPES.includes(type as ModelingFieldType) ||
+      !!record['$ref'] ||
+      !!record['properties'] ||
+      ['allOf', 'oneOf', 'anyOf'].some((key) => key in record));
+  const field = supported ? parseFieldProjection(name, schema, requiredList) : null;
+  const projection = field ?? {
+    ...createEmptyModelingField(),
+    name,
+    required: requiredList.includes(name),
+    unsupported: true,
+  };
+  return {
+    ...projection,
+    [MODELING_SCHEMA_SOURCE]: { schema, projection: field ? buildFieldSchema(field) : {} },
+  };
+}
+
+function parseFieldProjection(
+  name: string,
+  schema: unknown,
+  requiredList: string[],
 ): ModelingField | null {
   if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
     return null;
@@ -284,7 +342,7 @@ function parseFieldFromSchema(
     }
   }
 
-  const type = readString(record['type']) || 'string';
+  const type = readString(record['type']) || (record['properties'] ? 'object' : 'string');
   const field: ModelingField = {
     id: createModelingFieldId(),
     name,
@@ -322,7 +380,7 @@ function parseFieldFromSchema(
       .filter((child): child is ModelingField => child !== null);
   }
 
-  if (type === 'array' && record['items']) {
+  if (type === 'array' && Object.hasOwn(record, 'items')) {
     const itemField = parseFieldFromSchema('items', record['items'], []);
     field.children = itemField ? [itemField] : [];
   }

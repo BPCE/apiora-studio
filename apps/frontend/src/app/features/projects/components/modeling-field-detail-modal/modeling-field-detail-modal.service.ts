@@ -232,7 +232,7 @@ function diffModelingField(
 
   const patch: Partial<ModelingField> = {};
   const keys = new Set([...Object.keys(baseline), ...Object.keys(draft)]) as Set<
-    keyof ModelingField
+    Extract<keyof ModelingField, string>
   >;
   for (const key of keys) {
     if (key === 'id') {

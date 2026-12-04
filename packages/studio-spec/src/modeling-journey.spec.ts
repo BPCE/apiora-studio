@@ -204,7 +204,7 @@ components:
     });
   });
 
-  it('does not overwrite a non-empty modeling request body', () => {
+  it('uses the native schema instead of a conflicting saved form projection', () => {
     const yaml = `${petstoreYaml}
 x-apiora-modeling-request-bodies:
   apioraModelingEndpointSchemasVersion: 1
@@ -222,9 +222,10 @@ x-apiora-modeling-request-bodies:
 `;
     const doc = parseModelingRequestBodiesFromOpenApiYaml(yaml);
     expect(doc.schemas['POST:/pet/{petId}']).toMatchObject({
-      sourceMode: 'inline',
+      sourceMode: 'ref',
+      schemaRef: '#/components/schemas/Pet',
     });
-    expect(doc.schemas['POST:/pet/{petId}']?.fields[0]?.name).toBe('nickname');
+    expect(doc.schemas['POST:/pet/{petId}']?.fields).toEqual([]);
   });
 
   it('replaces an empty saved request body with the OpenAPI $ref', () => {

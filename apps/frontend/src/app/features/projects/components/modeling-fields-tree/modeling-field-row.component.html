@@ -171,12 +171,12 @@
         <app-modeling-field-row
           cdkDrag
           [cdkDragData]="child.id"
-          [cdkDragDisabled]="readOnly() || field().type === 'array'"
+          [cdkDragDisabled]="readOnly() || field().type === 'array' || !!child.unsupported"
           [reorderable]="field().type !== 'array'"
           [field]="child"
           [fieldId]="fieldId() + '-child-' + $index"
           [modelId]="modelId()"
-          [readOnly]="readOnly()"
+          [readOnly]="readOnly() || !!child.unsupported"
           [specVersion]="specVersion()"
           [lintHighlight]="lintHighlight()"
           [level]="level() + 1"

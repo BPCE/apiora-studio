@@ -99,6 +99,8 @@
               <aside class="project-modeling__explorer-aside" aria-label="Component explorer">
                 <app-modeling-explorer
                   [models]="models()"
+                  [unsupportedSchemas]="passthroughSchemas()"
+                  [safetyMessage]="modelingSafetyMessage()"
                   [componentNames]="reusableComponentNames()"
                   (reorderModel)="reorderModels($event)"
                   (reorderComponent)="reorderComponent($event)"
@@ -320,9 +322,14 @@
                             type="button"
                             class="project-modeling__model-type-label modeling-type-menu__trigger"
                             [class]="endpointSchemaTypeClass()"
+                            [disabled]="!!selectedEndpointSchema()?.unsupported"
                             (click)="openEndpointSchemaTypeMenu($event)"
                           >
-                            {{ endpointSchemaTypeLabel() }}
+                            {{
+                              selectedEndpointSchema()?.unsupported
+                                ? 'Unsupported schema (Code Editor)'
+                                : endpointSchemaTypeLabel()
+                            }}
                           </button>
                           <span class="project-modeling__field-count">{{
                             endpointFieldCountLabel()
@@ -354,7 +361,10 @@
                             [fields]="endpointSchemaDisplayFields()"
                             [modelType]="endpointSchemaDisplayModelType()"
                             [modelId]="null"
-                            [readOnly]="selectedEndpointSchema()?.sourceMode === 'ref'"
+                            [readOnly]="
+                              selectedEndpointSchema()?.sourceMode === 'ref' ||
+                              !!selectedEndpointSchema()?.unsupported
+                            "
                             [selectedFieldId]="
                               selectedEndpointSchema()?.sourceMode === 'ref'
                                 ? null

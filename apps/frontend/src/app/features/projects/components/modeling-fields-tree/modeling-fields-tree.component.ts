@@ -1,5 +1,7 @@
 import { CdkDrag } from '@angular/cdk/drag-drop';
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+
+import { ToastService } from '@apiora/angular-ui';
 
 import {
   createEmptyModelingField,
@@ -33,6 +35,7 @@ import type { ModelingFieldsReorder } from './modeling-fields-tree.reorder';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ModelingFieldsTreeComponent {
+  private readonly toast = inject(ToastService);
   readonly fields = input.required<ModelingField[]>();
   readonly modelType = input<ModelingModelType>('object');
   readonly modelId = input<string | null>(null);
@@ -73,10 +76,14 @@ export class ModelingFieldsTreeComponent {
   }
 
   protected onFieldChange(event: { fieldId: string; patch: Partial<ModelingField> }): void {
+    if (event.patch.name !== undefined && !this.canRenameField(event.fieldId, event.patch.name))
+      return;
+    if (this.findFieldByFieldId(this.fields(), event.fieldId)?.unsupported) return;
     this.fieldsChange.emit(this.patchFieldTree(this.fields(), event.fieldId, event.patch));
   }
 
   protected onNameEnter(event: ModelingFieldNameEnterEvent): void {
+    if (!this.canRenameField(event.fieldId, event.name)) return;
     const fields = this.patchFieldTree(this.fields(), event.fieldId, { name: event.name });
 
     if (!canInsertModelingSibling(fields, event.fieldId, this.modelType())) {
@@ -100,7 +107,12 @@ export class ModelingFieldsTreeComponent {
       parentId === null
         ? this.modelType() === 'array'
         : this.findFieldByFieldId(this.fields(), parentId)?.type === 'array';
-    if (this.readOnly() || structuralItem) return;
+    if (
+      this.readOnly() ||
+      structuralItem ||
+      this.findFieldByFieldId(this.fields(), fieldId)?.unsupported
+    )
+      return;
     const next = this.removeFieldTree(this.fields(), fieldId);
     if (next.length === 0) {
       this.fieldsChange.emit([createEmptyModelingField()]);
@@ -115,6 +127,28 @@ export class ModelingFieldsTreeComponent {
     const childIndex = parent?.children?.length ?? 0;
     const fields = this.addChildTree(this.fields(), fieldId, child);
     this.commitFieldsAndFocus(fields, `${fieldId}-child-${childIndex}`, child.id);
+  }
+
+  private canRenameField(fieldId: string, name: string): boolean {
+    const field = this.findFieldByFieldId(this.fields(), fieldId);
+    if (!field) return false;
+    const parentId = this.parentFieldId(fieldId);
+    const siblings =
+      parentId === null
+        ? this.fields()
+        : (this.findFieldByFieldId(this.fields(), parentId)?.children ?? []);
+    if (
+      (field.name.trim() && !name.trim()) ||
+      (name.trim() &&
+        siblings.some((item) => item.id !== field.id && item.name.trim() === name.trim()))
+    ) {
+      this.toast.show(
+        'Choose a non-empty, unique property name. Use Delete field to remove a property.',
+        { variant: 'danger' },
+      );
+      return false;
+    }
+    return true;
   }
 
   private commitFieldsAndFocus(

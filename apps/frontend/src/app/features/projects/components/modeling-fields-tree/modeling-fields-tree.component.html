@@ -8,12 +8,12 @@
     <app-modeling-field-row
       cdkDrag
       [cdkDragData]="field.id"
-      [cdkDragDisabled]="readOnly() || modelType() === 'array'"
+      [cdkDragDisabled]="readOnly() || modelType() === 'array' || !!field.unsupported"
       [reorderable]="modelType() !== 'array'"
       [field]="field"
       [fieldId]="$index.toString()"
       [modelId]="modelId()"
-      [readOnly]="readOnly()"
+      [readOnly]="readOnly() || !!field.unsupported"
       [specVersion]="specVersion()"
       [lintHighlight]="lintHighlight()"
       [level]="0"

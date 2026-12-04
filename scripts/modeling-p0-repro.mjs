@@ -1,4 +1,4 @@
-// Characterization only. These cases intentionally demonstrate deferred P0 defects.
+// Regression smoke checks for the two Modeling integrity and YAML safety fixes.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
@@ -13,28 +13,10 @@ const frontend = createRequire(
 const { parse } = frontend("yaml");
 
 if (process.argv[2] === "cyclic") {
-  const schema = parse(
-    "Node: &node\n  type: object\n  properties:\n    self: *node\n",
-  ).Node;
+  const schema = parse("Node: &node\n  type: object\n  properties:\n    self: *node\n").Node;
   assert.equal(schema.properties.self, schema);
-  try {
-    tryParseModelFromSchema("Node", schema);
-    process.stdout.write(
-      JSON.stringify({ case: "cyclic-anchor", reproduced: false }) + "\n",
-    );
-    process.exitCode = 1;
-  } catch (error) {
-    const reproduced = error instanceof RangeError;
-    process.stdout.write(
-      JSON.stringify({
-        case: "cyclic-anchor",
-        reproduced,
-        error: error.name,
-        message: error.message,
-      }) + "\n",
-    );
-    if (!reproduced) process.exitCode = 1;
-  }
+  assert.equal(tryParseModelFromSchema("Node", schema), null);
+  process.stdout.write(JSON.stringify({ case: "cyclic-anchor", refusedSafely: true }) + "\n");
 } else {
   const cases = [
     ["oas31-type-array", { type: ["string", "null"] }],
@@ -53,20 +35,14 @@ if (process.argv[2] === "cyclic") {
     model.fields[0].description = "Only this property was edited";
     const result = buildSchemaFromModel(model);
     const after = result.properties?.untouched;
-    let changed = false;
-    try {
-      assert.deepEqual(after, unsupported);
-    } catch {
-      changed = true;
-    }
+    assert.deepEqual(after, unsupported);
     process.stdout.write(
       JSON.stringify({
         case: name,
-        reproduced: changed,
+        preserved: true,
         before: unsupported,
         after: after ?? "<removed>",
       }) + "\n",
     );
-    if (!changed) process.exitCode = 1;
   }
 }

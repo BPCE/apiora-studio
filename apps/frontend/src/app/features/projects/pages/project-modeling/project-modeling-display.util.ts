@@ -7,10 +7,7 @@ import {
   type ModelingParameter,
 } from '@apiora/studio-spec';
 
-import {
-  ENDPOINT_SCHEMA_TYPE_CLASS_MAP,
-  MODEL_TYPE_CLASS_MAP,
-} from './project-modeling.constants';
+import { ENDPOINT_SCHEMA_TYPE_CLASS_MAP, MODEL_TYPE_CLASS_MAP } from './project-modeling.constants';
 
 export function normalizedEndpointPath(path: string): string {
   const trimmed = path.trim();
@@ -64,10 +61,7 @@ export function endpointSchemaTypeLabel(
   return schema.type ?? 'object';
 }
 
-export function findModelBySchemaRef(
-  models: ModelingModel[],
-  ref: string,
-): ModelingModel | null {
+export function findModelBySchemaRef(models: ModelingModel[], ref: string): ModelingModel | null {
   const normalizedRef = ref.trim();
   if (!normalizedRef) {
     return null;
@@ -75,10 +69,7 @@ export function findModelBySchemaRef(
   return models.find((model) => schemaRefMatchesModelName(normalizedRef, model.name)) ?? null;
 }
 
-export function findModelIdByDeepLinkRef(
-  models: ModelingModel[],
-  ref: string,
-): string | null {
+export function findModelIdByDeepLinkRef(models: ModelingModel[], ref: string): string | null {
   const model = models.find((item) => {
     const name = item.name.trim();
     return ref === `#/components/schemas/${name}` || ref.endsWith(`/${name}`);
@@ -90,9 +81,7 @@ export function cloneFieldsForTreePreview(fields: ModelingField[]): ModelingFiel
   return fields.map((field) => ({
     ...field,
     expanded: true,
-    children: field.children?.length
-      ? cloneFieldsForTreePreview(field.children)
-      : field.children,
+    children: field.children?.length ? cloneFieldsForTreePreview(field.children) : field.children,
   }));
 }
 
@@ -109,7 +98,7 @@ export function ensureUniqueModelIds(models: ModelingModel[]): ModelingModel[] {
   });
 }
 
-export function nextNumericModelName(models: ModelingModel[]): string {
+export function nextNumericModelName(models: Pick<ModelingModel, 'name'>[]): string {
   let max = 0;
   const pattern = /^Model(\d+)$/;
   for (const model of models) {

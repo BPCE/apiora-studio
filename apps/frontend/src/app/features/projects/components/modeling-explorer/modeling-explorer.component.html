@@ -31,6 +31,7 @@
             type="button"
             class="apiora-btn apiora-btn-secondary apiora-btn-xs modeling-explorer__add-btn"
             title="Add model"
+            [disabled]="!!safetyMessage()"
             (click)="addModel.emit(); $event.stopPropagation()"
           >
             <i class="ph ph-plus text-sm" aria-hidden="true"></i>
@@ -72,6 +73,15 @@
                   } @else {
                     No matching models
                   }
+                </p>
+              }
+              @if (safetyMessage()) {
+                <p class="modeling-explorer__empty" role="alert">{{ safetyMessage() }}</p>
+              }
+              @if (unsupportedSchemaNames().length) {
+                <p class="modeling-explorer__empty">
+                  Unsupported schemas are preserved. Edit in Code Editor:
+                  {{ unsupportedSchemaNames().join(', ') }}.
                 </p>
               }
               @for (model of filteredModels(); track model.id) {

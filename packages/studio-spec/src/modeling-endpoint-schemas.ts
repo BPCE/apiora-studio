@@ -94,6 +94,7 @@ export function hydrateModelingEndpointSchemasFromOpenApiPaths(
   doc: ModelingEndpointSchemasDoc,
   pathsRaw: unknown,
   kind: ModelingEndpointSchemaKind,
+  preferNative = false,
 ): ModelingEndpointSchemasDoc {
   if (!pathsRaw || typeof pathsRaw !== 'object' || Array.isArray(pathsRaw)) {
     return doc;
@@ -133,10 +134,10 @@ export function hydrateModelingEndpointSchemasFromOpenApiPaths(
 
       const key = endpointKeyFromParts(method, path);
       const existing = schemas[key];
-      if (existing && !isModelingEndpointSchemaDocEmpty(existing)) {
+      if (existing && !isModelingEndpointSchemaDocEmpty(existing) && !preferNative) {
         continue;
       }
-      schemas[key] = converted;
+      schemas[key] = { ...converted, exemple: existing?.exemple ?? converted.exemple };
       changed = true;
     }
   }
@@ -168,7 +169,7 @@ function pickSchemaFromContent(content: unknown): unknown {
   const preferred = ['application/json', 'application/vnd.api+json'];
   for (const type of preferred) {
     const schema = schemaFromMedia(record[type]);
-    if (schema) {
+    if (schema !== null && schema !== undefined) {
       return schema;
     }
   }
@@ -178,14 +179,14 @@ function pickSchemaFromContent(content: unknown): unknown {
       continue;
     }
     const schema = schemaFromMedia(media);
-    if (schema) {
+    if (schema !== null && schema !== undefined) {
       return schema;
     }
   }
 
   for (const media of Object.values(record)) {
     const schema = schemaFromMedia(media);
-    if (schema) {
+    if (schema !== null && schema !== undefined) {
       return schema;
     }
   }
@@ -212,7 +213,7 @@ function pickSuccessResponseSchema(operation: Record<string, unknown>): unknown 
 
   for (const code of preferred) {
     const schema = schemaFromResponse(record[code]);
-    if (schema) {
+    if (schema !== null && schema !== undefined) {
       return schema;
     }
   }
@@ -223,7 +224,7 @@ function pickSuccessResponseSchema(operation: Record<string, unknown>): unknown 
       continue;
     }
     const schema = schemaFromResponse(record[code]);
-    if (schema) {
+    if (schema !== null && schema !== undefined) {
       return schema;
     }
   }

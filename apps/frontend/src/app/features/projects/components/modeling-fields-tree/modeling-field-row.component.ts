@@ -122,13 +122,18 @@ export class ModelingFieldRowComponent {
       field.type === 'array' &&
       field.children?.length === 1 &&
       !!item &&
+      !item.unsupported &&
       !fieldTypeAllowsChildren(item.type) &&
       !item.children?.length
     );
   });
 
   protected canHaveChildren(): boolean {
-    return fieldTypeAllowsChildren(this.field().type) && !this.compactArray();
+    return (
+      !this.field().unsupported &&
+      fieldTypeAllowsChildren(this.field().type) &&
+      !this.compactArray()
+    );
   }
 
   protected canAddChild(): boolean {

@@ -226,6 +226,7 @@ export class ProjectModelingPage implements OnInit {
 
   protected readonly loading = signal(true);
   protected readonly loadIsLarge = signal(false);
+  protected readonly modelingSafetyMessage = signal<string | null>(null);
   protected readonly loadProgressTitle = computed(() =>
     this.loadIsLarge() ? 'Loading a large OpenAPI contract' : 'Loading project',
   );
@@ -774,12 +775,11 @@ export class ProjectModelingPage implements OnInit {
   }
 
   private bumpSave(): void {
-    if (!this.loading()) {
-      this.allowFormSessionExport = true;
-    }
+    if (this.loading()) return;
+    this.allowFormSessionExport = true;
+    if (!syncModelingSessionFromForm(this.sessionHost)) return;
     this.formRevision.update((revision) => revision + 1);
     this.saveRevision.update((revision) => revision + 1);
-    syncModelingSessionFromForm(this.sessionHost);
     this.codeEditor?.notifyFormRevision();
   }
 

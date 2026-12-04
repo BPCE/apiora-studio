@@ -1,4 +1,4 @@
-import { load } from 'js-yaml';
+import { CORE_SCHEMA, load } from 'js-yaml';
 
 import { canonicalizeSpecDocument } from './spec-adapter';
 import {
@@ -32,6 +32,7 @@ export function parseModelingResponsesFromOpenApiYaml(content: string): Modeling
     fromExtension,
     canonical?.document['paths'] ?? doc['paths'],
     'response',
+    true,
   );
 }
 
@@ -43,7 +44,7 @@ export function serializeModelingResponsesForExtension(
 
 function parseYamlDocument(content: string): Record<string, unknown> | null {
   try {
-    const parsed: unknown = load(content);
+    const parsed: unknown = load(content, { schema: CORE_SCHEMA });
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return null;
     }

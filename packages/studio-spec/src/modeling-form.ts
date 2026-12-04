@@ -1,3 +1,4 @@
+import { assertSafeModelingGraph } from './modeling-graph-safety';
 import type {
   ModelingField,
   ModelingFieldType,
@@ -72,6 +73,7 @@ export function createEmptySchemaEntryField(): ModelingField {
 
 /** Ensures legacy or partial field objects have every schema constraint key. */
 export function normalizeModelingField(field: ModelingField): ModelingField {
+  assertSafeModelingGraph(field);
   const defaults = createEmptyModelingField();
 
   return {
@@ -100,6 +102,7 @@ export function normalizeModelingField(field: ModelingField): ModelingField {
 }
 
 export function normalizeModelingModel(model: ModelingModel): ModelingModel {
+  assertSafeModelingGraph(model);
   return {
     ...model,
     schemaExtras: { ...(model.schemaExtras ?? {}) },
@@ -140,6 +143,8 @@ export function convertRootFieldsForModelCombination(
 }
 
 export function fieldTypeTreeLabel(field: ModelingField): string {
+  assertSafeModelingGraph(field);
+  if (field.unsupported) return 'Unsupported schema (Code Editor)';
   if (field.type === 'array') {
     const item = field.children?.[0];
     if (!item) {

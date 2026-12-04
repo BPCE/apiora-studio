@@ -169,3 +169,41 @@ describe('array presentation and structural items', () => {
     },
   );
 });
+
+it('renders an opaque schema as read-only and refuses direct edit/removal events', async () => {
+  await TestBed.configureTestingModule({
+    imports: [ModelingFieldsTreeComponent],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(ModelingFieldsTreeComponent);
+  fixture.componentRef.setInput('fields', [
+    { ...createEmptySchemaEntryField(), type: 'string', name: 'union', unsupported: true },
+  ]);
+  const changed = vi.fn();
+  fixture.componentInstance.fieldsChange.subscribe(changed);
+  fixture.detectChanges();
+  expect(fixture.nativeElement.textContent).toContain('Unsupported schema (Code Editor)');
+  expect(fixture.nativeElement.querySelector('input.field-row__name')).toBeNull();
+  expect(fixture.nativeElement.querySelector('.field-row__icon-btn--danger')).toBeNull();
+  const row = fixture.debugElement.query(By.directive(ModelingFieldRowComponent));
+  row.componentInstance.fieldChange.emit({ fieldId: '0', patch: { type: 'number' } });
+  row.componentInstance.removeField.emit('0');
+  expect(changed).not.toHaveBeenCalled();
+});
+
+it('refuses empty and colliding property renames without emitting a mutation', async () => {
+  await TestBed.configureTestingModule({
+    imports: [ModelingFieldsTreeComponent],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(ModelingFieldsTreeComponent);
+  fixture.componentRef.setInput('fields', [
+    { ...createEmptySchemaEntryField(), name: 'label' },
+    { ...createEmptySchemaEntryField(), name: 'untouched' },
+  ]);
+  const changed = vi.fn();
+  fixture.componentInstance.fieldsChange.subscribe(changed);
+  fixture.detectChanges();
+  const row = fixture.debugElement.query(By.directive(ModelingFieldRowComponent));
+  row.componentInstance.fieldChange.emit({ fieldId: '0', patch: { name: '' } });
+  row.componentInstance.fieldChange.emit({ fieldId: '0', patch: { name: 'untouched' } });
+  expect(changed).not.toHaveBeenCalled();
+});

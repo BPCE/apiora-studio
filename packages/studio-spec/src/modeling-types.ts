@@ -1,3 +1,5 @@
+import { MODELING_SCHEMA_SOURCE, type ModelingSchemaSource } from './modeling-schema-source';
+
 export const MODELING_FIELD_TYPES = [
   'string',
   'integer',
@@ -17,6 +19,9 @@ export type ModelingFieldType = (typeof MODELING_FIELD_TYPES)[number];
 export type ModelingModelType = (typeof MODELING_MODEL_TYPES)[number];
 
 export interface ModelingField {
+  [MODELING_SCHEMA_SOURCE]?: ModelingSchemaSource;
+  /** Opaque schema: only the Code Editor may change its contents. */
+  unsupported?: boolean;
   id: string;
   name: string;
   type: ModelingFieldType;
@@ -51,6 +56,7 @@ export interface ModelingField {
 }
 
 export interface ModelingModel {
+  [MODELING_SCHEMA_SOURCE]?: ModelingSchemaSource;
   id: string;
   name: string;
   type: ModelingModelType;

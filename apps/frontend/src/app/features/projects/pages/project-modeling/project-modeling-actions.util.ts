@@ -4,6 +4,7 @@ import type { ToastService } from '@apiora/angular-ui';
 
 import {
   clearModelingSchemaRefsInEndpointSchemasDoc,
+  modelingSchemaReferencePaths,
   createEmptyModelingParameter,
   createNewModelingModel,
   normalizeModelingParameter,
@@ -40,17 +41,18 @@ import {
   applyRenamedModel,
 } from './project-modeling-models.util';
 
-export type ModelingActionsHost = ModelingExplorerHost & {
-  specVersion: Signal<string>;
-  toast: ToastService;
-  modelExplorerSearchQuery: WritableSignal<string>;
-  deleteModelTargetId: WritableSignal<string | null>;
-  deleteModelModalOpen: WritableSignal<boolean>;
-  selectedEndpointSchema: Signal<ModelingEndpointSchemaDoc | null>;
-  endpointSchemaResolvedModel: Signal<ModelingModel | null>;
-  typeMenu: ModelingTypeMenuService;
-  schemaRefPicker: ModelingSchemaRefPickerService;
-};
+export type ModelingActionsHost = ModelingExplorerHost &
+  Pick<ModelingOrderHost, 'specSession' | 'projectId'> & {
+    specVersion: Signal<string>;
+    toast: ToastService;
+    modelExplorerSearchQuery: WritableSignal<string>;
+    deleteModelTargetId: WritableSignal<string | null>;
+    deleteModelModalOpen: WritableSignal<boolean>;
+    selectedEndpointSchema: Signal<ModelingEndpointSchemaDoc | null>;
+    endpointSchemaResolvedModel: Signal<ModelingModel | null>;
+    typeMenu: ModelingTypeMenuService;
+    schemaRefPicker: ModelingSchemaRefPickerService;
+  };
 
 export function addModelingParameter(host: ModelingActionsHost): void {
   const param = createEmptyModelingParameter();
@@ -161,7 +163,13 @@ export function addModelingModel(
   host: ModelingActionsHost,
   orderHost: ModelingOrderHost,
 ): ModelingModel | null {
-  const model = createNewModelingModel(nextNumericModelName(host.models()));
+  const doc = host.specSession.get(host.projectId)?.doc;
+  const schemas = doc?.['swagger'] ? doc['definitions'] : doc?.components?.['schemas'];
+  const names =
+    schemas && typeof schemas === 'object'
+      ? Object.keys(schemas).map((name) => ({ name }))
+      : host.models();
+  const model = createNewModelingModel(nextNumericModelName(names));
   if (!prependModelingModel(orderHost, model)) {
     host.toast.show('Cannot create a model. Check the YAML schema collection.', {
       variant: 'danger',
@@ -191,6 +199,37 @@ export function confirmDeleteModelingModel(host: ModelingActionsHost): void {
 
   const deleted = host.models().find((model) => model.id === id);
   const deletedName = deleted?.name.trim() ?? '';
+  const doc = host.specSession.get(host.projectId)?.doc;
+  const nativeSchemas = doc?.['swagger'] ? doc['definitions'] : doc?.components?.['schemas'];
+  const nativeSchema =
+    nativeSchemas && typeof nativeSchemas === 'object'
+      ? (nativeSchemas as Record<string, unknown>)[deletedName]
+      : undefined;
+  if (nativeSchema && /"\$(?:id|anchor|dynamicAnchor)"\s*:/.test(JSON.stringify(nativeSchema))) {
+    host.toast.show(
+      'This model contains schema identifiers or anchors. Delete it and update references explicitly in Code Editor.',
+      { variant: 'danger' },
+    );
+    closeDeleteModelingModelModal(host);
+    return;
+  }
+  if (
+    doc &&
+    deletedName &&
+    modelingSchemaReferencePaths(doc, deletedName).some((path) => {
+      const root = doc['swagger']
+        ? ['definitions', deletedName]
+        : ['components', 'schemas', deletedName];
+      return !root.every((key, index) => path[index] === key);
+    })
+  ) {
+    host.toast.show(
+      'This model is referenced by the contract. Update its references in Code Editor before deleting it.',
+      { variant: 'danger' },
+    );
+    closeDeleteModelingModelModal(host);
+    return;
+  }
   host.models.update((list) => applyDeletedModel(list, id, deletedName));
 
   if (deletedName) {
@@ -219,6 +258,20 @@ export function updateModelingModelName(host: ModelingActionsHost, id: string, n
   const current = host.models().find((model) => model.id === id);
   const oldName = current?.name.trim() ?? '';
   const newName = name.trim();
+  const doc = host.specSession.get(host.projectId)?.doc;
+  const schemas = doc?.['swagger'] ? doc['definitions'] : doc?.components?.['schemas'];
+  if (
+    !newName ||
+    (newName !== oldName &&
+      schemas &&
+      typeof schemas === 'object' &&
+      Object.hasOwn(schemas, newName))
+  ) {
+    host.toast.show('Choose a non-empty, unique model name. Use Delete model to remove a model.', {
+      variant: 'danger',
+    });
+    return;
+  }
   host.models.update((list) => applyRenamedModel(list, id, oldName, newName));
 
   if (oldName && newName && oldName !== newName) {

@@ -6,6 +6,8 @@ import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
 import {
   applyExportYamlToSpecState,
   parseSecurityFromOpenApiYaml,
+  parseOpenApiSpecExtras,
+  type ModelingEndpointSchemaDoc,
   type ModelingEndpointSchemasDoc,
   type ModelingModel,
   type ModelingParametersDoc,
@@ -20,6 +22,7 @@ import type { ProjectLintBadgeService } from '../../services/project-lint-badge.
 import type { ProjectSpecSessionService } from '../../services/project-spec-session.service';
 import type { ProjectWorkspaceStore } from '../../services/project-workspace.store';
 import type { ProjectsService } from '../../services/projects.service';
+import { inspectModelingYaml } from '../../utils/modeling-yaml-safety';
 import { isLargeOpenApiImport } from '../../utils/openapi-import-size.util';
 import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
 import { focusLintField } from '../../utils/lint/core/project-lint-field-focus.util';
@@ -31,7 +34,6 @@ import type { ProjectStepLintFocusBridge } from '../../utils/lint/bridge/project
 import { scheduleSyncProjectCurrentStep } from '../../utils/project-current-step.util';
 import {
   applyCodeEditorYaml,
-  applyFormExport,
   bootstrapSessionAfterPageHydrate,
   mergeInfoWithLatestProjectState,
   pickStudioExtensionSnapshots,
@@ -46,14 +48,18 @@ import {
 } from '../../utils/load-project-workspace.util';
 import type { ModelingEditorKind } from './project-modeling-detail-modal.util';
 import type { ModelingExplorerHost } from './project-modeling-explorer.util';
-import { applyModelingDeepLink, reconcileRouteSelectionsAfterPathsChange } from './project-modeling-explorer.util';
 import {
-  extractOpenApiComponentSchemas,
-} from './project-modeling-persist.util';
+  applyModelingDeepLink,
+  reconcileRouteSelectionsAfterPathsChange,
+} from './project-modeling-explorer.util';
+import { extractOpenApiComponentSchemas } from './project-modeling-persist.util';
+import { commitModelingEdit } from './project-modeling-edit.util';
 import { reconcileLoadedModelingSchemas } from './project-modeling-reconcile.util';
 
 export type ModelingSessionHost = {
   loading: WritableSignal<boolean>;
+  modelingSafetyMessage: WritableSignal<string | null>;
+  selectedEndpointSchema: () => ModelingEndpointSchemaDoc | null;
   loadIsLarge: WritableSignal<boolean>;
   project: WritableSignal<Project | null>;
   specVersion: WritableSignal<string>;
@@ -142,6 +148,8 @@ export function applyModelingWorkspaceBundle(
   const project = bundle.project;
   const content = bundle.hydrateContent;
   const loaded = bundle.snapshots;
+  const safety = inspectModelingYaml(content);
+  host.modelingSafetyMessage.set(safety.message);
   host.project.set(project);
   scheduleSyncProjectCurrentStep(
     host.destroyRef,
@@ -159,10 +167,10 @@ export function applyModelingWorkspaceBundle(
   host.tagsSnapshot.set(loaded.specExtras.tags);
   host.documentTagSnapshot.set(loaded.specExtras.documentTag);
   host.componentsSnapshot.set(loaded.specExtras.components);
-  host.infoSnapshot.set(mergeInfoWithLatestProjectState(project, content));
+  host.infoSnapshot.set(mergeInfoWithLatestProjectState(project, safety.safe ? content : ''));
   host.needsSnapshot.set(loaded.needs);
   host.endpointsSnapshot.set(loaded.endpoints);
-  host.securitySnapshot.set(parseSecurityFromOpenApiYaml(content));
+  host.securitySnapshot.set(parseSecurityFromOpenApiYaml(safety.safe ? content : ''));
   host.modelingParameters.set(loaded.modelingParameters);
   host.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
 
@@ -171,6 +179,7 @@ export function applyModelingWorkspaceBundle(
     loaded.modelingRequestBodies,
     loaded.modelingResponses,
     loaded.specExtras.paths,
+    safety.readOnlySchemaNames,
   );
   host.passthroughSchemas.set(reconciled.passthroughSchemas);
   host.models.set(reconciled.models);
@@ -211,6 +220,15 @@ export function applyModelingWorkspaceBundle(
 }
 
 export function applyModelingYamlEditorText(host: ModelingSessionHost, text: string): boolean {
+  const safety = inspectModelingYaml(text);
+  if (!safety.safe) {
+    host.toast.show(
+      safety.message ?? 'Cannot safely edit this YAML. Use Code Editor to correct it.',
+      { variant: 'danger' },
+    );
+    return false;
+  }
+  host.modelingSafetyMessage.set(null);
   const applied = applyExportYamlToSpecState(text, {
     needs: host.needsSnapshot(),
     endpoints: host.endpointsSnapshot(),
@@ -234,6 +252,7 @@ export function applyModelingYamlEditorText(host: ModelingSessionHost, text: str
     host.modelingRequestBodies(),
     host.modelingResponses(),
     applied.snapshots.specExtras.paths,
+    safety.readOnlySchemaNames,
   );
   host.passthroughSchemas.set(reconciled.passthroughSchemas);
   host.models.set(reconciled.models);
@@ -263,17 +282,53 @@ export function applyModelingYamlEditorText(host: ModelingSessionHost, text: str
   return true;
 }
 
-export function syncModelingSessionFromForm(host: ModelingSessionHost): void {
-  if (!host.getAutoSaveEnabled() || host.loading() || !host.getAllowFormSessionExport()) {
-    return;
-  }
-  applyFormExport(
+export function syncModelingSessionFromForm(host: ModelingSessionHost): boolean {
+  if (
+    !host.getAutoSaveEnabled() ||
+    host.loading() ||
+    !host.getAllowFormSessionExport() ||
+    host.modelingSafetyMessage()
+  )
+    return false;
+  if (host.models().some((model) => !model.name.trim())) return false;
+  const kind = host.editorKind();
+  if ((kind === 'requestBody' || kind === 'response') && host.selectedEndpointSchema()?.unsupported)
+    return false;
+  const committed = commitModelingEdit(
     host.specSession,
     host.getProjectId(),
     host.buildExportYaml(),
     host.buildCurrentYaml(),
-    { schemasAuthority: true },
+    kind === 'requestBody' || kind === 'response'
+      ? {
+          kind,
+          key: kind === 'requestBody' ? host.selectedRequestBodyKey() : host.selectedResponseKey(),
+        }
+      : { kind },
+    (message) => host.toast.show(message, { variant: 'danger' }),
   );
+  if (committed) {
+    const entry = host.specSession.get(host.getProjectId());
+    if (entry) {
+      const extras = entry.doc['swagger']
+        ? parseOpenApiSpecExtras(entry.exportYaml)
+        : { paths: entry.doc.paths, components: entry.doc.components ?? {} };
+      if (kind === 'model') {
+        host.componentsSnapshot.set(extras.components);
+        const schemas = extras.components['schemas'];
+        if (schemas && typeof schemas === 'object')
+          host.passthroughSchemas.set(
+            Object.fromEntries(
+              Object.keys(host.passthroughSchemas())
+                .filter((name) => Object.hasOwn(schemas, name))
+                .map((name) => [name, (schemas as Record<string, unknown>)[name]]),
+            ),
+          );
+      } else if (kind === 'requestBody' || kind === 'response')
+        host.pathsSnapshot.set(extras.paths);
+    }
+  }
+  return committed;
 }
 
 export function applyPersistedModelingSpec(
