@@ -1,3 +1,4 @@
+import { CdkDrag } from '@angular/cdk/drag-drop';
 import { NgClass } from '@angular/common';
 import {
   afterNextRender,
@@ -14,9 +15,16 @@ import {
 import { FormsModule } from '@angular/forms';
 
 import type { ModelingModel, ModelingParameter, OpenApiHttpMethod } from '@apiora/studio-spec';
+
 import { buildLintControlClass } from '../../utils/lint/core/project-lint-control.util';
 import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
 import { ModelingParametersListComponent } from '../modeling-parameters-list/modeling-parameters-list.component';
+import { ModelingComponentListComponent } from '../modeling-reorder/modeling-component-list.component';
+import {
+  ModelingReorderDirective,
+  ModelingReorderHandleDirective,
+  type ModelingReorder,
+} from '../modeling-reorder/modeling-reorder.directive';
 import {
   ModelingRouteListComponent,
   type ModelingRouteListItem,
@@ -44,7 +52,16 @@ export const MODELING_EXPLORER_FOLDERS: {
 @Component({
   selector: 'app-modeling-explorer',
   standalone: true,
-  imports: [FormsModule, NgClass, ModelingRouteListComponent, ModelingParametersListComponent],
+  imports: [
+    CdkDrag,
+    ModelingReorderDirective,
+    ModelingReorderHandleDirective,
+    ModelingComponentListComponent,
+    FormsModule,
+    NgClass,
+    ModelingRouteListComponent,
+    ModelingParametersListComponent,
+  ],
   templateUrl: './modeling-explorer.component.html',
   styleUrl: './modeling-explorer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +74,14 @@ export class ModelingExplorerComponent {
   protected readonly editingModelId = signal<string | null>(null);
   private modelNameBeforeEdit = '';
 
+  readonly reorderModel = output<ModelingReorder>();
+  readonly reorderParameter = output<ModelingReorder>();
+  readonly reorderRoute = output<ModelingReorder>();
+  readonly reorderComponent = output<{ category: string; move: ModelingReorder }>();
+  readonly componentNames = input<Partial<Record<string, string[]>>>({});
+  protected modelKeys(): string[] {
+    return this.filteredModels().map((model) => model.id);
+  }
   readonly models = input.required<ModelingModel[]>();
   readonly journeyRoutes = input<ModelingRouteListItem[]>([]);
   readonly projectId = input('');

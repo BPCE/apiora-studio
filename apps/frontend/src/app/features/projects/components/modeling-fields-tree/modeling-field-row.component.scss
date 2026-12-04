@@ -1,3 +1,7 @@
+@use '../modeling-reorder/modeling-reorder' as reorder;
+
+@include reorder.collection;
+
 .field-row {
   position: relative;
 }
@@ -346,4 +350,12 @@
 
 .field-row__name.modeling-fields-tree__control--lint-info {
   box-shadow: 0 0 0 1px rgb(14 165 233);
+}
+
+.field-row__drag {
+  opacity: 0.35;
+}
+.field-row__line:hover .field-row__drag,
+.field-row__drag:focus-visible {
+  opacity: 1;
 }

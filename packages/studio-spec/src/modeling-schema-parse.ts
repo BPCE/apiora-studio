@@ -113,7 +113,7 @@ export function tryParseModelFromSchema(name: string, schema: unknown): Modeling
         shared: false,
         fields: arr.map((entry, index) => parseCompositionField(entry, index)),
         exemple: '',
-        schemaExtras: pickSchemaExtras(record),
+        schemaExtras: pickSchemaExtras(record, [keyword]),
       };
     }
   }
@@ -201,7 +201,6 @@ function normalizeCompositionSchemaField(field: ModelingField, _index: number): 
     ...field,
     name: '',
     isSchema: true,
-    type: 'object',
   };
 }
 
@@ -240,7 +239,7 @@ function parseFieldFromSchema(
       maxLength: '',
       pattern: '',
       schemaRef: readString(record['$ref']),
-      fieldExtras: pickFieldExtras(record),
+      fieldExtras: pickSchemaExtras(record, ['$ref']),
     };
   }
 
@@ -273,7 +272,14 @@ function parseFieldFromSchema(
         maxLength: readNumericConstraint(record['maxLength']),
         pattern: readString(record['pattern']),
         children,
-        fieldExtras: pickFieldExtras(record),
+        fieldExtras: pickSchemaExtras(
+          record,
+          [...FIELD_SCHEMA_OWNED_KEYS].filter(
+            (key) =>
+              !['type', 'properties', 'required', 'allOf', 'oneOf', 'anyOf'].includes(key) ||
+              key === keyword,
+          ),
+        ),
       };
     }
   }

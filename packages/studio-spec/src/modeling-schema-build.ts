@@ -23,9 +23,7 @@ export function buildSchemaFromModel(model: ModelingModel): Record<string, unkno
   const extras = { ...(model.schemaExtras ?? {}) };
 
   if (modelType === 'allOf' || modelType === 'oneOf' || modelType === 'anyOf') {
-    const list = model.fields
-      .map((field) => buildFieldSchema(field))
-      .filter((schema) => !isSwaggerPlaceholderSchema(schema));
+    const list = model.fields.map((field) => buildFieldSchema(field));
     return {
       ...extras,
       [modelType]: list.length > 0 ? list : [{ type: 'object' }],
@@ -123,9 +121,7 @@ function buildFieldSchema(field: ModelingField): Record<string, unknown> {
   }
 
   if (normalized.type === 'allOf' || normalized.type === 'oneOf' || normalized.type === 'anyOf') {
-    const inner = (normalized.children ?? [])
-      .map((child) => buildFieldSchema(child))
-      .filter((schema) => !isSwaggerPlaceholderSchema(schema));
+    const inner = (normalized.children ?? []).map((child) => buildFieldSchema(child));
     if (inner.length === 0) {
       const empty: Record<string, unknown> = { ...extras, type: 'object' };
       applyFieldMeta(empty, normalized);
@@ -289,13 +285,8 @@ export function isSwaggerPlaceholderSchema(schema: Record<string, unknown>): boo
     if (!Array.isArray(arr) || arr.length === 0) {
       return !hasMeta();
     }
-    const kept = arr.filter(
-      (item) =>
-        typeof item === 'object' &&
-        item !== null &&
-        !isSwaggerPlaceholderSchema(item as Record<string, unknown>),
-    );
-    return kept.length === 0 && !hasMeta();
+    // An empty object is a real alternative: dropping it changes oneOf/anyOf semantics.
+    return false;
   }
 
   if (s['type'] === 'object') {

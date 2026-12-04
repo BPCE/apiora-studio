@@ -1,3 +1,4 @@
+import { CdkDrag } from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import {
@@ -7,20 +8,26 @@ import {
   type ModelingField,
   type ModelingModelType,
 } from '@apiora/studio-spec';
+
 import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
 import {
-  ModelingFieldNameEnterEvent,
+  ModelingReorderDirective,
+  type ModelingReorder,
+} from '../modeling-reorder/modeling-reorder.directive';
+import {
+  type ModelingFieldNameEnterEvent,
   ModelingFieldRowComponent,
 } from './modeling-field-row.component';
 import {
   canInsertModelingSibling,
   insertModelingSiblingAfter,
 } from './modeling-fields-tree.insert';
+import type { ModelingFieldsReorder } from './modeling-fields-tree.reorder';
 
 @Component({
   selector: 'app-modeling-fields-tree',
   standalone: true,
-  imports: [ModelingFieldRowComponent],
+  imports: [CdkDrag, ModelingReorderDirective, ModelingFieldRowComponent],
   templateUrl: './modeling-fields-tree.component.html',
   styleUrl: './modeling-fields-tree.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,6 +37,7 @@ export class ModelingFieldsTreeComponent {
   readonly modelType = input<ModelingModelType>('object');
   readonly modelId = input<string | null>(null);
   readonly readOnly = input(false);
+  readonly specVersion = input('3.0.3');
   readonly selectedFieldId = input<string | null>(null);
   readonly lintHighlight = input<{
     fieldId: string;
@@ -38,6 +46,14 @@ export class ModelingFieldsTreeComponent {
 
   readonly fieldsChange = output<ModelingField[]>();
   readonly selectField = output<string>();
+  readonly fieldsReorder = output<ModelingFieldsReorder>();
+
+  protected fieldKeys(): string[] {
+    return this.fields().map((field) => field.id);
+  }
+  protected reorderRoot(event: ModelingReorder): void {
+    this.fieldsReorder.emit({ ...event, parentId: null });
+  }
 
   protected modelCombines(): boolean {
     return isCombinationFieldType(this.modelType());
@@ -142,9 +158,7 @@ export class ModelingFieldsTreeComponent {
     }
 
     globalThis.setTimeout(() => {
-      const input = document.getElementById(
-        `modeling-field-${modelId}-${fieldUuid}`,
-      );
+      const input = document.getElementById(`modeling-field-${modelId}-${fieldUuid}`);
       if (!(input instanceof HTMLInputElement)) {
         return;
       }
@@ -165,10 +179,7 @@ export class ModelingFieldsTreeComponent {
     return fieldId.slice(0, index);
   }
 
-  private findFieldByFieldId(
-    fields: ModelingField[],
-    fieldId: string,
-  ): ModelingField | null {
+  private findFieldByFieldId(fields: ModelingField[], fieldId: string): ModelingField | null {
     for (let index = 0; index < fields.length; index += 1) {
       const id = String(index);
       if (id === fieldId) {

@@ -26,9 +26,22 @@
     }
   }
 } @else {
-  <div class="modeling-route-list">
+  <div
+    class="modeling-route-list"
+    [appModelingReorder]="routeKeys()"
+    [appModelingReorderDisabled]="!!searchQuery().trim()"
+    (reordered)="reordered.emit($event)"
+  >
     @for (route of visibleRoutes(); track routeKey(route)) {
-      <div class="modeling-route-list__row-wrap">
+      <div
+        class="modeling-route-list__row-wrap"
+        cdkDrag
+        [cdkDragData]="routeKey(route)"
+        [cdkDragDisabled]="!!searchQuery().trim()"
+      >
+        <button type="button" [appModelingReorderHandle]="routeKey(route)">
+          <i class="ph ph-dots-six-vertical" aria-hidden="true"></i>
+        </button>
         <button
           type="button"
           class="modeling-route-list__row"

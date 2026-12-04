@@ -15,6 +15,7 @@ import {
 import { toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
 import {
   ButtonComponent,
   ModalBodyComponent,
@@ -24,7 +25,6 @@ import {
   SplitPanelComponent,
   ToastService,
 } from '@apiora/angular-ui';
-
 import type { Project } from '@apiora/contracts';
 import {
   buildOpenApiDocument,
@@ -50,10 +50,13 @@ import {
   type ModelingParametersDoc,
   type ModelingModel,
 } from '@apiora/studio-spec';
+import type { OpenApiDocument } from '@apiora/studio-spec';
+
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
 import { contractExportFilename } from '../../../../core/utils/contract-export-filename';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
+import { BusyProgressOverlayComponent } from '../../components/busy-progress-overlay/busy-progress-overlay.component';
 import { HorizontalUriScrollComponent } from '../../components/horizontal-uri-scroll/horizontal-uri-scroll.component';
 import {
   ModelingExplorerComponent,
@@ -61,8 +64,10 @@ import {
 } from '../../components/modeling-explorer/modeling-explorer.component';
 import { ModelingFieldDetailModalComponent } from '../../components/modeling-field-detail-modal/modeling-field-detail-modal.component';
 import { ModelingFieldDetailModalService } from '../../components/modeling-field-detail-modal/modeling-field-detail-modal.service';
-import { ModelingParameterEditorComponent } from '../../components/modeling-parameter-editor/modeling-parameter-editor.component';
 import { ModelingFieldsTreeComponent } from '../../components/modeling-fields-tree/modeling-fields-tree.component';
+import type { ModelingFieldsReorder } from '../../components/modeling-fields-tree/modeling-fields-tree.reorder';
+import { ModelingParameterEditorComponent } from '../../components/modeling-parameter-editor/modeling-parameter-editor.component';
+import type { ModelingReorder } from '../../components/modeling-reorder/modeling-reorder.directive';
 import { ModelingSchemaRefPickerComponent } from '../../components/modeling-schema-ref-picker/modeling-schema-ref-picker.component';
 import { ModelingSchemaRefPickerService } from '../../components/modeling-schema-ref-picker/modeling-schema-ref-picker.service';
 import { ModelingTypeMenuComponent } from '../../components/modeling-type-menu/modeling-type-menu.component';
@@ -72,22 +77,22 @@ import { ProjectGuidelinesPanelComponent } from '../../components/project-guidel
 import { ProjectLinterPanelComponent } from '../../components/project-linter-panel/project-linter-panel.component';
 import { ProjectStepCodeToolbarComponent } from '../../components/project-step-code-toolbar/project-step-code-toolbar.component';
 import { ProjectStepNavComponent } from '../../components/project-step-nav/project-step-nav.component';
-import { BusyProgressOverlayComponent } from '../../components/busy-progress-overlay/busy-progress-overlay.component';
+import { SwaggerPreviewComponent } from '../../components/swagger-preview/swagger-preview.component';
 import {
   PROJECT_LOAD_LARGE_PROGRESS_MESSAGES,
   PROJECT_LOAD_PROGRESS_MESSAGES,
 } from '../../config/busy-progress.messages';
-import { SwaggerPreviewComponent } from '../../components/swagger-preview/swagger-preview.component';
+import { ProjectLintBadgeService } from '../../services/project-lint-badge.service';
 import { ProjectLintNavigationService } from '../../services/project-lint-navigation.service';
 import { ProjectSpecSessionService } from '../../services/project-spec-session.service';
-import { ProjectLintBadgeService } from '../../services/project-lint-badge.service';
 import { ProjectWorkspaceStore } from '../../services/project-workspace.store';
 import { ProjectsService } from '../../services/projects.service';
-import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
-import { ProjectStepLintFocusBridge } from '../../utils/lint/bridge/project-step-lint-focus.bridge';
 import { ProjectStepCodeEditorBridge } from '../../utils/editor/project-step-code-editor.bridge';
 import { PROJECT_STEP_CODE_CONSOLE_HEIGHT_KEY } from '../../utils/editor/project-step-code-editor.constants';
 import { initHorizontalSplitResizer } from '../../utils/horizontal-split-resizer';
+import { ProjectStepLintFocusBridge } from '../../utils/lint/bridge/project-step-lint-focus.bridge';
+import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
+import type { ModelingYamlPath } from '../../utils/modeling-yaml-order';
 import {
   createProjectSpecPersistHost,
   resolveEditorYaml,
@@ -96,19 +101,6 @@ import {
   type StudioExtensionSnapshots,
   pickStudioExtensionSnapshots,
 } from '../../utils/project-spec-persist.util';
-import {
-  DEFAULT_SCHEMA_TREE_EXPANDED,
-  isSchemaTreeExpandedForEditorKind,
-  resolveDetailModalSync,
-  schemaTreeContextForEditorKind,
-  type ModelingEditorKind,
-} from './project-modeling-detail-modal.util';
-import {
-  endpointSchemaTypeClass,
-  endpointSchemaTypeLabel,
-  modelTypeClass,
-  normalizedEndpointPath,
-} from './project-modeling-display.util';
 import {
   addModelingModel,
   addModelingParameter,
@@ -134,6 +126,19 @@ import {
   updateSelectedModelingModelFields,
 } from './project-modeling-actions.util';
 import {
+  DEFAULT_SCHEMA_TREE_EXPANDED,
+  isSchemaTreeExpandedForEditorKind,
+  resolveDetailModalSync,
+  schemaTreeContextForEditorKind,
+  type ModelingEditorKind,
+} from './project-modeling-detail-modal.util';
+import {
+  endpointSchemaTypeClass,
+  endpointSchemaTypeLabel,
+  modelTypeClass,
+  normalizedEndpointPath,
+} from './project-modeling-display.util';
+import {
   closePlaceholderFolder,
   openPlaceholderFolder,
   selectModelingModel,
@@ -145,11 +150,15 @@ import {
   type ModelingExplorerHost,
 } from './project-modeling-explorer.util';
 import {
-  DEFAULT_FOLDER_OPEN,
-  EXPLORER_SPLIT_CSS_VAR,
-  EXPLORER_SPLIT_STORAGE_KEY,
-  REQUEST_BODY_METHODS,
-} from './project-modeling.constants';
+  reorderModelingEndpointFields,
+  modelingOrderProjection,
+  reorderModelingRoute,
+  reorderModelingComponent,
+  reorderModelingModels,
+  reorderModelingFields,
+  reorderModelingParameters,
+  type ModelingOrderHost,
+} from './project-modeling-order.util';
 import { buildModelingSpecExtras } from './project-modeling-persist.util';
 import {
   applyModelingLintFocus,
@@ -160,6 +169,12 @@ import {
   type ModelingSessionHost,
 } from './project-modeling-session.util';
 import { createModelingWorkspaceView } from './project-modeling-view.util';
+import {
+  DEFAULT_FOLDER_OPEN,
+  EXPLORER_SPLIT_CSS_VAR,
+  EXPLORER_SPLIT_STORAGE_KEY,
+  REQUEST_BODY_METHODS,
+} from './project-modeling.constants';
 
 @Component({
   selector: 'app-project-modeling-page',
@@ -232,7 +247,8 @@ export class ProjectModelingPage implements OnInit {
     getProject: () => this.project(),
     isAutoSaveEnabled: () => this.autoSaveEnabled,
     isLoading: () => this.loading(),
-    buildFallbackYaml: () => this.buildCurrentYaml(),
+    buildFallbackYaml: () =>
+      this.specSession.get(this.projectId)?.persistedYaml ?? this.buildCurrentYaml(),
     applySaved: (saved) => this.applyPersistedSpec(saved),
     lintRefreshToken: this.lintRefreshToken,
   });
@@ -285,8 +301,21 @@ export class ProjectModelingPage implements OnInit {
   );
 
   protected readonly journeyRoutes = computed(() =>
-    listModelingExplorerRoutes(this.endpointsSnapshot(), this.pathsSnapshot()),
+    listModelingExplorerRoutes(null, this.pathsSnapshot()),
   );
+  protected readonly reusableComponentNames = computed(() => {
+    this.formRevision();
+    const doc = this.specSession.get(this.projectId)?.doc;
+    if (!doc) return {};
+    const components = doc['swagger'] ? doc : (doc['components'] ?? {});
+    return Object.fromEntries(
+      ['requestBodies', 'responses', 'parameters', 'examples'].map((key) => {
+        const value = components[key];
+        return [key, value && typeof value === 'object' ? Object.keys(value) : []];
+      }),
+    );
+  });
+
   protected readonly anyExplorerFolderOpen = computed(() =>
     Object.values(this.explorerFolderOpen()).some(Boolean),
   );
@@ -354,10 +383,12 @@ export class ProjectModelingPage implements OnInit {
   protected readonly showPlaceholderGoToPaths = this.workspaceView.showPlaceholderGoToPaths;
   protected readonly placeholderFolderAction = this.workspaceView.placeholderFolderAction;
 
-  protected readonly modelingBuildContext = computed((): EndpointOpenApiBuildContext => ({
-    requestBodySchemas: this.modelingRequestBodies(),
-    responseSchemas: this.modelingResponses(),
-  }));
+  protected readonly modelingBuildContext = computed(
+    (): EndpointOpenApiBuildContext => ({
+      requestBodySchemas: this.modelingRequestBodies(),
+      responseSchemas: this.modelingResponses(),
+    }),
+  );
   protected readonly httpBaseLabel = computed(() => httpBaseDisplayLabel(this.infoSnapshot()));
   protected readonly previewSpec = computed(() => {
     this.formRevision();
@@ -474,6 +505,57 @@ export class ProjectModelingPage implements OnInit {
         applyModelingLintFocus(this.sessionHost, diagnostic, severity, onSuccess),
     });
     loadModelingProject(this.sessionHost, projectId);
+  }
+
+  protected reorderModels(move: ModelingReorder): void {
+    reorderModelingModels(this as unknown as ModelingOrderHost, move);
+  }
+  protected reorderFields(move: ModelingFieldsReorder): void {
+    reorderModelingFields(this as unknown as ModelingOrderHost, move);
+  }
+  protected reorderEndpointFields(event: ModelingFieldsReorder): void {
+    const kind = this.editorKind();
+    const key = kind === 'requestBody' ? this.selectedRequestBodyKey() : this.selectedResponseKey();
+    const schema = this.selectedEndpointSchema();
+    const fields = reorderModelingEndpointFields(
+      this as unknown as ModelingOrderHost,
+      schema,
+      kind,
+      key,
+      event,
+    );
+    if (!fields || !schema || !key) return;
+    const state = kind === 'requestBody' ? this.modelingRequestBodies : this.modelingResponses;
+    state.update((doc) => ({ ...doc, schemas: { ...doc.schemas, [key]: { ...schema, fields } } }));
+    this.selectedFieldId.set(null);
+  }
+  protected reorderParameters(move: ModelingReorder): void {
+    reorderModelingParameters(this as unknown as ModelingOrderHost, move);
+  }
+  protected reorderComponent(event: { category: string; move: ModelingReorder }): void {
+    reorderModelingComponent(this as unknown as ModelingOrderHost, event);
+  }
+  protected reorderRoute(move: ModelingReorder): void {
+    reorderModelingRoute(this as unknown as ModelingOrderHost, move);
+  }
+  private orderCommitted(doc: OpenApiDocument, path: ModelingYamlPath): void {
+    this.allowFormSessionExport = false;
+    const projection = modelingOrderProjection(
+      doc,
+      path,
+      this.pathsSnapshot(),
+      this.componentsSnapshot(),
+    );
+    this.pathsSnapshot.set(projection.paths);
+    this.componentsSnapshot.set(projection.components);
+    this.formRevision.update((revision) => revision + 1);
+    this.codeEditor?.notifyFormRevision();
+    this.specPersist.enqueue();
+  }
+  private orderRejected(): void {
+    this.toast.show('Cannot reorder this collection. Check the document and YAML anchor order.', {
+      variant: 'danger',
+    });
   }
 
   protected pathsStepLink(): string {

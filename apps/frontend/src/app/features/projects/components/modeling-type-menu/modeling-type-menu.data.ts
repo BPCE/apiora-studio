@@ -72,13 +72,6 @@ export const MODELING_FIELD_TYPE_MENU_ITEMS: ModelingTypeMenuItem[] = [
 export const MODELING_PARAMETER_TYPE_MENU_ITEMS: ModelingTypeMenuItem[] =
   MODELING_FIELD_TYPE_MENU_ITEMS.slice(0, 4);
 
-const SCHEMA_SLOT_OBJECT_ITEM: ModelingTypeMenuItem = {
-  type: 'object',
-  icon: 'ph-brackets-curly',
-  iconTone: 'modeling-type-menu__tone--red',
-  labelTone: 'modeling-type-menu__label--red',
-};
-
 const SCHEMA_SLOT_MODEL_ITEM: ModelingTypeMenuItem = {
   type: 'model',
   icon: 'ph-database',
@@ -86,12 +79,18 @@ const SCHEMA_SLOT_MODEL_ITEM: ModelingTypeMenuItem = {
   labelTone: 'modeling-type-menu__label--cyan',
 };
 
-/** allOf/oneOf/anyOf slot: toggle inline object vs referenced model. */
-export function schemaSlotTypeMenuItems(currentType: 'object' | 'model'): ModelingTypeMenuItem[] {
-  if (currentType === 'object') {
-    return [SCHEMA_SLOT_MODEL_ITEM];
-  }
-  return [SCHEMA_SLOT_OBJECT_ITEM, SCHEMA_SLOT_MODEL_ITEM];
+/** Anonymous schema slots support every schema type, including nested compositions. */
+export function schemaSlotTypeMenuItems(specVersion = '3.0.3'): ModelingTypeMenuItem[] {
+  return modelingTypeMenuItemsForSpec(MODELING_FIELD_TYPE_MENU_ITEMS, specVersion);
+}
+
+export function modelingTypeMenuItemsForSpec(
+  items: ModelingTypeMenuItem[],
+  specVersion: string,
+): ModelingTypeMenuItem[] {
+  return items.filter(
+    (item) => !specVersion.startsWith('2') || !['oneOf', 'anyOf'].includes(item.type),
+  );
 }
 
 export const MODELING_MODEL_TYPE_MENU_ITEMS: ModelingTypeMenuItem[] = [

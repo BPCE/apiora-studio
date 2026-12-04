@@ -1,8 +1,15 @@
+import { CdkDrag } from '@angular/cdk/drag-drop';
 import { NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { methodBadgeClass, type OpenApiHttpMethod } from '@apiora/studio-spec';
+
+import {
+  ModelingReorderDirective,
+  ModelingReorderHandleDirective,
+  type ModelingReorder,
+} from '../modeling-reorder/modeling-reorder.directive';
 
 export interface ModelingRouteListItem {
   method: OpenApiHttpMethod;
@@ -17,12 +24,16 @@ export type ModelingRouteListEmptyState = 'none' | 'no-routes' | 'no-write-route
 @Component({
   selector: 'app-modeling-route-list',
   standalone: true,
-  imports: [NgClass, RouterLink],
+  imports: [CdkDrag, ModelingReorderDirective, ModelingReorderHandleDirective, NgClass, RouterLink],
   templateUrl: './modeling-route-list.component.html',
   styleUrl: './modeling-route-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ModelingRouteListComponent {
+  readonly reordered = output<ModelingReorder>();
+  protected routeKeys(): string[] {
+    return this.visibleRoutes().map((route) => this.routeKey(route));
+  }
   readonly routes = input.required<ModelingRouteListItem[]>();
   readonly selectedKey = input<string | null>(null);
   readonly editorKind = input<'model' | 'requestBody' | 'response' | 'parameter'>('model');
@@ -34,9 +45,7 @@ export class ModelingRouteListComponent {
 
   readonly selectRoute = output<string>();
 
-  protected readonly pathsLink = computed(
-    () => `/workspace/projects/${this.projectId()}/paths`,
-  );
+  protected readonly pathsLink = computed(() => `/workspace/projects/${this.projectId()}/paths`);
 
   protected readonly emptyState = computed((): ModelingRouteListEmptyState => {
     if (this.visibleRoutes().length > 0) {

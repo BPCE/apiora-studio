@@ -1,3 +1,7 @@
+@use '../modeling-reorder/modeling-reorder' as reorder;
+
+@include reorder.collection;
+
 :host {
   display: flex;
   flex: 1 1 0%;

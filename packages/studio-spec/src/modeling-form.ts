@@ -121,8 +121,6 @@ export function convertFieldsToSchemaEntries(children: ModelingField[]): Modelin
     ...child,
     name: '',
     isSchema: true,
-    schemaRef: undefined,
-    type: isCombinationFieldType(child.type) ? child.type : 'object',
   }));
 }
 
@@ -138,8 +136,6 @@ export function convertRootFieldsForModelCombination(
     ...field,
     isSchema: true,
     name: '',
-    schemaRef: undefined,
-    type: isCombinationFieldType(field.type) ? field.type : 'object',
   }));
 }
 
@@ -147,9 +143,9 @@ export function fieldTypeTreeLabel(field: ModelingField): string {
   if (field.type === 'array') {
     const item = field.children?.[0];
     if (!item) {
-      return 'array';
+      return '[]';
     }
-    return `${fieldTypeTreeLabel(item)}[]`;
+    return `[${fieldTypeTreeLabel(item)}]`;
   }
   let label: string;
   if (field.type !== 'model') {

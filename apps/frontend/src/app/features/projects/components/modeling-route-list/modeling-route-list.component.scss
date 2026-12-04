@@ -1,4 +1,8 @@
+@use '../modeling-reorder/modeling-reorder' as reorder;
+
 @use '../../styles/endpoints-method-badges';
+
+@include reorder.collection;
 
 :host {
   display: block;
@@ -141,4 +145,13 @@
 
 :host-context(.dark) .modeling-route-list__path {
   color: rgb(226 232 240);
+}
+
+.modeling-route-list__row-wrap {
+  display: flex;
+  align-items: center;
+}
+.modeling-route-list__row {
+  flex: 1;
+  min-width: 0;
 }

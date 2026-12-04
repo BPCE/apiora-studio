@@ -1,4 +1,5 @@
 import { type Signal, type WritableSignal } from '@angular/core';
+
 import {
   clearModelingSchemaRefsInEndpointSchemasDoc,
   createEmptyModelingParameter,
@@ -15,6 +16,7 @@ import type { ModelingSchemaRefPickerService } from '../../components/modeling-s
 import {
   MODELING_ENDPOINT_SCHEMA_TYPE_MENU_ITEMS,
   MODELING_MODEL_TYPE_MENU_ITEMS,
+  modelingTypeMenuItemsForSpec,
 } from '../../components/modeling-type-menu/modeling-type-menu.data';
 import type { ModelingTypeMenuService } from '../../components/modeling-type-menu/modeling-type-menu.service';
 import { nextNumericModelName, nextNumericParameterName } from './project-modeling-display.util';
@@ -24,9 +26,7 @@ import {
   patchEndpointSchemaDoc,
   selectedEndpointSchemaKey,
 } from './project-modeling-endpoint-schemas.util';
-import {
-  type ModelingExplorerHost,
-} from './project-modeling-explorer.util';
+import { type ModelingExplorerHost } from './project-modeling-explorer.util';
 import {
   applyDeletedModel,
   applyModelDescription,
@@ -38,6 +38,7 @@ import {
 } from './project-modeling-models.util';
 
 export type ModelingActionsHost = ModelingExplorerHost & {
+  specVersion: Signal<string>;
   deleteModelTargetId: WritableSignal<string | null>;
   deleteModelModalOpen: WritableSignal<boolean>;
   selectedEndpointSchema: Signal<ModelingEndpointSchemaDoc | null>;
@@ -125,17 +126,22 @@ export function openEndpointSchemaTypeMenu(host: ModelingActionsHost, event: Mou
   if (!(anchor instanceof HTMLElement)) {
     return;
   }
-  host.typeMenu.open(anchor, MODELING_ENDPOINT_SCHEMA_TYPE_MENU_ITEMS, 'model', (type) => {
-    const patch = endpointSchemaPatchForMenuType(
-      type,
-      host.selectedEndpointSchema()?.fields ?? [],
-    );
-    if (patch === 'open-ref-picker') {
-      openEndpointSchemaRefPicker(host);
-      return;
-    }
-    patchSelectedEndpointSchema(host, patch);
-  });
+  host.typeMenu.open(
+    anchor,
+    modelingTypeMenuItemsForSpec(MODELING_ENDPOINT_SCHEMA_TYPE_MENU_ITEMS, host.specVersion()),
+    'model',
+    (type) => {
+      const patch = endpointSchemaPatchForMenuType(
+        type,
+        host.selectedEndpointSchema()?.fields ?? [],
+      );
+      if (patch === 'open-ref-picker') {
+        openEndpointSchemaRefPicker(host);
+        return;
+      }
+      patchSelectedEndpointSchema(host, patch);
+    },
+  );
 }
 
 export function openEndpointReferencedModel(host: ModelingActionsHost): void {
@@ -195,11 +201,7 @@ export function confirmDeleteModelingModel(host: ModelingActionsHost): void {
   host.bumpSave();
 }
 
-export function updateModelingModelName(
-  host: ModelingActionsHost,
-  id: string,
-  name: string,
-): void {
+export function updateModelingModelName(host: ModelingActionsHost, id: string, name: string): void {
   const current = host.models().find((model) => model.id === id);
   const oldName = current?.name.trim() ?? '';
   const newName = name.trim();
@@ -299,7 +301,10 @@ export function openModelingModelTypeMenu(host: ModelingActionsHost, event: Mous
   if (!(anchor instanceof HTMLElement)) {
     return;
   }
-  host.typeMenu.open(anchor, MODELING_MODEL_TYPE_MENU_ITEMS, 'model', (type) =>
-    updateModelingModelType(host, type),
+  host.typeMenu.open(
+    anchor,
+    modelingTypeMenuItemsForSpec(MODELING_MODEL_TYPE_MENU_ITEMS, host.specVersion()),
+    'model',
+    (type) => updateModelingModelType(host, type),
   );
 }

@@ -1,4 +1,5 @@
-import type { OpenApiDocument } from '@apiora/studio-spec';
+import { stripApioraStudioExtensionsFromYaml, type OpenApiDocument } from '@apiora/studio-spec';
+
 import { dump as dumpYaml } from 'js-yaml';
 
 import type { ProjectSpecSessionService } from '../services/project-spec-session.service';
@@ -13,6 +14,8 @@ export function mergeOpenApiWithStudioExtensions(
   exportYaml: string,
   persistedYaml: string,
 ): string {
+  // A targeted Modeling mutation already carries the exact export plus studio blocks.
+  if (stripApioraStudioExtensionsFromYaml(persistedYaml) === exportYaml) return persistedYaml;
   const persisted = persistedYaml.trim();
   if (!persisted || persisted === exportYaml.trim()) {
     return exportYaml;

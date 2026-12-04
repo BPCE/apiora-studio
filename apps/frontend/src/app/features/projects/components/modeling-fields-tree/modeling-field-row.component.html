@@ -18,6 +18,11 @@
     [style.padding-left.px]="canHaveChildren() ? 12 : 22"
     (click)="!readOnly() && selectField.emit(fieldId())"
   >
+    @if (!readOnly() && reorderable()) {
+      <button type="button" class="field-row__drag" [appModelingReorderHandle]="field().id">
+        <i class="ph ph-dots-six-vertical" aria-hidden="true"></i>
+      </button>
+    }
     @if (canHaveChildren()) {
       <button
         type="button"
@@ -33,7 +38,7 @@
       </button>
     }
 
-    @if (isSchemaEntry()) {
+    @if (isSchemaEntry() || arrayItem()) {
       @if (readOnly()) {
         <span class="field-row__type-label" [class]="typeClass()">{{ typeLabel() }}</span>
       } @else {
@@ -44,6 +49,16 @@
           (click)="openTypeMenu($event)"
         >
           {{ typeLabel() }}
+        </button>
+      }
+      @if (!readOnly()) {
+        <button
+          type="button"
+          class="field-row__detail-btn"
+          title="Field details"
+          (click)="openFieldDetail($event)"
+        >
+          <i class="ph ph-info text-xs" aria-hidden="true"></i>
         </button>
       }
     } @else if (readOnly()) {
@@ -70,7 +85,7 @@
         (keydown)="handleNameKeydown($event)"
       />
     }
-    @if (!readOnly() && !isSchemaEntry()) {
+    @if (!readOnly() && !isSchemaEntry() && !arrayItem()) {
       <span class="field-row__colon">:</span>
       <button
         type="button"
@@ -94,7 +109,7 @@
       <button
         type="button"
         class="field-row__add-btn"
-        title="Add child field"
+        title="Add child schema or property"
         (click)="addChild.emit(fieldId()); $event.stopPropagation()"
       >
         <i class="ph ph-plus text-xs" aria-hidden="true"></i>
@@ -128,23 +143,36 @@
   </div>
 
   @if (hasChildren() && field().expanded) {
-    @for (child of field().children!; track child.id; let last = $last) {
-      <app-modeling-field-row
-        [field]="child"
-        [fieldId]="fieldId() + '-child-' + $index"
-        [modelId]="modelId()"
-        [readOnly]="readOnly()"
-        [lintHighlight]="lintHighlight()"
-        [level]="level() + 1"
-        [isLast]="last"
-        [parentCombines]="isCombinaison()"
-        [selectedFieldId]="selectedFieldId()"
-        (fieldChange)="fieldChange.emit($event)"
-        (selectField)="selectField.emit($event)"
-        (removeField)="removeField.emit($event)"
-        (addChild)="addChild.emit($event)"
-        (nameEnter)="nameEnter.emit($event)"
-      />
-    }
+    <div
+      [appModelingReorder]="childKeys()"
+      [appModelingReorderDisabled]="readOnly() || field().type === 'array'"
+      (reordered)="reorderChildren($event)"
+    >
+      @for (child of field().children!; track child.id; let last = $last) {
+        <app-modeling-field-row
+          cdkDrag
+          [cdkDragData]="child.id"
+          [cdkDragDisabled]="readOnly() || field().type === 'array'"
+          [reorderable]="field().type !== 'array'"
+          [field]="child"
+          [fieldId]="fieldId() + '-child-' + $index"
+          [modelId]="modelId()"
+          [readOnly]="readOnly()"
+          [specVersion]="specVersion()"
+          [lintHighlight]="lintHighlight()"
+          [level]="level() + 1"
+          [isLast]="last"
+          [parentCombines]="isCombinaison()"
+          [arrayItem]="field().type === 'array'"
+          [selectedFieldId]="selectedFieldId()"
+          (fieldChange)="fieldChange.emit($event)"
+          (fieldsReorder)="fieldsReorder.emit($event)"
+          (selectField)="selectField.emit($event)"
+          (removeField)="removeField.emit($event)"
+          (addChild)="addChild.emit($event)"
+          (nameEnter)="nameEnter.emit($event)"
+        />
+      }
+    </div>
   }
 </div>

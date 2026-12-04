@@ -1,16 +1,28 @@
-<div class="fields-tree">
+<div
+  class="fields-tree"
+  [appModelingReorder]="fieldKeys()"
+  [appModelingReorderDisabled]="readOnly() || modelType() === 'array'"
+  (reordered)="reorderRoot($event)"
+>
   @for (field of fields(); track field.id; let last = $last) {
     <app-modeling-field-row
+      cdkDrag
+      [cdkDragData]="field.id"
+      [cdkDragDisabled]="readOnly() || modelType() === 'array'"
+      [reorderable]="modelType() !== 'array'"
       [field]="field"
       [fieldId]="$index.toString()"
       [modelId]="modelId()"
       [readOnly]="readOnly()"
+      [specVersion]="specVersion()"
       [lintHighlight]="lintHighlight()"
       [level]="0"
       [isLast]="last"
       [parentCombines]="modelCombines()"
+      [arrayItem]="modelType() === 'array'"
       [selectedFieldId]="selectedFieldId()"
       (fieldChange)="onFieldChange($event)"
+      (fieldsReorder)="fieldsReorder.emit($event)"
       (selectField)="selectField.emit($event)"
       (removeField)="onRemoveField($event)"
       (addChild)="onAddChild($event)"
@@ -19,7 +31,12 @@
   }
   @if (!readOnly() && canAddRootField()) {
     <div class="fields-tree__add-root">
-      <button type="button" class="fields-tree__add-btn" (click)="addRootField()">
+      <button
+        type="button"
+        class="fields-tree__add-btn"
+        aria-label="Add schema or property"
+        (click)="addRootField()"
+      >
         <i class="ph ph-plus text-xs" aria-hidden="true"></i>
       </button>
     </div>

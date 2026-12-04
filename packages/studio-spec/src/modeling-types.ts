@@ -41,7 +41,7 @@ export interface ModelingField {
   schemaRef?: string;
   children?: ModelingField[];
   expanded?: boolean;
-  /** Composition slot (allOf/oneOf/anyOf child): object schema only, no property name. */
+  /** Anonymous schema slot under a composition; never an object property. */
   isSchema?: boolean;
   /**
    * Property-level keys the form does not edit (title, xml, x-*, minItems, …).
