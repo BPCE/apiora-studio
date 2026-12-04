@@ -1,4 +1,4 @@
-<div class="field-row" [style.margin-left.px]="level() * 20">
+<div class="field-row" [style.margin-left.px]="level() > 0 ? 20 : 0">
   @if (showTreeLineFull()) {
     <div class="field-row__tree-v field-row__tree-v--full" aria-hidden="true"></div>
   }
@@ -15,7 +15,7 @@
     class="field-row__line"
     [class.field-row__line--selected]="!readOnly() && isSelected()"
     [class.field-row__line--readonly]="readOnly()"
-    [style.padding-left.px]="canHaveChildren() ? 12 : 22"
+    [style.padding-left.px]="12"
     (click)="!readOnly() && selectField.emit(fieldId())"
   >
     @if (!readOnly() && reorderable()) {
@@ -36,6 +36,8 @@
           aria-hidden="true"
         ></i>
       </button>
+    } @else {
+      <span class="field-row__caret-placeholder" aria-hidden="true"></span>
     }
 
     @if (isSchemaEntry() || arrayItem()) {
@@ -55,7 +57,8 @@
         <button
           type="button"
           class="field-row__detail-btn"
-          title="Field details"
+          [title]="field().type === 'array' ? 'Array details' : 'Field details'"
+          [attr.aria-label]="field().type === 'array' ? 'Array details' : 'Field details'"
           (click)="openFieldDetail($event)"
         >
           <i class="ph ph-info text-xs" aria-hidden="true"></i>
@@ -65,6 +68,7 @@
       <span
         class="field-row__name field-row__name--readonly"
         [class.field-row__name--empty]="!field().name"
+        [title]="field().name"
         >{{ field().name || '(empty)' }}</span
       >
       <span class="field-row__colon">:</span>
@@ -78,6 +82,7 @@
         [id]="fieldNameDomId() ?? undefined"
         [ngClass]="lintControlClass()"
         [ngModel]="field().name"
+        [title]="field().name"
         (ngModelChange)="updateName($event)"
         placeholder="(empty)"
         (click)="$event.stopPropagation()"
@@ -98,10 +103,23 @@
       <button
         type="button"
         class="field-row__detail-btn"
-        title="Field details"
+        [title]="field().type === 'array' ? 'Array details' : 'Field details'"
+        [attr.aria-label]="field().type === 'array' ? 'Array details' : 'Field details'"
         (click)="openFieldDetail($event)"
       >
         <i class="ph ph-info text-xs" aria-hidden="true"></i>
+      </button>
+    }
+
+    @if (!readOnly() && compactArray()) {
+      <button
+        type="button"
+        class="field-row__detail-btn"
+        title="Array items details"
+        aria-label="Array items details"
+        (click)="openItemsDetail($event)"
+      >
+        <i class="ph ph-sliders-horizontal text-xs" aria-hidden="true"></i>
       </button>
     }
 
@@ -131,9 +149,10 @@
       </label>
     }
 
-    @if (!readOnly()) {
+    @if (!readOnly() && !arrayItem()) {
       <button
         type="button"
+        aria-label="Delete field"
         class="field-row__icon-btn field-row__icon-btn--danger"
         (click)="removeField.emit(fieldId()); $event.stopPropagation()"
       >

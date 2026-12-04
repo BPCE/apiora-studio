@@ -95,6 +95,12 @@ export class ModelingFieldsTreeComponent {
   }
 
   protected onRemoveField(fieldId: string): void {
+    const parentId = this.parentFieldId(fieldId);
+    const structuralItem =
+      parentId === null
+        ? this.modelType() === 'array'
+        : this.findFieldByFieldId(this.fields(), parentId)?.type === 'array';
+    if (this.readOnly() || structuralItem) return;
     const next = this.removeFieldTree(this.fields(), fieldId);
     if (next.length === 0) {
       this.fieldsChange.emit([createEmptyModelingField()]);

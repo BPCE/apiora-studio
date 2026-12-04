@@ -1,4 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { vi } from 'vitest';
+
+import { ModelingFieldDetailModalService } from '../modeling-field-detail-modal/modeling-field-detail-modal.service';
+import { ModelingFieldRowComponent } from './modeling-field-row.component';
 
 import { createEmptySchemaEntryField, type ModelingField } from '@apiora/studio-spec';
 
@@ -53,4 +59,113 @@ describe('ModelingFieldsTreeComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('[number]');
     expect(fixture.nativeElement.querySelector('input.field-row__name')).toBeNull();
   });
+});
+
+describe('array presentation and structural items', () => {
+  it.each(['string', 'integer', 'number', 'boolean', 'model'] as const)(
+    'renders %s items on one row and edits the item independently',
+    async (type) => {
+      await TestBed.configureTestingModule({
+        imports: [ModelingFieldsTreeComponent],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(ModelingFieldsTreeComponent);
+      const item = {
+        ...createEmptySchemaEntryField(),
+        type,
+        name: 'items',
+        schemaRef: '#/components/schemas/User',
+        description: 'Item metadata',
+      };
+      const array = {
+        ...createEmptySchemaEntryField(),
+        isSchema: false,
+        name: 'users',
+        type: 'array' as const,
+        expanded: true,
+        description: 'Array metadata',
+        fieldExtras: { minItems: 2, uniqueItems: true },
+        children: [item],
+      };
+      fixture.componentRef.setInput('fields', [array]);
+      const changed = vi.fn();
+      fixture.componentInstance.fieldsChange.subscribe(changed);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('app-modeling-field-row')).toHaveLength(1);
+      expect(fixture.nativeElement.querySelector('.field-row__caret')).toBeNull();
+      expect(changed).not.toHaveBeenCalled();
+      const itemsDetails: HTMLButtonElement = fixture.nativeElement.querySelector(
+        '[title="Array items details"]',
+      );
+      itemsDetails.click();
+      const modal = TestBed.inject(ModelingFieldDetailModalService);
+      expect(modal.state()).toMatchObject({
+        arrayItem: true,
+        field: { id: item.id, description: 'Item metadata' },
+      });
+      modal.patchField({ description: 'Updated item metadata' });
+      modal.save();
+      expect(changed).toHaveBeenLastCalledWith([
+        { ...array, children: [{ ...item, description: 'Updated item metadata' }] },
+      ]);
+      const arrayDetails: HTMLButtonElement =
+        fixture.nativeElement.querySelector('[title="Array details"]');
+      arrayDetails.click();
+      expect(modal.state()).toMatchObject({
+        arrayItem: false,
+        field: { id: array.id, fieldExtras: { minItems: 2, uniqueItems: true } },
+      });
+    },
+  );
+
+  it.each(['object', 'array', 'allOf', 'oneOf', 'anyOf'] as const)(
+    'retains recursive editing of %s items without a structural delete button',
+    async (type) => {
+      await TestBed.configureTestingModule({
+        imports: [ModelingFieldsTreeComponent],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(ModelingFieldsTreeComponent);
+      fixture.componentRef.setInput('fields', [
+        {
+          ...createEmptySchemaEntryField(),
+          type: 'array',
+          expanded: true,
+          children: [{ ...createEmptySchemaEntryField(), type, name: 'items' }],
+        },
+      ]);
+      fixture.detectChanges();
+      const rows = fixture.nativeElement.querySelectorAll('app-modeling-field-row');
+      expect(rows).toHaveLength(2);
+      expect(rows[1].querySelector('.field-row__icon-btn--danger')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.field-row__caret')).not.toBeNull();
+    },
+  );
+
+  it.each(['2.0', '3.0.3', '3.1.0'])(
+    'rejects structural item removal for OAS %s, including array roots',
+    async (specVersion) => {
+      await TestBed.configureTestingModule({
+        imports: [ModelingFieldsTreeComponent],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(ModelingFieldsTreeComponent);
+      fixture.componentRef.setInput('specVersion', specVersion);
+      fixture.componentRef.setInput('fields', [
+        {
+          ...createEmptySchemaEntryField(),
+          type: 'array',
+          expanded: true,
+          children: [createEmptySchemaEntryField()],
+        },
+      ]);
+      const changed = vi.fn();
+      fixture.componentInstance.fieldsChange.subscribe(changed);
+      fixture.detectChanges();
+      const rows = fixture.debugElement.queryAll(By.directive(ModelingFieldRowComponent));
+      rows[1]?.componentInstance.removeField.emit('0-child-0');
+      expect(changed).not.toHaveBeenCalled();
+      fixture.componentRef.setInput('modelType', 'array');
+      fixture.detectChanges();
+      rows[0]?.componentInstance.removeField.emit('0');
+      expect(changed).not.toHaveBeenCalled();
+    },
+  );
 });

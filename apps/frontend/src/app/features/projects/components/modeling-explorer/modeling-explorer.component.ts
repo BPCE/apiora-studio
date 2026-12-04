@@ -181,16 +181,23 @@ export class ModelingExplorerComponent {
   protected startEditingModel(modelId: string, event: Event): void {
     event.stopPropagation();
     const model = this.models().find((item) => item.id === modelId);
-    this.modelNameBeforeEdit = model?.name ?? '';
-    this.editingModelId.set(modelId);
     this.selectModel.emit(modelId);
+    if (model) this.renameModel(model);
+  }
+
+  renameModel(model: ModelingModel): void {
+    this.modelNameBeforeEdit = model.name;
+    this.editingModelId.set(model.id);
     afterNextRender(
       () => {
         const input = this.modelNameInput()?.nativeElement;
         if (!input) {
           return;
         }
-        input.focus();
+        input.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        input.focus({ preventScroll: true });
+        const list = input.closest('.modeling-explorer__list');
+        if (this.models()[0]?.id === model.id && list) list.scrollTop = 0;
         input.select();
       },
       { injector: this.injector },

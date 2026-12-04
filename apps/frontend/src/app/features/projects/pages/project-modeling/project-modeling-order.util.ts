@@ -32,6 +32,43 @@ export interface ModelingOrderHost {
   orderRejected: () => void;
 }
 
+/** Insert one schema in the native YAML map without rebuilding existing models. */
+export function prependModelingModel(host: ModelingOrderHost, model: ModelingModel): boolean {
+  const entry = host.specSession.get(host.projectId);
+  if (!entry) return false;
+  const path = entry.doc['swagger'] ? ['definitions'] : ['components', 'schemas'];
+  let persistedYaml: string;
+  let exportYaml: string;
+  let doc: OpenApiDocument;
+  try {
+    const document = parseDocument(mergeModelingStudioYaml(entry.exportYaml, entry.persistedYaml));
+    if (document.errors.length) return false;
+    if (!document.hasIn(path)) document.setIn(path, {});
+    const schemas = document.getIn(path, true);
+    if (!isMap(schemas) || schemas.has(model.name)) return false;
+    schemas.add({ key: model.name, value: document.createNode({ type: 'object' }) });
+    const inserted = schemas.items.pop();
+    if (!inserted) return false;
+    schemas.items.unshift(inserted);
+    persistedYaml = document.toString({ lineWidth: 0, verifyAliasOrder: true });
+    exportYaml = stripApioraStudioExtensionsFromYaml(persistedYaml);
+    doc = parseDocument(exportYaml).toJS();
+  } catch {
+    return false;
+  }
+  host.specSession.set(host.projectId, {
+    ...entry,
+    doc,
+    exportYaml,
+    persistedYaml,
+    exportLocked: true,
+    origin: 'form',
+  });
+  host.models.update((models) => [model, ...models]);
+  host.orderCommitted(doc, path);
+  return true;
+}
+
 export function reorderModelingCollection(
   host: ModelingOrderHost,
   path: ModelingYamlPath,

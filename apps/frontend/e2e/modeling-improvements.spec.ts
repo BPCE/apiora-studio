@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
-import { parse } from 'yaml';
+import { parse, stringify } from 'yaml';
 
 import { seedWorkspaceAuth } from './fixtures/auth';
 import { E2E_PROJECT_ID, installMockedProjectApi, openProjectStep } from './fixtures/project';
@@ -332,4 +332,93 @@ test('Swagger 2 model reordering preserves native definitions after reload', asy
   expect(parse(api.getSpecContent()).components).toBeUndefined();
   await page.reload();
   await expect(rows.first()).toContainText('Payment');
+});
+
+for (const version of ['2.0', '3.0.3', '3.1.0']) {
+  test(`property lifecycle preserves neighboring schemas for ${version}`, async ({ page }) => {
+    const fixture = parse(SOURCE);
+    if (version === '2.0') {
+      delete fixture.openapi;
+      fixture.swagger = '2.0';
+      fixture.definitions = fixture.components.schemas;
+      fixture.definitions.Payment = {
+        type: 'object',
+        properties: { amount: { type: 'number', minimum: 0 } },
+      };
+      delete fixture.components;
+    } else fixture.openapi = version;
+    const yaml = stringify(fixture).replaceAll(
+      version === '2.0' ? '#/components/schemas/' : '#/definitions/',
+      version === '2.0' ? '#/definitions/' : '#/components/schemas/',
+    );
+    const api = await installMockedProjectApi(page, yaml);
+    await openProjectStep(page, 'modeling');
+    const rows = page.locator('app-modeling-fields-tree > .fields-tree > app-modeling-field-row');
+    await expect(rows).toHaveCount(5);
+    const name = rows.nth(1).locator('input.field-row__name').first();
+    await name.fill('displayName');
+    const catalog = (content: string) => {
+      const doc = parse(content);
+      return version === '2.0' ? doc.definitions : doc.components.schemas;
+    };
+    await expect
+      .poll(() => catalog(api.getSpecContent()).Customer.properties.displayName?.type)
+      .toBe('string');
+    expect(catalog(api.getSpecContent()).Payment).toEqual(catalog(yaml).Payment);
+    await page.getByRole('button', { name: 'Add schema or property', exact: true }).click();
+    await expect(rows).toHaveCount(6);
+    await rows.last().locator('input.field-row__name').first().fill('reference');
+    await expect
+      .poll(() => catalog(api.getSpecContent()).Customer.properties.reference?.type)
+      .toBe('string');
+    await rows.last().locator('.field-row__icon-btn--danger').first().click();
+    await expect
+      .poll(() => Object.keys(catalog(api.getSpecContent()).Customer.properties))
+      .toEqual(['id', 'displayName', 'address', 'customers', 'matrix']);
+    expect(catalog(api.getSpecContent()).Payment).toEqual(catalog(yaml).Payment);
+    expect(catalog(api.getSpecContent()).Customer.properties.address).toEqual(
+      catalog(yaml).Customer.properties.address,
+    );
+  });
+}
+
+test('closed expansion, stable IDs and selected model survive reordering', async ({ page }) => {
+  const api = await installMockedProjectApi(page, SOURCE);
+  await openProjectStep(page, 'modeling');
+  const rows = page.locator('app-modeling-fields-tree > .fields-tree > app-modeling-field-row');
+  await rows.nth(2).locator('.field-row__caret').first().click();
+  const readState = () =>
+    page.evaluate(() => {
+      const runtime = window as unknown as {
+        ng: {
+          getComponent(element: Element): {
+            selectedModelId(): string;
+            selectedModel(): {
+              id: string;
+              fields: { id: string; name: string; expanded: boolean }[];
+            };
+          };
+        };
+      };
+      const element = document.querySelector('app-project-modeling-page');
+      if (!element) throw new Error('Modeling page is missing');
+      const component = runtime.ng.getComponent(element);
+      return {
+        selected: component.selectedModelId(),
+        fields: component
+          .selectedModel()
+          .fields.map((field) => ({ id: field.id, name: field.name, expanded: field.expanded })),
+      };
+    });
+  const before = await readState();
+  expect(before.fields.find((field) => field.name === 'address')?.expanded).toBe(false);
+  await page
+    .locator('.modeling-explorer__model-row')
+    .filter({ hasText: 'Payment' })
+    .getByRole('button', { name: /^Reorder/ })
+    .press('Alt+ArrowUp');
+  await expect.poll(() => schemaOrder(api.getSpecContent())).toEqual(['Payment', 'Customer']);
+  const after = await readState();
+  expect(after.selected).toBe(before.selected);
+  expect(after.fields).toEqual(before.fields);
 });

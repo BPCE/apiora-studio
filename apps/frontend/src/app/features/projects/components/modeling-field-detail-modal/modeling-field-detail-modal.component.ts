@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  HostListener,
-  inject,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, HostListener, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   ButtonComponent,
@@ -78,6 +72,7 @@ export class ModelingFieldDetailModalComponent {
   protected readonly modal = inject(ModelingFieldDetailModalService);
 
   protected readonly fieldTypes = MODELING_FIELD_TYPES;
+  protected readonly arrayLimitKeys = ['minItems', 'maxItems'] as const;
   protected readonly parameterTypes = MODELING_PARAMETER_PRIMITIVE_TYPES;
   protected readonly parameterLocationOptions = MODELING_PARAMETER_LOCATION_OPTIONS;
   protected readonly behaviorOptions = MODELING_FIELD_BEHAVIOR_OPTIONS;
@@ -96,12 +91,23 @@ export class ModelingFieldDetailModalComponent {
     return state.open && state.mode === 'parameter' ? state.parameter : null;
   });
 
+  protected readonly isArrayItem = computed(() => {
+    const state = this.modal.state();
+    return state.open && state.mode === 'field' && state.arrayItem;
+  });
+
   protected readonly modalTitle = computed(() =>
-    this.isParameterMode() ? 'Parameter details' : 'Field details',
+    this.isParameterMode()
+      ? 'Parameter details'
+      : this.isArrayItem()
+        ? 'Array items details'
+        : this.field()?.type === 'array'
+          ? 'Array details'
+          : 'Field details',
   );
 
   protected readonly entityLabel = computed(() =>
-    this.isParameterMode() ? 'Parameter:' : 'Field:',
+    this.isParameterMode() ? 'Parameter:' : this.isArrayItem() ? 'Items:' : 'Field:',
   );
 
   protected readonly entityNameLabel = computed(() => {
@@ -126,7 +132,7 @@ export class ModelingFieldDetailModalComponent {
       return false;
     }
 
-    return !field.isSchema && !isCombinationFieldType(field.type);
+    return !this.isArrayItem() && !field.isSchema && !isCombinationFieldType(field.type);
   });
 
   protected readonly isScalarField = computed(() => {
@@ -180,6 +186,25 @@ export class ModelingFieldDetailModalComponent {
     this.modal.patchField({ [key]: checked });
   }
 
+  protected updateArrayLimit(key: 'minItems' | 'maxItems', value: string): void {
+    const field = this.field();
+    if (field?.type !== 'array') return;
+    const extras = { ...field.fieldExtras };
+    if (!value.trim()) delete extras[key];
+    else {
+      const limit = Number(value);
+      if (!Number.isSafeInteger(limit) || limit < 0) return;
+      extras[key] = limit;
+    }
+    this.modal.patchField({ fieldExtras: extras });
+  }
+
+  protected updateUniqueItems(checked: boolean): void {
+    const field = this.field();
+    if (field?.type !== 'array') return;
+    this.modal.patchField({ fieldExtras: { ...field.fieldExtras, uniqueItems: checked } });
+  }
+
   protected updateFieldRequired(checked: boolean): void {
     this.modal.patchField({ required: checked });
   }
@@ -191,10 +216,7 @@ export class ModelingFieldDetailModalComponent {
     this.modal.patchParameter({ required: checked });
   }
 
-  protected updateParameterText(
-    key: 'description' | 'format' | 'example',
-    value: string,
-  ): void {
+  protected updateParameterText(key: 'description' | 'format' | 'example', value: string): void {
     const current = this.parameter();
     if (!current || current[key] === value) {
       return;

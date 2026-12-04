@@ -20,6 +20,7 @@ interface ClosedDetailModalState {
 interface OpenFieldDetailModalState {
   open: true;
   mode: 'field';
+  arrayItem: boolean;
   entityId: string;
   field: ModelingField;
   parameter: null;
@@ -77,6 +78,7 @@ export class ModelingFieldDetailModalService {
   openField(
     field: ModelingField,
     onPatch: (patch: Partial<ModelingField>) => void,
+    arrayItem = false,
   ): void {
     this.parameterPatchHandler = null;
     this.parameterBaseline = null;
@@ -86,6 +88,7 @@ export class ModelingFieldDetailModalService {
     this.state.set({
       open: true,
       mode: 'field',
+      arrayItem,
       entityId: normalized.id,
       field: normalized,
       parameter: null,
@@ -168,7 +171,11 @@ export class ModelingFieldDetailModalService {
       return;
     }
 
-    if (this.fieldBaseline && current.field && !modelingFieldsEqual(this.fieldBaseline, current.field)) {
+    if (
+      this.fieldBaseline &&
+      current.field &&
+      !modelingFieldsEqual(this.fieldBaseline, current.field)
+    ) {
       return;
     }
 

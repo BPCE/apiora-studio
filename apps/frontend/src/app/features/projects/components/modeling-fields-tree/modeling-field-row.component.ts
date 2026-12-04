@@ -3,6 +3,7 @@ import { NgClass } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
+  computed,
   Component,
   ElementRef,
   inject,
@@ -114,8 +115,20 @@ export class ModelingFieldRowComponent {
     );
   }
 
+  protected readonly compactArray = computed(() => {
+    const field = this.field();
+    const item = field.children?.[0];
+    return (
+      field.type === 'array' &&
+      field.children?.length === 1 &&
+      !!item &&
+      !fieldTypeAllowsChildren(item.type) &&
+      !item.children?.length
+    );
+  });
+
   protected canHaveChildren(): boolean {
-    return fieldTypeAllowsChildren(this.field().type);
+    return fieldTypeAllowsChildren(this.field().type) && !this.compactArray();
   }
 
   protected canAddChild(): boolean {
@@ -148,7 +161,10 @@ export class ModelingFieldRowComponent {
   }
 
   protected isSelected(): boolean {
-    return this.selectedFieldId() === this.fieldId();
+    return (
+      this.selectedFieldId() === this.fieldId() ||
+      (this.compactArray() && this.selectedFieldId() === `${this.fieldId()}-child-0`)
+    );
   }
 
   protected fieldNameDomId(): string | null {
@@ -279,12 +295,31 @@ export class ModelingFieldRowComponent {
     });
   }
 
+  protected openItemsDetail(event: MouseEvent): void {
+    event.stopPropagation();
+    const item = this.field().children?.[0];
+    if (!item) return;
+    const fieldId = `${this.fieldId()}-child-0`;
+    this.selectField.emit(fieldId);
+    this.fieldDetailModal.openField(
+      item,
+      (patch) => {
+        this.fieldChange.emit({ fieldId, patch });
+      },
+      true,
+    );
+  }
+
   protected openFieldDetail(event: MouseEvent): void {
     event.stopPropagation();
     this.selectField.emit(this.fieldId());
-    this.fieldDetailModal.openField(this.field(), (patch) => {
-      this.fieldChange.emit({ fieldId: this.fieldId(), patch });
-    });
+    this.fieldDetailModal.openField(
+      this.field(),
+      (patch) => {
+        this.fieldChange.emit({ fieldId: this.fieldId(), patch });
+      },
+      this.arrayItem(),
+    );
   }
 
   protected openTypeMenu(event: MouseEvent): void {

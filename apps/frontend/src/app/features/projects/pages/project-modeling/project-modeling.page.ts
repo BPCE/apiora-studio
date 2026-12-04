@@ -340,6 +340,7 @@ export class ProjectModelingPage implements OnInit {
   private readonly formPanelRef = viewChild<ElementRef<HTMLElement>>('formPanel');
   private readonly studioLayoutRef = viewChild<ElementRef<HTMLElement>>('studioLayout');
   private readonly explorerSplitterRef = viewChild<ElementRef<HTMLElement>>('explorerSplitter');
+  private readonly modelExplorer = viewChild(ModelingExplorerComponent);
   private readonly yamlEditorRef = viewChild(OpenApiYamlEditorComponent);
   private readonly saveRevision = signal(0);
   private readonly formRevision = signal(0);
@@ -639,7 +640,8 @@ export class ProjectModelingPage implements OnInit {
     updateEndpointSchemaRef(this.actionsHost, schemaRef);
   }
   protected addModel(): void {
-    addModelingModel(this.actionsHost);
+    const model = addModelingModel(this.actionsHost, this as unknown as ModelingOrderHost);
+    if (model) this.modelExplorer()?.renameModel(model);
   }
   protected removeModel(id: string): void {
     requestDeleteModelingModel(this.actionsHost, id);

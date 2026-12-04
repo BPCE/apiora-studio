@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 
 import type { OpenApiDocument } from '@apiora/studio-spec';
 import {
+  createNewModelingModel,
   createEmptyModelingParametersDoc,
   createEmptyModelingEndpointSchemaDoc,
   parseModelingRequestBodiesFromOpenApiYaml,
@@ -18,6 +19,7 @@ import { parse, stringify } from 'yaml';
 import { ProjectSpecSessionService } from '../../services/project-spec-session.service';
 import { resolveSessionPersistYaml } from '../../utils/project-spec-persist.util';
 import {
+  prependModelingModel,
   reorderModelingCollection,
   reorderModelingEndpointFields,
   reorderModelingModels,
@@ -222,3 +224,107 @@ it('keeps inline request schema order consistent with its existing studio payloa
   ).toEqual(['name', 'id']);
   expect(host.orderCommitted).toHaveBeenCalledOnce();
 });
+
+describe('native model insertion', () => {
+  it.each(['2.0', '3.0.3', '3.1.0'])(
+    'prepends a new model once in OAS %s without modifying existing schemas',
+    (version) => {
+      const host = createHost();
+      const source =
+        version === '2.0'
+          ? SOURCE.replace('openapi: 3.0.3', 'swagger: "2.0"').replace(
+              'components:\n  schemas:',
+              'definitions:',
+            )
+          : SOURCE.replace('3.0.3', version);
+      const entry = host.specSession.get(PROJECT_ID);
+      if (!entry) throw new Error('Missing session');
+      host.specSession.set(PROJECT_ID, {
+        ...entry,
+        doc: parse(source),
+        exportYaml: stripApioraStudioExtensionsFromYaml(source),
+        persistedYaml: source,
+      });
+      const models = host.models();
+      const model = createNewModelingModel('Model1');
+      const revision = host.specSession.getRevision();
+      expect(prependModelingModel(host, model)).toBe(true);
+      expect(host.specSession.getRevision()).toBe(revision + 1);
+      expect(host.orderCommitted).toHaveBeenCalledOnce();
+      expect(host.models()).toEqual([model, ...models]);
+      expect(host.models()[1]).toBe(models[0]);
+      const updated = host.specSession.get(PROJECT_ID);
+      const persisted = parse(updated?.persistedYaml ?? '');
+      const schemas = version === '2.0' ? persisted.definitions : persisted.components.schemas;
+      const previous =
+        version === '2.0' ? parse(source).definitions : parse(source).components.schemas;
+      expect(Object.keys(schemas)).toEqual(['Model1', 'Customer', 'Payment']);
+      expect(schemas.Customer).toEqual(previous.Customer);
+      expect(schemas.Payment).toEqual(previous.Payment);
+      expect(updated?.persistedYaml).toContain('# Identifier');
+      expect(updated?.persistedYaml).toContain('whos: Customers');
+      expect(updated?.doc).toEqual(parse(updated?.exportYaml ?? ''));
+    },
+  );
+
+  it('creates a missing schema map and rejects duplicates without a second revision', () => {
+    const host = createHost();
+    const entry = host.specSession.get(PROJECT_ID);
+    if (!entry) throw new Error('Missing session');
+    const source = 'openapi: 3.0.3\ninfo: { title: Customer API, version: 1.0.0 }\npaths: {}\n';
+    host.specSession.set(PROJECT_ID, {
+      ...entry,
+      doc: parse(source),
+      exportYaml: source,
+      persistedYaml: source,
+    });
+    const model = createNewModelingModel('Model1');
+    expect(prependModelingModel(host, model)).toBe(true);
+    const revision = host.specSession.getRevision();
+    expect(prependModelingModel(host, model)).toBe(false);
+    expect(host.specSession.getRevision()).toBe(revision);
+    expect(host.orderCommitted).toHaveBeenCalledOnce();
+  });
+});
+
+it('preserves unrepresented schema keywords when inserting a model', () => {
+  const host = createHost();
+  const entry = host.specSession.get(PROJECT_ID);
+  if (!entry) throw new Error('Missing session');
+  const source = SOURCE.replace('3.0.3', '3.1.0').replace(
+    '    Payment:',
+    '    Conditional:\n      type: object\n      if: { required: [kind] }\n      then: { unevaluatedProperties: false }\n      x-catalog: { owner: Payments }\n    Payment:',
+  );
+  host.specSession.set(PROJECT_ID, {
+    ...entry,
+    doc: parse(source),
+    exportYaml: stripApioraStudioExtensionsFromYaml(source),
+    persistedYaml: source,
+  });
+  expect(prependModelingModel(host, createNewModelingModel('Model1'))).toBe(true);
+  const updated = parse(host.specSession.get(PROJECT_ID)?.exportYaml ?? '');
+  expect(updated.components.schemas).toEqual({
+    Model1: { type: 'object' },
+    ...parse(source).components.schemas,
+  });
+});
+
+it.each(['components: { schemas: [] }', 'components: { schemas: ['])(
+  'rejects an invalid schema collection without changing the session: %s',
+  (collection) => {
+    const host = createHost();
+    const entry = host.specSession.get(PROJECT_ID);
+    if (!entry) throw new Error('Missing session');
+    host.specSession.set(PROJECT_ID, {
+      ...entry,
+      exportYaml: `openapi: 3.0.3\n${collection}\n`,
+      persistedYaml: `openapi: 3.0.3\n${collection}\n`,
+    });
+    const revision = host.specSession.getRevision();
+    const models = host.models();
+    expect(prependModelingModel(host, createNewModelingModel('Model1'))).toBe(false);
+    expect(host.specSession.getRevision()).toBe(revision);
+    expect(host.models()).toBe(models);
+    expect(host.orderCommitted).not.toHaveBeenCalled();
+  },
+);

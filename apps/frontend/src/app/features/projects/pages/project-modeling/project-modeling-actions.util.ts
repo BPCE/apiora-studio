@@ -1,5 +1,7 @@
 import { type Signal, type WritableSignal } from '@angular/core';
 
+import type { ToastService } from '@apiora/angular-ui';
+
 import {
   clearModelingSchemaRefsInEndpointSchemasDoc,
   createEmptyModelingParameter,
@@ -19,6 +21,7 @@ import {
   modelingTypeMenuItemsForSpec,
 } from '../../components/modeling-type-menu/modeling-type-menu.data';
 import type { ModelingTypeMenuService } from '../../components/modeling-type-menu/modeling-type-menu.service';
+import { prependModelingModel, type ModelingOrderHost } from './project-modeling-order.util';
 import { nextNumericModelName, nextNumericParameterName } from './project-modeling-display.util';
 import {
   endpointSchemaPatchForMenuType,
@@ -39,6 +42,8 @@ import {
 
 export type ModelingActionsHost = ModelingExplorerHost & {
   specVersion: Signal<string>;
+  toast: ToastService;
+  modelExplorerSearchQuery: WritableSignal<string>;
   deleteModelTargetId: WritableSignal<string | null>;
   deleteModelModalOpen: WritableSignal<boolean>;
   selectedEndpointSchema: Signal<ModelingEndpointSchemaDoc | null>;
@@ -152,11 +157,20 @@ export function openEndpointReferencedModel(host: ModelingActionsHost): void {
   host.selectModel(resolved.id);
 }
 
-export function addModelingModel(host: ModelingActionsHost): void {
+export function addModelingModel(
+  host: ModelingActionsHost,
+  orderHost: ModelingOrderHost,
+): ModelingModel | null {
   const model = createNewModelingModel(nextNumericModelName(host.models()));
-  host.models.update((list) => [...list, model]);
+  if (!prependModelingModel(orderHost, model)) {
+    host.toast.show('Cannot create a model. Check the YAML schema collection.', {
+      variant: 'danger',
+    });
+    return null;
+  }
+  host.modelExplorerSearchQuery.set('');
   host.selectModel(model.id);
-  host.bumpSave();
+  return model;
 }
 
 export function requestDeleteModelingModel(host: ModelingActionsHost, id: string): void {
