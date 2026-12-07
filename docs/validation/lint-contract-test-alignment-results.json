@@ -1,0 +1,110 @@
+{
+  "date": "2026-12-07",
+  "node": "24.15.0",
+  "reference": {
+    "commit": "6eeca3c",
+    "originalFailures": {
+      "backend": 4,
+      "browser": 2
+    },
+    "alignedPasses": {
+      "backend": 4,
+      "browser": 2
+    },
+    "unchangedProductionTrees": [
+      {
+        "path": "apps/backend/src",
+        "tree": "de18133be23ed427f4ae565664a105dbdaa25984"
+      },
+      {
+        "path": "apps/linter/src",
+        "tree": "0da9b8b64ad3591e94ed4305a12c6a765a08b67b"
+      },
+      {
+        "path": "packages/contracts/src",
+        "tree": "422117d0389c96e83bd6851282547410d4168068"
+      },
+      {
+        "path": "packages/oas-spectral/src",
+        "tree": "8377fab93854b05b80f4bfaf9cef590133fcf70e"
+      },
+      {
+        "path": "packages/lint-persistence/src",
+        "tree": "1c3e0f68928398a733039450e13f41edf8cc5634"
+      }
+    ]
+  },
+  "negativeControls": {
+    "backend": "Expected failure: diagnostics publication UUID mismatches summary",
+    "browser": "Expected failure: failed response regressed to running",
+    "excludedFromFinalTotals": true,
+    "deselectedBackendCases": 3,
+    "reason": "One negative probe selected with --testNamePattern; all four cases run in final E2E suite."
+  },
+  "suites": [
+    {
+      "suite": "frontend unit/component",
+      "passed": 555,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "workspace libraries",
+      "passed": 352,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "backend unit",
+      "passed": 176,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "backend integration",
+      "passed": 85,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "backend E2E",
+      "passed": 70,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "worker unit",
+      "passed": 31,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "worker integration",
+      "passed": 38,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "frontend browser including real diagnostics volume",
+      "passed": 54,
+      "failed": 0,
+      "ignored": 0
+    }
+  ],
+  "totals": {
+    "passed": 1361,
+    "failed": 0,
+    "ignored": 0
+  },
+  "checks": {
+    "workspaceBuildTasks": 16,
+    "workspaceLintTasks": 14,
+    "workspaceTypecheckTasks": 22,
+    "frontendAppSpecE2eTypechecks": "passed",
+    "bundleInitialDisplay": "1.19 MB",
+    "unchangedErrorBudget": "1.20 MB",
+    "budgetsModified": false
+  },
+  "browserRerun": "Initial concurrent-build reload interrupted one benchmark; all 54 passed without concurrent build.",
+  "ignoredReason": "None; both opt-in diagnostics-volume cases supplied with isolated real sessions."
+}

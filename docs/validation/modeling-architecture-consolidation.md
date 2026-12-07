@@ -251,27 +251,30 @@ relaxed; existing warning budgets/CommonJS warnings remain.
 | Worker/linter unit | 31 passed |
 | Backend isolated PostgreSQL/S3 integration | 85 passed |
 | Worker isolated PostgreSQL/S3 integration | 38 passed |
-| Backend E2E | 66 passed, 4 existing lint-contract assertion failures |
-| Full frontend browser suite | 50 passed, 2 existing lint-fixture failures, 2 opt-in diagnostics cases initially skipped |
-| Opt-in diagnostics browser cases | Both rerun with real isolated sessions and passed (5 and 1,000 diagnostics) |
+| Backend E2E | 70 passed after isolated reference reproduction and contract-test alignment |
+| Full frontend browser suite | 54 passed, zero failed or ignored after fixture alignment |
+| Opt-in diagnostics browser cases | Included in the 54 cases using real isolated sessions (5 and 1,000 diagnostics) |
 | Final focused Modeling browser suite | 32 passed |
 | Workspace build | 16 tasks passed, including frontend/backend/docs/Storybook |
 | Workspace lint / typecheck | Passed, including unchanged accessibility warnings |
 | Frontend app/spec/E2E TypeScript | Passed |
 | Changed-source formatting / diff check | Passed; normal commit hooks enabled |
 
-The four backend failures in `get-project-lint.e2e.spec.ts` read
-`/lint.body.diagnostics`, although `GetProjectLintUseCase` returns `readSummary`
-and diagnostics have their own endpoint. The two frontend failures in
-`project-sync.spec.ts` supply summary fixtures without `publicationId`,
-`requestedJobId`, `requestedGeneration` and `total`. Reproducing their mock through
-`ProjectLintResponseSchema.safeParse` fails on exactly those four fields, before
-any expected running state can render. Those tests, the summary contract, the
-frontend lint parser and backend lint implementations are unchanged from `c8eb766`.
-No separate complete baseline E2E rerun is claimed: this attribution is supported
-by unchanged source and the deterministic schema reproduction. None of these
-assertions is disabled or rewritten in this scope. The complete suites are
-therefore **not all green**, despite the Modeling and real-pipeline checks passing.
+The six lint-contract test failures from the architectural checkpoint were then
+reproduced on `6eeca3c` in a detached worktree under Node 24.15.0. Corrected tests
+pass on that same reference as well as on this branch. Backend assertions now read
+bounded diagnostics from the advertised publication and reject stale publication
+queries; frontend fixtures validate running/failed/stale/current transitions using
+the required summary fields and separate diagnostics. Isolated negative HTTP
+response controls still fail as expected. No production linter code changed.
+
+The full final workspace result is **1,361 passed, 0 failed, 0 ignored**, including
+backend/worker unit, integration and E2E suites and both opt-in diagnostics browser
+cases. See the [test-alignment report](./lint-contract-test-alignment.md) and its
+machine-readable results for the reference evidence, exact counts, commands and
+unchanged bundle budget. An initial browser run interrupted by a concurrent-build
+reload was rerun on a stable server with all 54 cases passing. Historical phase
+checkpoints elsewhere in this report retain their original counts.
 
 The earlier modal-template full-file Prettier defect remains documented in the P0
 report and outside this diff. No unrelated formatting sweep, hash/cache/worker

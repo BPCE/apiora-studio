@@ -1,5 +1,13 @@
+import {
+  ProjectLintDiagnosticsResponseSchema,
+  ProjectLintResponseSchema,
+} from '@apiora/contracts';
 import request from 'supertest';
 
+import type {
+  ProjectLintDiagnosticItem,
+  ProjectLintResponse,
+} from '@apiora/contracts';
 import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types';
 
@@ -69,10 +77,14 @@ const pollProjectLint = async (
       .get(`/v1/projects/${projectId}/lint`)
       .set('Authorization', `Bearer ${token}`);
 
+    expect(lastResponse.status).toBe(200);
+    const summary = ProjectLintResponseSchema.parse(lastResponse.body);
+    expect(lastResponse.body).not.toHaveProperty('diagnostics');
     if (
-      lastResponse.body?.lintedAt &&
-      (lastResponse.body.status === 'succeeded' ||
-        lastResponse.body.status === undefined)
+      summary.status === 'succeeded' &&
+      summary.quality === 'complete' &&
+      !summary.stale &&
+      summary.publicationId
     ) {
       return lastResponse;
     }
@@ -82,8 +94,44 @@ const pollProjectLint = async (
     });
   }
 
-  return lastResponse!;
+  throw new Error(
+    `No current complete lint publication after ${maxAttempts} polls; last status: ${lastResponse?.body?.status}`,
+  );
 };
+
+/** Read every bounded page from the exact publication advertised by the summary. */
+async function readDiagnostics(
+  app: INestApplication<App>,
+  projectId: string,
+  token: string,
+  summary: ProjectLintResponse,
+): Promise<ProjectLintDiagnosticItem[]> {
+  expect(summary.publicationId).not.toBeNull();
+  const diagnostics: ProjectLintDiagnosticItem[] = [];
+  let cursor: string | null = null;
+  do {
+    const response = await request(app.getHttpServer())
+      .get(`/v1/projects/${projectId}/lint/diagnostics`)
+      .query({
+        publicationId: summary.publicationId,
+        limit: 100,
+        ...(cursor ? { cursor } : {}),
+      })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(response.body).not.toHaveProperty('diagnostics');
+    const page = ProjectLintDiagnosticsResponseSchema.parse(response.body);
+    expect(page.publicationId).toBe(summary.publicationId);
+    diagnostics.push(...page.items);
+    expect(diagnostics.length).toBeLessThanOrEqual(summary.total);
+    cursor = page.nextCursor;
+  } while (cursor);
+  expect(diagnostics).toHaveLength(summary.total);
+  expect(new Set(diagnostics.map((item) => item.ordinal)).size).toBe(
+    diagnostics.length,
+  );
+  return diagnostics;
+}
 
 describe('[E2E] GET /v1/projects/:id/lint - project lint cache', () => {
   let app: INestApplication<App>;
@@ -129,9 +177,20 @@ describe('[E2E] GET /v1/projects/:id/lint - project lint cache', () => {
 
       expect(lintResponse.body.hasErrors).toBe(false);
       expect(lintResponse.body.summary.error).toBe(0);
-      const errorDiagnostics = (
-        lintResponse.body.diagnostics as Array<{ severity: string }>
-      ).filter((item) => item.severity === 'error');
+      expect(lintResponse.body).not.toHaveProperty('diagnostics');
+      const summary = ProjectLintResponseSchema.parse(lintResponse.body);
+      const diagnostics = summary.publicationId
+        ? await readDiagnostics(
+            app,
+            createResponse.body.id,
+            workspaceToken,
+            summary,
+          )
+        : [];
+      if (!summary.publicationId) expect(summary.total).toBe(0);
+      const errorDiagnostics = diagnostics.filter(
+        (item) => item.severity === 'error',
+      );
       expect(errorDiagnostics).toEqual([]);
     });
 
@@ -165,9 +224,15 @@ describe('[E2E] GET /v1/projects/:id/lint - project lint cache', () => {
       expect(
         lintResponse.body.summary.error + lintResponse.body.summary.warn,
       ).toBeGreaterThan(0);
-      expect(lintResponse.body.diagnostics.length).toBeGreaterThan(0);
+      const diagnostics = await readDiagnostics(
+        app,
+        createResponse.body.id,
+        workspaceToken,
+        ProjectLintResponseSchema.parse(lintResponse.body),
+      );
+      expect(diagnostics.length).toBeGreaterThan(0);
       expect(
-        lintResponse.body.diagnostics.some(
+        diagnostics.some(
           (item: { code: string }) => item.code === 'operation-operationId',
         ),
       ).toBe(true);
@@ -199,28 +264,77 @@ describe('[E2E] GET /v1/projects/:id/lint - project lint cache', () => {
         projectId,
         workspaceToken,
       );
-      expect(firstLintResponse.body.diagnostics.length).toBeGreaterThan(0);
+      const firstSummary = ProjectLintResponseSchema.parse(
+        firstLintResponse.body,
+      );
+      const firstDiagnostics = await readDiagnostics(
+        app,
+        projectId,
+        workspaceToken,
+        firstSummary,
+      );
+      expect(firstDiagnostics.length).toBeGreaterThan(0);
 
       await linter?.stop();
       linter = undefined;
 
-      const secondPut = await putProjectSpec(
+      try {
+        const secondPut = await putProjectSpec(
+          app,
+          workspaceToken,
+          projectId,
+          SPEC_WITH_GENERIC_INFO_AND_APIORA_NEEDS,
+        );
+        expect(secondPut.status).toBe(200);
+
+        const staleLintResponse = await request(app.getHttpServer())
+          .get(`/v1/projects/${projectId}/lint`)
+          .set('Authorization', `Bearer ${workspaceToken}`)
+          .expect(200);
+
+        expect(staleLintResponse.body.stale).toBe(true);
+        expect(['queued', 'running']).toContain(staleLintResponse.body.status);
+
+        const staleSummary = ProjectLintResponseSchema.parse(
+          staleLintResponse.body,
+        );
+        expect(staleSummary.publicationId).toBeNull();
+        expect(staleSummary.lintedAt).toBeNull();
+        expect(staleSummary.total).toBe(0);
+        expect(staleSummary.summary).toEqual({
+          error: 0,
+          warn: 0,
+          info: 0,
+          hint: 0,
+        });
+        expect(staleSummary.requestedJobId).not.toBe(
+          firstSummary.requestedJobId,
+        );
+        expect(BigInt(staleSummary.requestedGeneration)).toBeGreaterThan(
+          BigInt(firstSummary.requestedGeneration),
+        );
+        await request(app.getHttpServer())
+          .get(`/v1/projects/${projectId}/lint/diagnostics`)
+          .query({ publicationId: firstSummary.publicationId, limit: 100 })
+          .set('Authorization', `Bearer ${workspaceToken}`)
+          .expect(409);
+      } finally {
+        linter = startLinterConsumer();
+      }
+      const currentResponse = await pollProjectLint(
         app,
-        workspaceToken,
         projectId,
-        SPEC_WITH_GENERIC_INFO_AND_APIORA_NEEDS,
+        workspaceToken,
       );
-      expect(secondPut.status).toBe(200);
-
-      const staleLintResponse = await request(app.getHttpServer())
-        .get(`/v1/projects/${projectId}/lint`)
+      const current = ProjectLintResponseSchema.parse(currentResponse.body);
+      expect(current.publicationId).not.toBe(firstSummary.publicationId);
+      expect(current.stale).toBe(false);
+      await readDiagnostics(app, projectId, workspaceToken, current);
+      await request(app.getHttpServer())
+        .get(`/v1/projects/${projectId}/lint/diagnostics`)
+        .query({ publicationId: firstSummary.publicationId, limit: 100 })
         .set('Authorization', `Bearer ${workspaceToken}`)
-        .expect(200);
-
-      expect(staleLintResponse.body.stale).toBe(true);
-      expect(['queued', 'running']).toContain(staleLintResponse.body.status);
-
-      linter = startLinterConsumer();
+        .expect(409);
     });
 
     it('should apply studio lint policy on GET /lint (Apiora info only)', async () => {
@@ -251,10 +365,12 @@ describe('[E2E] GET /v1/projects/:id/lint - project lint cache', () => {
       expect(lintResponse.status).toBe(200);
       expect(lintResponse.body.lintedAt).not.toBeNull();
 
-      const diagnostics = lintResponse.body.diagnostics as Array<{
-        severity: string;
-        code: string;
-      }>;
+      const diagnostics = await readDiagnostics(
+        app,
+        createResponse.body.id,
+        workspaceToken,
+        ProjectLintResponseSchema.parse(lintResponse.body),
+      );
       const infoDiagnostics = infoOrHintDiagnostics(diagnostics);
 
       expect(infoDiagnostics.length).toBeGreaterThan(0);
