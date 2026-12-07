@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 import { reorderModelingDocument, reorderModelingYaml } from './modeling-yaml-order';

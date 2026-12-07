@@ -1,4 +1,9 @@
-import { inspectModelingYaml } from '../../utils/modeling-yaml-safety';
+import {
+  mergeModelingStudioYaml,
+  modelingEndpointSchemaPath,
+  prependModelingYaml,
+} from '@apiora/studio-spec';
+export { mergeModelingStudioYaml, modelingEndpointSchemaPath } from '@apiora/studio-spec';
 import type { WritableSignal } from '@angular/core';
 
 import type {
@@ -9,8 +14,6 @@ import type {
   OpenApiDocument,
 } from '@apiora/studio-spec';
 import { stripApioraStudioExtensionsFromYaml } from '@apiora/studio-spec';
-
-import { isMap, isScalar, parseDocument } from 'yaml';
 
 import type { ModelingFieldsReorder } from '../../components/modeling-fields-tree/modeling-fields-tree.reorder';
 import { resolveModelingFieldOrder } from '../../components/modeling-fields-tree/modeling-fields-tree.reorder';
@@ -38,35 +41,15 @@ export function prependModelingModel(host: ModelingOrderHost, model: ModelingMod
   const entry = host.specSession.get(host.projectId);
   if (!entry) return false;
   const path = entry.doc['swagger'] ? ['definitions'] : ['components', 'schemas'];
-  let persistedYaml: string;
-  let exportYaml: string;
-  let doc: OpenApiDocument;
-  try {
-    const source = mergeModelingStudioYaml(entry.exportYaml, entry.persistedYaml);
-    if (!inspectModelingYaml(source).safe) return false;
-    const document = parseDocument(source);
-    if (document.errors.length) return false;
-    if (!document.hasIn(path)) document.setIn(path, {});
-    const schemas = document.getIn(path, true);
-    if (!isMap(schemas) || schemas.has(model.name)) return false;
-    schemas.add({ key: model.name, value: document.createNode({ type: 'object' }) });
-    const inserted = schemas.items.pop();
-    if (!inserted) return false;
-    schemas.items.unshift(inserted);
-    persistedYaml = document.toString({ lineWidth: 0, verifyAliasOrder: true });
-    exportYaml = stripApioraStudioExtensionsFromYaml(persistedYaml);
-    doc = parseDocument(exportYaml).toJS();
-  } catch {
-    return false;
-  }
+  const result = prependModelingYaml(entry, path, model.name);
+  if (!result) return false;
   host.specSession.set(host.projectId, {
     ...entry,
-    doc,
-    exportYaml,
-    persistedYaml,
+    ...result,
     exportLocked: true,
     origin: 'form',
   });
+  const { doc } = result;
   host.models.update((models) => [model, ...models]);
   host.orderCommitted(doc, path);
   return true;
@@ -165,94 +148,6 @@ function commitOrder(
   return true;
 }
 
-/** Preserve the export's YAML nodes while retaining existing private studio payloads. */
-export function mergeModelingStudioYaml(exportYaml: string, persistedYaml: string): string {
-  if (stripApioraStudioExtensionsFromYaml(persistedYaml) === exportYaml) return persistedYaml;
-  if (!persistedYaml.includes('x-apiora-')) return exportYaml;
-  const document = parseDocument(exportYaml);
-  const persisted = parseDocument(persistedYaml);
-  if (
-    document.errors.length ||
-    persisted.errors.length ||
-    !isMap(document.contents) ||
-    !isMap(persisted.contents)
-  ) {
-    throw new Error('Cannot preserve studio metadata in invalid YAML');
-  }
-  for (const pair of persisted.contents.items) {
-    if (
-      isScalar(pair.key) &&
-      typeof pair.key.value === 'string' &&
-      pair.key.value.startsWith('x-apiora-')
-    ) {
-      document.contents.items.push(pair);
-    }
-  }
-  return document.toString({ lineWidth: 0, verifyAliasOrder: true });
-}
-
-/** Locate the inline schema displayed by the request/response editor. References stay read-only. */
-export function modelingEndpointSchemaPath(
-  document: OpenApiDocument,
-  kind: 'requestBody' | 'response',
-  key: string,
-): ModelingYamlPath | null {
-  const split = key.indexOf(':');
-  if (split < 0) return null;
-  const method = key.slice(0, split).toLowerCase();
-  const path = key.slice(split + 1);
-  const operationPath: ModelingYamlPath = ['paths', path, method];
-  const operation = asRecord(asRecord(document.paths[path])[method]);
-  if (kind === 'requestBody') {
-    if (document['swagger']) {
-      const parameters = operation['parameters'];
-      if (!Array.isArray(parameters)) return null;
-      const index = parameters.findIndex((parameter) => asRecord(parameter)['in'] === 'body');
-      return index < 0 ? null : [...operationPath, 'parameters', index, 'schema'];
-    }
-    const media = modelingMediaType(asRecord(operation['requestBody'])['content']);
-    return media ? [...operationPath, 'requestBody', 'content', media, 'schema'] : null;
-  }
-  const responses = asRecord(operation['responses']);
-  const codes = [
-    ...new Set([
-      '200',
-      '201',
-      '202',
-      ...Object.keys(responses)
-        .sort()
-        .filter((code) => /^2\d\d$/.test(code)),
-    ]),
-  ];
-  for (const code of codes) {
-    const response = asRecord(responses[code]);
-    if (document['swagger'] && response['schema'])
-      return [...operationPath, 'responses', code, 'schema'];
-    const media = modelingMediaType(response['content']);
-    if (media) return [...operationPath, 'responses', code, 'content', media, 'schema'];
-  }
-  return null;
-}
-
-function modelingMediaType(content: unknown): string | null {
-  const media = asRecord(content);
-  const types = [
-    ...new Set([
-      'application/json',
-      'application/vnd.api+json',
-      ...Object.keys(media).filter((type) => type.toLowerCase().includes('json')),
-      ...Object.keys(media),
-    ]),
-  ];
-  return types.find((type) => asRecord(media[type])['schema']) ?? null;
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
 export function reorderModelingEndpointFields(
   host: ModelingOrderHost,
   schema: ModelingEndpointSchemaDoc | null,
@@ -336,4 +231,10 @@ export function modelingOrderProjection(
     };
   }
   return { paths: nextPaths, components: nextComponents };
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
