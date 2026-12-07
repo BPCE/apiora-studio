@@ -1,5 +1,5 @@
+import { ModelingYamlDocument } from './modeling-yaml-document';
 import { omitApioraStudioExtensions } from './info';
-import { inspectModelingYaml } from './modeling-yaml-safety';
 import type { ModelingYamlEditResult } from './modeling-yaml-edit';
 import { stripApioraStudioExtensionsFromYaml } from './info';
 import type { OpenApiDocument } from './info';
@@ -99,21 +99,24 @@ export function prependModelingYaml(
   entry: { exportYaml: string; persistedYaml: string },
   path: ModelingYamlPath,
   name: string,
+  snapshot?: ModelingYamlDocument,
 ): ModelingYamlEditResult | null {
   try {
     const source = mergeModelingStudioYaml(entry.exportYaml, entry.persistedYaml);
-    const document = parseDocument(source);
-    if (!inspectModelingYaml(source, document).safe || !name.trim()) return null;
+    const current = snapshot?.source === source ? snapshot : ModelingYamlDocument.parse(source);
+    const document = current.fork();
+    if (!name.trim()) return null;
     if (!document.hasIn(path)) document.setIn(path, {});
     const schemas = document.getIn(path, true);
     if (!isMap(schemas) || schemas.has(name)) return null;
-    schemas.add({ key: name, value: document.createNode({ type: 'object' }) });
+    schemas.add({ key: document.createNode(name), value: document.createNode({ type: 'object' }) });
     const inserted = schemas.items.pop();
     if (!inserted) return null;
     schemas.items.unshift(inserted);
     const persistedYaml = document.toString({ lineWidth: 0, verifyAliasOrder: true });
     return {
       persistedYaml,
+      yamlDocument: ModelingYamlDocument.fromMutation(persistedYaml, document),
       exportYaml: stripApioraStudioExtensionsFromYaml(persistedYaml),
       doc: omitApioraStudioExtensions(document.toJS()),
     };

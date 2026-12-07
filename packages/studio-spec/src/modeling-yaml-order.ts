@@ -1,10 +1,11 @@
-import { inspectModelingYaml } from './modeling-yaml-safety';
-import { isMap, isScalar, isSeq, parseDocument } from 'yaml';
+import { ModelingYamlDocument } from './modeling-yaml-document';
+import { isMap, isSeq } from 'yaml';
 
 export type ModelingYamlPath = (string | number)[];
 
 export interface ModelingYamlOrderResult {
   yaml: string;
+  yamlDocument: ModelingYamlDocument;
   parseMs: number;
   mutationMs: number;
   serializeMs: number;
@@ -17,16 +18,22 @@ export function reorderModelingYaml(
   from: string | number,
   to: string | number,
   studioUpdates: { path: ModelingYamlPath; value: unknown }[] = [],
+  snapshot?: ModelingYamlDocument,
 ): ModelingYamlOrderResult | null {
   if (from === to) return null;
   const started = Date.now();
-  const document = parseDocument(source, { uniqueKeys: true });
-  if (document.errors.length || !inspectModelingYaml(source, document).safe) return null;
+  let current: ModelingYamlDocument;
+  try {
+    current = snapshot?.source === source ? snapshot : ModelingYamlDocument.parse(source);
+  } catch {
+    return null;
+  }
+  const document = current.fork();
   const parsed = Date.now();
   const parent = document.getIn(path, true);
   if (!isMap(parent) && !isSeq(parent)) return null;
   const keys: (string | number | null)[] = isMap(parent)
-    ? parent.items.map((pair) => (isScalar(pair.key) ? String(pair.key.value) : null))
+    ? parent.items.map((pair) => String(pair.key))
     : parent.items.map((_, index) => index);
   const fromIndex = keys.indexOf(isMap(parent) ? String(from) : from);
   const toIndex = keys.indexOf(isMap(parent) ? String(to) : to);
@@ -50,6 +57,7 @@ export function reorderModelingYaml(
   }
   return {
     yaml,
+    yamlDocument: ModelingYamlDocument.fromMutation(yaml, document),
     parseMs: parsed - started,
     mutationMs: mutated - parsed,
     serializeMs: Date.now() - mutated,

@@ -5,6 +5,9 @@ import { ToastService } from '@apiora/angular-ui';
 import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
 import {
   applyExportYamlToSpecState,
+  projectModelingEdit,
+  type ModelingEditContext,
+  type OpenApiDocument,
   parseSecurityFromOpenApiYaml,
   parseOpenApiSpecExtras,
   type ModelingEndpointSchemaDoc,
@@ -294,11 +297,28 @@ export function syncModelingSessionFromForm(host: ModelingSessionHost): boolean 
   const kind = host.editorKind();
   if ((kind === 'requestBody' || kind === 'response') && host.selectedEndpointSchema()?.unsupported)
     return false;
-  let exported: string;
-  let persisted: string;
+  const context: ModelingEditContext =
+    kind === 'requestBody' || kind === 'response'
+      ? {
+          kind,
+          key: kind === 'requestBody' ? host.selectedRequestBodyKey() : host.selectedResponseKey(),
+        }
+      : { kind };
+  const entry = host.specSession.get(host.getProjectId());
+  if (!entry) return false;
+  let candidate: OpenApiDocument | null;
   try {
-    exported = host.buildExportYaml();
-    persisted = host.buildCurrentYaml();
+    candidate = projectModelingEdit({
+      document: entry.doc,
+      context,
+      models: host.models(),
+      selectedModelId: host.selectedModelId(),
+      passthroughSchemas: host.passthroughSchemas(),
+      endpointSchema: host.selectedEndpointSchema(),
+      requestBodies: host.modelingRequestBodies(),
+      responses: host.modelingResponses(),
+      parameters: host.modelingParameters(),
+    });
   } catch {
     host.toast.show(
       'Cannot safely project this contract in Modeling. Its content is preserved. Use Code Editor to correct unsupported values or reduce its complexity.',
@@ -306,17 +326,13 @@ export function syncModelingSessionFromForm(host: ModelingSessionHost): boolean 
     );
     return false;
   }
+  if (!candidate) return false;
   const committed = commitModelingEdit(
     host.specSession,
     host.getProjectId(),
-    exported,
-    persisted,
-    kind === 'requestBody' || kind === 'response'
-      ? {
-          kind,
-          key: kind === 'requestBody' ? host.selectedRequestBodyKey() : host.selectedResponseKey(),
-        }
-      : { kind },
+    candidate,
+    '',
+    context,
     (message) => host.toast.show(message, { variant: 'danger' }),
   );
   if (committed) {

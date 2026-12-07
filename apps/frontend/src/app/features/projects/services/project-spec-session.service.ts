@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 
+import { ModelingYamlDocument, mergeModelingStudioYaml } from '@apiora/studio-spec';
 import type { OpenApiDocument } from '@apiora/studio-spec';
 
 export type ProjectSpecOrigin = 'form' | 'code' | 'server';
@@ -34,6 +35,44 @@ export class ProjectSpecSessionService {
   private readonly entries = new Map<string, ProjectSpecSessionEntry>();
   /** Bumped on every set/clear — cheap cache key (avoids comparing multi-MB YAML). */
   private revision = 0;
+  private readonly modelingDocuments = new Map<
+    string,
+    { entry: ProjectSpecSessionEntry; document: ModelingYamlDocument }
+  >();
+
+  getModelingDocument(projectId: string): ModelingYamlDocument | null {
+    const entry = this.get(projectId);
+    if (!entry) return null;
+    const cached = this.modelingDocuments.get(projectId);
+    if (cached?.entry === entry) return cached.document;
+    try {
+      const source = mergeModelingStudioYaml(entry.exportYaml, entry.persistedYaml);
+      const document = ModelingYamlDocument.parse(source);
+      this.modelingDocuments.clear();
+      this.modelingDocuments.set(projectId, { entry, document });
+      return document;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Publish all representations under the same local identity, or reject a stale transaction. */
+  commitModelingDocument(
+    projectId: string,
+    expected: ProjectSpecSessionEntry,
+    entry: ProjectSpecSessionEntry,
+    document: ModelingYamlDocument,
+  ): boolean {
+    if (this.get(projectId) !== expected || document.source !== entry.persistedYaml) return false;
+    this.set(projectId, entry);
+    this.modelingDocuments.clear();
+    this.modelingDocuments.set(projectId, { entry, document });
+    return true;
+  }
+
+  releaseModelingDocument(projectId: string): void {
+    this.modelingDocuments.delete(projectId);
+  }
 
   get(projectId: string): ProjectSpecSessionEntry | null {
     return this.entries.get(projectId) ?? null;
@@ -46,14 +85,17 @@ export class ProjectSpecSessionService {
   set(projectId: string, entry: ProjectSpecSessionEntry): void {
     this.revision += 1;
     this.entries.set(projectId, entry);
+    this.modelingDocuments.delete(projectId);
   }
 
   clear(projectId?: string): void {
     this.revision += 1;
     if (projectId) {
       this.entries.delete(projectId);
+      this.modelingDocuments.delete(projectId);
       return;
     }
     this.entries.clear();
+    this.modelingDocuments.clear();
   }
 }

@@ -473,6 +473,7 @@ export class ProjectModelingPage implements OnInit {
       queueMicrotask(() => this.mountExplorerResizer());
     });
     this.destroyRef.onDestroy(() => this.teardownExplorerResizer());
+    this.destroyRef.onDestroy(() => this.specSession.releaseModelingDocument(this.projectId));
     this.specPersist.bindAutosave(toObservable(this.saveRevision), {
       canAutosave: () => this.autoSaveEnabled && !this.loading() && this.allowFormSessionExport,
     });

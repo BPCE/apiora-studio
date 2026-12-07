@@ -15,7 +15,7 @@ export interface ModelingYamlSafety {
 }
 
 /** Inspect native YAML before a partial form adapter or noRefs serializer can traverse it. */
-export function inspectModelingYaml(source: string, parsed?: Document.Parsed): ModelingYamlSafety {
+export function inspectModelingYaml(source: string, parsed?: Document): ModelingYamlSafety {
   const refused: ModelingYamlSafety = {
     safe: false,
     readOnlyPaths: [],
@@ -50,7 +50,12 @@ export function inspectModelingYaml(source: string, parsed?: Document.Parsed): M
         aliases.add(target);
       }
       if (isMap(entry.node)) {
-        if (entry.node.items.some((pair) => !isScalar(pair.key))) return refused;
+        if (
+          entry.node.items.some(
+            (pair) => pair.key !== null && typeof pair.key === 'object' && !isScalar(pair.key),
+          )
+        )
+          return refused;
         for (const pair of entry.node.items)
           if (pair.value && typeof pair.value === 'object')
             stack.push({

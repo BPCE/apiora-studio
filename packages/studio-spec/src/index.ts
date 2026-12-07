@@ -23,3 +23,5 @@ export * from './modeling-yaml-safety';
 export * from './modeling-yaml-order';
 export * from './modeling-yaml-paths';
 export * from './modeling-yaml-edit';
+export * from './modeling-yaml-document';
+export * from './modeling-edit-projection';

@@ -1,11 +1,11 @@
+import { ModelingYamlDocument } from './modeling-yaml-document';
 import { inspectModelingGraph } from './modeling-graph-safety';
 import { modelingSchemaReferencePaths } from './modeling-schema-reference-paths';
 import { omitApioraStudioExtensions, stripApioraStudioExtensionsFromYaml } from './info';
 import type { OpenApiDocument } from './info';
-import { isMap, isScalar, isSeq, parseDocument } from 'yaml';
+import { isMap, isSeq } from 'yaml';
 import { CORE_SCHEMA, load } from 'js-yaml';
 
-import { inspectModelingYaml } from './modeling-yaml-safety';
 import type { ModelingYamlPath } from './modeling-yaml-order';
 import { mergeModelingStudioYaml, modelingEndpointSchemaPath } from './modeling-yaml-paths';
 
@@ -16,23 +16,29 @@ export type ModelingEditContext =
 /** A form is a partial projection: only its explicitly owned schema may be patched. */
 export interface ModelingYamlEditResult {
   doc: OpenApiDocument;
+  yamlDocument: ModelingYamlDocument;
   exportYaml: string;
   persistedYaml: string;
 }
 
 export function mutateModelingYaml(
   entry: { exportYaml: string; persistedYaml: string },
-  exportYaml: string,
+  exportYaml: string | OpenApiDocument,
   persistedYaml: string,
   context: ModelingEditContext,
   onRefused?: (message: string) => void,
+  snapshot?: ModelingYamlDocument,
 ): ModelingYamlEditResult | null {
   try {
     const source = mergeModelingStudioYaml(entry.exportYaml, entry.persistedYaml);
-    const document = parseDocument(source);
-    const safety = inspectModelingYaml(source, document);
+    const current = snapshot?.source === source ? snapshot : ModelingYamlDocument.parse(source);
+    const document = current.fork();
+    const safety = current.safety;
     if (!safety.safe) throw new Error(safety.message ?? 'Unsafe YAML');
-    const candidate: unknown = load(persistedYaml || exportYaml, { schema: CORE_SCHEMA });
+    const candidate: unknown =
+      typeof exportYaml === 'string'
+        ? load(persistedYaml || exportYaml, { schema: CORE_SCHEMA })
+        : exportYaml;
     if (
       document.errors.length ||
       !candidate ||
@@ -77,7 +83,7 @@ export function mutateModelingYaml(
       if (removed.length === 1 && added.length === 1 && oldName && newName && beforeSchemas) {
         const map = document.getIn(root, true);
         if (!isMap(map)) return null;
-        const pair = map.items.find((item) => isScalar(item.key) && item.key.value === oldName);
+        const pair = map.items.find((item) => String(item.key) === oldName);
         if (!pair) return null;
         pair.key = document.createNode(newName);
         beforeSchemas[newName] = beforeSchemas[oldName];
@@ -119,7 +125,12 @@ export function mutateModelingYaml(
     const persisted = document.toString({ lineWidth: 0, verifyAliasOrder: true });
     const exported = stripApioraStudioExtensionsFromYaml(persisted);
     const doc: OpenApiDocument = omitApioraStudioExtensions(document.toJS());
-    return { doc, exportYaml: exported, persistedYaml: persisted };
+    return {
+      doc,
+      exportYaml: exported,
+      persistedYaml: persisted,
+      yamlDocument: ModelingYamlDocument.fromMutation(persisted, document),
+    };
 
     function patch(path: ModelingYamlPath, before: unknown, after: unknown): boolean {
       // Compare native values; scalar style and untouched YAML nodes are retained.
@@ -153,7 +164,7 @@ export function mutateModelingYaml(
           newKey &&
           JSON.stringify(beforeRecord[oldKey]) === JSON.stringify(afterRecord[newKey])
         ) {
-          const pair = node.items.find((item) => isScalar(item.key) && item.key.value === oldKey);
+          const pair = node.items.find((item) => String(item.key) === oldKey);
           if (pair) {
             pair.key = document.createNode(newKey);
             mapChanged = true;

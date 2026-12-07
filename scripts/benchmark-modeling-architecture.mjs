@@ -24,7 +24,7 @@ try {
     await build({
       stdin: {
         contents:
-          "export { commitModelingEdit } from '../pages/project-modeling/project-modeling-edit.util';",
+          "export { commitModelingEdit } from '../pages/project-modeling/project-modeling-edit.util';" + (historical ? "" : "export { ModelingYamlDocument } from '@apiora/studio-spec';"),
         resolveDir: utils,
         loader: "ts",
       },
@@ -110,8 +110,8 @@ try {
           set: (_, next) => {
             entry = next;
           },
-          getModelingDocument: (_, source, create) => {
-            if (!state.has(entry)) state.set(entry, create(source));
+          getModelingDocument: () => {
+            if (!state.has(entry)) state.set(entry, implementation.ModelingYamlDocument.parse(entry.persistedYaml));
             return state.get(entry);
           },
           commitModelingDocument: (_, expected, next, document) => {
@@ -134,8 +134,8 @@ try {
           implementation.commitModelingEdit(
             session,
             "benchmark",
-            first,
-            first,
+            label === 'after' ? candidate : first,
+            label === 'after' ? '' : first,
             { kind: "model" },
           ),
         );
@@ -149,8 +149,8 @@ try {
           implementation.commitModelingEdit(
             session,
             "benchmark",
-            second,
-            second,
+            label === 'after' ? candidate : second,
+            label === 'after' ? '' : second,
             { kind: "model" },
           ),
         );

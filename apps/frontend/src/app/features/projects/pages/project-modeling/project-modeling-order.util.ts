@@ -41,14 +41,28 @@ export function prependModelingModel(host: ModelingOrderHost, model: ModelingMod
   const entry = host.specSession.get(host.projectId);
   if (!entry) return false;
   const path = entry.doc['swagger'] ? ['definitions'] : ['components', 'schemas'];
-  const result = prependModelingYaml(entry, path, model.name);
+  const result = prependModelingYaml(
+    entry,
+    path,
+    model.name,
+    host.specSession.getModelingDocument(host.projectId) ?? undefined,
+  );
   if (!result) return false;
-  host.specSession.set(host.projectId, {
-    ...entry,
-    ...result,
-    exportLocked: true,
-    origin: 'form',
-  });
+  const { yamlDocument, ...updated } = result;
+  if (
+    !host.specSession.commitModelingDocument(
+      host.projectId,
+      entry,
+      {
+        ...entry,
+        ...updated,
+        exportLocked: true,
+        origin: 'form',
+      },
+      yamlDocument,
+    )
+  )
+    return false;
   const { doc } = result;
   host.models.update((models) => [model, ...models]);
   host.orderCommitted(doc, path);
@@ -126,7 +140,14 @@ function commitOrder(
     host.orderRejected();
     return false;
   }
-  const result = reorderModelingYaml(source, path, from, to, studioUpdates);
+  const result = reorderModelingYaml(
+    source,
+    path,
+    from,
+    to,
+    studioUpdates,
+    host.specSession.getModelingDocument(host.projectId) ?? undefined,
+  );
   if (!result) {
     host.orderRejected();
     return false;
@@ -136,14 +157,22 @@ function commitOrder(
   const doc = studio
     ? entry.doc
     : (reorderModelingDocument(entry.doc, path, from, to) as OpenApiDocument);
-  host.specSession.set(host.projectId, {
-    ...entry,
-    doc,
-    exportYaml,
-    persistedYaml,
-    exportLocked: true,
-    origin: 'form',
-  });
+  if (
+    !host.specSession.commitModelingDocument(
+      host.projectId,
+      entry,
+      {
+        ...entry,
+        doc,
+        exportYaml,
+        persistedYaml,
+        exportLocked: true,
+        origin: 'form',
+      },
+      result.yamlDocument,
+    )
+  )
+    return false;
   host.orderCommitted(doc, path);
   return true;
 }
