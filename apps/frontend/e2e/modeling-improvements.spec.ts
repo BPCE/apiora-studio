@@ -227,7 +227,7 @@ test('benchmark large-contract drops and record save and preview counts', async 
   page,
 }, testInfo) => {
   const measurements: Record<string, number>[] = [];
-  for (const targetLines of [1000, 3000, 10000, 20000]) {
+  for (const targetLines of [1000, 3000, 10000, 20000, 50000]) {
     const count = Math.ceil((targetLines - 7) / 5);
     const source = [
       'openapi: 3.0.3',

@@ -1,5 +1,7 @@
 import {
   mutateModelingYaml,
+  ModelingYamlDocument,
+  mergeModelingStudioYaml,
   type OpenApiDocument,
   type ModelingEditContext,
 } from '@apiora/studio-spec';
@@ -22,7 +24,7 @@ export function commitModelingEdit(
     persistedYaml,
     context,
     onRefused,
-    session.getModelingDocument(projectId) ?? undefined,
+    getModelingSessionDocument(session, projectId) ?? undefined,
   );
   if (!result) return false;
   const { yamlDocument, ...updated } = result;
@@ -31,5 +33,15 @@ export function commitModelingEdit(
     entry,
     { ...entry, ...updated, exportLocked: true, origin: 'form' },
     yamlDocument,
+  );
+}
+
+/** Keep YAML construction inside the lazy Modeling feature; the root session holds only derived data. */
+export function getModelingSessionDocument(
+  session: ProjectSpecSessionService,
+  projectId: string,
+): ModelingYamlDocument | null {
+  return session.getModelingDocument(projectId, (entry) =>
+    ModelingYamlDocument.parse(mergeModelingStudioYaml(entry.exportYaml, entry.persistedYaml)),
   );
 }

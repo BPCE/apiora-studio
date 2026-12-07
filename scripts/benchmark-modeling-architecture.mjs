@@ -1,5 +1,6 @@
 // Run with node --expose-gc; measurements never change application persistence or linting.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +17,7 @@ const { parse, stringify, parseDocument } = require("yaml");
 const directory = mkdtempSync(`${tmpdir()}/modeling-architecture-`);
 const baseline = process.env.MODELING_BENCHMARK_BASE ?? "c8eb766";
 const utils = `${root}/apps/frontend/src/app/features/projects/utils`;
+const PROJECT_ID = randomUUID();
 const samples = Number(process.env.MODELING_BENCHMARK_SAMPLES ?? 5);
 const median = (values) =>
   [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
@@ -24,7 +26,10 @@ try {
     await build({
       stdin: {
         contents:
-          "export { commitModelingEdit } from '../pages/project-modeling/project-modeling-edit.util';" + (historical ? "" : "export { ModelingYamlDocument } from '@apiora/studio-spec';"),
+          "export { commitModelingEdit } from '../pages/project-modeling/project-modeling-edit.util';" +
+          (historical
+            ? ""
+            : "export { ModelingYamlDocument } from '@apiora/studio-spec';"),
         resolveDir: utils,
         loader: "ts",
       },
@@ -41,7 +46,21 @@ try {
               namespace: "counter",
             }));
             plugin.onLoad({ filter: /.*/, namespace: "counter" }, () => ({
-              contents: `export * from ${JSON.stringify(require.resolve("yaml"))}; import {parseDocument as parse} from ${JSON.stringify(require.resolve("yaml"))}; export function parseDocument(...args) { globalThis.__modelingParseCount++; return parse(...args); }`,
+              contents: `export * from ${JSON.stringify(require.resolve("yaml"))}; import {parseDocument as parse, Document} from ${JSON.stringify(require.resolve("yaml"))};
+for (const [method,counter] of [['toJS','Conversions'],['clone','Clones'],['toString','Serializations']]) {
+  const original = Document.prototype[method];
+  Document.prototype[method] = function(...args) { globalThis['__modeling'+counter]++; return original.apply(this,args); };
+}
+export function parseDocument(...args) { globalThis.__modelingParseCount++; return parse(...args); }`,
+              loader: "js",
+              resolveDir: root,
+            }));
+            plugin.onResolve({ filter: /^js-yaml$/ }, () => ({
+              path: "js-yaml-counted",
+              namespace: "load-counter",
+            }));
+            plugin.onLoad({ filter: /.*/, namespace: "load-counter" }, () => ({
+              contents: `export * from ${JSON.stringify(require.resolve("js-yaml"))}; import {load as original} from ${JSON.stringify(require.resolve("js-yaml"))}; export function load(...args) { globalThis.__modelingLoads++; return original(...args); }`,
               loader: "js",
               resolveDir: root,
             }));
@@ -111,7 +130,11 @@ try {
             entry = next;
           },
           getModelingDocument: () => {
-            if (!state.has(entry)) state.set(entry, implementation.ModelingYamlDocument.parse(entry.persistedYaml));
+            if (!state.has(entry))
+              state.set(
+                entry,
+                implementation.ModelingYamlDocument.parse(entry.persistedYaml),
+              );
             return state.get(entry);
           },
           commitModelingDocument: (_, expected, next, document) => {
@@ -127,20 +150,33 @@ try {
           "First edit";
         const first = stringify(candidate);
         globalThis.__modelingParseCount = 0;
+        for (const counter of [
+          "Conversions",
+          "Clones",
+          "Serializations",
+          "Loads",
+        ])
+          globalThis["__modeling" + counter] = 0;
         global.gc?.();
         const memoryBefore = process.memoryUsage().heapUsed;
         let start = performance.now();
         assert(
           implementation.commitModelingEdit(
             session,
-            "benchmark",
-            label === 'after' ? candidate : first,
-            label === 'after' ? '' : first,
+            PROJECT_ID,
+            label === "after" ? candidate : first,
+            label === "after" ? "" : first,
             { kind: "model" },
           ),
         );
         measurements[`${label}ColdMs`] = performance.now() - start;
         const coldParses = globalThis.__modelingParseCount;
+        const coldCounters = Object.fromEntries(
+          ["Conversions", "Clones", "Serializations", "Loads"].map((key) => [
+            key,
+            globalThis["__modeling" + key],
+          ]),
+        );
         candidate.components.schemas.Customer.properties.field0.description =
           "Second edit";
         const second = stringify(candidate);
@@ -148,9 +184,9 @@ try {
         assert(
           implementation.commitModelingEdit(
             session,
-            "benchmark",
-            label === 'after' ? candidate : second,
-            label === 'after' ? '' : second,
+            PROJECT_ID,
+            label === "after" ? candidate : second,
+            label === "after" ? "" : second,
             { kind: "model" },
           ),
         );
@@ -158,6 +194,11 @@ try {
         measurements[`${label}ColdParses`] = coldParses;
         measurements[`${label}WarmParses`] =
           globalThis.__modelingParseCount - coldParses;
+        for (const key of Object.keys(coldCounters)) {
+          measurements[`${label}Cold${key}`] = coldCounters[key];
+          measurements[`${label}Warm${key}`] =
+            globalThis["__modeling" + key] - coldCounters[key];
+        }
         global.gc?.();
         measurements[`${label}RetainedHeapBytes`] =
           process.memoryUsage().heapUsed - memoryBefore;

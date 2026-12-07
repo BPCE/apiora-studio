@@ -26,6 +26,15 @@ describe('native Modeling mutations', () => {
     'preserves unrelated native nodes through the editing lifecycle for %s',
     (version) => {
       const initial = parse(SOURCE);
+      if (version !== '3.1.0') {
+        initial.components.schemas.Denied = { type: 'string', enum: ['SEPA'] };
+        initial.components.schemas.Customer.properties.opaque = {
+          type: 'string',
+          default: 'SEPA',
+          'x-domain': 'crm',
+          ...(version === '2.0' ? { 'x-nullable': true } : { nullable: true }),
+        };
+      }
       if (version === '2.0') {
         initial.swagger = version;
         delete initial.openapi;
@@ -82,7 +91,9 @@ describe('native Modeling mutations', () => {
           initial[root[0]!]?.schemas?.Customer.properties.opaque ??
             initial.definitions.Customer.properties.opaque,
         );
-        expect(actual.Denied).toBe(false);
+        expect(actual.Denied).toEqual(
+          version === '3.1.0' ? false : { type: 'string', enum: ['SEPA'] },
+        );
         expect(parse(result!.exportYaml)).toEqual(result!.doc);
         expect(parse(source)).toEqual(candidate);
       }

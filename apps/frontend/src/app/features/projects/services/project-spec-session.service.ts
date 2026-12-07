@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 
-import { ModelingYamlDocument, mergeModelingStudioYaml } from '@apiora/studio-spec';
-import type { OpenApiDocument } from '@apiora/studio-spec';
+import type { ModelingYamlDocument, OpenApiDocument } from '@apiora/studio-spec';
 
 export type ProjectSpecOrigin = 'form' | 'code' | 'server';
 
@@ -35,19 +34,33 @@ export class ProjectSpecSessionService {
   private readonly entries = new Map<string, ProjectSpecSessionEntry>();
   /** Bumped on every set/clear — cheap cache key (avoids comparing multi-MB YAML). */
   private revision = 0;
+  private readonly acknowledgedYaml = new Map<string, string>();
+
   private readonly modelingDocuments = new Map<
     string,
     { entry: ProjectSpecSessionEntry; document: ModelingYamlDocument }
   >();
 
-  getModelingDocument(projectId: string): ModelingYamlDocument | null {
+  getAcknowledgedYaml(projectId: string): string | undefined {
+    return this.acknowledgedYaml.get(projectId);
+  }
+
+  acknowledgeYaml(projectId: string, yaml: string): void {
+    this.acknowledgedYaml.set(projectId, yaml);
+  }
+
+  getModelingDocument(
+    projectId: string,
+    create?: (entry: ProjectSpecSessionEntry) => ModelingYamlDocument,
+  ): ModelingYamlDocument | null {
     const entry = this.get(projectId);
     if (!entry) return null;
     const cached = this.modelingDocuments.get(projectId);
     if (cached?.entry === entry) return cached.document;
+    if (!create) return null;
     try {
-      const source = mergeModelingStudioYaml(entry.exportYaml, entry.persistedYaml);
-      const document = ModelingYamlDocument.parse(source);
+      const document = create(entry);
+      if (this.get(projectId) !== entry) return null;
       this.modelingDocuments.clear();
       this.modelingDocuments.set(projectId, { entry, document });
       return document;
@@ -92,10 +105,12 @@ export class ProjectSpecSessionService {
     this.revision += 1;
     if (projectId) {
       this.entries.delete(projectId);
+      this.acknowledgedYaml.delete(projectId);
       this.modelingDocuments.delete(projectId);
       return;
     }
     this.entries.clear();
+    this.acknowledgedYaml.clear();
     this.modelingDocuments.clear();
   }
 }

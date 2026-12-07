@@ -54,7 +54,7 @@ import type { OpenApiDocument } from '@apiora/studio-spec';
 
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
-import { contractExportFilename } from '../../../../core/utils/contract-export-filename';
+import { downloadModelingContract } from './project-modeling-export.util';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
 import { BusyProgressOverlayComponent } from '../../components/busy-progress-overlay/busy-progress-overlay.component';
 import { HorizontalUriScrollComponent } from '../../components/horizontal-uri-scroll/horizontal-uri-scroll.component';
@@ -165,6 +165,7 @@ import {
   applyModelingYamlEditorText,
   applyPersistedModelingSpec,
   loadModelingProject,
+  bindModelingProjectChanges,
   syncModelingSessionFromForm,
   type ModelingSessionHost,
 } from './project-modeling-session.util';
@@ -243,6 +244,7 @@ export class ProjectModelingPage implements OnInit {
     lintBadge: this.lintBadge,
     toast: this.toast,
     step: 'modeling',
+    coalesce: { quietMs: 600, maxWaitMs: 2500 },
     errorMessage: 'Could not save API modeling.',
     getProjectId: () => this.projectId,
     getProject: () => this.project(),
@@ -253,6 +255,7 @@ export class ProjectModelingPage implements OnInit {
     applySaved: (saved) => this.applyPersistedSpec(saved),
     lintRefreshToken: this.lintRefreshToken,
   });
+  readonly canDeactivate = (): Promise<boolean> => this.specPersist.canLeave();
   protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
     fieldId: string;
@@ -508,6 +511,9 @@ export class ProjectModelingPage implements OnInit {
         applyModelingLintFocus(this.sessionHost, diagnostic, severity, onSuccess),
     });
     loadModelingProject(this.sessionHost, projectId);
+    bindModelingProjectChanges(this.sessionHost, this.route, (id) => {
+      this.projectId = id;
+    });
   }
 
   protected reorderModels(move: ModelingReorder): void {
@@ -713,13 +719,7 @@ export class ProjectModelingPage implements OnInit {
   }
   protected exportSpec(): void {
     const yaml = resolveEditorYaml(this.specSession, this.projectId, this.buildExportYaml());
-    const blob = new Blob([yaml], { type: 'text/yaml' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = contractExportFilename(yaml, 'yaml');
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadModelingContract(yaml, this.specPersist.flush);
   }
 
   private mountExplorerResizer(): void {

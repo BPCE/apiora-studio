@@ -170,8 +170,12 @@ async function runScenario(
   const requests = [];
   const responses = [];
   const errors = [];
+  let droppedAcknowledgement = false;
   await context.route("http://localhost:3000/**", async (route) => {
     const url = new URL(route.request().url());
+    const latency = /^burst-\d+-(\d+)$/.exec(name);
+    if (latency && route.request().method() === "PUT")
+      await sleep(Number(latency[1]));
     const response = await route.fetch({
       url: `${state.api}${url.pathname}${url.search}`,
     });
@@ -181,6 +185,15 @@ async function runScenario(
       responses.length === 0
     )
       await sleep(350);
+    if (
+      name === "lost-ack-retry" &&
+      route.request().method() === "PUT" &&
+      !droppedAcknowledgement
+    ) {
+      droppedAcknowledgement = true;
+      await route.abort("failed");
+      return;
+    }
     await route.fulfill({ response });
   });
   const page = await context.newPage();
@@ -200,7 +213,7 @@ async function runScenario(
       responses.push(response.status());
   });
   await page.goto(
-    `http://localhost:4200/workspace/projects/${project.id}/modeling`,
+    `${process.env.MODELING_REVIEW_FRONTEND_URL ?? "http://localhost:4200"}/workspace/projects/${project.id}/modeling`,
   );
   await page.locator("input.field-row__name").first().waitFor();
   await sleep(1000);
@@ -311,6 +324,7 @@ async function runScenario(
     if (
       !["move-then-edit", "stale-precondition"].includes(name) &&
       !name.startsWith("p0-integrity") &&
+      !name.startsWith("burst-") &&
       name !== "p0-shared-neighbor"
     )
       assert.deepEqual(
@@ -334,6 +348,20 @@ async function runScenario(
         record.anchorsPreserved = true;
       }
       record.unrelatedSubtreesPreserved = true;
+    }
+    if (name.startsWith("burst-")) {
+      const count = Number(name.split("-")[1]);
+      const expected = publicDocument(beforeSpec.content);
+      expected.components.schemas.Customer.properties.name.description = `Burst edit ${count}`;
+      assert.deepEqual(publicDocument(saved.content), expected);
+      record.unrelatedSubtreesPreserved = true;
+      record.userChanges = count;
+      record.networkLatencyMs = Number(name.split("-")[2]);
+      record.revisionsPersisted =
+        Number(saved.specRevision) - Number(beforeSpec.specRevision);
+      record.swaggerRefreshes = await page.evaluate(
+        () => window.__modelingSwaggerRenders ?? 0,
+      );
     }
     const swagger = await until(
       () =>
@@ -360,6 +388,12 @@ async function runScenario(
       assert.equal(record.putRequests, 0);
       assert.equal(record.jobsCreated, 0);
       assert.equal(record.spectralRuns, 0);
+    }
+    if (name === "lost-ack-retry") {
+      assert.equal(record.putRequests, 2);
+      assert.equal(requests[0].saveRequestId, requests[1].saveRequestId);
+      assert.equal(record.jobsCreated, 1);
+      assert.equal(record.spectralRuns, 1);
     }
     if (name === "single-move")
       assert.equal(
@@ -475,6 +509,50 @@ try {
     (count) => count === 0,
     "startup catalogue promotion drained",
   );
+  for (const count of [10, 50, 100])
+    for (const latency of [0, 200, 800]) {
+      await runScenario(`burst-${count}-${latency}`, async ({ page }) => {
+        await page.evaluate(() => {
+          window.__modelingSwaggerRenders = 0;
+          const preview = window.ng.getComponent(
+            document.querySelector("app-swagger-preview"),
+          );
+          const original = preview.render;
+          if (typeof original === "function")
+            preview.render = function (...args) {
+              window.__modelingSwaggerRenders++;
+              return original.apply(this, args);
+            };
+        });
+        for (let index = 1; index <= count; index++) {
+          await page.evaluate((iteration) => {
+            const component = window.ng.getComponent(
+              document.querySelector("app-project-modeling-page"),
+            );
+            const modelId = component.selectedModelId();
+            component.models.update((models) =>
+              models.map((model) =>
+                model.id !== modelId
+                  ? model
+                  : {
+                      ...model,
+                      fields: model.fields.map((field) =>
+                        field.name === "name"
+                          ? { ...field, description: `Burst edit ${iteration}` }
+                          : field,
+                      ),
+                    },
+              ),
+            );
+            component.allowFormSessionExport = true;
+            component.bumpSave();
+            // Alternate form edits with the existing direct drop-save trigger.
+            if (iteration % 2 === 0) component.specPersist.enqueue();
+          }, index);
+          await sleep(10);
+        }
+      });
+    }
   await runScenario("single-move", async ({ page, inspectDuringDrag }) => {
     await pointerMove(page);
     await inspectDuringDrag();
@@ -507,8 +585,18 @@ try {
   await runScenario("move-inverse", async ({ page }) => {
     await inverseMove(page);
   });
-  await runScenario("late-ack", async ({ page }) => {
-    await inverseMove(page);
+  await runScenario("late-ack", async ({ page, project }) => {
+    const started = page.waitForRequest(
+      (request) =>
+        request.method() === "PUT" &&
+        request.url().endsWith(`/projects/${project.id}/spec`),
+    );
+    await (await nameHandle(page)).press("Alt+ArrowUp");
+    await started;
+    await (await nameHandle(page)).press("Alt+ArrowDown");
+  });
+  await runScenario("lost-ack-retry", async ({ page }) => {
+    await (await nameHandle(page)).press("Alt+ArrowUp");
   });
   await runScenario(
     "stale-precondition",

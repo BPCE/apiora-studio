@@ -1,6 +1,7 @@
 import { DestroyRef, type WritableSignal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import type { ActivatedRoute } from '@angular/router';
 import { ToastService } from '@apiora/angular-ui';
 import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
 import {
@@ -117,6 +118,21 @@ export type ModelingSessionHost = {
   setLintFocusTimer: (timer: ReturnType<typeof setTimeout> | null) => void;
 };
 
+/** Same-route project switches reuse the Angular component; the leave guard flushes first. */
+export function bindModelingProjectChanges(
+  host: ModelingSessionHost,
+  route: ActivatedRoute,
+  setProjectId: (projectId: string) => void,
+): void {
+  route.paramMap.pipe(takeUntilDestroyed(host.destroyRef)).subscribe((params) => {
+    const projectId = params.get('projectId');
+    if (!projectId || projectId === host.getProjectId()) return;
+    host.specSession.releaseModelingDocument(host.getProjectId());
+    setProjectId(projectId);
+    loadModelingProject(host, projectId);
+  });
+}
+
 export function loadModelingProject(host: ModelingSessionHost, projectId: string): void {
   const warm = tryReadWarmProjectWorkspace(projectId, host.specSession, host.workspaceStore);
   host.loading.set(!warm);
@@ -132,6 +148,7 @@ export function loadModelingProject(host: ModelingSessionHost, projectId: string
         host.workspaceStore,
       ).pipe(
         catchError(() => {
+          if (host.getProjectId() !== projectId) return EMPTY;
           host.loading.set(false);
           host.toast.show('Could not load project.', { variant: 'danger' });
           void host.router.navigate(['/workspace/projects']);
@@ -140,7 +157,7 @@ export function loadModelingProject(host: ModelingSessionHost, projectId: string
       );
 
   source$.pipe(takeUntilDestroyed(host.destroyRef)).subscribe((bundle) => {
-    applyModelingWorkspaceBundle(host, bundle);
+    if (host.getProjectId() === projectId) applyModelingWorkspaceBundle(host, bundle);
   });
 }
 
@@ -160,6 +177,7 @@ export function applyModelingWorkspaceBundle(
     project,
     'modeling',
     (synced) => {
+      if (host.getProjectId() !== project.id) return;
       host.project.set(synced);
       host.workspaceStore.patchProject(synced);
     },

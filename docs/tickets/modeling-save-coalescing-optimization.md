@@ -1,6 +1,8 @@
 # Proposal — Coalesce rapid Modeling saves without weakening lint guarantees
 
-Priority: P2. Status: proposed, not implemented in the Modeling feature branch.
+Priority: P2. Status: implemented locally under the explicitly expanded architecture scope (2026-12-07); awaiting final review before push.
+
+See [engineering report](../validation/modeling-architecture-consolidation.md) and its sanitized burst/pipeline evidence. The proposal below records the original motivation; the implemented policy uses a 600 ms quiet window and 2,500 ms maximum scheduling interval with the existing serial PUT queue.
 
 ## Measured motivation
 
@@ -35,15 +37,15 @@ would be an architectural change, outside this proposed frontend scope.
 
 ## Acceptance criteria
 
-- [ ] No parsing, PUT or lint request is caused by pointer movement, cancellation
+- [x] No parsing, PUT or lint request is caused by pointer movement, cancellation
       or an unchanged drop.
-- [ ] A burst ending within the selected window persists the latest draft once,
+- [x] A burst ending within the selected window persists the latest draft once,
       unless an earlier request was already accepted and must be resolved.
-- [ ] Drop + property edit and drop + inverse preserve the final intended state.
-- [ ] Navigation/unload and save-in-flight behavior remain explicit and safe.
-- [ ] `If-Match`, retry identity, 412 conflicts and stale-ack fencing are retained.
-- [ ] The newest diagnostics always correspond to the current YAML positions.
-- [ ] No change to hashing, result identity, cache, job deduplication, leases,
+- [x] Drop + property edit and drop + inverse preserve the final intended state.
+- [x] Navigation/unload and save-in-flight behavior remain explicit and safe.
+- [x] `If-Match`, retry identity, 412 conflicts and stale-ack fencing are retained.
+- [x] The newest diagnostics always correspond to the current YAML positions.
+- [x] No change to hashing, result identity, cache, job deduplication, leases,
       workers or publication fencing in this frontend optimization.
 
 ## Required validation

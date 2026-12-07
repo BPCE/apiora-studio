@@ -1,3 +1,4 @@
+import { getModelingSessionDocument } from './project-modeling-edit.util';
 import {
   mergeModelingStudioYaml,
   modelingEndpointSchemaPath,
@@ -45,7 +46,7 @@ export function prependModelingModel(host: ModelingOrderHost, model: ModelingMod
     entry,
     path,
     model.name,
-    host.specSession.getModelingDocument(host.projectId) ?? undefined,
+    getModelingSessionDocument(host.specSession, host.projectId) ?? undefined,
   );
   if (!result) return false;
   const { yamlDocument, ...updated } = result;
@@ -146,7 +147,7 @@ function commitOrder(
     from,
     to,
     studioUpdates,
-    host.specSession.getModelingDocument(host.projectId) ?? undefined,
+    getModelingSessionDocument(host.specSession, host.projectId) ?? undefined,
   );
   if (!result) {
     host.orderRejected();

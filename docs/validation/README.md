@@ -9,3 +9,5 @@ what was executed at the time; they do not certify current deployment behaviour.
 - [Linter v2](./linter-v2/README.md): phase validation, parity, memory and volume checks.
 
 For design decisions, see [technical architecture](../architecture/README.md).
+
+- [Modeling architecture consolidation](./modeling-architecture-consolidation.md): targeted mutations, local-draft AST and bounded saves, including performance tradeoffs and full-suite limitations.

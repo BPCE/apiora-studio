@@ -19,6 +19,7 @@ import {
   PROJECT_RULESET_CONFIGURATION_ERROR_MESSAGE,
   PROJECT_VERSION_ALREADY_EXISTS_MESSAGE,
 } from './resolve-project-create-error.util';
+import type { SpecSaveSchedule } from './project-spec-save.scheduler';
 import { applyCodeEditorYaml, applyFormExport } from './project-spec-session.engine';
 
 const WORKSPACE_ID = randomUUID();
@@ -104,8 +105,10 @@ function createHarness(options?: {
   isLoading?: () => boolean;
   getProject?: () => Project | null;
   fallbackYaml?: string;
+  coalesce?: SpecSaveSchedule;
+  session?: ProjectSpecSessionService;
 }) {
-  const session = new ProjectSpecSessionService();
+  const session = options?.session ?? new ProjectSpecSessionService();
   const project = sampleProject();
   let currentProject: Project | null = project;
   const saveSpec = vi.fn((_id: string, content: string) =>
@@ -126,6 +129,7 @@ function createHarness(options?: {
     lintBadge: lintBadge as unknown as ProjectLintBadgeService,
     toast: toast as unknown as ToastService,
     step: 'info',
+    coalesce: options?.coalesce,
     errorMessage: 'Could not save API info.',
     getProjectId: () => PROJECT_ID,
     getProject: options?.getProject ?? (() => currentProject),
@@ -522,5 +526,172 @@ describe('createProjectSpecPersistHost', () => {
     gate.complete();
     expect(harness.applySaved).not.toHaveBeenCalled();
     harness.destroy();
+  });
+});
+
+const COALESCING = { quietMs: PROJECT_SPEC_AUTO_SAVE_DEBOUNCE_MS, maxWaitMs: 2500 };
+const changedYaml = (title: string) => MINIMAL_YAML.replace('title: rere', `title: ${title}`);
+
+describe('shared coalesced Modeling persistence', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('coalesces mixed form/drop notifications and persists exactly the latest draft', async () => {
+    vi.useFakeTimers();
+    const harness = createHarness({ coalesce: COALESCING });
+    applyCodeEditorYaml(harness.session, PROJECT_ID, MINIMAL_YAML, MINIMAL_YAML);
+    harness.host.markHydrated();
+    const changes = new Subject<number>();
+    harness.host.bindAutosave(changes);
+    for (let index = 0; index < 100; index++) {
+      const yaml = changedYaml(`Customer ${index}`);
+      applyCodeEditorYaml(harness.session, PROJECT_ID, yaml, yaml);
+      changes.next(index);
+      if (index % 2 === 0) harness.host.enqueue();
+      await vi.advanceTimersByTimeAsync(10);
+    }
+    expect(harness.saveSpec).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(COALESCING.quietMs);
+    expect(harness.saveSpec).toHaveBeenCalledTimes(1);
+    expect(harness.saveSpec.mock.calls[0]?.[1]).toBe(changedYaml('Customer 99').trim());
+    harness.destroy();
+  });
+
+  it('does not postpone continuous ordinary edits beyond the configured scheduling bound', async () => {
+    vi.useFakeTimers();
+    const harness = createHarness({ coalesce: COALESCING });
+    applyCodeEditorYaml(harness.session, PROJECT_ID, MINIMAL_YAML, MINIMAL_YAML);
+    harness.host.markHydrated();
+    const edits = new Subject<number>();
+    harness.host.bindAutosave(edits);
+    for (let index = 0; index < 50; index++) {
+      const yaml = changedYaml(`Continuous ${index}`);
+      applyCodeEditorYaml(harness.session, PROJECT_ID, yaml, yaml);
+      edits.next(index);
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(harness.saveSpec).toHaveBeenCalledTimes(2);
+    expect(harness.saveSpec.mock.calls[1]?.[1]).toBe(changedYaml('Continuous 49').trim());
+    harness.destroy();
+  });
+
+  it('warns instead of trapping navigation indefinitely when the in-flight request stalls', async () => {
+    vi.useFakeTimers();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const harness = createHarness({ coalesce: COALESCING });
+    applyCodeEditorYaml(harness.session, PROJECT_ID, MINIMAL_YAML, MINIMAL_YAML);
+    harness.host.markHydrated();
+    const yaml = changedYaml('Stalled request');
+    applyCodeEditorYaml(harness.session, PROJECT_ID, yaml, yaml);
+    harness.saveSpec.mockReturnValue(new Subject());
+    const leaving = harness.host.canLeave();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(await leaving).toBe(false);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(harness.session.get(PROJECT_ID)?.exportYaml).toBe(yaml);
+    confirm.mockRestore();
+    harness.destroy();
+  });
+
+  it('skips an inverse restoring the acknowledged bytes before any request starts', async () => {
+    vi.useFakeTimers();
+    const harness = createHarness({ coalesce: COALESCING });
+    applyCodeEditorYaml(harness.session, PROJECT_ID, MINIMAL_YAML, MINIMAL_YAML);
+    harness.host.markHydrated();
+    const changed = changedYaml('Temporary');
+    applyCodeEditorYaml(harness.session, PROJECT_ID, changed, changed);
+    harness.host.enqueue();
+    applyCodeEditorYaml(harness.session, PROJECT_ID, MINIMAL_YAML, MINIMAL_YAML);
+    harness.host.enqueue();
+    await vi.advanceTimersByTimeAsync(COALESCING.maxWaitMs);
+    expect(harness.saveSpec).not.toHaveBeenCalled();
+    harness.destroy();
+  });
+
+  it('persists the inverse after an in-flight save and fences its old acknowledgement', async () => {
+    vi.useFakeTimers();
+    const harness = createHarness({ coalesce: COALESCING });
+    applyCodeEditorYaml(harness.session, PROJECT_ID, MINIMAL_YAML, MINIMAL_YAML);
+    harness.host.markHydrated();
+    const gate = new Subject<void>();
+    harness.saveSpec.mockImplementationOnce((_id, content) =>
+      gate.pipe(map(() => ({ format: 'yaml' as const, content }))),
+    );
+    const changes = new Subject<number>();
+    harness.host.bindAutosave(changes);
+    const changed = changedYaml('In flight');
+    applyCodeEditorYaml(harness.session, PROJECT_ID, changed, changed);
+    changes.next(1);
+    await vi.advanceTimersByTimeAsync(COALESCING.quietMs);
+    applyCodeEditorYaml(harness.session, PROJECT_ID, MINIMAL_YAML, MINIMAL_YAML);
+    changes.next(2);
+    await vi.advanceTimersByTimeAsync(COALESCING.quietMs);
+    expect(harness.saveSpec).toHaveBeenCalledTimes(1);
+    gate.next();
+    gate.complete();
+    expect(harness.saveSpec).toHaveBeenCalledTimes(2);
+    expect(harness.saveSpec.mock.calls[1]?.[1]).toBe(MINIMAL_YAML.trim());
+    expect(harness.applySaved).toHaveBeenCalledTimes(1);
+    expect(harness.session.get(PROJECT_ID)?.exportYaml).toBe(MINIMAL_YAML);
+    harness.destroy();
+  });
+
+  it('flushes before navigation and stays mounted until the existing queue finishes', async () => {
+    const harness = createHarness({ coalesce: COALESCING });
+    applyCodeEditorYaml(harness.session, PROJECT_ID, MINIMAL_YAML, MINIMAL_YAML);
+    harness.host.markHydrated();
+    const gate = new Subject<void>();
+    harness.saveSpec.mockImplementation((_id, content) =>
+      gate.pipe(map(() => ({ format: 'yaml' as const, content }))),
+    );
+    const changed = changedYaml('Leaving');
+    applyCodeEditorYaml(harness.session, PROJECT_ID, changed, changed);
+    harness.host.enqueue();
+    let left = false;
+    const navigation = harness.host.canLeave().then((value) => {
+      left = value;
+    });
+    expect(harness.saveSpec).toHaveBeenCalledTimes(1);
+    expect(left).toBe(false);
+    gate.next();
+    gate.complete();
+    await navigation;
+    expect(left).toBe(true);
+    harness.destroy();
+  });
+
+  it.each([0, 412])('keeps the draft and asks before leaving after failure %i', async (status) => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const harness = createHarness({ coalesce: COALESCING });
+    applyCodeEditorYaml(harness.session, PROJECT_ID, MINIMAL_YAML, MINIMAL_YAML);
+    harness.host.markHydrated();
+    const changed = changedYaml('Unsaved');
+    applyCodeEditorYaml(harness.session, PROJECT_ID, changed, changed);
+    harness.saveSpec.mockReturnValue(throwError(() => ({ status })));
+    harness.host.enqueue();
+    expect(await harness.host.canLeave()).toBe(false);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(harness.session.get(PROJECT_ID)?.exportYaml).toBe(changed);
+    expect(harness.session.getAcknowledgedYaml(PROJECT_ID)).toBe(MINIMAL_YAML.trim());
+    confirm.mockRestore();
+    harness.destroy();
+  });
+
+  it('retains the unsaved draft and baseline across page teardown and recreation', async () => {
+    vi.useFakeTimers();
+    const first = createHarness({ coalesce: COALESCING });
+    applyCodeEditorYaml(first.session, PROJECT_ID, MINIMAL_YAML, MINIMAL_YAML);
+    first.host.markHydrated();
+    const changed = changedYaml('Retained draft');
+    applyCodeEditorYaml(first.session, PROJECT_ID, changed, changed);
+    first.host.enqueue();
+    first.destroy();
+    await vi.advanceTimersByTimeAsync(COALESCING.maxWaitMs);
+    expect(first.saveSpec).not.toHaveBeenCalled();
+    const second = createHarness({ coalesce: COALESCING, session: first.session });
+    second.host.markHydrated();
+    await vi.advanceTimersByTimeAsync(COALESCING.quietMs);
+    expect(second.saveSpec).toHaveBeenCalledTimes(1);
+    expect(second.saveSpec.mock.calls[0]?.[1]).toBe(changed.trim());
+    second.destroy();
   });
 });

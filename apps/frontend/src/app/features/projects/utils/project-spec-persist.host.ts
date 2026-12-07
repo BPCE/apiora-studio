@@ -24,6 +24,7 @@ import {
 } from './project-spec-persist.util';
 import { resolveProjectSpecPersistError } from './resolve-project-create-error.util';
 import { bindProjectSpecUnloadGuard, createSerialPersist } from './project-spec-save.queue';
+import { createSpecSaveScheduler, type SpecSaveSchedule } from './project-spec-save.scheduler';
 
 export const PROJECT_SPEC_AUTO_SAVE_DEBOUNCE_MS = 600;
 
@@ -44,10 +45,13 @@ export function createProjectSpecPersistHost(options: {
   buildFallbackYaml: () => string;
   applySaved: (saved: ProjectSpecPersistSaved) => void;
   lintRefreshToken: WritableSignal<number>;
+  coalesce?: SpecSaveSchedule;
   afterPersist?: (saved: ProjectSpecPersistSaved) => Observable<ProjectSpecPersistSaved>;
   onError?: (error: unknown) => void;
 }): {
   enqueue: () => void;
+  flush: () => void;
+  canLeave: () => Promise<boolean>;
   markHydrated: () => void;
   bindUnloadGuard: () => void;
   bindAutosave: (
@@ -80,6 +84,7 @@ export function createProjectSpecPersistHost(options: {
       return EMPTY;
     }
 
+    const projectId = project.id;
     const sessionRevision = options.specSession.getRevision();
     const saved$ = persistProjectStepSpec(options.projectsService, project, options.step, content);
     const chained$ = options.afterPersist
@@ -88,7 +93,8 @@ export function createProjectSpecPersistHost(options: {
 
     return chained$.pipe(
       tap((saved) => {
-        if (!options.getProject()) {
+        options.specSession.acknowledgeYaml(projectId, saved.yaml);
+        if (!options.getProject() || options.getProjectId() !== projectId) {
           return;
         }
 
@@ -111,14 +117,64 @@ export function createProjectSpecPersistHost(options: {
 
   const persistQueue = createSerialPersist(options.destroyRef, persist);
 
+  const scheduler = options.coalesce
+    ? createSpecSaveScheduler(() => persistQueue.enqueue(sessionYaml()), options.coalesce)
+    : null;
+  options.destroyRef.onDestroy(() => scheduler?.cancel());
+  const enqueue = () => {
+    if (sessionYaml() === lastPersistedYaml && !persistQueue.isBusy()) {
+      scheduler?.cancel();
+      return;
+    }
+    if (scheduler) scheduler.schedule();
+    else persistQueue.enqueue(sessionYaml());
+  };
+  const flush = () => {
+    if (scheduler?.isPending()) scheduler.flush();
+    else if (sessionYaml() !== lastPersistedYaml) persistQueue.enqueue(sessionYaml());
+  };
+  const canLeave = async () => {
+    if (options.isLoading()) return true;
+    flush();
+    // Stay mounted while the serial queue resolves preconditions/retries. A stalled request
+    // must not trap navigation indefinitely or imply that an asynchronous close is durable.
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        persistQueue.whenIdle(),
+        new Promise<void>((resolve) => {
+          deadline = setTimeout(resolve, 10000);
+        }),
+      ]);
+    } finally {
+      if (deadline !== undefined) clearTimeout(deadline);
+    }
+    if (!persistQueue.isBusy() && sessionYaml() === lastPersistedYaml) return true;
+    return window.confirm(
+      'Your latest changes are not saved. Leave this page? The draft remains in this browser session; closing or reloading the browser may lose it.',
+    );
+  };
+
   return {
-    enqueue: () => persistQueue.enqueue(sessionYaml()),
+    enqueue,
+    flush,
+    canLeave,
     markHydrated: () => {
-      lastPersistedYaml = sessionYaml();
+      const yaml = sessionYaml();
+      const projectId = options.getProjectId();
+      const acknowledged = options.specSession.getAcknowledgedYaml(projectId);
+      lastPersistedYaml =
+        options.coalesce &&
+        acknowledged !== undefined &&
+        options.specSession.get(projectId)?.origin !== 'server'
+          ? acknowledged
+          : yaml;
+      options.specSession.acknowledgeYaml(projectId, lastPersistedYaml);
+      if (scheduler && yaml !== lastPersistedYaml) scheduler.schedule();
     },
     bindUnloadGuard: () => {
       bindProjectSpecUnloadGuard(options.destroyRef, () => {
-        if (persistQueue.isBusy()) {
+        if (persistQueue.isBusy() || scheduler?.isPending()) {
           return true;
         }
 
@@ -130,10 +186,12 @@ export function createProjectSpecPersistHost(options: {
       });
     },
     bindAutosave: (source, autosave) => {
-      source
+      const edits = source.pipe(takeUntilDestroyed(options.destroyRef));
+      const scheduled = options.coalesce
+        ? edits
+        : edits.pipe(debounceTime(PROJECT_SPEC_AUTO_SAVE_DEBOUNCE_MS));
+      scheduled
         .pipe(
-          takeUntilDestroyed(options.destroyRef),
-          debounceTime(PROJECT_SPEC_AUTO_SAVE_DEBOUNCE_MS),
           filter(() =>
             autosave?.canAutosave
               ? autosave.canAutosave()
@@ -141,8 +199,12 @@ export function createProjectSpecPersistHost(options: {
           ),
           map(() => sessionYaml()),
           distinctUntilChanged(),
-          filter((yaml) => yaml !== lastPersistedYaml && (autosave?.extraFilter?.() ?? true)),
-          tap((yaml) => persistQueue.enqueue(yaml)),
+          filter(
+            (yaml) =>
+              (yaml !== lastPersistedYaml || (!!options.coalesce && persistQueue.isBusy())) &&
+              (autosave?.extraFilter?.() ?? true),
+          ),
+          tap(() => enqueue()),
         )
         .subscribe();
     },
