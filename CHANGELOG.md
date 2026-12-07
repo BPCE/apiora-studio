@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/BPCE/apiora-studio/compare/v0.31.0...v0.32.0) (2026-12-07)
+
+
+### Features
+
+* **modeling:** preserve contract integrity and improve editing workflows ([#178](https://github.com/BPCE/apiora-studio/issues/178)) ([83ba0f5](https://github.com/BPCE/apiora-studio/commit/83ba0f548a7b32471b2cbcae4de246a984c339ac))
+
 ## [0.31.0](https://github.com/BPCE/apiora-studio/compare/v0.30.0...v0.31.0) (2026-12-04)
 
 
