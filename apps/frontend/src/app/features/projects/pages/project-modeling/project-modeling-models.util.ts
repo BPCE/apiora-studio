@@ -3,7 +3,7 @@ import {
   convertRootFieldsForModelCombination,
   isCombinationFieldType,
   normalizeModelingField,
-  renameModelingSchemaRefsInFields,
+  renameModelingModelSchemaRefs,
   type ModelingField,
   type ModelingModel,
   type ModelingModelType,
@@ -31,16 +31,11 @@ export function applyRenamedModel(
   newName: string,
 ): ModelingModel[] {
   return models.map((model) => {
-    if (model.id === id) {
-      return { ...model, name: newName };
-    }
-    if (oldName && newName && oldName !== newName) {
-      return {
-        ...model,
-        fields: renameModelingSchemaRefsInFields(model.fields, oldName, newName),
-      };
-    }
-    return model;
+    const next =
+      oldName && newName && oldName !== newName
+        ? renameModelingModelSchemaRefs(model, oldName, newName)
+        : model;
+    return model.id === id ? { ...next, name: newName } : next;
   });
 }
 
@@ -52,11 +47,7 @@ export function applyModelShared(
   return models.map((model) => (model.id === id ? { ...model, shared } : model));
 }
 
-export function applyModelType(
-  models: ModelingModel[],
-  id: string,
-  type: string,
-): ModelingModel[] {
+export function applyModelType(models: ModelingModel[], id: string, type: string): ModelingModel[] {
   return models.map((model) => {
     if (model.id !== id) {
       return model;

@@ -7,13 +7,28 @@
     }
   </p>
 } @else {
-  <div class="modeling-parameters-list">
+  <div
+    class="modeling-parameters-list"
+    [appModelingReorder]="parameterKeys()"
+    [appModelingReorderDisabled]="!!searchQuery().trim()"
+    (reordered)="reordered.emit($event)"
+  >
     @for (param of filteredParameters(); track param.id) {
       <div
         class="modeling-parameters-list__row"
+        role="group"
+        tabindex="0"
+        [attr.aria-label]="'Parameter ' + param.name"
+        (keydown.enter)="$event.target === $event.currentTarget && selectParameter.emit(param.id)"
+        cdkDrag
+        [cdkDragData]="param.id"
+        [cdkDragDisabled]="!!searchQuery().trim()"
         [class.modeling-parameters-list__row--active]="isSelected(param.id)"
         (click)="selectParameter.emit(param.id)"
       >
+        <button type="button" [appModelingReorderHandle]="param.id">
+          <i class="ph ph-dots-six-vertical" aria-hidden="true"></i>
+        </button>
         <i class="ph ph-sliders-horizontal modeling-parameters-list__icon" aria-hidden="true"></i>
         <input
           type="text"
@@ -21,7 +36,9 @@
           [value]="param.name"
           (focus)="selectParameter.emit(param.id)"
           (click)="selectParameterFromInput(param.id, $event)"
-          (input)="updateParameter.emit({ id: param.id, patch: { name: $any($event.target).value } })"
+          (input)="
+            updateParameter.emit({ id: param.id, patch: { name: $any($event.target).value } })
+          "
         />
         <button
           type="button"

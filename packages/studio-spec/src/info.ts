@@ -1,4 +1,4 @@
-import { dump, load } from 'js-yaml';
+import { CORE_SCHEMA, dump, load } from 'js-yaml';
 import { detectSpecIdentity, type SpecIdentity } from '@apiora/oas-parser';
 
 import {
@@ -688,7 +688,7 @@ function readString(value: unknown): string {
 }
 
 function loadYaml(content: string): unknown {
-  return load(content);
+  return load(content, { schema: CORE_SCHEMA });
 }
 
 function dumpYaml(document: OpenApiDocument): string {

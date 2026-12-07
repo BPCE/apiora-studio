@@ -168,6 +168,33 @@
           </select>
         </div>
 
+        @if (current.type === 'array') {
+          <div class="field-detail-modal__grid field-detail-modal__grid--2">
+            @for (key of arrayLimitKeys; track key) {
+              <div class="field-detail-modal__field">
+                <label class="apiora-label" [for]="'detail-' + key">{{ key }}</label>
+                <input
+                  [id]="'detail-' + key"
+                  type="number"
+                  min="0"
+                  step="1"
+                  class="apiora-input"
+                  [value]="current.fieldExtras?.[key] ?? ''"
+                  (input)="updateArrayLimit(key, $any($event.target).value)"
+                />
+              </div>
+            }
+          </div>
+          <label class="field-detail-modal__inline-check">
+            <input
+              type="checkbox"
+              [checked]="current.fieldExtras?.['uniqueItems'] === true"
+              (change)="updateUniqueItems($any($event.target).checked)"
+            />
+            <span>uniqueItems</span>
+          </label>
+        }
+
         @if (showSchemaRef()) {
           <div class="field-detail-modal__field">
             <label class="apiora-label" for="detail-schema-ref">

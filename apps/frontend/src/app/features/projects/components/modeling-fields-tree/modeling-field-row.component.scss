@@ -1,3 +1,7 @@
+@use '../modeling-reorder/modeling-reorder' as reorder;
+
+@include reorder.collection;
+
 .field-row {
   position: relative;
 }
@@ -67,11 +71,12 @@
 
 .field-row__line {
   display: flex;
-  min-width: 0;
+  min-width: 24rem;
   align-items: center;
   gap: 0.375rem;
   padding: 0.25rem 0.5rem;
   border-radius: 0.25rem;
+  border-left: 2px solid transparent;
   cursor: pointer;
 }
 
@@ -92,7 +97,13 @@
   background: rgb(6 78 59 / 0.35);
 }
 
+.field-row__caret-placeholder {
+  width: 0.75rem;
+  flex-shrink: 0;
+}
+
 .field-row__caret {
+  width: 0.75rem;
   flex-shrink: 0;
   padding: 0;
   border: none;
@@ -102,6 +113,7 @@
 }
 
 .field-row__name {
+  width: clamp(3rem, 28cqi, 12.5rem);
   min-width: 3rem;
   max-width: 12.5rem;
   flex: 0 1 auto;
@@ -294,7 +306,7 @@
 
 .field-row__spacer {
   flex: 1;
-  min-width: 1.25rem;
+  min-width: 0.25rem;
 }
 
 .field-row__check {
@@ -315,7 +327,7 @@
   height: 0.75rem;
 }
 
-@container modeling-fields (max-width: 22rem) {
+@container modeling-fields (max-width: 32rem) {
   .field-row__check span {
     display: none;
   }
@@ -346,4 +358,12 @@
 
 .field-row__name.modeling-fields-tree__control--lint-info {
   box-shadow: 0 0 0 1px rgb(14 165 233);
+}
+
+.field-row__drag {
+  opacity: 0.35;
+}
+.field-row__line:hover .field-row__drag,
+.field-row__drag:focus-visible {
+  opacity: 1;
 }

@@ -1,3 +1,4 @@
+import { MODELING_SCHEMA_SOURCE, type ModelingSchemaSource } from './modeling-schema-source';
 import {
   buildSchemaFromModel,
   isSwaggerPlaceholderSchema,
@@ -10,6 +11,8 @@ import {
 export type ModelingEndpointSchemaSourceMode = 'inline' | 'ref';
 
 export interface ModelingEndpointSchemaDoc {
+  [MODELING_SCHEMA_SOURCE]?: ModelingSchemaSource;
+  unsupported?: boolean;
   sourceMode: ModelingEndpointSchemaSourceMode;
   schemaRef: string;
   type: ModelingModelType;
@@ -50,6 +53,8 @@ export function normalizeModelingEndpointSchemaDoc(
   doc: ModelingEndpointSchemaDoc,
 ): ModelingEndpointSchemaDoc {
   return {
+    [MODELING_SCHEMA_SOURCE]: doc[MODELING_SCHEMA_SOURCE],
+    ...(doc.unsupported ? { unsupported: true } : {}),
     sourceMode: doc.sourceMode === 'ref' ? 'ref' : 'inline',
     schemaRef: doc.schemaRef ?? '',
     type: doc.type ?? 'object',
@@ -65,6 +70,7 @@ export function isModelingEndpointSchemaDocEmpty(
   if (!doc) {
     return true;
   }
+  if (doc.unsupported) return false;
   if (doc.sourceMode === 'ref') {
     return !doc.schemaRef.trim();
   }
@@ -85,17 +91,20 @@ export function modelingEndpointSchemaLabel(
 
 export function buildOpenApiSchemaFromModelingEndpointDoc(
   doc: ModelingEndpointSchemaDoc | null | undefined,
-): Record<string, unknown> | null {
+): Record<string, unknown> | boolean | null {
+  if (doc?.unsupported && doc[MODELING_SCHEMA_SOURCE])
+    return doc[MODELING_SCHEMA_SOURCE].schema as Record<string, unknown> | boolean;
   if (!doc || isModelingEndpointSchemaDocEmpty(doc)) {
     return null;
   }
 
   if (doc.sourceMode === 'ref') {
     const ref = doc.schemaRef.trim();
-    return ref ? { $ref: ref } : null;
+    return ref ? { ...doc.schemaExtras, $ref: ref } : null;
   }
 
   const built = buildSchemaFromModel({
+    [MODELING_SCHEMA_SOURCE]: doc[MODELING_SCHEMA_SOURCE],
     id: 'endpoint-schema',
     name: 'EndpointSchema',
     type: doc.type || 'object',
@@ -161,6 +170,12 @@ export function parseModelingEndpointSchemaDoc(raw: unknown): ModelingEndpointSc
 export function modelingEndpointSchemaFromOpenApiSchema(
   schema: unknown,
 ): ModelingEndpointSchemaDoc | null {
+  if (typeof schema === 'boolean')
+    return {
+      ...createEmptyModelingEndpointSchemaDoc(),
+      unsupported: true,
+      [MODELING_SCHEMA_SOURCE]: { schema, projection: {} },
+    };
   if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
     return null;
   }
@@ -174,33 +189,22 @@ export function modelingEndpointSchemaFromOpenApiSchema(
       type: 'object',
       fields: [],
       exemple: '',
-      schemaExtras: {},
+      schemaExtras: Object.fromEntries(Object.entries(record).filter(([key]) => key !== '$ref')),
     });
   }
 
-  const hasArray = record['type'] === 'array' && record['items'] != null;
-  const hasComposition = ['allOf', 'oneOf', 'anyOf'].some((keyword) =>
-    Array.isArray(record[keyword]),
-  );
-  const propertiesRaw = record['properties'];
-  const hasProperties =
-    !!propertiesRaw &&
-    typeof propertiesRaw === 'object' &&
-    !Array.isArray(propertiesRaw) &&
-    Object.keys(propertiesRaw as Record<string, unknown>).length > 0;
-
-  if (!hasComposition && !hasProperties && !hasArray) {
-    return null;
-  }
-
   const model = tryParseModelFromSchema('EndpointSchema', schema);
-  if (!model) {
-    return null;
-  }
+  if (!model)
+    return {
+      ...createEmptyModelingEndpointSchemaDoc(),
+      unsupported: true,
+      [MODELING_SCHEMA_SOURCE]: { schema, projection: {} },
+    };
 
   return normalizeModelingEndpointSchemaDoc({
     sourceMode: 'inline',
     schemaRef: '',
+    [MODELING_SCHEMA_SOURCE]: model[MODELING_SCHEMA_SOURCE],
     type: model.type,
     fields: model.fields,
     exemple: model.exemple,

@@ -16,13 +16,25 @@ export function reconcileLoadedModelingSchemas(
   requestBodies: ModelingEndpointSchemasDoc,
   responses: ModelingEndpointSchemasDoc,
   paths: Record<string, unknown>,
+  readOnlySchemaNames: ReadonlySet<string> = new Set(),
 ): {
   models: ModelingModel[];
   requestBodies: ModelingEndpointSchemasDoc;
   responses: ModelingEndpointSchemasDoc;
   passthroughSchemas: Record<string, unknown>;
 } {
-  const partition = partitionSchemasForModeling(schemas);
+  const partition = partitionSchemasForModeling(
+    Object.fromEntries(Object.entries(schemas).filter(([name]) => !readOnlySchemaNames.has(name))),
+  );
+  for (const name of readOnlySchemaNames) {
+    if (Object.hasOwn(schemas, name))
+      Object.defineProperty(partition.passthroughSchemas, name, {
+        value: schemas[name],
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+  }
   const passthroughNames = Object.keys(partition.passthroughSchemas);
   let models = ensureUniqueModelIds(partition.models.map(normalizeModelingModel));
   models = models.map((model) => ({
@@ -33,11 +45,13 @@ export function reconcileLoadedModelingSchemas(
     requestBodies,
     paths,
     'requestBody',
+    true,
   );
   const hydratedResponses = hydrateModelingEndpointSchemasFromOpenApiPaths(
     responses,
     paths,
     'response',
+    true,
   );
   return {
     models,

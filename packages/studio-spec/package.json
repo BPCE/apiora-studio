@@ -30,7 +30,8 @@
   "dependencies": {
     "@apiora/oas-diagnostics": "workspace:*",
     "@apiora/oas-parser": "workspace:*",
-    "js-yaml": "^4.1.0"
+    "js-yaml": "^4.1.0",
+    "yaml": "^2.9.0"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",

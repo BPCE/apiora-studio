@@ -1,7 +1,9 @@
+import { CdkDrag } from '@angular/cdk/drag-drop';
 import { NgClass } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
+  computed,
   Component,
   ElementRef,
   inject,
@@ -21,15 +23,19 @@ import {
   type ModelingField,
   type ModelingFieldType,
 } from '@apiora/studio-spec';
+
 import { buildLintControlClass } from '../../utils/lint/core/project-lint-control.util';
 import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
 import { ModelingFieldDetailModalService } from '../modeling-field-detail-modal/modeling-field-detail-modal.service';
-import { ModelingSchemaRefPickerService } from '../modeling-schema-ref-picker/modeling-schema-ref-picker.service';
 import {
-  MODELING_FIELD_TYPE_MENU_ITEMS,
-  schemaSlotTypeMenuItems,
-} from '../modeling-type-menu/modeling-type-menu.data';
+  ModelingReorderDirective,
+  ModelingReorderHandleDirective,
+  type ModelingReorder,
+} from '../modeling-reorder/modeling-reorder.directive';
+import { ModelingSchemaRefPickerService } from '../modeling-schema-ref-picker/modeling-schema-ref-picker.service';
+import { schemaSlotTypeMenuItems } from '../modeling-type-menu/modeling-type-menu.data';
 import { ModelingTypeMenuService } from '../modeling-type-menu/modeling-type-menu.service';
+import type { ModelingFieldsReorder } from './modeling-fields-tree.reorder';
 
 export type ModelingFieldNameEnterEvent = {
   fieldId: string;
@@ -41,7 +47,14 @@ export type ModelingFieldNameEnterEvent = {
 @Component({
   selector: 'app-modeling-field-row',
   standalone: true,
-  imports: [FormsModule, NgClass, ModelingFieldRowComponent],
+  imports: [
+    CdkDrag,
+    ModelingReorderDirective,
+    ModelingReorderHandleDirective,
+    FormsModule,
+    NgClass,
+    ModelingFieldRowComponent,
+  ],
   templateUrl: './modeling-field-row.component.html',
   styleUrl: './modeling-field-row.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,6 +72,7 @@ export class ModelingFieldRowComponent {
   readonly fieldId = input.required<string>();
   readonly modelId = input<string | null>(null);
   readonly readOnly = input(false);
+  readonly specVersion = input('3.0.3');
   readonly lintHighlight = input<{
     fieldId: string;
     severity: LinterSeverityFilter;
@@ -66,6 +80,7 @@ export class ModelingFieldRowComponent {
   readonly level = input(0);
   readonly isLast = input(false);
   readonly parentCombines = input(false);
+  readonly arrayItem = input(false);
   readonly selectedFieldId = input<string | null>(null);
 
   readonly fieldChange = output<{ fieldId: string; patch: Partial<ModelingField> }>();
@@ -73,11 +88,25 @@ export class ModelingFieldRowComponent {
   readonly removeField = output<string>();
   readonly addChild = output<string>();
   readonly nameEnter = output<ModelingFieldNameEnterEvent>();
+  readonly fieldsReorder = output<ModelingFieldsReorder>();
+  readonly reorderable = input(true);
+
+  protected childKeys(): string[] {
+    return (this.field().children ?? []).map((field) => field.id);
+  }
+  protected reorderChildren(event: ModelingReorder): void {
+    this.fieldsReorder.emit({ ...event, parentId: this.field().id });
+  }
 
   constructor() {
     afterNextRender(
       () => {
-        if (this.readOnly() || this.isSchemaEntry() || this.field().name.trim()) {
+        if (
+          this.readOnly() ||
+          this.isSchemaEntry() ||
+          this.arrayItem() ||
+          this.field().name.trim()
+        ) {
           return;
         }
         this.focusNameInput();
@@ -86,11 +115,25 @@ export class ModelingFieldRowComponent {
     );
   }
 
+  protected readonly compactArray = computed(() => {
+    const field = this.field();
+    const item = field.children?.[0];
+    return (
+      field.type === 'array' &&
+      field.children?.length === 1 &&
+      !!item &&
+      !item.unsupported &&
+      !fieldTypeAllowsChildren(item.type) &&
+      !item.children?.length
+    );
+  });
+
   protected canHaveChildren(): boolean {
-    if (this.isSchemaEntry()) {
-      return this.field().type === 'object';
-    }
-    return fieldTypeAllowsChildren(this.field().type);
+    return (
+      !this.field().unsupported &&
+      fieldTypeAllowsChildren(this.field().type) &&
+      !this.compactArray()
+    );
   }
 
   protected canAddChild(): boolean {
@@ -123,7 +166,10 @@ export class ModelingFieldRowComponent {
   }
 
   protected isSelected(): boolean {
-    return this.selectedFieldId() === this.fieldId();
+    return (
+      this.selectedFieldId() === this.fieldId() ||
+      (this.compactArray() && this.selectedFieldId() === `${this.fieldId()}-child-0`)
+    );
   }
 
   protected fieldNameDomId(): string | null {
@@ -148,13 +194,15 @@ export class ModelingFieldRowComponent {
     return isCombinationFieldType(this.field().type);
   }
 
-  /** Template isSchema: composition slot, object only (no name / type menu). */
+  /** Anonymous composition member; its type is editable but it has no property name. */
   protected isSchemaEntry(): boolean {
     return !!this.field().isSchema;
   }
 
   protected showReqReadOnly(): boolean {
-    return !this.isSchemaEntry() && !this.parentCombines() && !this.isCombinaison();
+    return (
+      !this.isSchemaEntry() && !this.arrayItem() && !this.parentCombines() && !this.isCombinaison()
+    );
   }
 
   protected typeLabel(): string {
@@ -252,12 +300,31 @@ export class ModelingFieldRowComponent {
     });
   }
 
+  protected openItemsDetail(event: MouseEvent): void {
+    event.stopPropagation();
+    const item = this.field().children?.[0];
+    if (!item) return;
+    const fieldId = `${this.fieldId()}-child-0`;
+    this.selectField.emit(fieldId);
+    this.fieldDetailModal.openField(
+      item,
+      (patch) => {
+        this.fieldChange.emit({ fieldId, patch });
+      },
+      true,
+    );
+  }
+
   protected openFieldDetail(event: MouseEvent): void {
     event.stopPropagation();
     this.selectField.emit(this.fieldId());
-    this.fieldDetailModal.openField(this.field(), (patch) => {
-      this.fieldChange.emit({ fieldId: this.fieldId(), patch });
-    });
+    this.fieldDetailModal.openField(
+      this.field(),
+      (patch) => {
+        this.fieldChange.emit({ fieldId: this.fieldId(), patch });
+      },
+      this.arrayItem(),
+    );
   }
 
   protected openTypeMenu(event: MouseEvent): void {
@@ -273,7 +340,7 @@ export class ModelingFieldRowComponent {
       return;
     }
 
-    this.typeMenu.open(anchor, MODELING_FIELD_TYPE_MENU_ITEMS, 'field', (type) => {
+    this.typeMenu.open(anchor, schemaSlotTypeMenuItems(this.specVersion()), 'field', (type) => {
       const nextType = type as ModelingFieldType;
       if (nextType === 'model') {
         this.schemaRefPicker.open(this.fieldId(), this.field().schemaRef ?? '', (ref) => {
@@ -312,23 +379,28 @@ export class ModelingFieldRowComponent {
   }
 
   private openSchemaSlotTypeMenu(anchor: HTMLElement): void {
-    const currentType = this.field().type === 'model' ? 'model' : 'object';
-    this.typeMenu.open(anchor, schemaSlotTypeMenuItems(currentType), 'schema-slot', (type) => {
-      if (type === 'object') {
+    this.typeMenu.open(
+      anchor,
+      schemaSlotTypeMenuItems(this.specVersion()),
+      'schema-slot',
+      (type) => {
+        if (type === 'model') {
+          this.openSchemaRefPickerForSlot();
+          return;
+        }
+        const nextType = type as ModelingFieldType;
         this.fieldChange.emit({
           fieldId: this.fieldId(),
           patch: {
-            type: 'object',
+            type: nextType,
             schemaRef: undefined,
-            children: this.field().children ?? [],
+            children: nextType === this.field().type ? this.field().children : [],
             expanded: true,
             isSchema: true,
           },
         });
-        return;
-      }
-      this.openSchemaRefPickerForSlot();
-    });
+      },
+    );
   }
 
   private openSchemaRefPickerForSlot(): void {

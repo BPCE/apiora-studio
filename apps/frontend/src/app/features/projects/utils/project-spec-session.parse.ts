@@ -1,5 +1,5 @@
-import type { OpenApiDocument } from '@apiora/studio-spec';
-import { load as loadYaml } from 'js-yaml';
+import { assertSafeModelingGraph, type OpenApiDocument } from '@apiora/studio-spec';
+import { CORE_SCHEMA, load as loadYaml } from 'js-yaml';
 
 export const EMPTY_OPENAPI_YAML = `openapi: 3.0.0
 info:
@@ -28,7 +28,7 @@ export function tryParseOpenApiPreviewDocument(yaml: string): OpenApiDocument | 
     return null;
   }
   try {
-    const parsed: unknown = loadYaml(yaml);
+    const parsed: unknown = loadYaml(yaml, { schema: CORE_SCHEMA });
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return null;
     }
@@ -46,6 +46,7 @@ export function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 export function stableJson(value: unknown): string {
+  assertSafeModelingGraph(value);
   return JSON.stringify(sortKeysDeep(value));
 }
 

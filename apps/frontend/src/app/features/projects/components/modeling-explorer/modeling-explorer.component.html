@@ -31,6 +31,7 @@
             type="button"
             class="apiora-btn apiora-btn-secondary apiora-btn-xs modeling-explorer__add-btn"
             title="Add model"
+            [disabled]="!!safetyMessage()"
             (click)="addModel.emit(); $event.stopPropagation()"
           >
             <i class="ph ph-plus text-sm" aria-hidden="true"></i>
@@ -43,7 +44,10 @@
           <div class="modeling-explorer__search">
             <label class="sr-only" for="model-explorer-search">Search in model list</label>
             <div class="modeling-explorer__search-inner">
-              <i class="ph ph-magnifying-glass modeling-explorer__search-icon" aria-hidden="true"></i>
+              <i
+                class="ph ph-magnifying-glass modeling-explorer__search-icon"
+                aria-hidden="true"
+              ></i>
               <input
                 id="model-explorer-search"
                 type="search"
@@ -56,7 +60,12 @@
             </div>
           </div>
           <div class="modeling-explorer__list">
-            <div class="modeling-explorer__list-inner">
+            <div
+              class="modeling-explorer__list-inner"
+              [appModelingReorder]="modelKeys()"
+              [appModelingReorderDisabled]="!!searchQuery().trim() || !!editingModelId()"
+              (reordered)="reorderModel.emit($event)"
+            >
               @if (filteredModels().length === 0) {
                 <p class="modeling-explorer__empty">
                   @if (models().length === 0) {
@@ -66,12 +75,33 @@
                   }
                 </p>
               }
+              @if (safetyMessage()) {
+                <p class="modeling-explorer__empty" role="alert">{{ safetyMessage() }}</p>
+              }
+              @if (unsupportedSchemaNames().length) {
+                <p class="modeling-explorer__empty">
+                  Unsupported schemas are preserved. Edit in Code Editor:
+                  {{ unsupportedSchemaNames().join(', ') }}.
+                </p>
+              }
               @for (model of filteredModels(); track model.id) {
                 <div
                   class="modeling-explorer__model-row"
+                  role="group"
+                  tabindex="0"
+                  [attr.aria-label]="'Model ' + model.name"
+                  (keydown.enter)="
+                    $event.target === $event.currentTarget && selectModelRow(model.id, $event)
+                  "
+                  cdkDrag
+                  [cdkDragData]="model.id"
+                  [cdkDragDisabled]="!!searchQuery().trim() || !!editingModelId()"
                   [class.modeling-explorer__model-row--active]="isModelSelected(model.id)"
                   (click)="selectModelRow(model.id, $event)"
                 >
+                  <button type="button" [appModelingReorderHandle]="model.id">
+                    <i class="ph ph-dots-six-vertical" aria-hidden="true"></i>
+                  </button>
                   <i class="ph ph-cube modeling-explorer__model-icon" aria-hidden="true"></i>
                   @if (editingModelId() === model.id) {
                     <input
@@ -82,7 +112,9 @@
                       [ngClass]="lintControlClass(model.id)"
                       [value]="model.name"
                       (click)="$event.stopPropagation()"
-                      (input)="updateModelName.emit({ id: model.id, name: $any($event.target).value })"
+                      (input)="
+                        updateModelName.emit({ id: model.id, name: $any($event.target).value })
+                      "
                       (keydown)="handleModelNameKeydown($event, model.id)"
                       (blur)="stopEditingModel()"
                     />
@@ -222,6 +254,10 @@
                 </div>
               }
               <div class="modeling-explorer__list modeling-explorer__list--compact">
+                <app-modeling-component-list
+                  [names]="componentNames()[folder.key] ?? []"
+                  (reordered)="reorderComponent.emit({ category: folder.key, move: $event })"
+                />
                 @switch (folder.key) {
                   @case ('requestBodies') {
                     <app-modeling-route-list
@@ -233,6 +269,7 @@
                       [projectId]="projectId()"
                       [searchQuery]="requestBodySearchQuery()"
                       (selectRoute)="selectRequestBodyRoute.emit($event)"
+                      (reordered)="reorderRoute.emit($event)"
                     />
                   }
                   @case ('responses') {
@@ -244,6 +281,7 @@
                       [projectId]="projectId()"
                       [searchQuery]="responseSearchQuery()"
                       (selectRoute)="selectResponseRoute.emit($event)"
+                      (reordered)="reorderRoute.emit($event)"
                     />
                   }
                   @case ('parameters') {
@@ -253,12 +291,15 @@
                       [editorKind]="editorKind()"
                       [searchQuery]="parameterSearchQuery()"
                       (selectParameter)="selectParameter.emit($event)"
+                      (reordered)="reorderParameter.emit($event)"
                       (removeParameter)="removeParameter.emit($event)"
                       (updateParameter)="updateParameter.emit($event)"
                     />
                   }
                   @default {
-                    <p class="modeling-explorer__empty">Coming soon</p>
+                    @if (!componentNames()[folder.key]?.length) {
+                      <p class="modeling-explorer__empty">No reusable components</p>
+                    }
                   }
                 }
               </div>

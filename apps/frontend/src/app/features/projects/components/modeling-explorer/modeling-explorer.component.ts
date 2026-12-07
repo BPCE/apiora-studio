@@ -1,7 +1,9 @@
+import { CdkDrag } from '@angular/cdk/drag-drop';
 import { NgClass } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
+  computed,
   Component,
   ElementRef,
   inject,
@@ -14,9 +16,16 @@ import {
 import { FormsModule } from '@angular/forms';
 
 import type { ModelingModel, ModelingParameter, OpenApiHttpMethod } from '@apiora/studio-spec';
+
 import { buildLintControlClass } from '../../utils/lint/core/project-lint-control.util';
 import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
 import { ModelingParametersListComponent } from '../modeling-parameters-list/modeling-parameters-list.component';
+import { ModelingComponentListComponent } from '../modeling-reorder/modeling-component-list.component';
+import {
+  ModelingReorderDirective,
+  ModelingReorderHandleDirective,
+  type ModelingReorder,
+} from '../modeling-reorder/modeling-reorder.directive';
 import {
   ModelingRouteListComponent,
   type ModelingRouteListItem,
@@ -44,7 +53,16 @@ export const MODELING_EXPLORER_FOLDERS: {
 @Component({
   selector: 'app-modeling-explorer',
   standalone: true,
-  imports: [FormsModule, NgClass, ModelingRouteListComponent, ModelingParametersListComponent],
+  imports: [
+    CdkDrag,
+    ModelingReorderDirective,
+    ModelingReorderHandleDirective,
+    ModelingComponentListComponent,
+    FormsModule,
+    NgClass,
+    ModelingRouteListComponent,
+    ModelingParametersListComponent,
+  ],
   templateUrl: './modeling-explorer.component.html',
   styleUrl: './modeling-explorer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,7 +75,20 @@ export class ModelingExplorerComponent {
   protected readonly editingModelId = signal<string | null>(null);
   private modelNameBeforeEdit = '';
 
+  readonly reorderModel = output<ModelingReorder>();
+  readonly reorderParameter = output<ModelingReorder>();
+  readonly reorderRoute = output<ModelingReorder>();
+  readonly reorderComponent = output<{ category: string; move: ModelingReorder }>();
+  readonly componentNames = input<Partial<Record<string, string[]>>>({});
+  protected modelKeys(): string[] {
+    return this.filteredModels().map((model) => model.id);
+  }
   readonly models = input.required<ModelingModel[]>();
+  readonly safetyMessage = input<string | null>(null);
+  readonly unsupportedSchemas = input<Record<string, unknown>>({});
+  protected readonly unsupportedSchemaNames = computed(() =>
+    Object.keys(this.unsupportedSchemas()),
+  );
   readonly journeyRoutes = input<ModelingRouteListItem[]>([]);
   readonly projectId = input('');
   readonly parameters = input<ModelingParameter[]>([]);
@@ -156,16 +187,23 @@ export class ModelingExplorerComponent {
   protected startEditingModel(modelId: string, event: Event): void {
     event.stopPropagation();
     const model = this.models().find((item) => item.id === modelId);
-    this.modelNameBeforeEdit = model?.name ?? '';
-    this.editingModelId.set(modelId);
     this.selectModel.emit(modelId);
+    if (model) this.renameModel(model);
+  }
+
+  renameModel(model: ModelingModel): void {
+    this.modelNameBeforeEdit = model.name;
+    this.editingModelId.set(model.id);
     afterNextRender(
       () => {
         const input = this.modelNameInput()?.nativeElement;
         if (!input) {
           return;
         }
-        input.focus();
+        input.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        input.focus({ preventScroll: true });
+        const list = input.closest('.modeling-explorer__list');
+        if (this.models()[0]?.id === model.id && list) list.scrollTop = 0;
         input.select();
       },
       { injector: this.injector },

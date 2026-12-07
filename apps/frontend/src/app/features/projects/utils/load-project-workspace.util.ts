@@ -1,4 +1,9 @@
-import { loadSpecSnapshotsFromYaml, type OpenApiProjectSpecSnapshots } from '@apiora/studio-spec';
+import { inspectModelingYaml } from './modeling-yaml-safety';
+import {
+  createEmptyProjectSpecSnapshots,
+  loadSpecSnapshotsFromYaml,
+  type OpenApiProjectSpecSnapshots,
+} from '@apiora/studio-spec';
 import type { Project, ProjectSpecResponse } from '@apiora/contracts';
 import { map, Observable, of, switchMap } from 'rxjs';
 
@@ -73,12 +78,14 @@ export function fetchProjectWorkspaceBundle$(
       if (peek !== null) {
         return of({ project, specContent: peek });
       }
-      return projectsService.getSpec(projectId).pipe(
-        map((spec: ProjectSpecResponse) => ({ project, specContent: spec.content })),
-      );
+      return projectsService
+        .getSpec(projectId)
+        .pipe(map((spec: ProjectSpecResponse) => ({ project, specContent: spec.content })));
     }),
     map(({ project, specContent }) => {
-      const hydrateContent = resolveHydrateContent(projectId, specContent, specSession);
+      const hydrateContent = inspectModelingYaml(specContent).safe
+        ? resolveHydrateContent(projectId, specContent, specSession)
+        : specContent;
       const fingerprintBefore = buildProjectSessionFingerprint(specSession, projectId);
       const existing = workspaceStore.get(projectId);
       const canReuseSnapshots =
@@ -87,7 +94,9 @@ export function fetchProjectWorkspaceBundle$(
         existing.hydrateContent === hydrateContent;
       const snapshots = canReuseSnapshots
         ? existing.snapshots
-        : loadSpecSnapshotsFromYaml(hydrateContent);
+        : inspectModelingYaml(hydrateContent).safe
+          ? loadSpecSnapshotsFromYaml(hydrateContent)
+          : createEmptyProjectSpecSnapshots();
 
       // Caller should refresh fingerprint after bootstrapSessionAfterPageHydrate via
       // `rememberProjectWorkspaceBundle`.

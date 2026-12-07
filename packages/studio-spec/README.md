@@ -17,6 +17,7 @@ The Angular studio’s **live** source of truth is `ProjectSpecSessionService`, 
 | `security` | Security schemes and global requirements |
 | `endpoints` | `x-apiora-endpoints` and path operations |
 | `snapshots` | Load studio state from YAML, export vs persist |
+| `modeling-yaml-*` | Targeted native AST edits, alias safety, ordering and insertion |
 | `yaml` | Structural YAML check adapter (`@apiora/oas-parser`) |
 
 ## Related packages

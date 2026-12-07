@@ -32,7 +32,8 @@ Form, Ace, and Swagger are **projections** of this entry.
 ```mermaid
 flowchart LR
   subgraph writers [Writers]
-    F[Journey forms]
+    F[Other journey forms]
+    M[Modeling projection]
     C[Ace Code Editor]
     S[GET /spec hydrate]
   end
@@ -46,17 +47,19 @@ flowchart LR
     D[PUT /spec]
   end
   F -->|immediate applyFormExport| E
+  M -->|targeted AST transaction| E
   C -->|immediate applyCodeEditorYaml| E
   S -->|hydrateSessionFromServer| E
   E --> SW
   E --> CE
   E --> FM
-  E -->|600 ms debounce, serial queue| D
+  E -->|bounded scheduling, serial queue| D
 ```
 
 | Surface | When it writes the session | When it reads |
 |---------|----------------------------|---------------|
-| Form | On every edit (`applyFormExport`) | Hydrate + locked merge |
+| Other forms | On every edit (`applyFormExport`) | Hydrate + locked merge |
+| Modeling | Targeted native AST mutation with atomic local-draft identity | Native schema projection |
 | Code Editor | On valid YAML (`applyCodeEditorYaml`) | `resolveEditorYaml` (no `x-apiora-*`) |
 | Swagger | Never | `resolveSwaggerDoc` (`doc`, or last valid `doc` if the draft is invalid) |
 | Disk | Never as SoT | `GET /spec` only to hydrate an empty session |
@@ -86,6 +89,31 @@ The six steps (Info, Needs, Paths, Modeling, Security, Endpoints) share `createP
 - serial persist + unload guard.
 
 Security updates `components.securitySchemes` **before** `applyFormExport`.
+
+## Modeling native mutations and save lifecycle
+
+The framework-independent `modeling-yaml-*` layer in `@apiora/studio-spec` owns
+native node patching, insertion, reorder and alias safety. Forms propose changes
+only for the selected schema; unsupported neighboring native nodes never pass
+through an exhaustive form rebuild. The canonical session remains authoritative.
+
+One lazily constructed AST is retained for the active Modeling draft, keyed by
+session entry identity, not backend ETag. Transactions use an isolated copy and
+publish AST/document/export/persisted YAML atomically. External writers invalidate
+it; failure/no-op leaves it unchanged; project switching/teardown evicts it. The
+root service imports only AST types, keeping YAML construction in the lazy feature.
+
+Modeling opts into a common 600 ms quiet / 2,500 ms maximum scheduling window for
+form changes, Code Editor and drops. This feeds the existing serial queue; other
+journey pages keep their existing debounce. Navigation flushes and awaits the
+queue, then warns on failure/stall. Export flushes but downloads the current local
+contract independently of network success. A retained acknowledgement marker
+keeps dirty drafts distinguishable after page recreation. Browser unload warns;
+it does not promise that asynchronous persistence or crash recovery will succeed.
+
+See the [engineering validation](../validation/modeling-architecture-consolidation.md)
+for invalidation rules, exact-byte inverses, performance/memory tradeoffs and known
+full-suite lint-fixture failures. The backend lint pipeline is unchanged.
 
 ## Code map
 

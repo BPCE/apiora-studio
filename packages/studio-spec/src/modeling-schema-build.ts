@@ -1,3 +1,5 @@
+import { assertSafeModelingGraph } from './modeling-graph-safety';
+import { MODELING_SCHEMA_SOURCE, preserveModelingSchema } from './modeling-schema-source';
 import { normalizeModelingField } from './modeling-form';
 import type { ModelingField, ModelingFieldType, ModelingModel } from './modeling-types';
 
@@ -12,20 +14,27 @@ export function buildSchemasFromModels(
     if (!key) {
       continue;
     }
-    schemas[key] = buildSchemaFromModel(model);
+    defineSchemaKey(schemas, key, buildSchemaFromModel(model));
   }
 
   return schemas;
 }
 
 export function buildSchemaFromModel(model: ModelingModel): Record<string, unknown> {
+  assertSafeModelingGraph(model);
+  const projection = buildModelProjection(model);
+  const source = model[MODELING_SCHEMA_SOURCE];
+  return (
+    source ? preserveModelingSchema(source.schema, source.projection, projection) : projection
+  ) as Record<string, unknown>;
+}
+
+function buildModelProjection(model: ModelingModel): Record<string, unknown> {
   const modelType = model.type || 'object';
   const extras = { ...(model.schemaExtras ?? {}) };
 
   if (modelType === 'allOf' || modelType === 'oneOf' || modelType === 'anyOf') {
-    const list = model.fields
-      .map((field) => buildFieldSchema(field))
-      .filter((schema) => !isSwaggerPlaceholderSchema(schema));
+    const list = model.fields.map((field) => buildFieldSchema(field));
     return {
       ...extras,
       [modelType]: list.length > 0 ? list : [{ type: 'object' }],
@@ -57,10 +66,10 @@ export function buildSchemaFromModel(model: ModelingModel): Record<string, unkno
       continue;
     }
     const built = buildFieldSchema(field);
-    if (isSwaggerPlaceholderSchema(built)) {
+    if (!field[MODELING_SCHEMA_SOURCE] && isSwaggerPlaceholderSchema(built)) {
       continue;
     }
-    properties[key] = built;
+    defineSchemaKey(properties, key, built);
     if (field.required) {
       required.push(key);
     }
@@ -77,7 +86,18 @@ export function buildSchemaFromModel(model: ModelingModel): Record<string, unkno
   return schema;
 }
 
-function buildFieldSchema(field: ModelingField): Record<string, unknown> {
+export function buildFieldSchema(field: ModelingField): Record<string, unknown> | boolean {
+  assertSafeModelingGraph(field);
+  const source = field[MODELING_SCHEMA_SOURCE];
+  if (source) assertSafeModelingGraph(source.schema);
+  if (field.unsupported && source) return source.schema as Record<string, unknown> | boolean;
+  const projection = buildFieldProjection(field);
+  return (
+    source ? preserveModelingSchema(source.schema, source.projection, projection) : projection
+  ) as Record<string, unknown>;
+}
+
+function buildFieldProjection(field: ModelingField): Record<string, unknown> {
   const normalized = normalizeModelingField(field);
   const extras = { ...(normalized.fieldExtras ?? {}) };
 
@@ -92,10 +112,10 @@ function buildFieldSchema(field: ModelingField): Record<string, unknown> {
           continue;
         }
         const built = buildFieldSchema(child);
-        if (isSwaggerPlaceholderSchema(built)) {
+        if (!child[MODELING_SCHEMA_SOURCE] && isSwaggerPlaceholderSchema(built)) {
           continue;
         }
-        properties[key] = built;
+        defineSchemaKey(properties, key, built);
         if (child.required) {
           required.push(key);
         }
@@ -123,9 +143,7 @@ function buildFieldSchema(field: ModelingField): Record<string, unknown> {
   }
 
   if (normalized.type === 'allOf' || normalized.type === 'oneOf' || normalized.type === 'anyOf') {
-    const inner = (normalized.children ?? [])
-      .map((child) => buildFieldSchema(child))
-      .filter((schema) => !isSwaggerPlaceholderSchema(schema));
+    const inner = (normalized.children ?? []).map((child) => buildFieldSchema(child));
     if (inner.length === 0) {
       const empty: Record<string, unknown> = { ...extras, type: 'object' };
       applyFieldMeta(empty, normalized);
@@ -258,7 +276,8 @@ function coerceScalarExample(value: string, type: ModelingFieldType): unknown {
   return trimmed;
 }
 
-export function isSwaggerPlaceholderSchema(schema: Record<string, unknown>): boolean {
+export function isSwaggerPlaceholderSchema(schema: Record<string, unknown> | boolean): boolean {
+  if (typeof schema === 'boolean') return false;
   const s = schema;
   const hasMeta = () =>
     !!(
@@ -289,13 +308,8 @@ export function isSwaggerPlaceholderSchema(schema: Record<string, unknown>): boo
     if (!Array.isArray(arr) || arr.length === 0) {
       return !hasMeta();
     }
-    const kept = arr.filter(
-      (item) =>
-        typeof item === 'object' &&
-        item !== null &&
-        !isSwaggerPlaceholderSchema(item as Record<string, unknown>),
-    );
-    return kept.length === 0 && !hasMeta();
+    // An empty object is a real alternative: dropping it changes oneOf/anyOf semantics.
+    return false;
   }
 
   if (s['type'] === 'object') {
@@ -340,4 +354,13 @@ function tryParseExample(value: string): unknown {
     }
   }
   return undefined;
+}
+
+function defineSchemaKey(record: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(record, key, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
 }

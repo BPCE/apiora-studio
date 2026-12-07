@@ -1,3 +1,4 @@
+import { assertSafeModelingGraph } from './modeling-graph-safety';
 import { isSpecRecord } from './spec-record';
 
 /** Petstore / editor convention: document tags sit with servers, not after components. */
@@ -56,7 +57,9 @@ function orderKeys(
 }
 
 function orderOperationKeys(operation: Record<string, unknown>): Record<string, unknown> {
-  return orderKeys(operation, OPENAPI_OPERATION_KEY_ORDER);
+  const ordered = orderKeys(operation, OPENAPI_OPERATION_KEY_ORDER);
+  if (ordered['deprecated'] === false) delete ordered['deprecated'];
+  return ordered;
 }
 
 function orderPathItem(item: unknown): unknown {
@@ -70,24 +73,6 @@ function orderPathItem(item: unknown): unknown {
       HTTP_METHODS.has(key.toLowerCase()) && isSpecRecord(value)
         ? orderOperationKeys(value)
         : value;
-  }
-  return next;
-}
-
-function omitFalseDeprecated(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map(omitFalseDeprecated);
-  }
-  if (!isSpecRecord(value)) {
-    return value;
-  }
-
-  const next: Record<string, unknown> = {};
-  for (const [key, nested] of Object.entries(value)) {
-    if (key === 'deprecated' && nested !== true) {
-      continue;
-    }
-    next[key] = omitFalseDeprecated(nested);
   }
   return next;
 }
@@ -125,6 +110,7 @@ function pruneEmptyComponents(doc: Record<string, unknown>): Record<string, unkn
  * before `paths`; operation `tags` first on each operation.
  */
 export function orderOpenApiDocumentKeys(doc: Record<string, unknown>): Record<string, unknown> {
+  assertSafeModelingGraph(doc);
   const ordered = orderKeys(doc, OPENAPI_ROOT_KEY_ORDER);
   const paths = ordered['paths'];
   if (isSpecRecord(paths)) {
@@ -137,11 +123,10 @@ export function orderOpenApiDocumentKeys(doc: Record<string, unknown>): Record<s
   return ordered;
 }
 
-/** Drop empty `schemas: {}` and `deprecated: false` before writing YAML. */
+/** Normalize operation flags and empty catalogs without rewriting schema or payload data. */
 export function prepareOpenApiDocumentForDump(
   doc: Record<string, unknown>,
 ): Record<string, unknown> {
-  return orderOpenApiDocumentKeys(
-    pruneEmptyComponents(omitFalseDeprecated(doc) as Record<string, unknown>),
-  );
+  assertSafeModelingGraph(doc);
+  return orderOpenApiDocumentKeys(pruneEmptyComponents(doc));
 }

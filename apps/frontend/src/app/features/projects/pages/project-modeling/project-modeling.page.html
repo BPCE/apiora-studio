@@ -1,4 +1,8 @@
-<app-workspace-shell class="project-editor-shell" [workspaceLabel]="workspaceLabel()" [interactionLocked]="loading()">
+<app-workspace-shell
+  class="project-editor-shell"
+  [workspaceLabel]="workspaceLabel()"
+  [interactionLocked]="loading()"
+>
   <app-project-step-nav apioraProjectStepNav [projectId]="projectId" activeStep="modeling" />
 
   <app-busy-progress-overlay
@@ -95,6 +99,13 @@
               <aside class="project-modeling__explorer-aside" aria-label="Component explorer">
                 <app-modeling-explorer
                   [models]="models()"
+                  [unsupportedSchemas]="passthroughSchemas()"
+                  [safetyMessage]="modelingSafetyMessage()"
+                  [componentNames]="reusableComponentNames()"
+                  (reorderModel)="reorderModels($event)"
+                  (reorderComponent)="reorderComponent($event)"
+                  (reorderParameter)="reorderParameters($event)"
+                  (reorderRoute)="reorderRoute($event)"
                   [journeyRoutes]="journeyRoutes()"
                   [projectId]="projectId"
                   [parameters]="modelingParameters().parameters"
@@ -166,7 +177,9 @@
                         (input)="updateModelDescription($any($event.target).value)"
                       ></textarea>
 
-                      <div class="project-modeling__middle-tabs project-modeling__middle-tabs--inset">
+                      <div
+                        class="project-modeling__middle-tabs project-modeling__middle-tabs--inset"
+                      >
                         <button
                           type="button"
                           class="project-modeling__middle-tab"
@@ -187,7 +200,9 @@
                     </div>
 
                     @if (middleTab() === 'schema') {
-                      <div class="project-modeling__schema-panel project-modeling__schema-panel--inset">
+                      <div
+                        class="project-modeling__schema-panel project-modeling__schema-panel--inset"
+                      >
                         <div class="project-modeling__model-header">
                           <button
                             type="button"
@@ -217,18 +232,22 @@
                         @if (schemaTreeExpanded()) {
                           <app-modeling-fields-tree
                             class="project-modeling__fields-tree"
+                            [specVersion]="specVersion()"
                             [fields]="selectedModel()?.fields ?? []"
                             [modelType]="selectedModel()?.type ?? 'object'"
                             [modelId]="selectedModelId()"
                             [selectedFieldId]="selectedFieldId()"
                             [lintHighlight]="lintHighlight()"
                             (fieldsChange)="updateSelectedModelFields($event)"
+                            (fieldsReorder)="reorderFields($event)"
                             (selectField)="selectedFieldId.set($event)"
                           />
                         }
                       </div>
                     } @else {
-                      <div class="project-modeling__example-panel project-modeling__example-panel--card">
+                      <div
+                        class="project-modeling__example-panel project-modeling__example-panel--card"
+                      >
                         <p class="project-modeling__example-lead">
                           Sample JSON payload for this model.
                         </p>
@@ -258,7 +277,9 @@
                         </div>
                       }
 
-                      <div class="project-modeling__middle-tabs project-modeling__middle-tabs--inset">
+                      <div
+                        class="project-modeling__middle-tabs project-modeling__middle-tabs--inset"
+                      >
                         <button
                           type="button"
                           class="project-modeling__middle-tab"
@@ -279,7 +300,9 @@
                     </div>
 
                     @if (middleTab() === 'schema') {
-                      <div class="project-modeling__schema-panel project-modeling__schema-panel--inset">
+                      <div
+                        class="project-modeling__schema-panel project-modeling__schema-panel--inset"
+                      >
                         <div class="project-modeling__model-header">
                           <button
                             type="button"
@@ -299,14 +322,21 @@
                             type="button"
                             class="project-modeling__model-type-label modeling-type-menu__trigger"
                             [class]="endpointSchemaTypeClass()"
+                            [disabled]="!!selectedEndpointSchema()?.unsupported"
                             (click)="openEndpointSchemaTypeMenu($event)"
                           >
-                            {{ endpointSchemaTypeLabel() }}
+                            {{
+                              selectedEndpointSchema()?.unsupported
+                                ? 'Unsupported schema (Code Editor)'
+                                : endpointSchemaTypeLabel()
+                            }}
                           </button>
-                          <span class="project-modeling__field-count">{{ endpointFieldCountLabel() }}</span>
+                          <span class="project-modeling__field-count">{{
+                            endpointFieldCountLabel()
+                          }}</span>
                           @if (
                             selectedEndpointSchema()?.sourceMode === 'ref' &&
-                            endpointSchemaResolvedModel();
+                              endpointSchemaResolvedModel();
                             as refModel
                           ) {
                             <button
@@ -317,7 +347,9 @@
                               (click)="openEndpointReferencedModel()"
                             >
                               <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
-                              <span class="project-modeling__model-ref-link-text">View in Models</span>
+                              <span class="project-modeling__model-ref-link-text"
+                                >View in Models</span
+                              >
                             </button>
                           }
                         </div>
@@ -325,19 +357,30 @@
                         @if (schemaTreeExpanded()) {
                           <app-modeling-fields-tree
                             class="project-modeling__fields-tree"
+                            [specVersion]="specVersion()"
                             [fields]="endpointSchemaDisplayFields()"
                             [modelType]="endpointSchemaDisplayModelType()"
                             [modelId]="null"
-                            [readOnly]="selectedEndpointSchema()?.sourceMode === 'ref'"
-                            [selectedFieldId]="selectedEndpointSchema()?.sourceMode === 'ref' ? null : selectedFieldId()"
+                            [readOnly]="
+                              selectedEndpointSchema()?.sourceMode === 'ref' ||
+                              !!selectedEndpointSchema()?.unsupported
+                            "
+                            [selectedFieldId]="
+                              selectedEndpointSchema()?.sourceMode === 'ref'
+                                ? null
+                                : selectedFieldId()
+                            "
                             [lintHighlight]="lintHighlight()"
                             (fieldsChange)="updateEndpointSchemaFields($event)"
+                            (fieldsReorder)="reorderEndpointFields($event)"
                             (selectField)="selectedFieldId.set($event)"
                           />
                         }
                       </div>
                     } @else {
-                      <div class="project-modeling__example-panel project-modeling__example-panel--card">
+                      <div
+                        class="project-modeling__example-panel project-modeling__example-panel--card"
+                      >
                         <textarea
                           class="apiora-textarea apiora-input-mono project-modeling__example-input"
                           rows="8"
@@ -360,7 +403,9 @@
                         </div>
                       </div>
 
-                      <div class="project-modeling__middle-tabs project-modeling__middle-tabs--inset">
+                      <div
+                        class="project-modeling__middle-tabs project-modeling__middle-tabs--inset"
+                      >
                         <button
                           type="button"
                           class="project-modeling__middle-tab project-modeling__middle-tab--active"
@@ -371,7 +416,9 @@
                     </div>
 
                     @if (selectedParameter(); as param) {
-                      <div class="project-modeling__schema-panel project-modeling__schema-panel--inset">
+                      <div
+                        class="project-modeling__schema-panel project-modeling__schema-panel--inset"
+                      >
                         <app-modeling-parameter-editor
                           [parameter]="param"
                           (parameterChange)="updateParameter($event.id, $event.patch)"
@@ -486,10 +533,7 @@
         </div>
 
         @if (swaggerAsideTab() === 'swagger') {
-          <app-swagger-preview
-            class="project-modeling__swagger"
-            [spec]="previewSpec()"
-          />
+          <app-swagger-preview class="project-modeling__swagger" [spec]="previewSpec()" />
         }
         @if (swaggerAsideTab() === 'guidelines') {
           <div class="project-modeling__aside-panel project-modeling__guidelines-panel">
