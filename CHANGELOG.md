@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0](https://github.com/BPCE/apiora-studio/compare/v0.32.1...v0.33.0) (2026-12-09)
+
+
+### Features
+
+* **studio:** add Paths reordering, schema compatibility and shared lint status ([#182](https://github.com/BPCE/apiora-studio/issues/182)) ([6e484f2](https://github.com/BPCE/apiora-studio/commit/6e484f2d17076fd65d44a0507e55e5a1fe994265))
+
 ## [0.32.1](https://github.com/BPCE/apiora-studio/compare/v0.32.0...v0.32.1) (2026-12-09)
 
 
