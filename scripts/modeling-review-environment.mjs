@@ -161,11 +161,9 @@ const shared = {
   APIORA_S3_REGION: env.APIORA_S3_REGION || "us-east-1",
   APIORA_S3_ACCESS_KEY_ID: env.APIORA_S3_ACCESS_KEY_ID || "test",
   APIORA_S3_SECRET_ACCESS_KEY: env.APIORA_S3_SECRET_ACCESS_KEY || "test",
-  APIORA_STORAGE_ROOT: `${directory}/storage`,
   APIORA_RULESET_PATH: ruleset,
   APIORA_LINTER_ENGINE_ID: engineId,
   APIORA_LINTER_SHADOW_PROJECT_IDS: "",
-  APIORA_S3_PROJECT_IDS: "",
   CORS_ORIGINS: "http://localhost:4200,http://127.0.0.1:4200",
   PORT: "3107",
 };

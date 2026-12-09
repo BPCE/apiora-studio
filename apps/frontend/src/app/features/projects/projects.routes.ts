@@ -27,6 +27,7 @@ export const projectsRoutes: Routes = [
   {
     path: ':projectId/paths',
     canActivate: [authGuard],
+    canDeactivate: [modelingUnsavedChangesGuard],
     loadComponent: () =>
       import('./pages/project-paths/project-paths.page').then((m) => m.ProjectPathsPage),
   },

@@ -11,6 +11,7 @@ import {
   output,
   signal,
   viewChild,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProblemItemComponent, ProblemListComponent } from '@apiora/angular-ui';
@@ -179,6 +180,16 @@ export class ProjectLinterPanelComponent {
       if (refreshToken !== previousToken) {
         this.refreshLintAfterSave(projectId);
       }
+    });
+
+    effect(() => {
+      const projectId = this.projectId();
+      const response = this.lintBadge.responseFor(projectId);
+      if (response && this.lintBadge.tracksProject(projectId))
+        untracked(() => {
+          if (isProjectLintPending(response)) this.measureWait = true;
+          this.applyLint(response, this.lintBadge.getGeneration());
+        });
     });
 
     effect(() => {
@@ -393,7 +404,8 @@ export class ProjectLinterPanelComponent {
     this.measureWait = false;
     this.lastRunDurationMs.set(null);
     this.lint.set(PENDING_PROJECT_LINT_RESPONSE);
-    this.lintBadge.invalidate();
+    if (!this.lintBadge.tracksProject(this.projectId()))
+      this.lintBadge.invalidate(this.projectId());
     this.issueCountChange.emit(0);
     this.pendingClockEpoch.update((epoch) => epoch + 1);
   }
@@ -404,14 +416,16 @@ export class ProjectLinterPanelComponent {
 
   private fetchLint(projectId: string): void {
     this.clearPendingLint();
+    if (this.lintBadge.tracksProject(projectId)) return;
     const generation = this.pollGeneration;
+    const badgeGeneration = this.lintBadge.getGeneration();
     this.projectsService
       .getLint(projectId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
           if (generation !== this.pollGeneration) return;
-          this.applyLint(response);
+          this.applyLint(response, badgeGeneration);
 
           if (isProjectLintPending(response)) {
             this.measureWait = true;
@@ -419,13 +433,14 @@ export class ProjectLinterPanelComponent {
           }
         },
         error: () => {
-          if (generation === this.pollGeneration) this.showLintFailure();
+          if (generation === this.pollGeneration) this.showLintFailure(badgeGeneration);
         },
       });
   }
 
   private refreshLintAfterSave(projectId: string): void {
     this.clearPendingLint();
+    if (this.lintBadge.tracksProject(projectId)) return;
     this.measureWait = true;
     this.waitStartedAtMs = Date.now();
     this.pollLintUntilReady(projectId);
@@ -433,6 +448,7 @@ export class ProjectLinterPanelComponent {
 
   private pollLintUntilReady(projectId: string): void {
     const generation = ++this.pollGeneration;
+    const badgeGeneration = this.lintBadge.getGeneration();
 
     if (this.measureWait && this.waitStartedAtMs == null) {
       this.waitStartedAtMs = Date.now();
@@ -448,14 +464,14 @@ export class ProjectLinterPanelComponent {
             return false;
           }
 
-          this.applyLint(response);
+          this.applyLint(response, badgeGeneration);
           return isProjectLintPending(response);
         }, true),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         error: () => {
-          if (generation === this.pollGeneration) this.showLintFailure();
+          if (generation === this.pollGeneration) this.showLintFailure(badgeGeneration);
         },
         complete: () => {
           if (generation !== this.pollGeneration) {
@@ -471,7 +487,8 @@ export class ProjectLinterPanelComponent {
       });
   }
 
-  private applyLint(response: ProjectLintResponse): void {
+  private applyLint(response: ProjectLintResponse, badgeGeneration: number): void {
+    if (!this.lintBadge.acceptResponse(this.projectId(), response, badgeGeneration)) return;
     if (response.lintedAt) {
       this.lintWaitTimedOut.set(false);
     }
@@ -510,9 +527,18 @@ export class ProjectLinterPanelComponent {
     this.issueCountChange.emit(count);
   }
 
-  protected showLintFailure(): void {
+  protected showLintFailure(badgeGeneration = this.lintBadge.getGeneration()): void {
     this.pollGeneration++;
     this.lintWaitTimedOut.set(false);
-    this.applyLint({ ...PENDING_PROJECT_LINT_RESPONSE, status: 'failed', quality: 'failed' });
+    this.applyLint(
+      {
+        ...(this.lintBadge.responseFor(this.projectId()) ??
+          this.lint() ??
+          PENDING_PROJECT_LINT_RESPONSE),
+        status: 'failed',
+        quality: 'failed',
+      },
+      badgeGeneration,
+    );
   }
 }

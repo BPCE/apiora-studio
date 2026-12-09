@@ -11,6 +11,9 @@ export const PROJECT_PORT: InjectionToken = Symbol('PROJECT_PORT');
 export const PROJECT_LINT_PORT: InjectionToken = Symbol('PROJECT_LINT_PORT');
 
 /** Shared technical ports (implemented in infrastructure) */
+export const STORAGE_INITIALIZATION_LOCK_PORT: InjectionToken = Symbol(
+  'STORAGE_INITIALIZATION_LOCK_PORT',
+);
 export const STORAGE_PORT: InjectionToken = Symbol('STORAGE_PORT');
 export const SPECTRAL_RUNNER_PORT: InjectionToken = Symbol(
   'SPECTRAL_RUNNER_PORT',

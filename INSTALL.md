@@ -106,7 +106,14 @@ S3 is at `http://localhost:8333` for host-based NestJS, or
 persists its metadata and objects. Compose uses the project's fixed SeaweedFS
 4.52 image, with [mini mode](https://github.com/seaweedfs/seaweedfs/wiki/Quick-Start-with-weed-mini)
 seeding the bucket and credentials. No extra initialization service or script.
-Integration tests retain LocalStack and also exercise SeaweedFS.
+Backend E2E tests provision their own PostgreSQL and SeaweedFS containers.
+The snapshot integration suite also exercises LocalStack.
+
+`pnpm docker:up` builds the worker, reads the engine identity from that image,
+and starts the API and worker with the same identity. The API waits for
+PostgreSQL migrations and SeaweedFS. The worker starts once the API is ready.
+Only PostgreSQL and SeaweedFS have persistent volumes in this stack. The API
+uses a writable temporary mount for Git and ruleset preparation.
 
 Set `APIORA_S3_ENDPOINT`, `APIORA_S3_BUCKET`, `APIORA_S3_REGION` and
 `APIORA_S3_FORCE_PATH_STYLE` in `.env`; credentials belong in `.env.secrets`

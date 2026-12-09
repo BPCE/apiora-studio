@@ -13,7 +13,7 @@ export const MODELING_FIELD_TYPES = [
   'anyOf',
 ] as const;
 
-export const MODELING_MODEL_TYPES = ['object', 'array', 'allOf', 'oneOf', 'anyOf'] as const;
+export const MODELING_MODEL_TYPES = MODELING_FIELD_TYPES;
 
 export type ModelingFieldType = (typeof MODELING_FIELD_TYPES)[number];
 export type ModelingModelType = (typeof MODELING_MODEL_TYPES)[number];
@@ -46,7 +46,7 @@ export interface ModelingField {
   schemaRef?: string;
   children?: ModelingField[];
   expanded?: boolean;
-  /** Anonymous schema slot under a composition; never an object property. */
+  /** Anonymous composition member or reusable scalar/reference root; never an object property. */
   isSchema?: boolean;
   /**
    * Property-level keys the form does not edit (title, xml, x-*, minItems, …).
@@ -61,6 +61,7 @@ export interface ModelingModel {
   name: string;
   type: ModelingModelType;
   shared: boolean;
+  /** Object properties/composition members, array items, or one anonymous root scalar/reference slot. */
   fields: ModelingField[];
   exemple: string;
   /**

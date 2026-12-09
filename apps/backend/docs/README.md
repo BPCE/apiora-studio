@@ -30,7 +30,7 @@ Backend documentation for the NestJS 11 API.
 
 | Topic                   | Approach                                                |
 | ----------------------- | ------------------------------------------------------- |
-| User contract           | One `spec.yaml` per project under `APIORA_STORAGE_ROOT` |
+| User contract           | Immutable S3 snapshots with PostgreSQL revision metadata |
 | Read / replace spec     | `GET` / `PUT /v1/projects/:id/spec`                     |
 | Lint                    | Spectral async after write; `GET .../lint` reads cache  |
 | Editing (target studio) | Yjs + WebSocket (not implemented yet)                   |

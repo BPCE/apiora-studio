@@ -1,0 +1,43 @@
+<div class="preview-tabs">
+  <button
+    type="button"
+    class="preview-tabs__tab"
+    [class.preview-tabs__tab--active]="active() === 'swagger'"
+    [attr.aria-pressed]="active() === 'swagger'"
+    (click)="activeChange.emit('swagger')"
+  >
+    Swagger UI
+  </button>
+  <button
+    type="button"
+    class="preview-tabs__tab"
+    [class.preview-tabs__tab--active]="active() === 'guidelines'"
+    [attr.aria-pressed]="active() === 'guidelines'"
+    (click)="activeChange.emit('guidelines')"
+  >
+    Guidelines
+  </button>
+  <button
+    type="button"
+    class="preview-tabs__tab"
+    aria-label="Linter"
+    [class.preview-tabs__tab--active]="active() === 'linter'"
+    [attr.aria-pressed]="active() === 'linter'"
+    [attr.aria-busy]="pending()"
+    (click)="activeChange.emit('linter')"
+  >
+    Linter
+    @if (pending()) {
+      <apiora-spinner size="sm" [label]="message()" />
+    } @else if (error()) {
+      <i
+        class="ph ph-warning-circle preview-tabs__error"
+        role="img"
+        [attr.aria-label]="message()"
+        [title]="message()"
+      ></i>
+    } @else if (count() > 0) {
+      <sup class="preview-tabs__badge">({{ count() }})</sup>
+    }
+  </button>
+</div>

@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import { hasLintErrors } from '@apiora/oas-diagnostics';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
@@ -13,8 +15,6 @@ import type { AppConfigPort } from '@shared/ports/app-config.port';
 import type { SpectralRunnerPort } from '@shared/ports/spectral-runner.port';
 import type { StoragePort } from '@shared/ports/storage.port';
 
-import { buildProjectSpecFilePath } from '@common/utils/build-project-spec-file-path.util';
-import { buildRulesetFilePath } from '@common/utils/build-ruleset-file-path.util';
 import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 import { ProjectNotFoundError } from '@modules/project/domain/errors/project.error';
 import { ProjectSpecRevisionService } from '@modules/project/domain/services/project-spec-revision.service';
@@ -36,7 +36,8 @@ export class RunProjectLintUseCase {
     @Inject(SPECTRAL_RUNNER_PORT)
     private readonly spectralRunnerPort: SpectralRunnerPort,
     @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
-    @Inject(APP_CONFIG_PORT) private readonly appConfig: AppConfigPort,
+    @Inject(APP_CONFIG_PORT)
+    private readonly appConfig: AppConfigPort & { fixtureRoot: string },
     @Optional() private readonly specRevisions?: ProjectSpecRevisionService,
   ) {}
 
@@ -106,10 +107,9 @@ export class RunProjectLintUseCase {
       if (generation === null) return false;
 
       const diagnostics = await this.spectralRunnerPort.lintFile(
-        buildProjectSpecFilePath(
-          this.appConfig.storageRoot,
-          model.workspaceId,
-          project.id,
+        resolve(
+          this.appConfig.fixtureRoot,
+          buildProjectSpecStorageKey(model.workspaceId, project.id),
         ),
         { rulesetBundle: bundle },
       );
@@ -143,7 +143,7 @@ export class RunProjectLintUseCase {
     );
 
     const specFilePath = buildProjectSpecFilePath(
-      this.appConfig.storageRoot,
+      this.appConfig.fixtureRoot,
       model.workspaceId,
       model.projectId,
     );
@@ -183,8 +183,8 @@ export class RunProjectLintUseCase {
       return { rulesetId: null };
     }
 
-    const rulesetFilePath = buildRulesetFilePath(
-      this.appConfig.storageRoot,
+    const rulesetFilePath = resolve(
+      this.appConfig.fixtureRoot,
       ruleset.storageKey,
     );
     return { rulesetId: ruleset.id, rulesetFilePath };

@@ -8,7 +8,7 @@ import {
   parseModelingEndpointSchemaDoc,
   type ModelingEndpointSchemaDoc,
 } from './modeling-endpoint-schema';
-import { OPENAPI_HTTP_METHODS } from './paths';
+import { listOpenApiPathMethods } from './paths';
 
 export const APIORA_MODELING_ENDPOINT_SCHEMAS_VERSION = 1;
 
@@ -113,7 +113,7 @@ export function hydrateModelingEndpointSchemasFromOpenApiPaths(
     }
 
     const item = pathItem as Record<string, unknown>;
-    for (const method of OPENAPI_HTTP_METHODS) {
+    for (const method of listOpenApiPathMethods(item)) {
       if (kind === 'requestBody' && !methodUsesRequestBody(method)) {
         continue;
       }

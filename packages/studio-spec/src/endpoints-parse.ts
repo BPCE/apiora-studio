@@ -2,7 +2,12 @@ import { load } from 'js-yaml';
 
 import { canonicalizeSpecDocument } from './spec-adapter';
 import type { OpenApiInfoForm } from './info';
-import { OPENAPI_HTTP_METHODS, type OpenApiHttpMethod } from './paths';
+import {
+  OPENAPI_HTTP_METHODS,
+  listOpenApiPathMethods,
+  parsePathsFromOpenApiPathsObject,
+  type OpenApiHttpMethod,
+} from './paths';
 import { httpStatusLabel, isErrorHttpStatusCode } from './http-status';
 import {
   createDefaultEndpointErrors,
@@ -36,6 +41,18 @@ export function parseEndpointsFromOpenApiYaml(content: string): OpenApiEndpoints
   if (APIORA_ENDPOINTS_EXTENSION_KEY in doc) {
     const fromExtension = parseEndpointsPayload(doc[APIORA_ENDPOINTS_EXTENSION_KEY]);
     applyOperationTagsFromOpenApiPaths(fromExtension.endpoints, doc['paths']);
+    const nativeOrder = new Map(
+      parsePathsFromOpenApiPathsObject(doc['paths']).map((row, index) => [
+        `${row.method}:${row.path}`,
+        index,
+      ]),
+    );
+    // Studio payloads retain endpoint details, while native paths remain the ordering authority.
+    fromExtension.endpoints.sort(
+      (left, right) =>
+        (nativeOrder.get(`${left.method}:${left.path}`) ?? Number.MAX_SAFE_INTEGER) -
+        (nativeOrder.get(`${right.method}:${right.path}`) ?? Number.MAX_SAFE_INTEGER),
+    );
     syncEndpointIdCounterFromList(fromExtension.endpoints);
     return fromExtension;
   }
@@ -111,7 +128,7 @@ function endpointsFromOpenApiPaths(pathsRaw: unknown): ApiEndpointForm[] {
     }
 
     const item = pathItem as Record<string, unknown>;
-    for (const method of OPENAPI_HTTP_METHODS) {
+    for (const method of listOpenApiPathMethods(item)) {
       const operation = item[method.toLowerCase()];
       if (!operation || typeof operation !== 'object' || Array.isArray(operation)) {
         continue;

@@ -2,6 +2,7 @@ import { MODELING_SCHEMA_SOURCE, type ModelingSchemaSource } from './modeling-sc
 import {
   buildSchemaFromModel,
   isSwaggerPlaceholderSchema,
+  isLeafModelingModelType,
   normalizeModelingField,
   tryParseModelFromSchema,
   type ModelingField,
@@ -194,7 +195,7 @@ export function modelingEndpointSchemaFromOpenApiSchema(
   }
 
   const model = tryParseModelFromSchema('EndpointSchema', schema);
-  if (!model)
+  if (!model || isLeafModelingModelType(model.type))
     return {
       ...createEmptyModelingEndpointSchemaDoc(),
       unsupported: true,

@@ -68,6 +68,9 @@ seconds; it does not create a chain of intents. Finishing the parent scan means 
 consumers were distributed, not that retries succeeded. Pending legacy-job
 redistribution also runs if promotion processing fails.
 
+> The following paragraphs describe the historical rollout. Current deployments
+> route all object storage through S3, including legacy contract reads.
+
 Promotion never changes S3 storage activation. Only projects authorized by
 `APIORA_S3_PROJECT_IDS` are converted from the filesystem; projects already holding
 an immutable revision stay on S3. Authorized conversion uses CAS saving and stable

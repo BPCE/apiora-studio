@@ -1,5 +1,6 @@
 import {
   inspectModelingGraph,
+  assertSafeModelingGraph,
   containsSharedModelingNode,
   MODELING_UNSAFE_MESSAGE,
 } from './modeling-graph-safety';
@@ -128,8 +129,28 @@ function parseModelProjection(name: string, schema: unknown): ModelingModel | nu
 
   const record = schema as Record<string, unknown>;
 
-  if (record['$ref'] || Object.hasOwn(record, '$id')) {
+  if (Object.hasOwn(record, '$id')) {
     return null;
+  }
+
+  if (
+    typeof record['$ref'] === 'string' ||
+    (['string', 'integer', 'number', 'boolean'].includes(String(record['type'])) &&
+      !['allOf', 'oneOf', 'anyOf'].some((key) => key in record))
+  ) {
+    const field = parseFieldFromSchema('', record, []);
+    if (field.unsupported) return null;
+    return {
+      id: createModelingModelId(),
+      name,
+      type: field.type,
+      shared: false,
+      fields: [{ ...field, isSchema: true }],
+      exemple: '',
+      schemaExtras: Object.hasOwn(record, 'description')
+        ? { description: record['description'] }
+        : {},
+    };
   }
 
   for (const keyword of ['allOf', 'oneOf', 'anyOf'] as const) {
@@ -197,10 +218,6 @@ function parseModelProjection(name: string, schema: unknown): ModelingModel | nu
     }
   }
 
-  if (fields.length === 0) {
-    return null;
-  }
-
   return {
     id: createModelingModelId(),
     name,
@@ -236,6 +253,12 @@ function normalizeCompositionSchemaField(field: ModelingField, _index: number): 
     name: '',
     isSchema: true,
   };
+}
+
+/** Parse one safely bounded anonymous schema using the same field projection as nested schemas. */
+export function parseModelingSchemaField(schema: unknown): ModelingField {
+  assertSafeModelingGraph(schema);
+  return { ...parseFieldFromSchema('', schema, []), isSchema: true };
 }
 
 function parseFieldFromSchema(
@@ -326,7 +349,7 @@ function parseFieldProjection(
         nullable: record['nullable'] === true || record['x-nullable'] === true,
         deprecated: record['deprecated'] === true,
         description: readString(record['description']),
-        format: readString(record['format']),
+        format: typeof record['format'] === 'string' ? record['format'] : '',
         example: stringifyExample(record['example']),
         fieldDefault: stringifyExample(record['default']),
         enumText: readEnumText(record['enum']),
@@ -362,7 +385,7 @@ function parseFieldProjection(
     nullable: record['nullable'] === true || record['x-nullable'] === true,
     deprecated: record['deprecated'] === true,
     description: readString(record['description']),
-    format: readString(record['format']),
+    format: typeof record['format'] === 'string' ? record['format'] : '',
     example: stringifyExample(record['example']),
     fieldDefault: stringifyExample(record['default']),
     enumText: readEnumText(record['enum']),

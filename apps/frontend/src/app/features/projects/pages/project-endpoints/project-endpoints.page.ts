@@ -27,6 +27,7 @@ import {
 } from '../../components/endpoint-detail/endpoint-detail.component';
 import { EndpointsListComponent } from '../../components/endpoints-list/endpoints-list.component';
 import { OpenApiYamlEditorComponent } from '../../components/openapi-yaml-editor/openapi-yaml-editor.component';
+import { ProjectPreviewTabsComponent } from '../../components/project-preview-tabs/project-preview-tabs.component';
 import { ProjectGuidelinesPanelComponent } from '../../components/project-guidelines-panel/project-guidelines-panel.component';
 import { ProjectLinterPanelComponent } from '../../components/project-linter-panel/project-linter-panel.component';
 import { ProjectStepCodeToolbarComponent } from '../../components/project-step-code-toolbar/project-step-code-toolbar.component';
@@ -125,6 +126,7 @@ const LIST_SPLIT_CSS_VAR = '--endpoints-list-width';
     OpenApiYamlEditorComponent,
     ProjectLinterPanelComponent,
     ProjectGuidelinesPanelComponent,
+    ProjectPreviewTabsComponent,
     ProjectStepCodeToolbarComponent,
     SplitPanelComponent,
     EndpointsListComponent,
@@ -174,7 +176,6 @@ export class ProjectEndpointsPage implements OnInit {
     applySaved: (saved) => this.applyPersistedSpec(saved),
     lintRefreshToken: this.lintRefreshToken,
   });
-  protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
     fieldId: string;
     severity: LinterSeverityFilter;

@@ -226,10 +226,24 @@
                           >
                             {{ selectedModel()?.type ?? 'object' }}
                           </button>
-                          <span class="project-modeling__field-count">{{ fieldCountLabel() }}</span>
+                          @if (workspaceView.rootSchemaIsLeaf()) {
+                            <button
+                              type="button"
+                              class="apiora-btn apiora-btn-ghost-icon"
+                              aria-label="Schema details"
+                              title="Schema details"
+                              (click)="openRootSchemaDetails()"
+                            >
+                              <i class="ph ph-info" aria-hidden="true"></i>
+                            </button>
+                          } @else {
+                            <span class="project-modeling__field-count">{{
+                              workspaceView.fieldCountLabel()
+                            }}</span>
+                          }
                         </div>
 
-                        @if (schemaTreeExpanded()) {
+                        @if (schemaTreeExpanded() && !workspaceView.rootSchemaIsLeaf()) {
                           <app-modeling-fields-tree
                             class="project-modeling__fields-tree"
                             [specVersion]="specVersion()"
@@ -493,35 +507,11 @@
 
       <aside apioraSplitEnd class="project-modeling__preview-panel" aria-label="OpenAPI preview">
         <div class="project-modeling__aside-header">
-          <div class="project-modeling__aside-tabs">
-            <button
-              type="button"
-              class="project-modeling__aside-tab"
-              [class.project-modeling__aside-tab--active]="swaggerAsideTab() === 'swagger'"
-              (click)="switchSwaggerAsideTab('swagger')"
-            >
-              Swagger UI
-            </button>
-            <button
-              type="button"
-              class="project-modeling__aside-tab"
-              [class.project-modeling__aside-tab--active]="swaggerAsideTab() === 'guidelines'"
-              (click)="switchSwaggerAsideTab('guidelines')"
-            >
-              Guidelines
-            </button>
-            <button
-              type="button"
-              class="project-modeling__aside-tab"
-              [class.project-modeling__aside-tab--active]="swaggerAsideTab() === 'linter'"
-              (click)="switchSwaggerAsideTab('linter')"
-            >
-              Linter
-              @if (lintIssueCount() > 0) {
-                <sup class="project-modeling__linter-badge">({{ lintIssueCount() }})</sup>
-              }
-            </button>
-          </div>
+          <app-project-preview-tabs
+            [projectId]="projectId"
+            [active]="swaggerAsideTab()"
+            (activeChange)="switchSwaggerAsideTab($event)"
+          />
           <div class="project-modeling__aside-actions">
             <button
               type="button"

@@ -9,6 +9,7 @@ import {
 import type { StoragePort } from '@shared/ports/storage.port';
 
 import { RulesetNotFoundError } from '@modules/ruleset/domain/errors/ruleset.error';
+import { readRulesetSource } from '@modules/ruleset/domain/helpers/ruleset-source-location';
 
 import type { RulesetDetailModel } from '../models/ruleset.model';
 import type { RulesetPort } from '../ports/ruleset.port';
@@ -49,7 +50,7 @@ export class GetRulesetUseCase {
       ).toString('utf8');
     } else {
       // Candidates which have not been activated still have their imported local source.
-      content = await this.storagePort.readText(existing.storageKey);
+      content = await readRulesetSource(this.storagePort, existing.storageKey);
     }
 
     return { ...existing, activeVersionId: version?.id ?? null, content };

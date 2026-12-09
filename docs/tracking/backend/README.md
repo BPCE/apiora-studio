@@ -29,7 +29,7 @@ The studio frontend is **wired to the REST API** (projects, spec, lint). Flows a
 1. `admin/login` → `adminToken`
 2. `workspace/create-workspace` → team credentials
 3. `auth/login` → `token` (workspace JWT)
-4. `project/create-project` → `projectId` + initial `spec.yaml` on disk
+4. `project/create-project` → `projectId` + initial S3 snapshot
 5. `project/import-project` → create from YAML/JSON (or `import-project-replace` with `projectId`)
 6. `project/get-project-spec` → read YAML
 7. `project/put-project-spec` → replace full contract (async lint ~400 ms)
@@ -41,11 +41,7 @@ Collection: `apps/backend/bruno/`. Environment: `apps/backend/bruno/environments
 
 ## Spec storage
 
-```text
-{APIORA_STORAGE_ROOT}/w/{workspaceId}/projects/{projectId}/spec.yaml
-```
-
-Default locally: `apps/backend/.storage/` (content **not versioned**, only `.gitkeep` tracked).
+Contract revisions are immutable S3 snapshots. Local development uses the SeaweedFS service in Compose.
 
 ## Related documentation
 

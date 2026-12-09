@@ -261,37 +261,23 @@
             </div>
 
             @if (isScalarField()) {
-              @if (!isBooleanField()) {
-                <div class="field-detail-modal__grid field-detail-modal__grid--2">
-                  <div class="field-detail-modal__field">
-                    <label class="apiora-label" for="detail-format">format</label>
-                    <select
-                      id="detail-format"
-                      class="apiora-select"
-                      [ngModel]="current.format"
-                      (ngModelChange)="updateFieldText('format', $event)"
-                    >
-                      @for (option of formatOptions(); track option.value) {
-                        <option [value]="option.value">{{ option.label }}</option>
-                      }
-                    </select>
-                  </div>
-
-                  <div class="field-detail-modal__field">
-                    <label class="apiora-label" for="detail-behavior">behavior</label>
-                    <select
-                      id="detail-behavior"
-                      class="apiora-select"
-                      [ngModel]="fieldBehavior()"
-                      (ngModelChange)="updateBehavior($event)"
-                    >
-                      @for (option of behaviorOptions; track option.value) {
-                        <option [value]="option.value">{{ option.label }}</option>
-                      }
-                    </select>
-                  </div>
+              <div class="field-detail-modal__grid field-detail-modal__grid--2">
+                <div class="field-detail-modal__field">
+                  <label class="apiora-label" for="detail-format">format</label>
+                  <input
+                    id="detail-format"
+                    class="apiora-input"
+                    type="text"
+                    list="detail-format-options"
+                    [ngModel]="current.format"
+                    (ngModelChange)="updateFieldText('format', $event)"
+                  />
+                  <datalist id="detail-format-options">
+                    @for (option of formatOptions(); track option.value) {
+                      <option [value]="option.value">{{ option.label }}</option>
+                    }
+                  </datalist>
                 </div>
-              } @else {
                 <div class="field-detail-modal__field">
                   <label class="apiora-label" for="detail-behavior">behavior</label>
                   <select
@@ -305,7 +291,7 @@
                     }
                   </select>
                 </div>
-              }
+              </div>
 
               <div class="field-detail-modal__grid field-detail-modal__grid--2">
                 <div class="field-detail-modal__field">
@@ -333,18 +319,16 @@
                 </div>
               </div>
 
-              @if (!isBooleanField()) {
-                <div class="field-detail-modal__field">
-                  <label class="apiora-label" for="detail-enum">enum</label>
-                  <apiora-textarea
-                    inputId="detail-enum"
-                    [rows]="2"
-                    placeholder="One value per line"
-                    [ngModel]="current.enumText"
-                    (ngModelChange)="updateFieldText('enumText', $event)"
-                  />
-                </div>
-              }
+              <div class="field-detail-modal__field">
+                <label class="apiora-label" for="detail-enum">enum</label>
+                <apiora-textarea
+                  inputId="detail-enum"
+                  [rows]="2"
+                  placeholder="One value per line"
+                  [ngModel]="current.enumText"
+                  (ngModelChange)="updateFieldText('enumText', $event)"
+                />
+              </div>
 
               @if (isNumericField()) {
                 <div class="field-detail-modal__grid field-detail-modal__grid--3">

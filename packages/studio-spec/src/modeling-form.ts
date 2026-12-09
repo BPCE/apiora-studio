@@ -110,6 +110,11 @@ export function normalizeModelingModel(model: ModelingModel): ModelingModel {
   };
 }
 
+/** These model roots use one schema slot, never synthetic object properties. */
+export function isLeafModelingModelType(type: ModelingModelType): boolean {
+  return ['string', 'integer', 'number', 'boolean', 'model'].includes(type);
+}
+
 export function isCombinationFieldType(type: ModelingFieldType | ModelingModelType): boolean {
   return type === 'allOf' || type === 'oneOf' || type === 'anyOf';
 }

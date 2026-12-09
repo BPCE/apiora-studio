@@ -15,6 +15,8 @@ export * from './modeling-schema-ref';
 export * from './modeling';
 export * from './needs';
 export * from './paths';
+export * from './paths-order';
+export * from './paths-summary';
 export * from './security';
 export * from './snapshots';
 export * from './yaml';

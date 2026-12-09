@@ -22,6 +22,7 @@ import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
 import { contractExportFilename } from '../../../../core/utils/contract-export-filename';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
 import { OpenApiYamlEditorComponent } from '../../components/openapi-yaml-editor/openapi-yaml-editor.component';
+import { ProjectPreviewTabsComponent } from '../../components/project-preview-tabs/project-preview-tabs.component';
 import { ProjectGuidelinesPanelComponent } from '../../components/project-guidelines-panel/project-guidelines-panel.component';
 import { ProjectLinterPanelComponent } from '../../components/project-linter-panel/project-linter-panel.component';
 import { ProjectStepCodeToolbarComponent } from '../../components/project-step-code-toolbar/project-step-code-toolbar.component';
@@ -99,6 +100,7 @@ import {
     OpenApiYamlEditorComponent,
     ProjectLinterPanelComponent,
     ProjectGuidelinesPanelComponent,
+    ProjectPreviewTabsComponent,
     ProjectStepCodeToolbarComponent,
     SplitPanelComponent,
   ],
@@ -146,7 +148,6 @@ export class ProjectNeedsPage implements OnInit {
     applySaved: (saved) => this.applyPersistedSpec(saved),
     lintRefreshToken: this.lintRefreshToken,
   });
-  protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
     fieldId: string;
     severity: LinterSeverityFilter;

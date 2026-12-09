@@ -1,3 +1,4 @@
+import { CdkDrag } from '@angular/cdk/drag-drop';
 import { NgClass } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -22,10 +23,22 @@ import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
 import { contractExportFilename } from '../../../../core/utils/contract-export-filename';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
 import { OpenApiYamlEditorComponent } from '../../components/openapi-yaml-editor/openapi-yaml-editor.component';
+import { ProjectPreviewTabsComponent } from '../../components/project-preview-tabs/project-preview-tabs.component';
 import { ProjectGuidelinesPanelComponent } from '../../components/project-guidelines-panel/project-guidelines-panel.component';
 import { ProjectLinterPanelComponent } from '../../components/project-linter-panel/project-linter-panel.component';
 import { ProjectStepCodeToolbarComponent } from '../../components/project-step-code-toolbar/project-step-code-toolbar.component';
 import { ProjectStepNavComponent } from '../../components/project-step-nav/project-step-nav.component';
+import {
+  ModelingReorderDirective,
+  ModelingReorderHandleDirective,
+  type ModelingReorder,
+} from '../../components/modeling-reorder/modeling-reorder.directive';
+import {
+  ModelingYamlDocument,
+  mergeModelingStudioYaml,
+  reorderApiPaths,
+  updateApiPathSummaries,
+} from '@apiora/studio-spec';
 import { BusyProgressOverlayComponent } from '../../components/busy-progress-overlay/busy-progress-overlay.component';
 import {
   PROJECT_LOAD_LARGE_PROGRESS_MESSAGES,
@@ -100,6 +113,9 @@ import {
   standalone: true,
   imports: [
     NgClass,
+    CdkDrag,
+    ModelingReorderDirective,
+    ModelingReorderHandleDirective,
     ReactiveFormsModule,
     WorkspaceShellComponent,
     ProjectStepNavComponent,
@@ -108,6 +124,7 @@ import {
     OpenApiYamlEditorComponent,
     ProjectLinterPanelComponent,
     ProjectGuidelinesPanelComponent,
+    ProjectPreviewTabsComponent,
     ProjectStepCodeToolbarComponent,
     SplitPanelComponent,
   ],
@@ -147,6 +164,7 @@ export class ProjectPathsPage implements OnInit {
     lintBadge: this.lintBadge,
     toast: this.toast,
     step: 'paths',
+    coalesce: { quietMs: 600, maxWaitMs: 2500 },
     errorMessage: 'Could not save API paths.',
     getProjectId: () => this.projectId,
     getProject: () => this.project(),
@@ -156,7 +174,8 @@ export class ProjectPathsPage implements OnInit {
     applySaved: (saved) => this.applyPersistedSpec(saved),
     lintRefreshToken: this.lintRefreshToken,
   });
-  protected readonly lintIssueCount = this.lintBadge.issueCount;
+  readonly canDeactivate = (): Promise<boolean> => this.specPersist.canLeave();
+
   protected readonly lintHighlight = signal<{
     fieldId: string;
     severity: LinterSeverityFilter;
@@ -227,6 +246,7 @@ export class ProjectPathsPage implements OnInit {
 
     this.projectId = projectId;
     this.specPersist.bindUnloadGuard();
+    this.destroyRef.onDestroy(() => this.specSession.releaseModelingDocument(this.projectId));
 
     this.codeEditor = new ProjectStepCodeEditorBridge({
       destroyRef: this.destroyRef,
@@ -271,12 +291,71 @@ export class ProjectPathsPage implements OnInit {
     return this.endpoints.controls;
   }
 
+  protected pathRowKey(row: FormGroup): string {
+    const path = normalizeOpenApiPath(String(row.get('path')?.value ?? ''));
+    return path ? `${row.get('method')?.value}:${path}` : '';
+  }
+
+  protected pathRowKeys(): string[] {
+    return this.endpointGroups().map((row) => this.pathRowKey(row));
+  }
+
+  protected reorderPaths(move: ModelingReorder): void {
+    const groups = this.endpointGroups();
+    const keys = this.pathRowKeys();
+    if (new Set(keys.filter(Boolean)).size !== keys.filter(Boolean).length) return;
+    const from = groups[keys.indexOf(move.from)];
+    const to = groups[keys.indexOf(move.to)];
+    const entry = this.specSession.get(this.projectId);
+    if (!entry || !from || !to || from === to) return;
+    const document = this.specSession.getModelingDocument(this.projectId, (current) =>
+      ModelingYamlDocument.parse(
+        mergeModelingStudioYaml(current.exportYaml, current.persistedYaml),
+      ),
+    );
+    const result = reorderApiPaths(
+      entry,
+      { method: from.get('method')?.value, path: from.get('path')?.value },
+      { method: to.get('method')?.value, path: to.get('path')?.value },
+      document ?? undefined,
+    );
+    if (!result) {
+      this.toast.show('Cannot reorder these paths. Check the document and YAML anchor order.', {
+        variant: 'warning',
+      });
+      return;
+    }
+    const { yamlDocument, ...updated } = result;
+    if (
+      !this.specSession.commitModelingDocument(
+        this.projectId,
+        entry,
+        { ...entry, ...updated, exportLocked: true, origin: 'form' },
+        yamlDocument,
+      )
+    )
+      return;
+    // Reuse form controls so a moved row retains its identity and input state.
+    const nativeRows = resolvePathRowsFromOpenApiPaths(result.doc.paths, null);
+    const ordered = nativeRows.flatMap((row) => {
+      const existing = groups[keys.indexOf(`${row.method}:${row.path}`)];
+      return existing ? [existing] : [];
+    });
+    const remaining = groups.filter((row) => !ordered.includes(row));
+    this.endpoints.clear({ emitEvent: false });
+    for (const row of [...ordered, ...remaining]) this.endpoints.push(row, { emitEvent: false });
+    this.specExtras.update((extras) => ({ ...extras, paths: result.doc.paths }));
+    this.formRevision.update((revision) => revision + 1);
+    this.codeEditor.notifyFormRevision();
+    this.specPersist.enqueue();
+  }
+
   protected addPathRow(row?: OpenApiPathRowForm): void {
     this.pushPathRow(row);
     this.scrollLastPathRowIntoView();
   }
 
-  private pushPathRow(row?: OpenApiPathRowForm): void {
+  private pushPathRow(row?: OpenApiPathRowForm, emitEvent = true): void {
     const source = row ?? createEmptyPathRow();
     this.endpoints.push(
       this.fb.nonNullable.group({
@@ -285,6 +364,7 @@ export class ProjectPathsPage implements OnInit {
         path: [normalizeOpenApiPath(source.path)],
         tag: [source.tag ?? ''],
       }),
+      { emitEvent },
     );
   }
 
@@ -359,6 +439,7 @@ export class ProjectPathsPage implements OnInit {
   }
 
   protected exportSpec(): void {
+    this.specPersist.flush();
     const yaml = resolveEditorYaml(this.specSession, this.projectId, this.buildExportYaml());
     const blob = new Blob([yaml], { type: 'text/yaml' });
     const url = URL.createObjectURL(blob);
@@ -395,52 +476,52 @@ export class ProjectPathsPage implements OnInit {
       const project = bundle.project;
       const content = bundle.hydrateContent;
       const loaded = bundle.snapshots;
-        this.project.set(project);
-        scheduleSyncProjectCurrentStep(
-          this.destroyRef,
-          this.projectsService,
-          project,
-          'paths',
-          (synced) => {
-            this.project.set(synced);
-            this.workspaceStore.patchProject(synced);
-          },
-        );
-        this.loadIsLarge.set(isLargeOpenApiImport(content));
-        this.specVersion.set(loaded.specVersion);
-        this.specExtras.set({
-          paths: {},
-          components: loaded.specExtras.components,
-          tags: loaded.specExtras.tags,
-          documentTag: loaded.specExtras.documentTag,
-        });
-        this.infoSnapshot.set(mergeInfoWithLatestProjectState(project, content));
-        this.needsSnapshot.set(loaded.needs);
-        this.endpointsSnapshot.set(loaded.endpoints);
-        this.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
-        this.setPathsForm(resolvePathRowsFromOpenApiPaths(loaded.specExtras.paths, loaded.needs));
-        this.formRevision.update((revision) => revision + 1);
-        bootstrapSessionAfterPageHydrate(
-          this.specSession,
-          this.projectId,
-          content,
-          this.buildExportYaml(),
-          this.buildCurrentYaml(),
-        );
-        this.specPersist.markHydrated();
-        rememberProjectWorkspaceBundle(
-          this.projectId,
-          project,
-          content,
-          loaded,
-          this.specSession,
-          this.workspaceStore,
-        );
-        this.autoSaveEnabled = true;
-        this.loading.set(false);
-        this.lintBadge.refresh(this.projectId, this.destroyRef);
-        this.lintFocus.applyPendingFocusOnLanding();
+      this.project.set(project);
+      scheduleSyncProjectCurrentStep(
+        this.destroyRef,
+        this.projectsService,
+        project,
+        'paths',
+        (synced) => {
+          this.project.set(synced);
+          this.workspaceStore.patchProject(synced);
+        },
+      );
+      this.loadIsLarge.set(isLargeOpenApiImport(content));
+      this.specVersion.set(loaded.specVersion);
+      this.specExtras.set({
+        paths: {},
+        components: loaded.specExtras.components,
+        tags: loaded.specExtras.tags,
+        documentTag: loaded.specExtras.documentTag,
       });
+      this.infoSnapshot.set(mergeInfoWithLatestProjectState(project, content));
+      this.needsSnapshot.set(loaded.needs);
+      this.endpointsSnapshot.set(loaded.endpoints);
+      this.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
+      this.setPathsForm(resolvePathRowsFromOpenApiPaths(loaded.specExtras.paths, loaded.needs));
+      this.formRevision.update((revision) => revision + 1);
+      bootstrapSessionAfterPageHydrate(
+        this.specSession,
+        this.projectId,
+        content,
+        this.buildExportYaml(),
+        this.buildCurrentYaml(),
+      );
+      this.specPersist.markHydrated();
+      rememberProjectWorkspaceBundle(
+        this.projectId,
+        project,
+        content,
+        loaded,
+        this.specSession,
+        this.workspaceStore,
+      );
+      this.autoSaveEnabled = true;
+      this.loading.set(false);
+      this.lintBadge.refresh(this.projectId, this.destroyRef);
+      this.lintFocus.applyPendingFocusOnLanding();
+    });
   }
 
   private applyPathsLintFocus(
@@ -453,10 +534,8 @@ export class ProjectPathsPage implements OnInit {
       this.activeTab.set('form');
     }
 
-    const fieldId = preferDiagnosticLintFieldId(
-      diagnostic,
-      preferredFieldId,
-      (value) => this.resolvePathsLintFieldId(value),
+    const fieldId = preferDiagnosticLintFieldId(diagnostic, preferredFieldId, (value) =>
+      this.resolvePathsLintFieldId(value),
     );
     if (!fieldId) {
       return;
@@ -508,10 +587,10 @@ export class ProjectPathsPage implements OnInit {
   private setPathsForm(rows: OpenApiPathRowForm[]): void {
     this.endpoints.clear({ emitEvent: false });
     for (const row of rows) {
-      this.pushPathRow(row);
+      this.pushPathRow(row, false);
     }
     if (this.endpoints.length === 0) {
-      this.pushPathRow();
+      this.pushPathRow(undefined, false);
     }
   }
 
@@ -569,9 +648,7 @@ export class ProjectPathsPage implements OnInit {
     });
     this.infoSnapshot.set(applied.info);
     this.needsSnapshot.set(applied.snapshots.needs);
-    this.setPathsForm(
-      resolvePathRowsFromOpenApiYaml(text, applied.snapshots.needs),
-    );
+    this.setPathsForm(resolvePathRowsFromOpenApiYaml(text, applied.snapshots.needs));
     this.formRevision.update((revision) => revision + 1);
 
     const yaml = this.buildCurrentYaml();
@@ -584,6 +661,39 @@ export class ProjectPathsPage implements OnInit {
 
   private syncSessionFromForm(): void {
     if (!this.autoSaveEnabled || this.loading()) {
+      return;
+    }
+    const entry = this.specSession.get(this.projectId);
+    const rows = this.readPathRows();
+    const nativeRows = entry ? resolvePathRowsFromOpenApiPaths(entry.doc.paths, null) : [];
+    if (
+      entry &&
+      rows.length === nativeRows.length &&
+      rows.every(
+        (row, index) =>
+          row.path === nativeRows[index]?.path && row.method === nativeRows[index]?.method,
+      )
+    ) {
+      if (rows.every((row, index) => row.action === nativeRows[index]?.action)) return;
+      const document = this.specSession.getModelingDocument(this.projectId, (current) =>
+        ModelingYamlDocument.parse(
+          mergeModelingStudioYaml(current.exportYaml, current.persistedYaml),
+        ),
+      );
+      const result = updateApiPathSummaries(entry, rows, document ?? undefined);
+      if (result) {
+        const { yamlDocument, ...updated } = result;
+        this.specSession.commitModelingDocument(
+          this.projectId,
+          entry,
+          { ...entry, ...updated, origin: 'form', exportLocked: true },
+          yamlDocument,
+        );
+      } else {
+        this.toast.show('Cannot edit this shared YAML operation. Use Code Editor.', {
+          variant: 'warning',
+        });
+      }
       return;
     }
     applyFormExport(

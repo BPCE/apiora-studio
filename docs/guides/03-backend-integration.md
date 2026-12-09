@@ -23,14 +23,14 @@ pnpm --filter @apiora/backend admin:hash-password my-secret
 
 ## Environment
 
-Working directory for `.env` and `APIORA_STORAGE_ROOT` is `apps/backend/`.
+Working directory for `.env` is `apps/backend/`.
 
 | Variable | Role |
 |----------|------|
 | `DATABASE_URL` | PostgreSQL |
 | `JWT_SECRET` | Workspace tokens (min. 32 chars) |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD_HASH` | Admin login |
-| `APIORA_STORAGE_ROOT` | Project `spec.yaml` files (default `./.storage`) |
+| `APIORA_S3_ENDPOINT` / `APIORA_S3_BUCKET` | Object storage for snapshots and ruleset sources |
 
 ## Frontend API base URL
 

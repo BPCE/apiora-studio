@@ -36,13 +36,42 @@ describe('openapi-spec-modeling.util', () => {
         type: 'object',
         properties: { id: { type: 'string' } },
       },
-      ExternalRef: { $ref: '#/components/schemas/Other' },
+      ScopedSchema: { $id: 'https://schemas.example.test/customer', type: 'object' },
     });
 
     expect(models).toHaveLength(1);
     expect(models[0]?.name).toBe('User');
-    expect(passthroughSchemas['ExternalRef']).toEqual({
-      $ref: '#/components/schemas/Other',
+    expect(passthroughSchemas['ScopedSchema']).toEqual({
+      $id: 'https://schemas.example.test/customer',
+      type: 'object',
+    });
+  });
+
+  it('keeps empty object properties editable without losing annotations or weakening opaque-schema protection', () => {
+    const empty = {
+      type: 'object',
+      properties: {},
+      description: 'Empty extensible model',
+      additionalProperties: false,
+      'x-owner': 'Payments',
+    };
+    const { models, passthroughSchemas } = partitionSchemasForModeling({
+      Empty: empty,
+      Flag: false,
+      Scalar: { type: 'string' },
+      Nullable: { type: ['object', 'null'] },
+      Reference: { $ref: '#/components/schemas/Empty' },
+      Identified: { type: 'object', $id: 'https://schemas.example.test/customer' },
+    });
+    expect(models.map((model) => model.name)).toEqual(['Empty', 'Scalar', 'Reference']);
+    expect(Object.keys(passthroughSchemas)).toEqual(['Flag', 'Nullable', 'Identified']);
+    expect(buildSchemasFromModels(models, passthroughSchemas)).toEqual({
+      Empty: empty,
+      Flag: false,
+      Scalar: { type: 'string' },
+      Nullable: { type: ['object', 'null'] },
+      Reference: { $ref: '#/components/schemas/Empty' },
+      Identified: { type: 'object', $id: 'https://schemas.example.test/customer' },
     });
   });
 

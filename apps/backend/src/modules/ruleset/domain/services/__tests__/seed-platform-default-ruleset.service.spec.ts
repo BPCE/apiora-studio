@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -12,6 +12,7 @@ import { mock, mockReset } from 'jest-mock-extended';
 import type { AppConfigPort } from '@shared/ports/app-config.port';
 import type { RulesetCachePort } from '@shared/ports/ruleset-cache.port';
 import type { StoragePort } from '@shared/ports/storage.port';
+import type { StorageInitializationLockPort } from '@shared/ports/storage-initialization-lock.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import { SeedPlatformDefaultRulesetService } from '@modules/ruleset/domain/services/seed-platform-default-ruleset.service';
@@ -29,7 +30,6 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
 
   const versions = mock<RulesetVersionPort>();
   const catalogue = mock<RulesetCatalogueService>({ versions });
-  let storageRoot: string;
   let cacheDir: string;
   let service: SeedPlatformDefaultRulesetService;
 
@@ -56,7 +56,6 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
     mockReset(appConfig);
     mockReset(rulesetCache);
 
-    storageRoot = await mkdtemp(join(tmpdir(), 'apiora-seed-storage-'));
     cacheDir = await mkdtemp(join(tmpdir(), 'apiora-seed-cache-'));
     await mkdir(join(cacheDir, 'rulesets'), { recursive: true });
     for (const entryFile of PLATFORM_RULESET_ENTRY_FILES) {
@@ -68,15 +67,11 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
       value: undefined,
       configurable: true,
     });
-    Object.defineProperty(appConfig, 'storageRoot', {
-      value: storageRoot,
-      configurable: true,
-    });
-    Object.defineProperty(appConfig, 'rulesetCacheDir', {
-      value: cacheDir,
-      configurable: true,
-    });
-    rulesetCache.ensureReady.mockResolvedValue(undefined);
+    rulesetCache.getOverlayPath.mockReturnValue(
+      join(cacheDir, 'apiora-default-ruleset.yaml'),
+    );
+    const lock = mock<StorageInitializationLockPort>();
+    lock.withLock.mockImplementation((_key, work) => work());
 
     service = new SeedPlatformDefaultRulesetService(
       rulesetPort,
@@ -84,7 +79,12 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
       appConfig,
       rulesetCache,
       catalogue,
+      lock,
     );
+  });
+
+  afterEach(async () => {
+    await rm(cacheDir, { recursive: true, force: true });
   });
 
   it('migrates apiora-platform-default instead of inserting a second platform default', async () => {
@@ -162,14 +162,14 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
     rulesetPort.findBySlug.mockResolvedValue(legacy);
     versions.activeForRuleset.mockResolvedValue({ id: 'active' } as never);
     await service.onModuleInit();
-    expect(catalogue.initializeLocal.mock.calls).toHaveLength(0);
+    expect(catalogue.initializeFromStorage.mock.calls).toHaveLength(0);
     expect(rulesetCache.ensureReady.mock.calls).toHaveLength(0);
     expect(rulesetPort.insert.mock.calls).toHaveLength(0);
   });
 
   it('fails startup explicitly when immutable initialization fails', async () => {
     rulesetPort.findBySlug.mockResolvedValue(legacy);
-    catalogue.initializeLocal.mockRejectedValueOnce(
+    catalogue.initializeFromStorage.mockRejectedValueOnce(
       new Error('S3 unavailable'),
     );
     await expect(service.onModuleInit()).rejects.toThrow('S3 unavailable');

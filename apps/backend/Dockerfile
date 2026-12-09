@@ -69,12 +69,16 @@ RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
 
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS alpine-runtime
 
+# The Alpine Node source build on ARM64 lacks the runtime LICENSE file.
+FROM scratch AS node-notices
+ADD --checksum=sha256:5888dbb9a1d2b18f2c3e6c5f6af1b39de658372b402a0577b002777f14c62ace https://raw.githubusercontent.com/nodejs/node/v24.22.3/LICENSE /LICENSE
+
 FROM alpine-runtime AS linter-runtime
 ENV NODE_ENV=production
 WORKDIR /app
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates libstdc++
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
-COPY --from=node-runtime /usr/local/LICENSE /usr/local/share/licenses/node/LICENSE
+COPY --from=node-notices /LICENSE /usr/local/share/licenses/node/LICENSE
 COPY --from=linter-package /prod/linter ./
 USER 1000:1000
 ENTRYPOINT ["node", "dist/main.js"]
@@ -84,21 +88,18 @@ FROM alpine-runtime AS runtime
 
 ENV NODE_ENV=production
 ENV PORT=3000
-ENV APIORA_STORAGE_ROOT=/data
 ENV HOME=/home/node
 
 WORKDIR /app
 
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
-COPY --from=node-runtime /usr/local/LICENSE /usr/local/share/licenses/node/LICENSE
+COPY --from=node-notices /LICENSE /usr/local/share/licenses/node/LICENSE
 
-# Git is required to cache the public ruleset repository on first startup.
+# Git supplies default and custom ruleset sources through temporary clones.
 RUN apk upgrade --no-cache \
   && apk add --no-cache ca-certificates git libstdc++ \
   && addgroup --gid 1000 node \
-  && adduser --disabled-password --gecos "" --home /home/node --ingroup node --uid 1000 node \
-  && mkdir -p /data \
-  && chown node:node /data
+  && adduser --disabled-password --gecos "" --home /home/node --ingroup node --uid 1000 node
 
 COPY --from=build /prod/backend/package.json ./package.json
 COPY --from=build /prod/backend/node_modules ./node_modules

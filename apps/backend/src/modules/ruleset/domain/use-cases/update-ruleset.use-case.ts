@@ -1,11 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  APP_CONFIG_PORT,
-  RULESET_PORT,
-  STORAGE_PORT,
-} from '@shared/tokens/port.tokens';
+import { RULESET_PORT, STORAGE_PORT } from '@shared/tokens/port.tokens';
 
-import type { AppConfigPort } from '@shared/ports/app-config.port';
 import type { StoragePort } from '@shared/ports/storage.port';
 
 import { slugify } from '@common/utils/slugify.util';
@@ -18,6 +13,7 @@ import { assertRulesetMutable } from '@modules/ruleset/domain/helpers/assert-rul
 import { importRulesetFromGit } from '@modules/ruleset/domain/helpers/import-ruleset-from-source';
 import { resolveRulesetGitSource } from '@modules/ruleset/domain/helpers/resolve-ruleset-git-source';
 import { withRulesetOperationLock } from '@modules/ruleset/domain/helpers/ruleset-operation-lock';
+import { readRulesetSource } from '@modules/ruleset/domain/helpers/ruleset-source-location';
 
 import type { RulesetDetailModel, RulesetModel } from '../models/ruleset.model';
 import type { UpdateRulesetModel } from '../models/update-ruleset.model';
@@ -28,7 +24,6 @@ export class UpdateRulesetUseCase {
   constructor(
     @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
     @Inject(STORAGE_PORT) private readonly storagePort: StoragePort,
-    @Inject(APP_CONFIG_PORT) private readonly appConfig: AppConfigPort,
   ) {}
 
   async execute(
@@ -87,7 +82,7 @@ export class UpdateRulesetUseCase {
 
       const imported = await importRulesetFromGit({
         rulesetId: id,
-        storageRoot: this.appConfig.storageRoot,
+        storage: this.storagePort,
         git: resolveRulesetGitSource({
           repoUrl,
           ref: model.ref ?? existing.git?.ref,
@@ -132,7 +127,8 @@ export class UpdateRulesetUseCase {
 
     await finalizeStorage?.().catch(() => undefined);
     const content =
-      nextContent ?? (await this.storagePort.readText(updated.storageKey));
+      nextContent ??
+      (await readRulesetSource(this.storagePort, updated.storageKey));
 
     return { ...updated, content };
   }

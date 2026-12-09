@@ -165,8 +165,6 @@ export class ModelingFieldDetailModalComponent {
 
   protected readonly isStringField = computed(() => this.field()?.type === 'string');
 
-  protected readonly isBooleanField = computed(() => this.field()?.type === 'boolean');
-
   protected readonly formatOptions = computed(() => {
     const field = this.field();
     if (!field || !isScalarModelingFieldType(field.type)) {
