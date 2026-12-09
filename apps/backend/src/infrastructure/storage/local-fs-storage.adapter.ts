@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  cp,
   mkdir,
   readFile,
   rename,
@@ -69,6 +70,22 @@ export class LocalFsStorageAdapter implements StoragePort {
 
       throw error;
     }
+  }
+
+  async writeDirectory(prefix: string, directory: string): Promise<void> {
+    const destination = this.resolvePath(prefix);
+    await cp(directory, destination, {
+      recursive: true,
+      errorOnExist: true,
+      force: false,
+    });
+  }
+
+  withDirectory<T>(
+    prefix: string,
+    use: (directory: string) => Promise<T>,
+  ): Promise<T> {
+    return use(this.resolvePath(prefix));
   }
 
   private async pruneEmptyParents(dirPath: string): Promise<void> {

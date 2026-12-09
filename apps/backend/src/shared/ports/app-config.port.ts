@@ -10,6 +10,7 @@ export interface AppConfigPort {
   readonly s3ProjectIds?: readonly string[];
   readonly lintRulesetVersionId?: string;
   readonly rulesetGitSource?: { repoUrl: string; ref: string };
+  readonly storageBackend?: 'filesystem' | 's3';
   readonly storageRoot: string;
   readonly rulesetPath: string | undefined;
   readonly rulesetCacheDir: string;

@@ -59,6 +59,7 @@ const baseConfigSchema = z.object({
     .default('development'),
 
   APIORA_STORAGE_ROOT: z.string().min(1).default('./.storage'),
+  APIORA_STORAGE_BACKEND: z.enum(['filesystem', 's3']).default('filesystem'),
 
   /** Comma-separated browser origins allowed for CORS (e.g. http://localhost:4200). */
   CORS_ORIGINS: z.string().default('http://localhost:4200'),

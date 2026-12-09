@@ -16,12 +16,15 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { gitCloneShallow, resolveGitCloneUrl } from '@apiora/oas-spectral';
 
 import type { RulesetGitSource } from '@apiora/oas-spectral';
+import type { StoragePort } from '@shared/ports/storage.port';
 
 import { RulesetValidationError } from '@modules/ruleset/domain/errors/ruleset.error';
 
 export type ImportRulesetFromGitInput = {
   rulesetId: string;
   storageRoot: string;
+  /** S3 source storage; filesystem imports retain their existing atomic rename protocol. */
+  storage?: StoragePort;
   git: Omit<RulesetGitSource, 'entryPath'> & { entryPath?: string };
   /** Optional read token for private HTTPS clones (never persisted). */
   gitToken?: string;
@@ -380,7 +383,7 @@ export const importRulesetBundleFromCloneRoot = async (
   commitSha: string,
   syncedAt: Date,
 ): Promise<ImportedRulesetBundle> => {
-  const catalogPrefix = `catalog/rulesets-global/${input.rulesetId}`;
+  const catalogPrefix = `catalog/rulesets-global/${input.rulesetId}${input.storage ? `/sources/${randomUUID()}` : ''}`;
   const catalogAbs = resolve(input.storageRoot, catalogPrefix);
 
   const entryPath = await resolveRulesetEntryPathInClone(
@@ -394,10 +397,26 @@ export const importRulesetBundleFromCloneRoot = async (
     throw new RulesetValidationError('Ruleset entry file is empty');
   }
 
-  const storageTransaction = await replaceCatalogFromClone(
-    cloneRoot,
-    catalogAbs,
-  );
+  let storageTransaction: CatalogStorageTransaction;
+  if (input.storage) {
+    const storage = input.storage;
+    await validateCloneTree(cloneRoot);
+    await storage.writeDirectory(catalogPrefix, cloneRoot);
+    let settled = false;
+    storageTransaction = {
+      finalize: () => {
+        settled = true;
+        return Promise.resolve();
+      },
+      rollback: async () => {
+        if (settled) return;
+        await storage.deletePrefix(catalogPrefix);
+        settled = true;
+      },
+    };
+  } else {
+    storageTransaction = await replaceCatalogFromClone(cloneRoot, catalogAbs);
+  }
 
   return {
     storageKey,

@@ -108,6 +108,10 @@ export class ConfigurationService
     return this.env.ADMIN_PASSWORD_HASH;
   }
 
+  get storageBackend(): 'filesystem' | 's3' {
+    return this.env.APIORA_STORAGE_BACKEND;
+  }
+
   get storageRoot(): string {
     return this.env.APIORA_STORAGE_ROOT;
   }

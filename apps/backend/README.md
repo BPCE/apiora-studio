@@ -34,29 +34,36 @@ Install from the repository root **[README](../../README.md)**. Solo API: `pnpm 
 | `DATABASE_URL` / `POSTGRES_PASSWORD` | Matching PostgreSQL connection credentials for host-based development |
 | `JWT_SECRET` | Workspace tokens (min. 32 chars, in `.env.secrets`) |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD_HASH` | Single admin in `.env.secrets` (`pnpm admin:hash-password`) |
-| `APIORA_STORAGE_ROOT` | Root folder for project `spec.yaml` files (default `./.storage`) |
+| `APIORA_STORAGE_BACKEND` | Mutable source/legacy storage: `filesystem` (default) or `s3`; use `s3` without a PVC |
+| `APIORA_STORAGE_ROOT` | Filesystem-mode storage root (default `./.storage`); unused in S3 mode |
 | `DEFAULT_RULESET_REPO_URL` / `DEFAULT_RULESET_REF` | Git clone used to seed Business API / Universal / Main builtins |
 | `GIT_SSL_NO_VERIFY` | Optional last resort if the Git host uses a corporate/self-signed cert. **Affects only `git` (libcurl), not Node.js HTTPS.** Prefer mounting the CA — see [INSTALL.md](../../INSTALL.md#corporate-git-tls-ruleset-clone) |
 
 Secrets live in `.env.secrets`. Generate the admin hash from the root [README](../../README.md).
 
-### File storage (project specs)
+### Storage and PVC-free deployments
 
-User OpenAPI contracts are **not** in PostgreSQL. Each project has one file:
+Current project revisions use immutable S3 snapshots and PostgreSQL metadata.
+Published ruleset versions keep their existing immutable S3 bundles. Documentary
+Guidelines remain in PostgreSQL.
 
-```text
-{APIORA_STORAGE_ROOT}/w/{workspaceId}/projects/{projectId}/spec.yaml
-```
+`APIORA_STORAGE_BACKEND=s3` also places default Git source trees, custom imported
+sources and legacy mutable files in the existing S3-compatible bucket. Git clones
+and source materializations use temporary directories, which are cleaned after
+bootstrap or the operation. Neither the API nor the worker needs a persistent
+application data volume in this mode.
 
-Example on disk after creating a project:
+The default `filesystem` mode retains `APIORA_STORAGE_ROOT` for local development
+and existing installations. Its legacy project key is
+`w/{workspaceId}/projects/{projectId}/spec.yaml`.
 
-```text
-apps/backend/.storage/w/<workspace-uuid>/projects/<project-uuid>/spec.yaml
-```
-
-- Folder `.storage/` is created automatically on first write.
-- Content is **gitignored** (only `.storage/.gitkeep` is versioned).
-- Change `APIORA_STORAGE_ROOT` in `.env` if you want another path (absolute or relative to `apps/backend/`).
+For Docker Compose, add `-f compose.s3.yaml` after `-f compose.yaml` to remove the
+backend application data mount. Existing data volumes are retained. Before
+switching an existing installation, inventory and back up its local data; custom
+sources and legacy contracts must not be discarded. See
+[the storage engineering report](../../docs/validation/guidelines-s3-storage.md)
+for the inventory command, opt-in nondefault copy, OpenShift rollout, Scality
+validation and rollback procedure.
 
 To inspect a spec: open that path in the IDE, or call `GET /v1/projects/:projectId/spec?format=yaml` (JSON `{ format, content }`). For a raw YAML body, send `Accept: text/yaml` (Bruno: `get-project-spec-raw`).
 

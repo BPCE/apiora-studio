@@ -9,21 +9,24 @@ import {
   prepareRulesetBundle,
   resolveGitCloneUrl,
 } from '@apiora/oas-spectral';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   APP_CONFIG_PORT,
   RULESET_BUNDLE_PORT,
   RULESET_PORT,
   RULESET_VERSION_PORT,
+  STORAGE_PORT,
 } from '@shared/tokens/port.tokens';
 
 import type { AppConfigPort } from '@shared/ports/app-config.port';
+import type { StoragePort } from '@shared/ports/storage.port';
 
 import {
   RulesetNotFoundError,
   RulesetValidationError,
 } from '../errors/ruleset.error';
 import { resolveRulesetEntryPathInClone } from '../helpers/import-ruleset-from-source';
+import { rulesetSourceLocation } from '../helpers/ruleset-source-location';
 
 import type { RulesetModel } from '../models/ruleset.model';
 import type { RulesetPort } from '../ports/ruleset.port';
@@ -39,12 +42,23 @@ export class RulesetCatalogueService {
     @Inject(RULESET_VERSION_PORT) readonly versions: RulesetVersionPort,
     @Inject(RULESET_BUNDLE_PORT) private readonly bundles: RulesetBundlePort,
     @Inject(APP_CONFIG_PORT) private readonly config: AppConfigPort,
+    @Optional() @Inject(STORAGE_PORT) private readonly storage?: StoragePort,
   ) {}
 
   /** First activation only, from files already provisioned locally; never fetches Git. */
   async initializeLocal(ruleset: RulesetModel) {
     if (await this.versions.activeForRuleset(ruleset.id)) return;
 
+    if (this.config.storageBackend === 's3') {
+      if (!this.storage) throw new Error('S3 source storage is unavailable');
+      const { prefix, entry } = rulesetSourceLocation(ruleset.storageKey);
+      const version = await this.storage.withDirectory(prefix, (root) =>
+        this.synchronizeDirectory(ruleset.id, root, entry),
+      );
+      await this.bundles.read(version);
+      await this.versions.activateInitial(ruleset.id, version.id);
+      return;
+    }
     const root = resolve(
       this.config.storageRoot,
       `catalog/rulesets-global/${ruleset.id}`,
@@ -109,6 +123,13 @@ export class RulesetCatalogueService {
       }
     }
 
+    if (this.config.storageBackend === 's3') {
+      if (!this.storage) throw new Error('S3 source storage is unavailable');
+      const { prefix, entry } = rulesetSourceLocation(ruleset.storageKey);
+      return this.storage.withDirectory(prefix, (root) =>
+        this.synchronizeDirectory(id, root, entry),
+      );
+    }
     const root = resolve(
       this.config.storageRoot,
       `catalog/rulesets-global/${id}`,

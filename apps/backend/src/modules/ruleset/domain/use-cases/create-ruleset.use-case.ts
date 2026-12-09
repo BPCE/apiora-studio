@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto';
 
-import { Inject, Injectable } from '@nestjs/common';
-import { APP_CONFIG_PORT, RULESET_PORT } from '@shared/tokens/port.tokens';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import {
+  APP_CONFIG_PORT,
+  RULESET_PORT,
+  STORAGE_PORT,
+} from '@shared/tokens/port.tokens';
 
 import type { AppConfigPort } from '@shared/ports/app-config.port';
+import type { StoragePort } from '@shared/ports/storage.port';
 
 import { slugify } from '@common/utils/slugify.util';
 import { RulesetConflictError } from '@modules/ruleset/domain/errors/ruleset.error';
@@ -19,9 +24,12 @@ export class CreateRulesetUseCase {
   constructor(
     @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
     @Inject(APP_CONFIG_PORT) private readonly appConfig: AppConfigPort,
+    @Optional() @Inject(STORAGE_PORT) private readonly storage?: StoragePort,
   ) {}
 
   async execute(model: CreateRulesetModel): Promise<RulesetDetailModel> {
+    if (this.appConfig.storageBackend === 's3' && !this.storage)
+      throw new Error('S3 source storage is unavailable');
     const id = randomUUID();
     const storageRoot = this.appConfig.storageRoot;
     const gitSource = resolveRulesetGitSource(model);
@@ -29,6 +37,8 @@ export class CreateRulesetUseCase {
     const imported = await importRulesetFromGit({
       rulesetId: id,
       storageRoot,
+      storage:
+        this.appConfig.storageBackend === 's3' ? this.storage : undefined,
       git: gitSource,
       gitToken: model.gitToken,
     });

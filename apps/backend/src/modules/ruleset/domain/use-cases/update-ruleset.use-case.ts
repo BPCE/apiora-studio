@@ -18,6 +18,7 @@ import { assertRulesetMutable } from '@modules/ruleset/domain/helpers/assert-rul
 import { importRulesetFromGit } from '@modules/ruleset/domain/helpers/import-ruleset-from-source';
 import { resolveRulesetGitSource } from '@modules/ruleset/domain/helpers/resolve-ruleset-git-source';
 import { withRulesetOperationLock } from '@modules/ruleset/domain/helpers/ruleset-operation-lock';
+import { readRulesetSource } from '@modules/ruleset/domain/helpers/ruleset-source-location';
 
 import type { RulesetDetailModel, RulesetModel } from '../models/ruleset.model';
 import type { UpdateRulesetModel } from '../models/update-ruleset.model';
@@ -88,6 +89,8 @@ export class UpdateRulesetUseCase {
       const imported = await importRulesetFromGit({
         rulesetId: id,
         storageRoot: this.appConfig.storageRoot,
+        storage:
+          this.appConfig.storageBackend === 's3' ? this.storagePort : undefined,
         git: resolveRulesetGitSource({
           repoUrl,
           ref: model.ref ?? existing.git?.ref,
@@ -132,7 +135,8 @@ export class UpdateRulesetUseCase {
 
     await finalizeStorage?.().catch(() => undefined);
     const content =
-      nextContent ?? (await this.storagePort.readText(updated.storageKey));
+      nextContent ??
+      (await readRulesetSource(this.storagePort, updated.storageKey));
 
     return { ...updated, content };
   }
