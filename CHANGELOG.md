@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.1](https://github.com/BPCE/apiora-studio/compare/v0.32.0...v0.32.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **modeling:** restore consistent array editing and inline type selection ([#180](https://github.com/BPCE/apiora-studio/issues/180)) ([f1791c8](https://github.com/BPCE/apiora-studio/commit/f1791c8f2e3198b28232713ecfae56c022f60e59))
+
 ## [0.32.0](https://github.com/BPCE/apiora-studio/compare/v0.31.0...v0.32.0) (2026-12-07)
 
 
