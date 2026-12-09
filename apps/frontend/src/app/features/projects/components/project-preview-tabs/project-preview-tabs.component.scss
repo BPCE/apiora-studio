@@ -58,6 +58,7 @@
 .preview-tabs__tab--active {
   --apiora-color-spinner: currentColor;
 }
+.preview-tabs__tab--active .preview-tabs__badge,
 .preview-tabs__tab--active .preview-tabs__error {
   color: inherit;
 }
