@@ -55,14 +55,17 @@ describe('anonymous composition schemas', () => {
   });
 
   it.each([
-    [{ type: 'array', items: { type: 'string' } }, '[string]'],
-    [{ type: 'array', items: { $ref: '#/components/schemas/Customer' } }, '[Customer]'],
-    [{ type: 'array', items: { type: 'array', items: { type: 'number' } } }, '[[number]]'],
+    [{ type: 'array', items: { type: 'string' } }, 'array[string]'],
+    [{ type: 'array', items: { $ref: '#/components/schemas/Customer' } }, 'array[Customer]'],
+    [
+      { type: 'array', items: { type: 'array', items: { type: 'number' } } },
+      'array[array[number]]',
+    ],
     [
       { type: 'array', items: { type: 'object', properties: { city: { type: 'string' } } } },
-      '[object]',
+      'array[object]',
     ],
-    [{ type: 'array', items: { oneOf: [{ type: 'string' }, { type: 'number' }] } }, '[oneOf]'],
+    [{ type: 'array', items: { oneOf: [{ type: 'string' }, { type: 'number' }] } }, 'array[oneOf]'],
   ])('renders bracket labels and preserves items for %j', (schema, expected) => {
     const model = tryParseModelFromSchema('Envelope', {
       type: 'object',

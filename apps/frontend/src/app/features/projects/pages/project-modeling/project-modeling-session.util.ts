@@ -56,7 +56,7 @@ import {
   applyModelingDeepLink,
   reconcileRouteSelectionsAfterPathsChange,
 } from './project-modeling-explorer.util';
-import { extractOpenApiComponentSchemas } from './project-modeling-persist.util';
+import { extractNativeModelingSchemas } from './project-modeling-persist.util';
 import { commitModelingEdit } from './project-modeling-edit.util';
 import { reconcileLoadedModelingSchemas } from './project-modeling-reconcile.util';
 
@@ -196,7 +196,7 @@ export function applyModelingWorkspaceBundle(
   host.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
 
   const reconciled = reconcileLoadedModelingSchemas(
-    extractOpenApiComponentSchemas(loaded.specExtras.components),
+    extractNativeModelingSchemas(content, loaded.specExtras.components, loaded.specVersion),
     loaded.modelingRequestBodies,
     loaded.modelingResponses,
     loaded.specExtras.paths,
@@ -269,7 +269,11 @@ export function applyModelingYamlEditorText(host: ModelingSessionHost, text: str
   host.infoSnapshot.set(applied.info);
 
   const reconciled = reconcileLoadedModelingSchemas(
-    extractOpenApiComponentSchemas(applied.snapshots.specExtras.components),
+    extractNativeModelingSchemas(
+      text,
+      applied.snapshots.specExtras.components,
+      applied.snapshots.specVersion,
+    ),
     host.modelingRequestBodies(),
     host.modelingResponses(),
     applied.snapshots.specExtras.paths,

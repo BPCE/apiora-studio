@@ -20,6 +20,7 @@ interface ClosedDetailModalState {
 interface OpenFieldDetailModalState {
   open: true;
   mode: 'field';
+  specVersion: string;
   arrayItem: boolean;
   entityId: string;
   field: ModelingField;
@@ -69,6 +70,7 @@ function modelingParametersEqual(a: ModelingParameter, b: ModelingParameter): bo
 @Injectable({ providedIn: 'root' })
 export class ModelingFieldDetailModalService {
   readonly state = signal<ModelingDetailModalState>(CLOSED);
+  readonly itemDepth = signal(0);
 
   private fieldPatchHandler: ((patch: Partial<ModelingField>) => void) | null = null;
   private parameterPatchHandler: ((patch: Partial<ModelingParameter>) => void) | null = null;
@@ -79,7 +81,9 @@ export class ModelingFieldDetailModalService {
     field: ModelingField,
     onPatch: (patch: Partial<ModelingField>) => void,
     arrayItem = false,
+    specVersion = '3.0.3',
   ): void {
+    this.itemDepth.set(0);
     this.parameterPatchHandler = null;
     this.parameterBaseline = null;
     this.fieldPatchHandler = onPatch;
@@ -89,6 +93,7 @@ export class ModelingFieldDetailModalService {
       open: true,
       mode: 'field',
       arrayItem,
+      specVersion,
       entityId: normalized.id,
       field: normalized,
       parameter: null,
@@ -99,6 +104,7 @@ export class ModelingFieldDetailModalService {
     parameter: ModelingParameter,
     onPatch: (patch: Partial<ModelingParameter>) => void,
   ): void {
+    this.itemDepth.set(0);
     this.fieldPatchHandler = null;
     this.fieldBaseline = null;
     this.parameterPatchHandler = onPatch;
@@ -114,7 +120,7 @@ export class ModelingFieldDetailModalService {
   }
 
   /** Draft-only: does not persist until `save()`. */
-  patchField(patch: Partial<ModelingField>): void {
+  patchField(patch: Partial<ModelingField>, itemDepth = 0): void {
     const current = this.state();
     if (!current.open || current.mode !== 'field' || !current.field) {
       return;
@@ -122,7 +128,7 @@ export class ModelingFieldDetailModalService {
 
     this.state.set({
       ...current,
-      field: normalizeModelingField({ ...current.field, ...patch }),
+      field: patchItemDraft(current.field, patch, itemDepth),
     });
   }
 
@@ -139,9 +145,14 @@ export class ModelingFieldDetailModalService {
     });
   }
 
+  canSave(): boolean {
+    const current = this.state();
+    return current.open && (current.mode === 'parameter' || validFieldDraft(current.field));
+  }
+
   save(): void {
     const current = this.state();
-    if (!current.open) {
+    if (!current.open || !this.canSave()) {
       return;
     }
 
@@ -213,6 +224,7 @@ export class ModelingFieldDetailModalService {
   }
 
   close(): void {
+    this.itemDepth.set(0);
     this.fieldPatchHandler = null;
     this.parameterPatchHandler = null;
     this.fieldBaseline = null;
@@ -270,4 +282,25 @@ function diffModelingParameter(
     }
   }
   return patch;
+}
+
+/** Copy only draft ancestors, retaining native schema provenance and stable identities. */
+function patchItemDraft(
+  field: ModelingField,
+  patch: Partial<ModelingField>,
+  depth: number,
+): ModelingField {
+  if (!depth) return normalizeModelingField({ ...field, ...patch });
+  if (field.type !== 'array' || !field.children?.[0] || field.children[0].unsupported) return field;
+  return {
+    ...field,
+    children: [patchItemDraft(field.children[0], patch, depth - 1), ...field.children.slice(1)],
+  };
+}
+
+function validFieldDraft(field: ModelingField): boolean {
+  if (field.unsupported) return true;
+  if (field.type === 'model' && !field.schemaRef?.trim()) return false;
+  if (field.type === 'array' && field.children?.length !== 1) return false;
+  return (field.children ?? []).every(validFieldDraft);
 }

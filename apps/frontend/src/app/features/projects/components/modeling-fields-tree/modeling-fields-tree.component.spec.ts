@@ -6,8 +6,14 @@ import { vi } from 'vitest';
 import { ModelingFieldDetailModalService } from '../modeling-field-detail-modal/modeling-field-detail-modal.service';
 import { ModelingFieldRowComponent } from './modeling-field-row.component';
 
-import { createEmptySchemaEntryField, type ModelingField } from '@apiora/studio-spec';
+import {
+  createEmptySchemaEntryField,
+  createEmptyModelingField,
+  normalizeModelingField,
+  type ModelingField,
+} from '@apiora/studio-spec';
 
+import { ModelingSchemaRefPickerService } from '../modeling-schema-ref-picker/modeling-schema-ref-picker.service';
 import { ModelingTypeMenuService } from '../modeling-type-menu/modeling-type-menu.service';
 import { ModelingFieldsTreeComponent } from './modeling-fields-tree.component';
 
@@ -25,8 +31,9 @@ describe('ModelingFieldsTreeComponent', () => {
       fixture.componentRef.setInput('fields', value);
     });
     fixture.detectChanges();
-    const trigger: HTMLButtonElement =
-      fixture.nativeElement.querySelector('.field-row__schema-type');
+    const trigger: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '.field-row__schema-type .field-row__type-segment',
+    );
     trigger.click();
     TestBed.inject(ModelingTypeMenuService).select('oneOf');
     fixture.detectChanges();
@@ -39,7 +46,7 @@ describe('ModelingFieldsTreeComponent', () => {
     expect(fields[0]?.children?.[0]).toMatchObject({ name: '', type: 'object', isSchema: true });
   });
 
-  it('never displays the items keyword or an editable item name for arrays', async () => {
+  it('renders an array model without an editable structural name', async () => {
     await TestBed.configureTestingModule({
       imports: [ModelingFieldsTreeComponent],
     }).compileComponents();
@@ -55,8 +62,8 @@ describe('ModelingFieldsTreeComponent', () => {
       },
     ]);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).not.toContain('items');
-    expect(fixture.nativeElement.textContent).toContain('[number]');
+    expect(fixture.nativeElement.querySelector('.field-row__structural-name')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('array[number]');
     expect(fixture.nativeElement.querySelector('input.field-row__name')).toBeNull();
   });
 });
@@ -93,19 +100,21 @@ describe('array presentation and structural items', () => {
       expect(fixture.nativeElement.querySelectorAll('app-modeling-field-row')).toHaveLength(1);
       expect(fixture.nativeElement.querySelector('.field-row__caret')).toBeNull();
       expect(changed).not.toHaveBeenCalled();
-      const itemsDetails: HTMLButtonElement = fixture.nativeElement.querySelector(
-        '[title="Array items details"]',
-      );
+      const itemsDetails: HTMLButtonElement =
+        fixture.nativeElement.querySelector('[title="Array details"]');
       itemsDetails.click();
       const modal = TestBed.inject(ModelingFieldDetailModalService);
       expect(modal.state()).toMatchObject({
-        arrayItem: true,
-        field: { id: item.id, description: 'Item metadata' },
+        arrayItem: false,
+        field: { id: array.id, description: 'Array metadata' },
       });
-      modal.patchField({ description: 'Updated item metadata' });
+      modal.patchField({ description: 'Updated item metadata' }, 1);
       modal.save();
       expect(changed).toHaveBeenLastCalledWith([
-        { ...array, children: [{ ...item, description: 'Updated item metadata' }] },
+        {
+          ...array,
+          children: [{ ...normalizeModelingField(item), description: 'Updated item metadata' }],
+        },
       ]);
       const arrayDetails: HTMLButtonElement =
         fixture.nativeElement.querySelector('[title="Array details"]');
@@ -206,4 +215,126 @@ it('refuses empty and colliding property renames without emitting a mutation', a
   row.componentInstance.fieldChange.emit({ fieldId: '0', patch: { name: '' } });
   row.componentInstance.fieldChange.emit({ fieldId: '0', patch: { name: 'untouched' } });
   expect(changed).not.toHaveBeenCalled();
+});
+
+describe('inline type segments', () => {
+  async function createReferenceArray(version = '3.0.3') {
+    await TestBed.configureTestingModule({
+      imports: [ModelingFieldRowComponent],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ModelingFieldRowComponent);
+    const schemaRef = `${version === '2.0' ? '#/definitions/' : '#/components/schemas/'}Product`;
+    const item = {
+      ...createEmptyModelingField(),
+      type: 'model' as const,
+      schemaRef,
+      name: 'items',
+    };
+    const field = {
+      ...createEmptyModelingField(),
+      name: 'products',
+      type: 'array' as const,
+      children: [item],
+      fieldExtras: { minItems: 2, 'x-owner': 'Payments' },
+    };
+    fixture.componentRef.setInput('field', field);
+    fixture.componentRef.setInput('fieldId', '0');
+    fixture.componentRef.setInput('reorderable', false);
+    fixture.componentRef.setInput('specVersion', version);
+    const changes: { fieldId: string; patch: Partial<ModelingField> }[] = [];
+    fixture.componentInstance.fieldChange.subscribe((change) => changes.push(change));
+    fixture.detectChanges();
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[aria-label="Change type of items at depth 1: Product"]',
+    );
+    return {
+      fixture,
+      field,
+      button,
+      changes,
+      picker: TestBed.inject(ModelingSchemaRefPickerService),
+    };
+  }
+
+  it.each(['2.0', '3.0.3', '3.1.0'])(
+    'emits only a native reference patch for the chosen item in OAS %s',
+    async (version) => {
+      const { button, changes, picker, field } = await createReferenceArray(version);
+      button.click();
+      expect(TestBed.inject(ModelingTypeMenuService).state().open).toBe(true);
+      expect(picker.state().open).toBe(false);
+      expect(changes).toEqual([]);
+      TestBed.inject(ModelingTypeMenuService).select('model');
+      expect(picker.state().pasteValue).toBe(field.children[0]?.schemaRef);
+      expect(changes).toEqual([]);
+      picker.selectFromList('#/components/schemas/Customer');
+      picker.apply();
+      expect(changes).toEqual([
+        {
+          fieldId: '0-child-0',
+          patch: {
+            schemaRef: `${version === '2.0' ? '#/definitions/' : '#/components/schemas/'}Customer`,
+          },
+        },
+      ]);
+      expect(field.fieldExtras).toEqual({ minItems: 2, 'x-owner': 'Payments' });
+      expect(field.children[0]?.schemaRef).toContain('Product');
+    },
+  );
+
+  it('does not emit for a cancelled picker or the reference already selected', async () => {
+    const { button, changes, picker } = await createReferenceArray();
+    button.click();
+    TestBed.inject(ModelingTypeMenuService).close();
+    expect(changes).toEqual([]);
+    expect(picker.state().open).toBe(false);
+    button.click();
+    TestBed.inject(ModelingTypeMenuService).select('model');
+    picker.cancel();
+    button.click();
+    TestBed.inject(ModelingTypeMenuService).select('model');
+    picker.selectFromList('#/components/schemas/Product');
+    picker.apply();
+    expect(changes).toEqual([]);
+  });
+
+  it('refuses a stale positional target after the row moves while its picker is open', async () => {
+    const { fixture, button, changes, picker } = await createReferenceArray();
+    button.click();
+    TestBed.inject(ModelingTypeMenuService).select('model');
+    fixture.componentRef.setInput('fieldId', '1');
+    fixture.detectChanges();
+    picker.selectFromList('#/components/schemas/Customer');
+    picker.apply();
+    expect(changes).toEqual([]);
+  });
+
+  it('uses the latest child metadata when a type menu remains open across a concurrent edit', async () => {
+    const { fixture, field, changes } = await createReferenceArray();
+    const child = { ...createEmptyModelingField(), name: 'id', description: 'Original annotation' };
+    const item = {
+      ...field.children[0],
+      type: 'object' as const,
+      schemaRef: undefined,
+      children: [child],
+    };
+    fixture.componentRef.setInput('field', { ...field, children: [item] });
+    fixture.detectChanges();
+    const trigger: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[aria-label="Change type of items at depth 1: object"]',
+    );
+    trigger.click();
+    fixture.componentRef.setInput('field', {
+      ...field,
+      children: [{ ...item, children: [{ ...child, description: 'Latest annotation' }] }],
+    });
+    fixture.detectChanges();
+    TestBed.inject(ModelingTypeMenuService).select('allOf');
+    expect(changes).toHaveLength(1);
+    expect(changes[0]?.patch.children?.[0]).toMatchObject({
+      id: child.id,
+      description: 'Latest annotation',
+      isSchema: true,
+    });
+  });
 });

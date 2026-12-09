@@ -108,8 +108,8 @@ test('compact arrays retain independent array and item editing and recursive com
   const api = await installMockedProjectApi(page, source());
   await openProjectStep(page, 'modeling');
   const roots = page.locator('app-modeling-fields-tree > .fields-tree > app-modeling-field-row');
-  for (const [index, label] of ['[string]', '[Tag]', '[User]'].entries()) {
-    await expect(roots.nth(index).locator('.field-row__type-trigger')).toHaveText(label);
+  for (const [index, label] of ['array[string]', 'array[Tag]', 'array[User]'].entries()) {
+    await expect(roots.nth(index).locator('.field-row__type-trigger')).toHaveAccessibleName(label);
     await expect(roots.nth(index).locator('app-modeling-field-row')).toHaveCount(0);
     await expect(roots.nth(index).locator('.field-row__caret')).toHaveCount(0);
   }
@@ -119,8 +119,9 @@ test('compact arrays retain independent array and item editing and recursive com
   await expect(page.locator('#detail-minItems')).toHaveValue('2');
   await page.locator('#detail-minItems').fill('4');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await array.getByRole('button', { name: 'Array items details', exact: true }).click();
-  await expect(page.locator('#field-detail-modal-title')).toContainText('Array items details');
+  await array.getByRole('button', { name: 'Array details', exact: true }).click();
+  await page.getByRole('button', { name: 'Array items configuration', exact: true }).click();
+  await expect(page.locator('#field-detail-modal-title')).toContainText('Array details');
   await expect(page.locator('#detail-minItems')).toHaveCount(0);
   await expect(page.getByText('Required', { exact: true })).toHaveCount(0);
   await expect(page.locator('#detail-min-length')).toHaveValue('3');
@@ -192,11 +193,14 @@ test('nested rows retain readable columns when the central panel is resized', as
   const splitter = page.getByRole('separator', { name: 'Resize explorer and schema editor' });
   for (const width of [1600, 1100, 800]) {
     await page.setViewportSize({ width, height: 1000 });
+    await expect(roots.first()).toBeVisible();
     const handle = await splitter.boundingBox();
-    if (!handle) throw new Error('Missing splitter');
-    await page.mouse.move(handle.x + handle.width / 2, handle.y + 20);
+    if (!handle) throw new Error('Missing native splitter');
+    const x = handle.x + handle.width / 2;
+    const y = handle.y + handle.height / 2;
+    await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(handle.x + 90, handle.y + 20, { steps: 6 });
+    await page.mouse.move(x + 90, y, { steps: 6 });
     await page.mouse.up();
     const geometry = await roots.evaluateAll((elements) =>
       elements.map((element) => {
@@ -211,13 +215,32 @@ test('nested rows retain readable columns when the central panel is resized', as
         });
       }),
     );
+    const bounds = await tree.boundingBox();
+    if (!bounds) throw new Error('Missing schema tree bounds');
     for (const row of geometry) {
+      for (const control of row) {
+        expect(control.left).toBeGreaterThanOrEqual(bounds.x - 1);
+        expect(control.right).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+      }
       for (let index = 1; index < row.length; index += 1) {
-        expect(row[index]!.left).toBeGreaterThanOrEqual(row[index - 1]!.right - 1);
+        const current = row[index]!;
+        const previous = row[index - 1]!;
+        if (bounds.width >= 300) {
+          expect(current.left).toBeGreaterThanOrEqual(previous.right - 1);
+        } else {
+          // Below the tested normal panel size, whole action groups may wrap without overlap.
+          expect(current.left >= previous.right - 1 || current.top >= previous.bottom - 1).toBe(
+            true,
+          );
+        }
+        expect(current.right).toBeGreaterThan(bounds.x + bounds.width - 12);
       }
     }
     const longName = tree.locator('input[title="longNestedPropertyNameForResponsiveLayout"]');
     await expect(longName).toHaveValue('longNestedPropertyNameForResponsiveLayout');
+    const nameBounds = await longName.boundingBox();
+    if (!nameBounds) throw new Error('Missing long-name input');
+    expect(nameBounds.width).toBeGreaterThanOrEqual(78);
     await page.screenshot({ path: `/tmp/modeling-ux-${width}.png`, fullPage: true });
   }
   expect(api.getSpecContent()).toBe(source());
