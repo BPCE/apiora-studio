@@ -1,5 +1,8 @@
 # Modeling UI and inline selection validation
 
+> Screenshots are local validation artifacts, excluded from Git and the pull request.
+> Paths mentioned below describe reproducible local outputs only.
+
 Date: 2026-12-08. Branch: `fix/modeling-ui-regressions`.
 Functional and visual reference: `9ddfc77`, main release 0.32.0.
 Status: prepared for the user's manual acceptance; no commit, push, merge or release.
@@ -173,26 +176,26 @@ these actions cannot enqueue a save-triggered lint job. No linter optimization i
 All final acceptance views show full application panels. The live screenshots are
 synthetic test data; random workspace/project identifiers are not credentials.
 
-| View                                  | Evidence                                                                               |
-| ------------------------------------- | -------------------------------------------------------------------------------------- |
-| Main 0.32.0, empty model              | [Reference](assets/modeling-ui-regressions/reference-main/3.0.3-mock-empty-model.png)  |
-| Main 0.32.0, new property             | [Reference](assets/modeling-ui-regressions/reference-main/3.0.3-mock-new-property.png) |
-| Rejected empty-input layout           | [Measured regression](assets/modeling-ui-regressions/review/new-property-before.png)   |
-| Corrected empty model                 | [Live](assets/modeling-ui-regressions/review/3.0.3-live-empty-model.png)               |
-| New property and complete placeholder | [Live](assets/modeling-ui-regressions/review/3.0.3-live-new-property.png)              |
-| Long name during editing              | [Live](assets/modeling-ui-regressions/review/3.0.3-live-rename.png)                    |
-| Primitive array                       | [Live](assets/modeling-ui-regressions/review/3.0.3-live-primitive-array.png)           |
-| Model array                           | [Live](assets/modeling-ui-regressions/review/3.0.3-live-reference-array.png)           |
-| Anonymous object and editable child   | [Live](assets/modeling-ui-regressions/review/3.0.3-live-anonymous-object.png)          |
-| Nested array                          | [Live](assets/modeling-ui-regressions/review/3.0.3-live-nested-array.png)              |
-| Mixed properties and trailing actions | [Live](assets/modeling-ui-regressions/review/3.0.3-live-mixed-properties.png)          |
-| Unified modal                         | [Live](assets/modeling-ui-regressions/review/3.0.3-live-unified-modal.png)             |
-| Wide native splitter position         | [Live](assets/modeling-ui-regressions/review/3.0.3-live-wide-native-panels.png)        |
-| Narrow native splitter position       | [Live](assets/modeling-ui-regressions/review/3.0.3-live-narrow-native-panels.png)      |
-| Native 300px/light                    | [Application](assets/modeling-ui-regressions/after/light-native-300.png)               |
-| Native 450px/dark                     | [Application](assets/modeling-ui-regressions/after/dark-native-450.png)                |
-| Native 600px/light                    | [Application](assets/modeling-ui-regressions/after/light-native-600.png)               |
-| Native 900px/dark                     | [Application](assets/modeling-ui-regressions/after/dark-native-900.png)                |
+| View                                  | Evidence                            |
+| ------------------------------------- | ----------------------------------- |
+| Main 0.32.0, empty model              | Reference (local capture)           |
+| Main 0.32.0, new property             | Reference (local capture)           |
+| Rejected empty-input layout           | Measured regression (local capture) |
+| Corrected empty model                 | Live (local capture)                |
+| New property and complete placeholder | Live (local capture)                |
+| Long name during editing              | Live (local capture)                |
+| Primitive array                       | Live (local capture)                |
+| Model array                           | Live (local capture)                |
+| Anonymous object and editable child   | Live (local capture)                |
+| Nested array                          | Live (local capture)                |
+| Mixed properties and trailing actions | Live (local capture)                |
+| Unified modal                         | Live (local capture)                |
+| Wide native splitter position         | Live (local capture)                |
+| Narrow native splitter position       | Live (local capture)                |
+| Native 300px/light                    | Application (local capture)         |
+| Native 450px/dark                     | Application (local capture)         |
+| Native 600px/light                    | Application (local capture)         |
+| Native 900px/dark                     | Application (local capture)         |
 
 Equivalent live creation captures are retained for 2.0 and 3.1.0. Historical cropped
 `before`/initial `after` files are not current acceptance evidence. The final images
@@ -220,11 +223,11 @@ The current creation scenarios also pass against the isolated real backend for a
 three OAS versions, using the new inline routes and verifying reload/export.
 New screenshots are inspected in addition to the prior native-panel evidence:
 
-| View                                                            | Screenshot                                                                  |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Independent blue array / turquoise reference / primitive colors | [Segments](assets/modeling-ui-regressions/inline/3.0.3-segments.png)        |
-| Direct existing Model Picker                                    | [Picker](assets/modeling-ui-regressions/inline/3.0.3-model-picker.png)      |
-| Applied reference with array metadata retained                  | [Result](assets/modeling-ui-regressions/inline/3.0.3-changed-reference.png) |
+| View                                                            | Screenshot               |
+| --------------------------------------------------------------- | ------------------------ |
+| Independent blue array / turquoise reference / primitive colors | Segments (local capture) |
+| Direct existing Model Picker                                    | Picker (local capture)   |
+| Applied reference with array metadata retained                  | Result (local capture)   |
 
 Equivalent captures are retained for 2.0 and 3.1.0. The selector controls are
 individually keyboard accessible; the info modal is not required for these choices.
@@ -388,8 +391,8 @@ All Modeling scenarios, including the new visual-only probe, passed.
 Eight targeted light/dark screenshots were produced; object hierarchy and isolated
 colored underline examples were visually inspected.
 
-Examples: [object hover and indentation](assets/modeling-ui-regressions/final-visual/light-addresses-type.png),
-[reference hover without chevron](assets/modeling-ui-regressions/final-visual/dark-products-model.png).
+Examples: object hover and indentation (local capture),
+reference hover without chevron (local capture).
 
 Production build passed: initial 1,195,190 bytes, 4,810 bytes below the unchanged 1,200,000-byte limit. No commit, push, merge or release.
 
