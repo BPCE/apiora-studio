@@ -5,6 +5,7 @@ import { catchError, concatMap, from, of, takeWhile, timer } from 'rxjs';
 
 import {
   canDisplayProjectLint,
+  PENDING_PROJECT_LINT_RESPONSE,
   isProjectLintPending,
 } from '../utils/lint/core/project-lint-display.util';
 import { PROJECT_LINT_POLL_DELAYS_MS } from '../utils/lint/core/project-lint-poll.const';
@@ -24,9 +25,11 @@ type LintRunMeta = {
 export class ProjectLintBadgeService {
   private readonly projectsService = inject(ProjectsService);
   private readonly issueCountSig = signal(0);
+  private readonly responseSig = signal<ProjectLintResponse | null>(null);
   private readonly runMetaSig = signal<LintRunMeta | null>(null);
   private pollGeneration = 0;
   private activeProjectId: string | null = null;
+  private pageOwner: DestroyRef | null = null;
 
   readonly issueCount = this.issueCountSig.asReadonly();
 
@@ -49,13 +52,38 @@ export class ProjectLintBadgeService {
     return meta.durationMs;
   }
 
-  invalidate(): void {
+  tracksProject(projectId: string): boolean {
+    return this.activeProjectId === projectId && !!this.pageOwner && !this.pageOwner.destroyed;
+  }
+
+  responseFor(projectId: string): ProjectLintResponse | null {
+    const response = this.responseSig();
+    return this.activeProjectId === projectId ? response : null;
+  }
+
+  getGeneration(): number {
+    return this.pollGeneration;
+  }
+
+  acceptResponse(projectId: string, response: ProjectLintResponse, generation: number): boolean {
+    if (!this.isCurrent(generation, projectId)) return false;
+    const previous = this.responseSig();
+    if (previous && BigInt(response.requestedGeneration) < BigInt(previous.requestedGeneration))
+      return false;
+    this.responseSig.set(response);
+    this.issueCountSig.set(canDisplayProjectLint(response) ? response.total : 0);
+    return true;
+  }
+
+  invalidate(projectId?: string): void {
     this.pollGeneration += 1;
-    this.activeProjectId = null;
+    this.activeProjectId = projectId ?? null;
+    this.responseSig.set(null);
     this.issueCountSig.set(0);
   }
 
   clear(): void {
+    this.pageOwner = null;
     this.invalidate();
     this.runMetaSig.set(null);
   }
@@ -65,8 +93,20 @@ export class ProjectLintBadgeService {
    * When results are not ready yet (`lintedAt` null), polls the same schedule as the panel.
    */
   refresh(projectId: string, destroyRef: DestroyRef, pollUntilReady = false): void {
+    const previous = this.responseFor(projectId);
+    const pending = previous && isProjectLintPending(previous) ? previous : null;
     this.issueCountSig.set(0);
     this.activeProjectId = projectId;
+    if (this.pageOwner !== destroyRef) {
+      this.pageOwner = destroyRef;
+      destroyRef.onDestroy(() => {
+        if (this.pageOwner !== destroyRef) return;
+        this.pageOwner = null;
+        this.invalidate();
+      });
+    }
+    // Retain a known pending analysis while the refreshed real summary is in flight.
+    this.responseSig.set(pending);
     const generation = ++this.pollGeneration;
 
     if (!pollUntilReady) {
@@ -82,7 +122,7 @@ export class ProjectLintBadgeService {
           }
 
           if (!response) {
-            this.issueCountSig.set(0);
+            this.applyFailure();
             return;
           }
 
@@ -114,20 +154,30 @@ export class ProjectLintBadgeService {
           }
 
           if (!response) {
-            this.issueCountSig.set(0);
+            this.applyFailure();
             return false;
           }
 
           this.applyResponse(response);
-          return isProjectLintPending(response);
+          const current = this.responseSig();
+          return !!current && isProjectLintPending(current);
         }, true),
         takeUntilDestroyed(destroyRef),
       )
       .subscribe();
   }
 
+  private applyFailure(): void {
+    this.applyResponse({
+      ...(this.responseSig() ?? PENDING_PROJECT_LINT_RESPONSE),
+      status: 'failed',
+      quality: 'failed',
+    });
+  }
+
   private applyResponse(response: ProjectLintResponse): void {
-    this.issueCountSig.set(canDisplayProjectLint(response) ? response.total : 0);
+    if (this.activeProjectId)
+      this.acceptResponse(this.activeProjectId, response, this.pollGeneration);
   }
 
   private isCurrent(generation: number, projectId: string): boolean {

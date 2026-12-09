@@ -6,6 +6,15 @@ export const OPENAPI_HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as
 
 export type OpenApiHttpMethod = (typeof OPENAPI_HTTP_METHODS)[number];
 
+/** Supported operation keys in native Path Item order, without moving metadata keys. */
+export function listOpenApiPathMethods(item: Record<string, unknown>): OpenApiHttpMethod[] {
+  return Object.keys(item)
+    .map((key) => key.toUpperCase())
+    .filter((method): method is OpenApiHttpMethod =>
+      OPENAPI_HTTP_METHODS.some((supported) => supported === method),
+    );
+}
+
 export interface OpenApiPathRowForm {
   action: string;
   method: OpenApiHttpMethod;
@@ -307,7 +316,7 @@ export function parsePathsFromOpenApiPathsObject(pathsRaw: unknown): OpenApiPath
     }
 
     const item = pathItem as Record<string, unknown>;
-    for (const method of OPENAPI_HTTP_METHODS) {
+    for (const method of listOpenApiPathMethods(item)) {
       const operation = item[method.toLowerCase()];
       if (!operation || typeof operation !== 'object' || Array.isArray(operation)) {
         continue;

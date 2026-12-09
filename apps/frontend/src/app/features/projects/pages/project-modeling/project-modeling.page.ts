@@ -73,6 +73,7 @@ import { ModelingSchemaRefPickerService } from '../../components/modeling-schema
 import { ModelingTypeMenuComponent } from '../../components/modeling-type-menu/modeling-type-menu.component';
 import { ModelingTypeMenuService } from '../../components/modeling-type-menu/modeling-type-menu.service';
 import { OpenApiYamlEditorComponent } from '../../components/openapi-yaml-editor/openapi-yaml-editor.component';
+import { ProjectPreviewTabsComponent } from '../../components/project-preview-tabs/project-preview-tabs.component';
 import { ProjectGuidelinesPanelComponent } from '../../components/project-guidelines-panel/project-guidelines-panel.component';
 import { ProjectLinterPanelComponent } from '../../components/project-linter-panel/project-linter-panel.component';
 import { ProjectStepCodeToolbarComponent } from '../../components/project-step-code-toolbar/project-step-code-toolbar.component';
@@ -189,6 +190,7 @@ import {
     OpenApiYamlEditorComponent,
     ProjectLinterPanelComponent,
     ProjectGuidelinesPanelComponent,
+    ProjectPreviewTabsComponent,
     ProjectStepCodeToolbarComponent,
     SplitPanelComponent,
     ModelingExplorerComponent,
@@ -256,7 +258,6 @@ export class ProjectModelingPage implements OnInit {
     lintRefreshToken: this.lintRefreshToken,
   });
   readonly canDeactivate = (): Promise<boolean> => this.specPersist.canLeave();
-  protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
     fieldId: string;
     severity: LinterSeverityFilter;
@@ -377,7 +378,6 @@ export class ProjectModelingPage implements OnInit {
   protected readonly selectedRouteLabel = this.workspaceView.selectedRouteLabel;
   protected readonly selectedParameter = this.workspaceView.selectedParameter;
   protected readonly parameterDisplayName = this.workspaceView.parameterDisplayName;
-  protected readonly fieldCountLabel = this.workspaceView.fieldCountLabel;
   protected readonly endpointSchemaResolvedModel = this.workspaceView.endpointSchemaResolvedModel;
   protected readonly endpointSchemaDisplayFields = this.workspaceView.endpointSchemaDisplayFields;
   protected readonly endpointSchemaDisplayModelType =

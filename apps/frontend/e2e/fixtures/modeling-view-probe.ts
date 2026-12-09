@@ -20,11 +20,11 @@ export interface BrowserProbe {
   modelingUiProbe: UiProbe;
 }
 
-export async function installViewProbe(page: Page) {
+export async function installViewProbe(page: Page, hostSelector = 'app-project-modeling-page') {
   await expect(page.locator('.swagger-ui .info')).toBeVisible();
-  await page.evaluate(() => {
+  await page.evaluate((hostSelector) => {
     const browser = window as unknown as BrowserProbe;
-    const element = document.querySelector('app-project-modeling-page');
+    const element = document.querySelector(hostSelector);
     const previewElement = document.querySelector('app-swagger-preview');
     if (!element || !previewElement) throw new Error('Modeling surfaces missing');
     const host = browser.ng.getComponent<ModelingSurface>(element);
@@ -68,5 +68,5 @@ export async function installViewProbe(page: Page) {
       probe.renders++;
       return render(spec);
     };
-  });
+  }, hostSelector);
 }

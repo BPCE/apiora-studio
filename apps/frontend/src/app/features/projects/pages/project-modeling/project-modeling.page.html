@@ -238,7 +238,7 @@
                             </button>
                           } @else {
                             <span class="project-modeling__field-count">{{
-                              fieldCountLabel()
+                              workspaceView.fieldCountLabel()
                             }}</span>
                           }
                         </div>
@@ -507,35 +507,11 @@
 
       <aside apioraSplitEnd class="project-modeling__preview-panel" aria-label="OpenAPI preview">
         <div class="project-modeling__aside-header">
-          <div class="project-modeling__aside-tabs">
-            <button
-              type="button"
-              class="project-modeling__aside-tab"
-              [class.project-modeling__aside-tab--active]="swaggerAsideTab() === 'swagger'"
-              (click)="switchSwaggerAsideTab('swagger')"
-            >
-              Swagger UI
-            </button>
-            <button
-              type="button"
-              class="project-modeling__aside-tab"
-              [class.project-modeling__aside-tab--active]="swaggerAsideTab() === 'guidelines'"
-              (click)="switchSwaggerAsideTab('guidelines')"
-            >
-              Guidelines
-            </button>
-            <button
-              type="button"
-              class="project-modeling__aside-tab"
-              [class.project-modeling__aside-tab--active]="swaggerAsideTab() === 'linter'"
-              (click)="switchSwaggerAsideTab('linter')"
-            >
-              Linter
-              @if (lintIssueCount() > 0) {
-                <sup class="project-modeling__linter-badge">({{ lintIssueCount() }})</sup>
-              }
-            </button>
-          </div>
+          <app-project-preview-tabs
+            [projectId]="projectId"
+            [active]="swaggerAsideTab()"
+            (activeChange)="switchSwaggerAsideTab($event)"
+          />
           <div class="project-modeling__aside-actions">
             <button
               type="button"

@@ -47,6 +47,34 @@ describe('openapi-spec-modeling.util', () => {
     });
   });
 
+  it('keeps empty object properties editable without losing annotations or weakening opaque-schema protection', () => {
+    const empty = {
+      type: 'object',
+      properties: {},
+      description: 'Empty extensible model',
+      additionalProperties: false,
+      'x-owner': 'Payments',
+    };
+    const { models, passthroughSchemas } = partitionSchemasForModeling({
+      Empty: empty,
+      Flag: false,
+      Scalar: { type: 'string' },
+      Nullable: { type: ['object', 'null'] },
+      Reference: { $ref: '#/components/schemas/Empty' },
+      Identified: { type: 'object', $id: 'https://schemas.example.test/customer' },
+    });
+    expect(models.map((model) => model.name)).toEqual(['Empty', 'Scalar', 'Reference']);
+    expect(Object.keys(passthroughSchemas)).toEqual(['Flag', 'Nullable', 'Identified']);
+    expect(buildSchemasFromModels(models, passthroughSchemas)).toEqual({
+      Empty: empty,
+      Flag: false,
+      Scalar: { type: 'string' },
+      Nullable: { type: ['object', 'null'] },
+      Reference: { $ref: '#/components/schemas/Empty' },
+      Identified: { type: 'object', $id: 'https://schemas.example.test/customer' },
+    });
+  });
+
   it('builds schemas from models', () => {
     const model = createNewModelingModel('User');
     model.fields.push(
