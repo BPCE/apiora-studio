@@ -1,16 +1,9 @@
-import { access, mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import {
-  PLATFORM_DEFAULT_PRESET,
-  PLATFORM_RULESET_ENTRY_FILES,
-} from '@apiora/contracts';
-import {
-  APIORA_NEEDS_RULESET_PATH,
-  ensureDefaultRulesetCache,
-} from '@apiora/oas-spectral';
-import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { PLATFORM_RULESET_ENTRY_FILES } from '@apiora/contracts';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   STORAGE_INITIALIZATION_LOCK_PORT,
   STORAGE_PORT,
@@ -35,10 +28,9 @@ export class RulesetCacheService implements RulesetCachePort {
 
   constructor(
     private readonly configurationService: ConfigurationService,
-    @Optional() @Inject(STORAGE_PORT) private readonly storage?: StoragePort,
-    @Optional()
+    @Inject(STORAGE_PORT) private readonly storage: StoragePort,
     @Inject(STORAGE_INITIALIZATION_LOCK_PORT)
-    private readonly initializationLock?: StorageInitializationLockPort,
+    private readonly initializationLock: StorageInitializationLockPort,
   ) {}
 
   async release(): Promise<void> {
@@ -52,7 +44,7 @@ export class RulesetCacheService implements RulesetCachePort {
     return this.release();
   }
 
-  /** Re-sync when the cache directory was removed (e.g. manual delete while the app is running). */
+  /** Share the temporary bootstrap materialization within a single initialization. */
   ensureReady(): Promise<void> {
     this.initialization ??= this.initialize().finally(() => {
       this.initialization = null;
@@ -70,70 +62,27 @@ export class RulesetCacheService implements RulesetCachePort {
       return;
     }
 
-    if (this.configurationService.storageBackend === 's3') {
-      if (this.cacheResult) return;
-      if (!this.storage || !this.initializationLock)
-        throw new Error('S3 source bootstrap dependencies are unavailable');
-      const identity = objectHash(
-        Buffer.from(
-          JSON.stringify({ ...source, entries: PLATFORM_RULESET_ENTRY_FILES }),
-        ),
-      );
-      this.ephemeralRoot = await mkdtemp(
-        join(tmpdir(), 'apiora-default-sources-'),
-      );
-      try {
-        this.cacheResult = await initializeDefaultSources(
-          this.storage,
-          this.initializationLock,
-          source,
-          identity,
-          this.ephemeralRoot,
-        );
-      } catch (error) {
-        await this.release();
-        throw error;
-      }
-      return;
-    }
-
-    const cacheDir = this.configurationService.rulesetCacheDir;
-    const syncOptions = {
-      cacheDir,
-      // Validate provisioned files through the existing cache checks, without Git.
-      offline:
-        process.env.NODE_ENV === 'production' &&
-        !/^[a-f0-9]{40}$/i.test(source.ref),
-      apioraNeedsRulesetPath: APIORA_NEEDS_RULESET_PATH,
-      repoUrl: source.repoUrl,
-      ref: source.ref,
-      defaultEntryFile: PLATFORM_DEFAULT_PRESET.entryFile,
-      requiredEntryFiles: PLATFORM_RULESET_ENTRY_FILES,
-    };
-
-    if (this.cacheResult) {
-      try {
-        await access(this.cacheResult.overlayPath);
-        this.cacheResult = await ensureDefaultRulesetCache(syncOptions);
-        return;
-      } catch {
-        this.logger.warn(
-          `Ruleset cache missing at ${this.cacheResult.overlayPath}, re-syncing...`,
-        );
-        this.cacheResult = null;
-      }
-    }
-
-    this.logger.log(`Syncing default ruleset cache to ${cacheDir}...`);
-    this.cacheResult = await ensureDefaultRulesetCache(syncOptions);
-
-    this.logger.log(
-      `Default ruleset cache ready at ${this.cacheResult.overlayPath} (commit ${this.cacheResult.commitSha})`,
+    if (this.cacheResult) return;
+    const identity = objectHash(
+      Buffer.from(
+        JSON.stringify({ ...source, entries: PLATFORM_RULESET_ENTRY_FILES }),
+      ),
     );
-  }
-
-  getCacheResult(): DefaultRulesetCacheResult | null {
-    return this.cacheResult;
+    this.ephemeralRoot = await mkdtemp(
+      join(tmpdir(), 'apiora-default-sources-'),
+    );
+    try {
+      this.cacheResult = await initializeDefaultSources(
+        this.storage,
+        this.initializationLock,
+        source,
+        identity,
+        this.ephemeralRoot,
+      );
+    } catch (error) {
+      await this.release();
+      throw error;
+    }
   }
 
   getOverlayPath(): string | undefined {

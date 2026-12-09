@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { join } from 'node:path';
 
 import { PLATFORM_RULESET_PRESETS } from '@apiora/contracts';
 import {
@@ -9,7 +9,7 @@ import {
   prepareRulesetBundle,
   resolveGitCloneUrl,
 } from '@apiora/oas-spectral';
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   APP_CONFIG_PORT,
   RULESET_BUNDLE_PORT,
@@ -42,34 +42,14 @@ export class RulesetCatalogueService {
     @Inject(RULESET_VERSION_PORT) readonly versions: RulesetVersionPort,
     @Inject(RULESET_BUNDLE_PORT) private readonly bundles: RulesetBundlePort,
     @Inject(APP_CONFIG_PORT) private readonly config: AppConfigPort,
-    @Optional() @Inject(STORAGE_PORT) private readonly storage?: StoragePort,
+    @Inject(STORAGE_PORT) private readonly storage: StoragePort,
   ) {}
 
-  /** First activation only, from files already provisioned locally; never fetches Git. */
-  async initializeLocal(ruleset: RulesetModel) {
+  /** First activation only, from the stored source tree; never fetches Git. */
+  async initializeFromStorage(ruleset: RulesetModel) {
     if (await this.versions.activeForRuleset(ruleset.id)) return;
 
-    if (this.config.storageBackend === 's3') {
-      if (!this.storage) throw new Error('S3 source storage is unavailable');
-      const { prefix, entry } = rulesetSourceLocation(ruleset.storageKey);
-      const version = await this.storage.withDirectory(prefix, (root) =>
-        this.synchronizeDirectory(ruleset.id, root, entry),
-      );
-      await this.bundles.read(version);
-      await this.versions.activateInitial(ruleset.id, version.id);
-      return;
-    }
-    const root = resolve(
-      this.config.storageRoot,
-      `catalog/rulesets-global/${ruleset.id}`,
-    );
-    const entry = relative(
-      root,
-      resolve(this.config.storageRoot, ruleset.storageKey),
-    )
-      .split('\\')
-      .join('/');
-    const version = await this.synchronizeDirectory(ruleset.id, root, entry);
+    const version = await this.prepareStoredSource(ruleset);
     await this.bundles.read(version);
     await this.versions.activateInitial(ruleset.id, version.id);
   }
@@ -123,24 +103,14 @@ export class RulesetCatalogueService {
       }
     }
 
-    if (this.config.storageBackend === 's3') {
-      if (!this.storage) throw new Error('S3 source storage is unavailable');
-      const { prefix, entry } = rulesetSourceLocation(ruleset.storageKey);
-      return this.storage.withDirectory(prefix, (root) =>
-        this.synchronizeDirectory(id, root, entry),
-      );
-    }
-    const root = resolve(
-      this.config.storageRoot,
-      `catalog/rulesets-global/${id}`,
+    return this.prepareStoredSource(ruleset);
+  }
+
+  private prepareStoredSource(ruleset: RulesetModel) {
+    const { prefix, entry } = rulesetSourceLocation(ruleset.storageKey);
+    return this.storage.withDirectory(prefix, (root) =>
+      this.synchronizeDirectory(ruleset.id, root, entry),
     );
-    const entry = relative(
-      root,
-      resolve(this.config.storageRoot, ruleset.storageKey),
-    )
-      .split('\\')
-      .join('/');
-    return this.synchronizeDirectory(id, root, entry);
   }
 
   async synchronizeDirectory(

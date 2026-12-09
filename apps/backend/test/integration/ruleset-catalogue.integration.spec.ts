@@ -55,8 +55,10 @@ import { CheckJobAdapter } from '@infrastructure/lint/check-job.adapter';
 import { LintTransitionService } from '@infrastructure/lint/lint-transition.service';
 import { RulesetRelintService as PrimaryRelintService } from '@infrastructure/lint/ruleset-relint.service';
 import { ShadowLintProducerService } from '@infrastructure/lint/shadow-lint-producer.service';
+import { PostgresStorageInitializationLock } from '@infrastructure/storage/postgres-storage-initialization-lock';
 import { S3RulesetBundleAdapter } from '@infrastructure/storage/s3-ruleset-bundle.adapter';
 import { S3SpecSnapshotAdapter } from '@infrastructure/storage/s3-spec-snapshot.adapter';
+import { S3StorageAdapter } from '@infrastructure/storage/s3-storage.adapter';
 import { OasCheckController } from '@modules/oas-check/api/controllers/oas-check.controller';
 import { summarizeOasDiagnostics } from '@modules/oas-check/domain/helpers/summarize-oas-diagnostics';
 import { CheckOasUseCase } from '@modules/oas-check/domain/use-cases/check-oas.use-case';
@@ -179,6 +181,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
       versions,
       bundles,
       mock<AppConfigPort>(),
+      new S3StorageAdapter(client, bucket),
     );
     rulesetId = randomUUID();
     await pool.query(
@@ -260,7 +263,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
         mock<RulesetCacheService>(),
       ),
       mock<RulesetPort>(),
-      mock<AppConfigPort>({ storageRoot: root }),
+      mock<AppConfigPort & { fixtureRoot: string }>({ fixtureRoot: root }),
       service,
     );
   }
@@ -623,7 +626,6 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
   it('imports the Business preset as a pinned candidate with Needs without rewriting the legacy catalogue', async () => {
     const rulesets = mock<RulesetPort>();
     const config = {
-      storageRoot: root,
       rulesetGitSource: {
         repoUrl: 'https://example.test/rules.git',
         ref: 'main',
@@ -650,6 +652,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
       versions,
       bundles,
       config,
+      new S3StorageAdapter(client, bucket),
     );
     const candidate = await service.sync(rulesetId);
     expect(candidate.commitSha).toBe('a'.repeat(40));
@@ -1258,7 +1261,9 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
         { provide: RULESET_PORT, useValue: mock<RulesetPort>() },
         {
           provide: APP_CONFIG_PORT,
-          useValue: mock<AppConfigPort>({ storageRoot: root }),
+          useValue: mock<AppConfigPort & { fixtureRoot: string }>({
+            fixtureRoot: root,
+          }),
         },
         {
           provide: SPECTRAL_RUNNER_PORT,
@@ -1774,33 +1779,38 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
     ).toEqual([{ engine_id: engineId }]);
   });
 
-  it('initializes all three builtin versions from local files, preserving promotions on restart', async () => {
+  it('initializes all three builtin versions from staged sources, preserving promotions on restart', async () => {
     await pool.query('DELETE FROM rulesets WHERE id=$1', [rulesetId]);
     const cache = join(root, 'seed-cache');
-    const storage = join(root, 'seed-storage');
+    const storage = new S3StorageAdapter(client, bucket);
     await mkdir(join(cache, 'rulesets'), { recursive: true });
     for (const preset of PLATFORM_RULESET_PRESETS)
       await writeFile(join(cache, 'rulesets', preset.entryFile), 'rules: {}\n');
     await writeFile(join(cache, 'apiora-needs-ruleset.yaml'), 'rules: {}\n');
     const config = mock<AppConfigPort>({
       rulesetPath: undefined,
-      storageRoot: storage,
-      rulesetCacheDir: cache,
     });
     const port = new RulesetAdapter();
     const cachePort = mock<RulesetCacheService>();
+    cachePort.getOverlayPath.mockReturnValue(
+      join(cache, 'apiora-default-ruleset.yaml'),
+    );
+    const lock = new PostgresStorageInitializationLock();
+    const database = jest.spyOn(connection, 'getDb').mockReturnValue(db);
     const catalog = new RulesetCatalogueService(
       port,
       versions,
       bundles,
       config,
+      storage,
     );
     const seed = new SeedPlatformDefaultRulesetService(
       port,
-      mock<StoragePort>(),
+      storage,
       config,
       cachePort,
       catalog,
+      lock,
     );
     await Promise.all([seed.onModuleInit(), seed.onModuleInit()]);
     const entries = await port.list();
@@ -1841,15 +1851,11 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
     ).toEqual(events);
     expect((await port.findPlatformDefault())?.id).toBe(main.id);
     // A replacement pod has PostgreSQL/S3 state, but neither catalogue nor cache files.
-    await rm(storage, { recursive: true, force: true });
     await rm(cache, { recursive: true, force: true });
     cachePort.ensureReady.mockClear();
     await seed.onModuleInit();
     expect(cachePort.ensureReady.mock.calls).toHaveLength(0);
     const localStorage = mock<StoragePort>();
-    localStorage.readText.mockImplementation((key) =>
-      readFile(join(storage, key), 'utf8'),
-    );
     const getRuleset = new GetRulesetUseCase(
       port,
       localStorage,
@@ -1862,6 +1868,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
       expect(detail.content).toContain('extends:');
     }
     expect(localStorage.readText.mock.calls).toHaveLength(0);
+    database.mockRestore();
   });
 
   it('never lets first initialization overwrite an explicit concurrent promotion', async () => {
@@ -1916,9 +1923,10 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
           jest.requireActual<typeof spectral>('@apiora/oas-spectral')
             .gitCloneShallow,
         );
-      const config = mock<AppConfigPort>({ storageRoot: root });
+      const config = mock<AppConfigPort>();
+      const storage = new S3StorageAdapter(client, bucket);
       const port = new RulesetAdapter();
-      const imported = await new CreateRulesetUseCase(port, config).execute({
+      const imported = await new CreateRulesetUseCase(port, storage).execute({
         name: 'Git rules',
         description: 'Imported',
         repoUrl: fixture.repoUrl,
@@ -1939,6 +1947,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
         versions,
         bundles,
         config,
+        storage,
       );
       const candidate = await catalog.sync(imported.id);
       expect(await versions.activeForRuleset(imported.id)).toBeNull();

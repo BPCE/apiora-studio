@@ -87,7 +87,7 @@ Backend env:
 | `APIORA_RULESET_PATH` | Optional override: seed a single local YAML as Business API instead of cloning |
 | `GIT_SSL_NO_VERIFY` | Optional last resort for corporate/self-signed Git hosts. **Git/libcurl only** (not Node.js TLS). Prefer installing the CA. See [INSTALL.md](../../INSTALL.md#corporate-git-tls-ruleset-clone). |
 
-Cache directory: `$APIORA_STORAGE_ROOT/rulesets-cache/` (generated overlay for Business API + synced `rulesets/` tree).
+The backend stores the source archive in S3 and materializes it in a temporary directory to prepare builtin versions. Library callers using `ensureDefaultRulesetCache` directly supply their own cache directory.
 
 #### Shipped Apiora rules
 

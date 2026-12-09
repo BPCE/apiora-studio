@@ -1,4 +1,4 @@
-import { Controller, Get, Optional } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
 import {
   ApiOkResponse,
   ApiOperation,
@@ -28,7 +28,7 @@ export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
     private readonly database: DatabaseHealthIndicator,
-    @Optional() private readonly storage?: StorageHealthIndicator,
+    private readonly storage: StorageHealthIndicator,
   ) {}
 
   @Get('live')
@@ -49,10 +49,9 @@ export class HealthController {
     description: 'A required storage dependency is unavailable',
   })
   ready(): Promise<HealthCheckResult> {
-    const storage = this.storage;
     return this.health.check([
       () => this.database.isHealthy('database'),
-      ...(storage?.enabled ? [() => storage.isHealthy()] : []),
+      () => this.storage.isHealthy(),
     ]);
   }
 

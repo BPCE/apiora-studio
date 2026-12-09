@@ -9,7 +9,7 @@
 | Frontend | Angular; HTTP today, WebSocket (Yjs) planned |
 | Backend | NestJS monolith: `Auth`, `AdminAuth`, `Workspace`, `Project`, `Storage`, `Lint` (`Collaboration` planned) |
 | Database | PostgreSQL (metadata, lint cache) |
-| Files | Volume / `APIORA_STORAGE_ROOT` via `StorageAdapter` |
+| Files | S3 via storage adapters |
 | Realtime | **Yjs** + WebSocket (planned); Redis pub/sub if N instances |
 | Lint | Spectral CLI on file paths |
 

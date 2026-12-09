@@ -291,7 +291,6 @@ try {
     ADMIN_EMAIL: "admin@benchmark.invalid",
     ADMIN_PASSWORD_HASH: await bcrypt.hash(password, 10),
     CORS_ORIGINS: base,
-    APIORA_STORAGE_ROOT: join(artifacts, "storage"),
     APIORA_RULESET_PATH: join(
       root,
       "packages/oas-spectral/fixtures/business-bpce/ruleset.yaml",
@@ -346,7 +345,6 @@ try {
       DATABASE_URL: dockerDatabaseUrl.href,
       BENCHMARK_OBSERVE_QUEUE: "true",
       APIORA_S3_ENDPOINT: "http://seaweedfs:8333",
-      APIORA_STORAGE_ROOT: "/tmp/apiora",
       APIORA_RULESET_PATH:
         "/workspace/packages/oas-spectral/fixtures/business-bpce/ruleset.yaml",
       APIORA_LINTER_WORKER_HEAP_MB: "768",

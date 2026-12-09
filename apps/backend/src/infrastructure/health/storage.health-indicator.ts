@@ -12,10 +12,6 @@ export class StorageHealthIndicator {
     private readonly config: ConfigurationService,
   ) {}
 
-  get enabled(): boolean {
-    return this.config.storageBackend === 's3';
-  }
-
   async isHealthy() {
     const indicator = this.health.check('storage');
     try {

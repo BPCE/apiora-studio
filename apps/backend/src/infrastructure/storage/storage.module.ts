@@ -10,7 +10,6 @@ import {
 import { ConfigurationModule } from '@infrastructure/config/configuration.module';
 import { ConfigurationService } from '@infrastructure/config/configuration.service';
 
-import { LocalFsStorageAdapter } from './local-fs-storage.adapter';
 import { PostgresStorageInitializationLock } from './postgres-storage-initialization-lock';
 import { S3RulesetBundleAdapter } from './s3-ruleset-bundle.adapter';
 import { S3SpecSnapshotAdapter } from './s3-spec-snapshot.adapter';
@@ -20,7 +19,6 @@ import { S3StorageAdapter } from './s3-storage.adapter';
 @Module({
   imports: [ConfigurationModule],
   providers: [
-    LocalFsStorageAdapter,
     {
       provide: STORAGE_INITIALIZATION_LOCK_PORT,
       useClass: PostgresStorageInitializationLock,
@@ -51,15 +49,9 @@ import { S3StorageAdapter } from './s3-storage.adapter';
     },
     {
       provide: STORAGE_PORT,
-      inject: [S3Client, ConfigurationService, LocalFsStorageAdapter],
-      useFactory: (
-        client: S3Client,
-        config: ConfigurationService,
-        local: LocalFsStorageAdapter,
-      ) =>
-        config.storageBackend === 's3'
-          ? new S3StorageAdapter(client, config.s3.bucket)
-          : local,
+      inject: [S3Client, ConfigurationService],
+      useFactory: (client: S3Client, config: ConfigurationService) =>
+        new S3StorageAdapter(client, config.s3.bucket),
     },
   ],
   exports: [

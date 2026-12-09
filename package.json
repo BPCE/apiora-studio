@@ -36,7 +36,7 @@
     "bruno:open": "open -a Bruno \"$(pwd)/apps/backend/bruno\"",
     "docker:check": "docker compose --env-file apps/backend/.env --env-file apps/backend/.env.secrets config --quiet",
     "docker:build": "docker compose --env-file apps/backend/.env --env-file apps/backend/.env.secrets build",
-    "docker:up": "docker compose --env-file apps/backend/.env --env-file apps/backend/.env.secrets up --detach --build --remove-orphans",
+    "docker:up": "bash scripts/compose-up.sh",
     "docker:up:loadtest": "docker compose -p apiora-k6-manual -f compose.loadtest.yaml up --detach --wait",
     "docker:down": "docker compose --env-file apps/backend/.env --env-file apps/backend/.env.secrets down --remove-orphans",
     "docker:logs": "docker compose --env-file apps/backend/.env --env-file apps/backend/.env.secrets logs --follow",

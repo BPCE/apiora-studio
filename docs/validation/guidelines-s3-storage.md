@@ -8,7 +8,7 @@ removed and no deployment is performed.
 
 ## Audit: existing responsibilities and all local storage consumers
 
-| Consumer                                                                    | Previous storage                                                       | S3-mode behavior                                                                                                                   |
+| Consumer                                                                    | Previous storage                                                       | Current behavior                                                                                                                   |
 | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Documentary Guidelines CRUD/order                                           | PostgreSQL `guidelines.content`                                        | Unchanged; no Git bootstrap exists for these documents                                                                             |
 | Current project revisions                                                   | S3 snapshots + PostgreSQL revision metadata                            | Existing adapters and save protocol unchanged                                                                                      |
@@ -28,9 +28,9 @@ seeder, importer, catalogue service and project/ruleset/workspace port consumers
 The two file-path utility files have no production call sites. Legacy test-only
 lint adapters retain filesystem fixtures; they are not deployed worker code.
 There are no Kubernetes, Helm or BPCE OpenShift manifests in this repository.
-`compose.yaml` mounts `apiora_data:/data`; the backend Dockerfile creates `/data`
-for the filesystem installation option. That directory can remain in the image
-without being read or written in S3 mode.
+The previous Compose setup mounted `apiora_data:/data`. Compose now runs the
+backend with a read-only root and writable temporary storage. PostgreSQL and
+SeaweedFS keep their existing data volumes.
 
 The old directory is **not exclusively reproducible**: custom source trees and
 legacy contracts can contain user data. The existing immutable S3 adapters alone
@@ -39,18 +39,15 @@ did not replace `STORAGE_PORT`, its local source imports or its Git cache.
 
 ## Architecture and configuration
 
-`APIORA_STORAGE_BACKEND` selects `filesystem` (default, compatible with existing
-installations) or `s3`. `STORAGE_PORT` resolves to the corresponding adapter. The
-S3 adapter uses the existing singleton `S3Client`, endpoint, credentials, region,
-path-style configuration, retry settings and request deadlines. There is no new
-S3 client or dependency. The existing storage port gains complete-directory
-publication and operation-scoped materialization.
+`STORAGE_PORT` resolves directly to the existing S3 adapter. The API shares one
+injected S3 client across mutable objects, immutable snapshots and published
+bundles. SeaweedFS supplies the service in Compose. OpenShift uses its configured
+Scality endpoint, bucket and credentials. PostgreSQL retains its existing data.
 
-The filesystem path remains available, retaining the existing import/rename
-behavior. In S3 mode every remaining runtime path is routed through storage or a
-temporary source directory. A missing S3 object does not fall back to `/data`.
-Custom source metadata and default preset preparation use the same domain
-orchestration and bundle/version adapters as before.
+An explicit `APIORA_RULESET_PATH` remains a read-only input for a self-contained
+ruleset, including the offline test fixture. It is published through S3 and
+temporary files are released after bootstrap. Legacy SQL storage keys are still
+read from S3 after an operator copies the associated nondefault objects.
 
 Object keys in the configured bucket:
 
@@ -112,7 +109,7 @@ When Git is unavailable, existing S3 sources or already-active versions still
 allow startup. If both required sources and Git are unavailable, startup fails.
 A bootstrap-required S3 failure fails startup. When versions are already active,
 the API can start, but S3 bucket unavailability makes `/v1/health/ready` return 503
-in S3 mode; `/v1/health/live` remains process liveness. Readiness also retains its
+across deployments. `/v1/health/live` remains process liveness. Readiness also retains its
 PostgreSQL check. Bucket readiness does not checksum every stored object on each
 probe. There is no permanent filesystem fallback.
 
@@ -161,10 +158,10 @@ these changes there after reviewing the inventory:
    snapshot/bundle objects. Confirm the application principal has bucket access,
    object GET/HEAD/PUT, prefix listing and deletion for its mutable `storage/`
    namespace, plus existing permissions for published immutable objects.
-2. Set `APIORA_STORAGE_BACKEND=s3`. Remove the obsolete `/data` application mount,
-   its Deployment volume declaration and `APIORA_STORAGE_ROOT` override. Remove
-   only init-container directory creation/chown steps that belong to that mount;
-   retain unrelated mounts, certificates and secrets.
+2. Remove the obsolete application `/data` mount and its Deployment volume
+   declaration. Remove `APIORA_STORAGE_BACKEND` and `APIORA_STORAGE_ROOT` from the
+   deployment configuration, along with directory setup specific to that mount.
+   Retain unrelated mounts, certificates and secrets.
 3. Provide writable ephemeral `/tmp` (for example an `emptyDir` with a reviewed
    512 MiB limit) and sufficient container memory for bounded source archives,
    clones and bundle preparation. Root filesystem can remain read-only. No
@@ -175,11 +172,11 @@ these changes there after reviewing the inventory:
 5. Observe the rollout without the application data mount. Preserve the detached
    PVC and backups until explicit operational approval authorizes deletion.
 
-`compose.s3.yaml` provides the equivalent local backend override, using Compose's
-`!reset []` for the application mount and increasing the existing `/tmp` tmpfs.
-It neither deletes the named `apiora_data` volume nor changes PostgreSQL/S3 data
-volumes. The existing worker uses its current S3 configuration without source
-storage or PVC changes.
+Local Compose creates the configured bucket through SeaweedFS mini and starts
+the API after the database migration and SeaweedFS healthcheck. The worker starts
+after API readiness. `pnpm docker:up` reads the identity from the Compose worker
+image and supplies it to both services. The removed application volume remains
+available for offline inventory if it exists.
 
 ## Rollback
 
@@ -217,7 +214,7 @@ diagnostic publication code is modified. Changes to `RulesetCacheService` concer
 only its Git source bootstrap; its name must not be confused with the worker's
 compiled-ruleset cache.
 
-## Final executed checks
+## Baseline checks for the initial S3 change
 
 | Check                                                                            | Result                                          |
 | -------------------------------------------------------------------------------- | ----------------------------------------------- |
@@ -288,7 +285,7 @@ and worker; it creates and removes its own PostgreSQL/S3 containers and syntheti
 Git fixtures. No production service is contacted. Raw logs and test credentials
 are not tracked.
 
-## Changed files
+## Files in the initial S3 change
 
 - `apps/backend/.env.example`
 - `apps/backend/README.md`
@@ -324,3 +321,69 @@ are not tracked.
 - `compose.s3.yaml`
 - `docs/validation/guidelines-s3-storage.md`
 - `scripts/storage-pvc-inventory.mjs`
+
+## S3-only consolidation
+
+This follow-up removes the filesystem adapter and the selection between
+filesystem and S3. The application always uses the existing S3 adapter for
+mutable and legacy objects. Snapshot and published bundle adapters still use
+their original immutable formats and keys.
+
+Removed from the application and its development setup:
+
+- `LocalFsStorageAdapter`, its provider selection and its adapter tests.
+- `APIORA_STORAGE_BACKEND`, `APIORA_STORAGE_ROOT`, filesystem path configuration
+  and the unused deployment flag `APIORA_S3_PROJECT_IDS`. Historical parity tests
+  still exercise the previous release's behavior with explicit fixtures.
+- Persistent clone/cache provisioning, disk-based catalogue preparation and the
+  backup/rename implementation for filesystem imports.
+- The backend image's `/data` creation and ownership setup, its Compose
+  application-volume declaration and mount, and the optional `compose.s3.yaml`
+  override. Previously created volumes and their contents are retained.
+- Persistent E2E storage setup and the empty application storage directory tracked
+  in Git. Ignore entries for old local data remain to avoid accidental inclusion.
+- Filesystem-specific settings in the development and benchmark harnesses. The
+  license copy for Node in the container build uses a checksum-pinned upstream
+  notice to support both ARM64 and AMD64.
+
+The S3 consolidation adds or removes no package dependency. The legacy parity
+fixtures and tests still use local temporary files to reproduce the previous
+release. They do not furnish a runtime storage implementation.
+
+The CI quality workflow builds the API and worker, then executes the dedicated
+S3 integration suite and the backend E2E suites. The E2E runner provisions an
+authenticated SeaweedFS bucket and PostgreSQL in isolated Testcontainers and
+cleans both containers on teardown.
+
+| Check                                              | Result                                              |
+| -------------------------------------------------- | --------------------------------------------------- |
+| Backend unit                                       | 193 passed                                          |
+| Backend integration                                | 96 passed, including 11 dedicated storage scenarios |
+| Backend API E2E                                    | 70 passed                                           |
+| Worker unit                                        | 31 passed                                           |
+| Worker S3 integration                              | 38 passed                                           |
+| Backend ESLint, backend and worker typechecks      | Passed                                              |
+| Backend and worker builds and three Compose images | Passed                                              |
+| Compose configuration and launch script syntax     | Passed                                              |
+| Git whitespace check                               | Passed                                              |
+
+**428 tests passed, with zero failures and zero skips.** The dedicated integration
+suite starts two NestJS instances and a real worker against SeaweedFS and
+PostgreSQL. It verifies import, a revision-aware edit and save, raw YAML export
+from the second instance, lint success and reloading the saved bytes after
+restart. It also checks warm and interrupted source initialization, custom
+rulesets, immutable version preservation, legacy source transfer and readiness
+when S3 becomes unavailable.
+
+A separate ARM64 Docker Compose run used a new PostgreSQL database and a new
+SeaweedFS bucket. The first boot seeded the three default rulesets from the public
+BPCE GitHub repo at commit `14005808ecd2f75f7c05c67f4625cb4e6542e65a`. The
+`pnpm docker:up --wait` run brought up the frontend, API, worker, PostgreSQL and
+SeaweedFS. The frontend served HTTP and the API returned readiness with both
+dependencies up. The API and worker containers had read-only roots and no
+persistent mounts. Restarting the API with Git HTTPS disabled preserved the three
+published version IDs, hashes and object keys.
+
+Before an OpenShift rollout, inventory the existing PVC and copy any
+nonreproducible legacy objects where required. Scality and OpenShift behavior still
+requires validation at BPCE. The production PVC remains available for rollback.

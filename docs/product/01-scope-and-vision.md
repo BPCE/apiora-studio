@@ -36,7 +36,7 @@ All views read and update the **same user contract** (`spec.yaml`), not separate
 
 - **Monorepo**: this repository (`@apiora/frontend`, `@apiora/backend`, shared packages).
 - **PostgreSQL**: project metadata, workspaces, lint diagnostics cache.
-- **Files**: **one live `spec.yaml` per project** under `APIORA_STORAGE_ROOT`.
+- **Files**: immutable contract revisions in S3, with a current revision pointer in PostgreSQL.
 - **Collaboration**: **Yjs + WebSocket** (simultaneous editing without Save).
 - **Out of V1**: "contract done" status, remote Git, microservices, fine-grained project permissions.
 

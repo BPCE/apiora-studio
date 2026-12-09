@@ -81,9 +81,7 @@ describe('S3 source storage without PVC (real PostgreSQL, S3-compatible storage 
   const caches: RulesetCacheService[] = [];
   const config = () =>
     mock<ConfigurationService>({
-      storageBackend: 's3',
       rulesetPath: undefined,
-      storageRoot: '/unavailable-pvc',
       rulesetSource: {
         kind: 'repo',
         repoUrl: pathToFileURL(repository).href,
@@ -224,7 +222,6 @@ describe('S3 source storage without PVC (real PostgreSQL, S3-compatible storage 
       ...process.env,
       NODE_ENV: 'test',
       DATABASE_URL: postgres.getConnectionUri(),
-      APIORA_STORAGE_BACKEND: 's3',
       APIORA_STORAGE_ROOT: forbiddenRoot,
       APIORA_RULESET_PATH: '',
       DEFAULT_RULESET_REPO_URL: pathToFileURL(repository).href,
@@ -238,7 +235,6 @@ describe('S3 source storage without PVC (real PostgreSQL, S3-compatible storage 
       APIORA_LINTER_ENGINE_ID: stdout.trim(),
       APIORA_LINTER_SHADOW_ENGINE_ID: '',
       APIORA_LINTER_SHADOW_PROJECT_IDS: '',
-      APIORA_S3_PROJECT_IDS: '',
       JWT_SECRET: randomUUID() + randomUUID(),
       ADMIN_EMAIL: 'storage-admin@example.test',
       ADMIN_PASSWORD_HASH: passwordHash,
@@ -332,6 +328,38 @@ describe('S3 source storage without PVC (real PostgreSQL, S3-compatible storage 
       expect(((await spec.json()) as { content: string }).content).toBe(
         content,
       );
+      const updatedYaml = content.replace(
+        'paths: {}',
+        'paths: {}\ncomponents: { schemas: { Email: { type: string, format: email } } }',
+      );
+      const etag = spec.headers.get('etag');
+      if (!etag) throw new Error('Specification response is missing its ETag');
+      const saved = await fetch(`${base}/projects/${project.id}/spec`, {
+        method: 'PUT',
+        headers: { ...headers, 'if-match': etag },
+        body: JSON.stringify({
+          content: updatedYaml,
+          saveRequestId: randomUUID(),
+        }),
+      });
+      expect(saved.status).toBe(200);
+      const exported = await fetch(
+        `http://127.0.0.1:${ports[1]}/v1/projects/${project.id}/spec?format=yaml`,
+        {
+          headers: { ...headers, accept: 'text/yaml' },
+        },
+      );
+      expect(await exported.text()).toBe(updatedYaml);
+      await until(
+        async () => {
+          const result = await pool.query(
+            'select status from lint_jobs where project_id=$1 order by created_at desc limit 1',
+            [project.id],
+          );
+          return result.rows[0]?.status;
+        },
+        (status) => status === 'succeeded',
+      );
       const guidelines = await fetch(`${base}/guidelines`, { headers });
       expect(guidelines.status).toBe(200);
       expect(await readFile(forbiddenRoot, 'utf8')).toContain(
@@ -355,7 +383,7 @@ describe('S3 source storage without PVC (real PostgreSQL, S3-compatible storage 
         headers,
       });
       expect(((await reloaded.json()) as { content: string }).content).toBe(
-        content,
+        updatedYaml,
       );
       const lint = await fetch(`${base}/projects/${project.id}/lint`, {
         headers,
@@ -407,7 +435,6 @@ describe('S3 source storage without PVC (real PostgreSQL, S3-compatible storage 
 
   it('fails cold startup when Git is unavailable, cleans temporary sources, and can retry', async () => {
     const missingConfig = mock<ConfigurationService>({
-      storageBackend: 's3',
       rulesetPath: undefined,
       rulesetSource: {
         kind: 'repo',
@@ -474,7 +501,6 @@ describe('S3 source storage without PVC (real PostgreSQL, S3-compatible storage 
   it('retains custom imported sources and relative dependencies after temporary clones are removed', async () => {
     const imported = await importRulesetFromGit({
       rulesetId: CUSTOM_RULESET_ID,
-      storageRoot: '/unavailable-pvc',
       storage,
       git: {
         repoUrl: pathToFileURL(repository).href,
@@ -501,7 +527,6 @@ describe('S3 source storage without PVC (real PostgreSQL, S3-compatible storage 
     );
     const canceled = await importRulesetFromGit({
       rulesetId: CUSTOM_RULESET_ID,
-      storageRoot: '/unavailable-pvc',
       storage,
       git: {
         repoUrl: pathToFileURL(repository).href,
@@ -558,11 +583,7 @@ describe('S3 source storage without PVC (real PostgreSQL, S3-compatible storage 
     const before = await pool.query(
       'select id,bundle_hash,bundle_key from ruleset_versions order by id',
     );
-    const created = await new CreateRulesetUseCase(
-      rulesets,
-      settings,
-      storage,
-    ).execute({
+    const created = await new CreateRulesetUseCase(rulesets, storage).execute({
       name: 'S3 custom source validation',
       description: 'Synthetic Git source for S3 persistence validation',
       repoUrl: pathToFileURL(repository).href,
@@ -571,7 +592,7 @@ describe('S3 source storage without PVC (real PostgreSQL, S3-compatible storage 
     });
     const get = new GetRulesetUseCase(rulesets, storage, versions, bundles);
     expect((await get.execute(created.id)).content).toBe(created.content);
-    const update = new UpdateRulesetUseCase(rulesets, storage, settings);
+    const update = new UpdateRulesetUseCase(rulesets, storage);
     const renamed = await update.execute(created.id, {
       name: 'Renamed S3 custom source',
     });

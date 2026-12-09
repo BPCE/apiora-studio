@@ -1,17 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import {
-  cp,
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rename,
-  rm,
-  stat,
-} from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
+import { basename, join, relative, resolve, sep } from 'node:path';
 
 import { gitCloneShallow, resolveGitCloneUrl } from '@apiora/oas-spectral';
 
@@ -22,9 +12,7 @@ import { RulesetValidationError } from '@modules/ruleset/domain/errors/ruleset.e
 
 export type ImportRulesetFromGitInput = {
   rulesetId: string;
-  storageRoot: string;
-  /** S3 source storage; filesystem imports retain their existing atomic rename protocol. */
-  storage?: StoragePort;
+  storage: StoragePort;
   git: Omit<RulesetGitSource, 'entryPath'> & { entryPath?: string };
   /** Optional read token for private HTTPS clones (never persisted). */
   gitToken?: string;
@@ -260,118 +248,6 @@ const validateCloneTree = async (cloneRoot: string): Promise<void> => {
   await inspectDirectory(resolve(cloneRoot));
 };
 
-type CatalogStorageTransaction = {
-  finalize: () => Promise<void>;
-  rollback: () => Promise<void>;
-};
-
-const pathExists = async (absolutePath: string): Promise<boolean> => {
-  try {
-    await stat(absolutePath);
-    return true;
-  } catch (error) {
-    if (
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      error.code === 'ENOENT'
-    ) {
-      return false;
-    }
-    throw error;
-  }
-};
-
-const removeDirectoryWithRetry = async (
-  absolutePath: string,
-): Promise<void> => {
-  const maxAttempts = 3;
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    try {
-      await rm(absolutePath, { recursive: true, force: true });
-      return;
-    } catch (error) {
-      if (attempt === maxAttempts) {
-        throw error;
-      }
-      await delay(25 * 2 ** (attempt - 1));
-    }
-  }
-};
-
-const copyCloneIntoDirectory = async (
-  cloneRoot: string,
-  destination: string,
-): Promise<void> => {
-  await mkdir(destination, { recursive: true });
-
-  const entries = await readdir(cloneRoot, { withFileTypes: true });
-  for (const entry of entries) {
-    if (SKIP_COPY_NAMES.has(entry.name)) {
-      continue;
-    }
-    await cp(join(cloneRoot, entry.name), join(destination, entry.name), {
-      recursive: true,
-    });
-  }
-};
-
-const replaceCatalogFromClone = async (
-  cloneRoot: string,
-  catalogAbs: string,
-): Promise<CatalogStorageTransaction> => {
-  await validateCloneTree(cloneRoot);
-  await mkdir(dirname(catalogAbs), { recursive: true });
-
-  const transactionId = randomUUID();
-  const stagingAbs = `${catalogAbs}.import-${transactionId}`;
-  const backupAbs = `${catalogAbs}.backup-${transactionId}`;
-  let hadExistingCatalog = false;
-
-  try {
-    await copyCloneIntoDirectory(cloneRoot, stagingAbs);
-    hadExistingCatalog = await pathExists(catalogAbs);
-    if (hadExistingCatalog) {
-      await rename(catalogAbs, backupAbs);
-    }
-
-    try {
-      await rename(stagingAbs, catalogAbs);
-    } catch (error) {
-      if (hadExistingCatalog) {
-        await rename(backupAbs, catalogAbs);
-      }
-      throw error;
-    }
-  } catch (error) {
-    await rm(stagingAbs, { recursive: true, force: true }).catch(
-      () => undefined,
-    );
-    throw error;
-  }
-
-  let settled = false;
-  return {
-    finalize: async () => {
-      if (settled) {
-        return;
-      }
-      await removeDirectoryWithRetry(backupAbs);
-      settled = true;
-    },
-    rollback: async () => {
-      if (settled) {
-        return;
-      }
-      await removeDirectoryWithRetry(catalogAbs);
-      if (hadExistingCatalog) {
-        await rename(backupAbs, catalogAbs);
-      }
-      settled = true;
-    },
-  };
-};
-
 /**
  * Materialize a cloned Git repository into catalogue storage.
  * Copies the full working tree (minus .git / node_modules) so relative
@@ -383,8 +259,7 @@ export const importRulesetBundleFromCloneRoot = async (
   commitSha: string,
   syncedAt: Date,
 ): Promise<ImportedRulesetBundle> => {
-  const catalogPrefix = `catalog/rulesets-global/${input.rulesetId}${input.storage ? `/sources/${randomUUID()}` : ''}`;
-  const catalogAbs = resolve(input.storageRoot, catalogPrefix);
+  const catalogPrefix = `catalog/rulesets-global/${input.rulesetId}/sources/${randomUUID()}`;
 
   const entryPath = await resolveRulesetEntryPathInClone(
     cloneRoot,
@@ -397,32 +272,22 @@ export const importRulesetBundleFromCloneRoot = async (
     throw new RulesetValidationError('Ruleset entry file is empty');
   }
 
-  let storageTransaction: CatalogStorageTransaction;
-  if (input.storage) {
-    const storage = input.storage;
-    await validateCloneTree(cloneRoot);
-    await storage.writeDirectory(catalogPrefix, cloneRoot);
-    let settled = false;
-    storageTransaction = {
-      finalize: () => {
-        settled = true;
-        return Promise.resolve();
-      },
-      rollback: async () => {
-        if (settled) return;
-        await storage.deletePrefix(catalogPrefix);
-        settled = true;
-      },
-    };
-  } else {
-    storageTransaction = await replaceCatalogFromClone(cloneRoot, catalogAbs);
-  }
+  await validateCloneTree(cloneRoot);
+  await input.storage.writeDirectory(catalogPrefix, cloneRoot);
 
+  let settled = false;
   return {
     storageKey,
     content,
-    finalizeStorage: storageTransaction.finalize,
-    rollbackStorage: storageTransaction.rollback,
+    finalizeStorage: () => {
+      settled = true;
+      return Promise.resolve();
+    },
+    rollbackStorage: async () => {
+      if (settled) return;
+      await input.storage.deletePrefix(catalogPrefix);
+      settled = true;
+    },
     git: {
       repoUrl: input.git.repoUrl,
       ref: input.git.ref,

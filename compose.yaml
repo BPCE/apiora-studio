@@ -99,22 +99,42 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in apps/backend/.env.secrets}
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?Set ADMIN_PASSWORD_HASH in apps/backend/.env.secrets}
       CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS in apps/backend/.env}
-      APIORA_STORAGE_ROOT: /data
+      APIORA_LINTER_ENGINE_ID: ${APIORA_LINTER_ENGINE_ID:-}
       DEFAULT_RULESET_REPO_URL: ${DEFAULT_RULESET_REPO_URL:?Set DEFAULT_RULESET_REPO_URL in apps/backend/.env}
       DEFAULT_RULESET_REF: ${DEFAULT_RULESET_REF:-main}
     ports:
       - '127.0.0.1:${BACKEND_PORT:-3000}:3000'
-    volumes:
-      - apiora_data:/data
     depends_on:
       seaweedfs:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
     tmpfs:
-      - /tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000
+      - /tmp:rw,noexec,nosuid,size=256m,uid=1000,gid=1000
     pids_limit: 256
     stop_grace_period: 30s
+    restart: unless-stopped
+
+  linter:
+    <<: *hardened-service
+    image: apiora-linter:${IMAGE_TAG:-local}
+    build:
+      <<: *backend-build
+      target: linter-runtime
+    environment:
+      APIORA_S3_ENDPOINT: ${APIORA_S3_DOCKER_ENDPOINT:-http://seaweedfs:8333}
+      APIORA_S3_BUCKET: ${APIORA_S3_BUCKET:-apiora-dev}
+      APIORA_S3_REGION: ${APIORA_S3_REGION:-us-east-1}
+      APIORA_S3_ACCESS_KEY_ID: ${APIORA_S3_ACCESS_KEY_ID:-test}
+      APIORA_S3_SECRET_ACCESS_KEY: ${APIORA_S3_SECRET_ACCESS_KEY:-test}
+      APIORA_S3_FORCE_PATH_STYLE: ${APIORA_S3_FORCE_PATH_STYLE:-true}
+      DATABASE_URL: postgresql://${POSTGRES_USER:?Set POSTGRES_USER in apps/backend/.env}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in apps/backend/.env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in apps/backend/.env.secrets}
+      APIORA_LINTER_ENGINE_ID: ${APIORA_LINTER_ENGINE_ID:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    stop_grace_period: 35s
     restart: unless-stopped
 
   frontend:
@@ -141,4 +161,3 @@ services:
 volumes:
   seaweedfs_data:
   postgres_data:
-  apiora_data:

@@ -215,5 +215,5 @@ Swagger UI **does not** call the API: it renders the in-memory session document.
 
 See `apps/backend/.env.example` and `apps/backend/.env.secrets.example`:
 
-- `DATABASE_URL`, `APIORA_STORAGE_ROOT=./.storage` in `.env`
+- `DATABASE_URL` and the S3 connection settings in `.env` and `.env.secrets`
 - `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` in `.env.secrets`

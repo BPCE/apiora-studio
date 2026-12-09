@@ -1,6 +1,6 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
-import type { AppConfigPort } from '@shared/ports/app-config.port';
+import type { StoragePort } from '@shared/ports/storage.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import { CreateRulesetUseCase } from '@modules/ruleset/domain/use-cases/create-ruleset.use-case';
@@ -42,11 +42,11 @@ import { resolveRulesetGitSource } from '@modules/ruleset/domain/helpers/resolve
 describe('[UNIT] CreateRulesetUseCase', () => {
   let useCase: CreateRulesetUseCase;
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
-  const appConfig: MockProxy<AppConfigPort> = mock<AppConfigPort>();
+  const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
 
   beforeEach(() => {
     mockReset(rulesetPort);
-    mockReset(appConfig);
+    mockReset(storagePort);
     mockFinalizeStorage.mockClear();
     mockRollbackStorage.mockClear();
     jest.mocked(importRulesetFromGit).mockClear();
@@ -55,10 +55,7 @@ describe('[UNIT] CreateRulesetUseCase', () => {
       ref: 'main',
       entryPath: 'rulesets/main-ruleset.yaml',
     });
-    Object.defineProperty(appConfig, 'storageRoot', {
-      value: '/var/storage',
-    });
-    useCase = new CreateRulesetUseCase(rulesetPort, appConfig);
+    useCase = new CreateRulesetUseCase(rulesetPort, storagePort);
   });
 
   it('imports from Git source then inserts an uploaded catalogue row', async () => {
@@ -94,7 +91,7 @@ describe('[UNIT] CreateRulesetUseCase', () => {
     expect(resolveRulesetGitSource).toHaveBeenCalled();
     expect(importRulesetFromGit).toHaveBeenCalledWith({
       rulesetId: expect.any(String),
-      storageRoot: '/var/storage',
+      storage: storagePort,
       git: {
         repoUrl: 'https://github.com/org/repo.git',
         ref: 'main',

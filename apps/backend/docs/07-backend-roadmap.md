@@ -16,7 +16,7 @@ Apiora backend supports an **API Design Studio**:
 
 ## Architecture (validated)
 
-- One **`spec.yaml` per project** on disk (`StoragePort`, `APIORA_STORAGE_ROOT`).
+- Project YAML revisions in S3, with metadata in PostgreSQL.
 - PostgreSQL: project **metadata** + **`project_lint_state`** (lint cache).
 - **`GET` / `PUT` spec** for read/replace (Bruno, tooling, interim front).
 - **Yjs + WebSocket** for collaborative editing (planned).

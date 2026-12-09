@@ -1,5 +1,3 @@
-import { resolve } from 'node:path';
-
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -60,10 +58,6 @@ export class ConfigurationService
       : undefined;
   }
 
-  get s3ProjectIds(): readonly string[] {
-    return this.env.APIORA_S3_PROJECT_IDS;
-  }
-
   get lintRulesetVersionId(): string | undefined {
     return this.env.APIORA_LINT_RULESET_VERSION_ID;
   }
@@ -108,14 +102,6 @@ export class ConfigurationService
     return this.env.ADMIN_PASSWORD_HASH;
   }
 
-  get storageBackend(): 'filesystem' | 's3' {
-    return this.env.APIORA_STORAGE_BACKEND;
-  }
-
-  get storageRoot(): string {
-    return this.env.APIORA_STORAGE_ROOT;
-  }
-
   get rulesetPath(): string | undefined {
     return this.env.APIORA_RULESET_PATH;
   }
@@ -145,10 +131,6 @@ export class ConfigurationService
       repoUrl: this.env.DEFAULT_RULESET_REPO_URL,
       ref: this.env.DEFAULT_RULESET_REF,
     };
-  }
-
-  get rulesetCacheDir(): string {
-    return resolve(this.storageRoot, 'rulesets-cache');
   }
 
   get corsOrigins(): string[] {

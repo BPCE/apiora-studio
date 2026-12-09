@@ -1,11 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  APP_CONFIG_PORT,
-  RULESET_PORT,
-  STORAGE_PORT,
-} from '@shared/tokens/port.tokens';
+import { RULESET_PORT, STORAGE_PORT } from '@shared/tokens/port.tokens';
 
-import type { AppConfigPort } from '@shared/ports/app-config.port';
 import type { StoragePort } from '@shared/ports/storage.port';
 
 import { slugify } from '@common/utils/slugify.util';
@@ -29,7 +24,6 @@ export class UpdateRulesetUseCase {
   constructor(
     @Inject(RULESET_PORT) private readonly rulesetPort: RulesetPort,
     @Inject(STORAGE_PORT) private readonly storagePort: StoragePort,
-    @Inject(APP_CONFIG_PORT) private readonly appConfig: AppConfigPort,
   ) {}
 
   async execute(
@@ -88,9 +82,7 @@ export class UpdateRulesetUseCase {
 
       const imported = await importRulesetFromGit({
         rulesetId: id,
-        storageRoot: this.appConfig.storageRoot,
-        storage:
-          this.appConfig.storageBackend === 's3' ? this.storagePort : undefined,
+        storage: this.storagePort,
         git: resolveRulesetGitSource({
           repoUrl,
           ref: model.ref ?? existing.git?.ref,

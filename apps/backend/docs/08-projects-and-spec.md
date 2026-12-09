@@ -27,15 +27,12 @@ A **project** is a REST API design in a workspace. Its **OpenAPI contract** is a
 
 The OpenAPI **content** is not stored in JSONB.
 
-## Spec file (disk)
+## Spec storage
 
-Path:
-
-```text
-{APIORA_STORAGE_ROOT}/w/{workspaceId}/projects/{projectId}/spec.yaml
-```
-
-Default root: `apps/backend/.storage/` (see `APIORA_STORAGE_ROOT` in `.env`).
+New revisions are immutable S3 snapshots under
+`projects/{projectId}/snapshots/{contentHash}.yaml`, with revision metadata in
+PostgreSQL. Historical revision-zero contracts are read at
+`storage/w/{workspaceId}/projects/{projectId}/spec.yaml` in the same bucket.
 
 Created on `POST /v1/projects`:
 
@@ -66,7 +63,7 @@ Send `Accept: text/yaml` (also `application/yaml` / `application/x-yaml`) to get
 ### Behaviour
 
 1. After `POST /projects` or `PUT /spec`, `ProjectLintSchedulerService` waits **400 ms** (debounce).
-2. `RunProjectLintUseCase` runs Spectral with the project’s `activeRulesetId`, or the **Business API** builtin when null (seeded from the `DEFAULT_RULESET_REPO_URL` clone: Business API, Universal, Main). Env fallback uses `$APIORA_STORAGE_ROOT/rulesets-cache/apiora-default-ruleset.yaml` if no catalogue row exists. Override via `APIORA_RULESET_PATH` (single builtin).
+2. The worker loads the saved S3 snapshot and the published ruleset bundle. Default Git sources are provisioned in S3 during bootstrap when required. An explicit `APIORA_RULESET_PATH` can seed a self-contained ruleset for tests or offline deployments.
 3. Results are stored in **`project_lint_state`** (PostgreSQL).
 4. `GET /lint` reads the cache only (fast, no Spectral on the HTTP thread).
 
@@ -192,7 +189,7 @@ Same file and lint hook after debounced persist; no `PUT` on every keystroke in 
 
 ```text
 src/modules/project/          # CRUD, GET/PUT spec, GET lint
-src/infrastructure/storage/   # StoragePort, LocalFsStorageAdapter
+src/infrastructure/storage/   # StoragePort, S3 adapters
 src/infrastructure/lint/      # SpectralRunnerAdapter
 project_lint_state            # Drizzle schema
 ```
@@ -266,6 +263,9 @@ pnpm --filter @apiora/backend exec tsc --noEmit -p tsconfig.build.json
 ```
 
 ## Linter v2: revision-aware autosave (phase 2, second batch)
+
+> Historical phase design. Current deployments use S3 for all object storage and
+> do not configure a per-project storage switch.
 
 The snapshot adapter is now composed by Nest from `APIORA_S3_*`; the same SDK
 client configuration targets SeaweedFS or Scality. An empty `APIORA_S3_PROJECT_IDS`

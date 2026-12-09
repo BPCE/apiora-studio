@@ -10,16 +10,6 @@ const baseConfigSchema = z.object({
   APIORA_S3_ACCESS_KEY_ID: z.string().min(1).default('test'),
   APIORA_S3_SECRET_ACCESS_KEY: z.string().min(1).default('test'),
   APIORA_S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('true'),
-  APIORA_S3_PROJECT_IDS: z
-    .string()
-    .default('')
-    .transform((value) =>
-      value
-        .split(',')
-        .map((id) => id.trim())
-        .filter(Boolean),
-    )
-    .pipe(z.array(z.string().uuid())),
   APIORA_LINTER_SHADOW_PROJECT_IDS: z
     .string()
     .default('')
@@ -57,9 +47,6 @@ const baseConfigSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'production', 'test'])
     .default('development'),
-
-  APIORA_STORAGE_ROOT: z.string().min(1).default('./.storage'),
-  APIORA_STORAGE_BACKEND: z.enum(['filesystem', 's3']).default('filesystem'),
 
   /** Comma-separated browser origins allowed for CORS (e.g. http://localhost:4200). */
   CORS_ORIGINS: z.string().default('http://localhost:4200'),

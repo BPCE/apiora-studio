@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { access, cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -8,13 +8,7 @@ import {
   PLATFORM_RULESET_PRESETS,
 } from '@apiora/contracts';
 import { APIORA_NEEDS_RULESET_PATH } from '@apiora/oas-spectral';
-import {
-  Inject,
-  Injectable,
-  Logger,
-  OnModuleInit,
-  Optional,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import {
   APP_CONFIG_PORT,
   RULESET_CACHE_PORT,
@@ -55,22 +49,19 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
     @Inject(RULESET_CACHE_PORT)
     private readonly rulesetCache: RulesetCachePort,
     private readonly catalogue: RulesetCatalogueService,
-    @Optional()
     @Inject(STORAGE_INITIALIZATION_LOCK_PORT)
-    private readonly initializationLock?: StorageInitializationLockPort,
+    private readonly initializationLock: StorageInitializationLockPort,
   ) {}
 
   async onModuleInit(): Promise<void> {
     try {
-      if (this.appConfig.storageBackend === 's3') {
-        if (!this.initializationLock)
-          throw new Error('Source initialization lock is unavailable');
-        await this.initializationLock.withLock('platform-catalogue', () =>
-          this.ensurePlatformPresets(),
-        );
-      } else {
-        await this.ensurePlatformPresets();
-      }
+      await this.initializationLock.withLock('platform-catalogue', async () => {
+        try {
+          await this.ensurePlatformPresets();
+        } finally {
+          await this.rulesetCache.release();
+        }
+      });
     } catch (error) {
       this.logger.error(
         `Failed to seed platform rulesets: ${
@@ -78,9 +69,6 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
         }`,
       );
       throw error;
-    } finally {
-      if (this.appConfig.storageBackend === 's3')
-        await this.rulesetCache.release?.();
     }
   }
 
@@ -108,7 +96,7 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
       if (await this.catalogue.versions.activeForRuleset(existing.id)) return;
 
       const storageKey = await this.refreshPresetBundle(existing, preset);
-      await this.catalogue.initializeLocal({ ...existing, storageKey });
+      await this.catalogue.initializeFromStorage({ ...existing, storageKey });
       return;
     }
 
@@ -130,7 +118,7 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
 
     if (created.id !== id) await this.refreshPresetBundle(created, preset);
 
-    await this.catalogue.initializeLocal(created);
+    await this.catalogue.initializeFromStorage(created);
     this.logger.log(`Seeded platform preset ${preset.slug} (${id})`);
   }
 
@@ -175,23 +163,11 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
     existing: RulesetModel,
     preset: PlatformRulesetPreset,
   ): Promise<string> {
-    const catalogPrefix = buildRulesetCatalogPrefix(existing.id);
-    const catalogAbs = resolve(this.appConfig.storageRoot, catalogPrefix);
-    let storageKey =
-      this.appConfig.storageBackend === 's3'
-        ? existing.storageKey
-        : `${catalogPrefix}/${OVERLAY_FILE}`;
-
-    if (
-      this.appConfig.storageBackend === 's3' ||
-      (await this.bundleIsMissing(catalogAbs, preset.entryFile))
-    ) {
-      await this.rulesetCache.ensureReady();
-      storageKey = await this.writePresetBundle(existing.id, preset.entryFile);
-      this.logger.log(
-        `Refreshed platform preset storage for ${preset.slug} (${existing.id})`,
-      );
-    }
+    await this.rulesetCache.ensureReady();
+    const storageKey = await this.writePresetBundle(
+      existing.id,
+      preset.entryFile,
+    );
 
     const updates: {
       name?: string;
@@ -219,20 +195,6 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
     return storageKey;
   }
 
-  private async bundleIsMissing(
-    catalogAbs: string,
-    entryFile: string,
-  ): Promise<boolean> {
-    try {
-      await access(join(catalogAbs, 'rulesets', entryFile));
-      await access(join(catalogAbs, 'apiora-needs-ruleset.yaml'));
-      await access(join(catalogAbs, OVERLAY_FILE));
-      return false;
-    } catch {
-      return true;
-    }
-  }
-
   /** Tests / offline: seed only Business API from a self-contained YAML file. */
   private async seedSingleFileOverride(overridePath: string): Promise<void> {
     const existing = await this.rulesetPort.findBySlug(
@@ -244,7 +206,7 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
       if (!(await this.catalogue.versions.activeForRuleset(current.id)))
         await this.writeOverrideBundle(overridePath, current.storageKey);
 
-      await this.catalogue.initializeLocal(current);
+      await this.catalogue.initializeFromStorage(current);
       return;
     }
 
@@ -265,7 +227,7 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
     if (created.id !== id)
       await this.writeOverrideBundle(overridePath, created.storageKey);
 
-    await this.catalogue.initializeLocal(created);
+    await this.catalogue.initializeFromStorage(created);
     this.logger.log(`Seeded platform default from APIORA_RULESET_PATH (${id})`);
   }
 
@@ -274,93 +236,51 @@ export class SeedPlatformDefaultRulesetService implements OnModuleInit {
     path: string,
     storageKey: string,
   ): Promise<void> {
-    if (this.appConfig.storageBackend === 's3') {
-      const { prefix, entry } = rulesetSourceLocation(storageKey);
-      const root = await mkdtemp(join(tmpdir(), 'apiora-override-source-'));
-      try {
-        const content = await readFile(path, 'utf8');
-        const document = parseDocument(content);
-        const extension = document.get('extends', true);
-        const imports = isSeq(extension) ? extension.items : [extension];
-        let relocated = false;
-        for (const item of imports) {
-          if (
-            isScalar(item) &&
-            typeof item.value === 'string' &&
-            resolve(dirname(path), item.value) ===
-              resolve(APIORA_NEEDS_RULESET_PATH)
-          ) {
-            item.value = './apiora-needs-ruleset.yaml';
-            await writeFile(
-              join(root, 'apiora-needs-ruleset.yaml'),
-              await readFile(APIORA_NEEDS_RULESET_PATH),
-            );
-            relocated = true;
-          }
+    const { prefix, entry } = rulesetSourceLocation(storageKey);
+    const root = await mkdtemp(join(tmpdir(), 'apiora-override-source-'));
+    try {
+      const content = await readFile(path, 'utf8');
+      const document = parseDocument(content);
+      const extension = document.get('extends', true);
+      const imports = isSeq(extension) ? extension.items : [extension];
+      let relocated = false;
+      for (const item of imports) {
+        if (
+          isScalar(item) &&
+          typeof item.value === 'string' &&
+          resolve(dirname(path), item.value) ===
+            resolve(APIORA_NEEDS_RULESET_PATH)
+        ) {
+          item.value = './apiora-needs-ruleset.yaml';
+          await writeFile(
+            join(root, 'apiora-needs-ruleset.yaml'),
+            await readFile(APIORA_NEEDS_RULESET_PATH),
+          );
+          relocated = true;
         }
-        await writeFile(
-          join(root, entry),
-          relocated ? document.toString() : content,
-        );
-        await this.storagePort.writeDirectory(prefix, root);
-      } finally {
-        await rm(root, { recursive: true, force: true });
       }
-      return;
+      await mkdir(dirname(join(root, entry)), { recursive: true });
+      await writeFile(
+        join(root, entry),
+        relocated ? document.toString() : content,
+      );
+      await this.storagePort.writeDirectory(prefix, root);
+    } finally {
+      await rm(root, { recursive: true, force: true });
     }
-    const content = await readFile(path, 'utf8');
-    const document = parseDocument(content);
-    const extension = document.get('extends', true);
-    const imports = isSeq(extension) ? extension.items : [extension];
-    let relocated = false;
-
-    for (const item of imports) {
-      if (
-        isScalar(item) &&
-        typeof item.value === 'string' &&
-        resolve(dirname(path), item.value) ===
-          resolve(APIORA_NEEDS_RULESET_PATH)
-      ) {
-        item.value = './apiora-needs-ruleset.yaml';
-        await this.storagePort.writeText(
-          `${dirname(storageKey)}/apiora-needs-ruleset.yaml`,
-          await readFile(APIORA_NEEDS_RULESET_PATH, 'utf8'),
-        );
-        relocated = true;
-      }
-    }
-
-    await this.storagePort.writeText(
-      storageKey,
-      relocated ? document.toString() : content,
-    );
   }
 
   private async writePresetBundle(
     rulesetId: string,
     entryFile: string,
   ): Promise<string> {
-    const s3 = this.appConfig.storageBackend === 's3';
     const overlayPath = this.rulesetCache.getOverlayPath();
-    if (s3 && !overlayPath)
+    if (!overlayPath)
       throw new Error('Default source directory is unavailable');
-    const cacheDir =
-      s3 && overlayPath ? dirname(overlayPath) : this.appConfig.rulesetCacheDir;
-    const prefix = `${buildRulesetCatalogPrefix(rulesetId)}${s3 ? `/sources/${randomUUID()}` : ''}`;
-    const catalogAbs = s3
-      ? await mkdtemp(join(tmpdir(), 'apiora-preset-source-'))
-      : resolve(this.appConfig.storageRoot, prefix);
+    const prefix = `${buildRulesetCatalogPrefix(rulesetId)}/sources/${randomUUID()}`;
+    const catalogAbs = await mkdtemp(join(tmpdir(), 'apiora-preset-source-'));
     try {
-      if (!s3) await rm(catalogAbs, { recursive: true, force: true });
-      if (s3) await cp(cacheDir, catalogAbs, { recursive: true });
-      else
-        await cp(join(cacheDir, 'rulesets'), join(catalogAbs, 'rulesets'), {
-          recursive: true,
-        });
-      await cp(
-        join(cacheDir, 'apiora-needs-ruleset.yaml'),
-        join(catalogAbs, 'apiora-needs-ruleset.yaml'),
-      );
+      await cp(dirname(overlayPath), catalogAbs, { recursive: true });
       await writeFile(
         join(catalogAbs, OVERLAY_FILE),
         `# Generated by Apiora. Do not edit.
@@ -372,10 +292,10 @@ rules: {}
 `,
         'utf8',
       );
-      if (s3) await this.storagePort.writeDirectory(prefix, catalogAbs);
+      await this.storagePort.writeDirectory(prefix, catalogAbs);
       return `${prefix}/${OVERLAY_FILE}`;
     } finally {
-      if (s3) await rm(catalogAbs, { recursive: true, force: true });
+      await rm(catalogAbs, { recursive: true, force: true });
     }
   }
 }

@@ -721,6 +721,7 @@ describe('Revision-aware autosave (real isolated PostgreSQL and S3)', () => {
         versions,
         bundles,
         mock<AppConfigPort>(),
+        mock<StoragePort>(),
       );
       const root = resolve(__dirname, '../../../../packages/oas-spectral');
       const candidate = await catalogue.synchronizeDirectory(

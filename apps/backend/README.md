@@ -34,8 +34,7 @@ Install from the repository root **[README](../../README.md)**. Solo API: `pnpm 
 | `DATABASE_URL` / `POSTGRES_PASSWORD` | Matching PostgreSQL connection credentials for host-based development |
 | `JWT_SECRET` | Workspace tokens (min. 32 chars, in `.env.secrets`) |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD_HASH` | Single admin in `.env.secrets` (`pnpm admin:hash-password`) |
-| `APIORA_STORAGE_BACKEND` | Mutable source/legacy storage: `filesystem` (default) or `s3`; use `s3` without a PVC |
-| `APIORA_STORAGE_ROOT` | Filesystem-mode storage root (default `./.storage`); unused in S3 mode |
+| `APIORA_S3_ENDPOINT` / `APIORA_S3_BUCKET` | Object storage shared by the API and worker. Use SeaweedFS locally and the configured S3 service in deployment. |
 | `DEFAULT_RULESET_REPO_URL` / `DEFAULT_RULESET_REF` | Git clone used to seed Business API / Universal / Main builtins |
 | `GIT_SSL_NO_VERIFY` | Optional last resort if the Git host uses a corporate/self-signed cert. **Affects only `git` (libcurl), not Node.js HTTPS.** Prefer mounting the CA — see [INSTALL.md](../../INSTALL.md#corporate-git-tls-ruleset-clone) |
 
@@ -47,25 +46,16 @@ Current project revisions use immutable S3 snapshots and PostgreSQL metadata.
 Published ruleset versions keep their existing immutable S3 bundles. Documentary
 Guidelines remain in PostgreSQL.
 
-`APIORA_STORAGE_BACKEND=s3` also places default Git source trees, custom imported
-sources and legacy mutable files in the existing S3-compatible bucket. Git clones
-and source materializations use temporary directories, which are cleaned after
-bootstrap or the operation. Neither the API nor the worker needs a persistent
-application data volume in this mode.
+S3 also holds default Git source trees, custom imported sources and legacy
+mutable objects. Git clones and source materializations use isolated temporary
+directories and are cleaned after the operation. Docker Compose starts SeaweedFS,
+the API and its lint worker through `pnpm docker:up`.
 
-The default `filesystem` mode retains `APIORA_STORAGE_ROOT` for local development
-and existing installations. Its legacy project key is
-`w/{workspaceId}/projects/{projectId}/spec.yaml`.
+Before moving an existing installation off its application volume, inventory and
+back up the historical data. See the [storage engineering report](../../docs/validation/guidelines-s3-storage.md)
+for the optional user-data copy, OpenShift rollout and rollback procedure.
 
-For Docker Compose, add `-f compose.s3.yaml` after `-f compose.yaml` to remove the
-backend application data mount. Existing data volumes are retained. Before
-switching an existing installation, inventory and back up its local data; custom
-sources and legacy contracts must not be discarded. See
-[the storage engineering report](../../docs/validation/guidelines-s3-storage.md)
-for the inventory command, opt-in nondefault copy, OpenShift rollout, Scality
-validation and rollback procedure.
-
-To inspect a spec: open that path in the IDE, or call `GET /v1/projects/:projectId/spec?format=yaml` (JSON `{ format, content }`). For a raw YAML body, send `Accept: text/yaml` (Bruno: `get-project-spec-raw`).
+To inspect a spec: call `GET /v1/projects/:projectId/spec?format=yaml` (JSON `{ format, content }`). For a raw YAML body, send `Accept: text/yaml` (Bruno: `get-project-spec-raw`).
 
 ## Bruno: full test journey
 
@@ -193,13 +183,12 @@ pnpm db:studio
 pnpm admin:hash-password "your-password"
 ```
 
-E2E uses Testcontainers Postgres and `test/support/storage-e2e` for specs (see [`test/README.md`](./test/README.md)).
+E2E provisions isolated PostgreSQL and SeaweedFS containers (see [`test/README.md`](./test/README.md)).
 
 ## Repository layout
 
 ```text
 apps/backend/
-├── .storage/               # Project spec.yaml (local, gitignored except .gitkeep)
 ├── bruno/                  # Manual API tests
 ├── docs/                   # Backend documentation
 ├── drizzle/                # SQL migrations
