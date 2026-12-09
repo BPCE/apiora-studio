@@ -99,6 +99,7 @@ export function updateModelingParameter(
 export function patchSelectedEndpointSchema(
   host: ModelingActionsHost,
   patch: Partial<ModelingEndpointSchemaDoc>,
+  persist = true,
 ): void {
   const kind = host.editorKind();
   const key = selectedEndpointSchemaKey(
@@ -114,7 +115,7 @@ export function patchSelectedEndpointSchema(
   } else if (kind === 'response') {
     host.modelingResponses.update((doc) => patchEndpointSchemaDoc(doc, key, patch));
   }
-  host.bumpSave();
+  if (persist) host.bumpSave();
 }
 
 export function openEndpointSchemaRefPicker(host: ModelingActionsHost): void {
@@ -328,13 +329,14 @@ export function updateModelingModelDescription(
 export function updateSelectedModelingModelFields(
   host: ModelingActionsHost,
   fields: ModelingField[],
+  persist = true,
 ): void {
   const id = host.selectedModelId();
   if (!id) {
     return;
   }
   host.models.update((list) => applyModelFields(list, id, fields));
-  host.bumpSave();
+  if (persist) host.bumpSave();
 }
 
 export function setEndpointSchemaSourceMode(
@@ -347,11 +349,16 @@ export function setEndpointSchemaSourceMode(
 export function updateEndpointSchemaFields(
   host: ModelingActionsHost,
   fields: ModelingField[],
+  persist = true,
 ): void {
-  patchSelectedEndpointSchema(host, {
-    fields: normalizeEndpointSchemaFields(fields),
-    sourceMode: 'inline',
-  });
+  patchSelectedEndpointSchema(
+    host,
+    {
+      fields: normalizeEndpointSchemaFields(fields),
+      sourceMode: 'inline',
+    },
+    persist,
+  );
 }
 
 export function updateEndpointSchemaExemple(host: ModelingActionsHost, exemple: string): void {

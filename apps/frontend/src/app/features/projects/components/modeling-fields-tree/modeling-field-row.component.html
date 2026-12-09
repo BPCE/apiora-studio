@@ -1,4 +1,4 @@
-<div class="field-row" [style.margin-left.px]="level() > 0 ? 20 : 0">
+<div class="field-row" [style.margin-left.px]="level() > 0 ? (arrayItem() ? 24 : 12) : 0">
   @if (showTreeLineFull()) {
     <div class="field-row__tree-v field-row__tree-v--full" aria-hidden="true"></div>
   }
@@ -15,45 +15,87 @@
     class="field-row__line"
     [class.field-row__line--selected]="!readOnly() && isSelected()"
     [class.field-row__line--readonly]="readOnly()"
-    [style.padding-left.px]="12"
+    [style.--field-name-size]="nameSize()"
     (click)="!readOnly() && selectField.emit(fieldId())"
   >
-    @if (!readOnly() && reorderable()) {
-      <button type="button" class="field-row__drag" [appModelingReorderHandle]="field().id">
-        <i class="ph ph-dots-six-vertical" aria-hidden="true"></i>
-      </button>
-    }
-    @if (canHaveChildren()) {
-      <button
-        type="button"
-        class="field-row__caret"
-        (click)="toggleExpanded(); $event.stopPropagation()"
-      >
-        <i
-          class="ph"
-          [class.ph-caret-down]="field().expanded"
-          [class.ph-caret-right]="!field().expanded"
-          aria-hidden="true"
-        ></i>
-      </button>
-    } @else {
-      <span class="field-row__caret-placeholder" aria-hidden="true"></span>
-    }
-
-    @if (isSchemaEntry() || arrayItem()) {
-      @if (readOnly()) {
-        <span class="field-row__type-label" [class]="typeClass()">{{ typeLabel() }}</span>
-      } @else {
-        <button
-          type="button"
-          class="field-row__type-trigger field-row__schema-type modeling-type-menu__trigger"
-          [class]="typeClass()"
-          (click)="openTypeMenu($event)"
-        >
-          {{ typeLabel() }}
+    <div class="field-row__content">
+      @if (!readOnly() && reorderable()) {
+        <button type="button" class="field-row__drag" [appModelingReorderHandle]="field().id">
+          <i class="ph ph-dots-six-vertical" aria-hidden="true"></i>
         </button>
       }
-      @if (!readOnly()) {
+      @if (canHaveChildren()) {
+        <button
+          type="button"
+          class="field-row__caret"
+          (click)="toggleExpanded(); $event.stopPropagation()"
+        >
+          <i
+            class="ph"
+            [class.ph-caret-down]="field().expanded"
+            [class.ph-caret-right]="!field().expanded"
+            aria-hidden="true"
+          ></i>
+        </button>
+      } @else {
+        <span class="field-row__caret-placeholder" aria-hidden="true"></span>
+      }
+
+      @if (arrayItem()) {
+        <ng-container [ngTemplateOutlet]="typeDisplay" />
+        @if (!readOnly() && level() === 0) {
+          <button
+            type="button"
+            class="field-row__detail-btn"
+            title="Field details"
+            aria-label="Field details"
+            (click)="openFieldDetail($event)"
+          >
+            <i class="ph ph-info text-xs" aria-hidden="true"></i>
+          </button>
+        }
+      } @else if (isSchemaEntry()) {
+        <ng-container [ngTemplateOutlet]="typeDisplay" />
+        @if (!readOnly()) {
+          <button
+            type="button"
+            class="field-row__detail-btn"
+            [title]="field().type === 'array' ? 'Array details' : 'Field details'"
+            [attr.aria-label]="field().type === 'array' ? 'Array details' : 'Field details'"
+            (click)="openFieldDetail($event)"
+          >
+            <i class="ph ph-info text-xs" aria-hidden="true"></i>
+          </button>
+        }
+      } @else if (readOnly()) {
+        <span
+          class="field-row__name field-row__name--readonly"
+          [class.field-row__name--empty]="!field().name"
+          [title]="field().name"
+          >{{ field().name || '(empty)' }}</span
+        >
+        <span class="field-row__colon">:</span>
+        <ng-container [ngTemplateOutlet]="typeDisplay" />
+      } @else {
+        <input
+          #nameInput
+          type="text"
+          class="field-row__name"
+          [class.field-row__name--empty]="!field().name"
+          [id]="fieldNameDomId() ?? undefined"
+          [ngClass]="lintControlClass()"
+          [ngModel]="field().name"
+          [title]="field().name"
+          (ngModelChange)="updateName($event)"
+          placeholder="(empty)"
+          (click)="$event.stopPropagation()"
+          (focus)="onNameFocus()"
+          (keydown)="handleNameKeydown($event)"
+        />
+      }
+      @if (!readOnly() && !isSchemaEntry() && !arrayItem()) {
+        <span class="field-row__colon">:</span>
+        <ng-container [ngTemplateOutlet]="typeDisplay" />
         <button
           type="button"
           class="field-row__detail-btn"
@@ -64,101 +106,53 @@
           <i class="ph ph-info text-xs" aria-hidden="true"></i>
         </button>
       }
-    } @else if (readOnly()) {
-      <span
-        class="field-row__name field-row__name--readonly"
-        [class.field-row__name--empty]="!field().name"
-        [title]="field().name"
-        >{{ field().name || '(empty)' }}</span
-      >
-      <span class="field-row__colon">:</span>
-      <span class="field-row__type-label" [class]="typeClass()">{{ typeLabel() }}</span>
-    } @else {
-      <input
-        #nameInput
-        type="text"
-        class="field-row__name"
-        [class.field-row__name--empty]="!field().name"
-        [id]="fieldNameDomId() ?? undefined"
-        [ngClass]="lintControlClass()"
-        [ngModel]="field().name"
-        [title]="field().name"
-        (ngModelChange)="updateName($event)"
-        placeholder="(empty)"
-        (click)="$event.stopPropagation()"
-        (focus)="onNameFocus()"
-        (keydown)="handleNameKeydown($event)"
-      />
-    }
-    @if (!readOnly() && !isSchemaEntry() && !arrayItem()) {
-      <span class="field-row__colon">:</span>
-      <button
-        type="button"
-        class="field-row__type-trigger modeling-type-menu__trigger"
-        [class]="typeClass()"
-        (click)="openTypeMenu($event)"
-      >
-        {{ typeLabel() }}
-      </button>
-      <button
-        type="button"
-        class="field-row__detail-btn"
-        [title]="field().type === 'array' ? 'Array details' : 'Field details'"
-        [attr.aria-label]="field().type === 'array' ? 'Array details' : 'Field details'"
-        (click)="openFieldDetail($event)"
-      >
-        <i class="ph ph-info text-xs" aria-hidden="true"></i>
-      </button>
-    }
 
-    @if (!readOnly() && compactArray()) {
-      <button
-        type="button"
-        class="field-row__detail-btn"
-        title="Array items details"
-        aria-label="Array items details"
-        (click)="openItemsDetail($event)"
-      >
-        <i class="ph ph-sliders-horizontal text-xs" aria-hidden="true"></i>
-      </button>
-    }
+      @if (!readOnly() && canAddChild()) {
+        <button
+          type="button"
+          class="field-row__add-btn"
+          title="Add child schema or property"
+          (click)="addChild.emit(fieldId()); $event.stopPropagation()"
+        >
+          <i class="ph ph-plus text-xs" aria-hidden="true"></i>
+        </button>
+      }
+    </div>
+    <div class="field-row__actions">
+      @if (!readOnly() && showReqReadOnly()) {
+        <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+        <label class="field-row__check" title="Required" (click)="$event.stopPropagation()">
+          <input
+            type="checkbox"
+            aria-label="Required"
+            [checked]="field().required"
+            (change)="toggleRequired()"
+          />
+          <span>Req</span>
+        </label>
+        <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+        <label class="field-row__check" title="Read only" (click)="$event.stopPropagation()">
+          <input
+            type="checkbox"
+            aria-label="Read only"
+            [checked]="field().readOnly"
+            (change)="toggleReadOnly()"
+          />
+          <span>ReadOnly</span>
+        </label>
+      }
 
-    @if (!readOnly() && canAddChild()) {
-      <button
-        type="button"
-        class="field-row__add-btn"
-        title="Add child schema or property"
-        (click)="addChild.emit(fieldId()); $event.stopPropagation()"
-      >
-        <i class="ph ph-plus text-xs" aria-hidden="true"></i>
-      </button>
-    }
-
-    <span class="field-row__spacer"></span>
-
-    @if (!readOnly() && showReqReadOnly()) {
-      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
-      <label class="field-row__check" title="Required" (click)="$event.stopPropagation()">
-        <input type="checkbox" [checked]="field().required" (change)="toggleRequired()" />
-        <span>Req</span>
-      </label>
-      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
-      <label class="field-row__check" title="Read only" (click)="$event.stopPropagation()">
-        <input type="checkbox" [checked]="field().readOnly" (change)="toggleReadOnly()" />
-        <span>ReadOnly</span>
-      </label>
-    }
-
-    @if (!readOnly() && !arrayItem()) {
-      <button
-        type="button"
-        aria-label="Delete field"
-        class="field-row__icon-btn field-row__icon-btn--danger"
-        (click)="removeField.emit(fieldId()); $event.stopPropagation()"
-      >
-        <i class="ph ph-trash text-xs" aria-hidden="true"></i>
-      </button>
-    }
+      @if (!readOnly() && !arrayItem()) {
+        <button
+          type="button"
+          aria-label="Delete field"
+          class="field-row__icon-btn field-row__icon-btn--danger"
+          (click)="removeField.emit(fieldId()); $event.stopPropagation()"
+        >
+          <i class="ph ph-trash text-xs" aria-hidden="true"></i>
+        </button>
+      }
+    </div>
   </div>
 
   @if (hasChildren() && field().expanded) {
@@ -195,3 +189,36 @@
     </div>
   }
 </div>
+
+<ng-template #typeDisplay>
+  <span
+    [class.field-row__type-trigger]="!readOnly() && !arrayItem()"
+    [class.field-row__schema-type]="isSchemaEntry()"
+    [class.field-row__type-label]="readOnly() || arrayItem()"
+    [title]="typeLabel()"
+    role="group"
+    [attr.aria-label]="typeLabel()"
+  >
+    @for (segment of typeSegments(); track $index) {
+      @if (segment.field; as target) {
+        @if (!readOnly() && !arrayItem() && !target.unsupported) {
+          <button
+            type="button"
+            class="field-row__type-segment modeling-type-menu__trigger"
+            [class]="typeClass(target)"
+            [attr.aria-label]="segmentLabel(segment)"
+            aria-haspopup="menu"
+            [title]="segmentLabel(segment)"
+            (click)="openTypeSegment($event, segment)"
+          >
+            {{ segment.text }}
+          </button>
+        } @else {
+          <span [class]="typeClass(target)">{{ segment.text }}</span>
+        }
+      } @else {
+        <span class="type-array">{{ segment.text }}</span>
+      }
+    }
+  </span>
+</ng-template>

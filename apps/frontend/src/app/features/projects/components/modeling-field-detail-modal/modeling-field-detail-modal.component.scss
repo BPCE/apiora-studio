@@ -1,10 +1,9 @@
 .field-detail-modal__scroll {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
-  max-height: 100%;
+  max-height: none;
   padding: 2px;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: visible;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
@@ -151,4 +150,30 @@
   .field-detail-modal__grid--3 {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.field-detail-modal__sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+
+  [aria-pressed='true'] {
+    background: rgb(217 70 239 / 0.15);
+  }
+}
+
+.field-detail-modal__section-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--apiora-color-text-primary);
+}
+
+.field-detail-modal__editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }

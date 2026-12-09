@@ -1,3 +1,4 @@
+import type { ModelingField } from '@apiora/studio-spec';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -174,4 +175,76 @@ describe('ModelingFieldDetailModalService', () => {
     expect(service.state().open).toBe(false);
     expect(patchCount).toBe(0);
   });
+});
+
+it('commits array and item drafts once and keeps them separate', () => {
+  const service = new ModelingFieldDetailModalService();
+  const item = {
+    ...createEmptyModelingField(),
+    name: 'items',
+    minLength: '2',
+    fieldExtras: { 'x-item': 'kept' },
+  };
+  const array = {
+    ...createEmptyModelingField(),
+    name: 'tags',
+    type: 'array' as const,
+    fieldExtras: { minItems: 1, 'x-array': 'kept' },
+    children: [item],
+  };
+  const patches: Partial<ModelingField>[] = [];
+  service.openField(array, (patch) => patches.push(patch));
+  service.patchField({ fieldExtras: { ...array.fieldExtras, minItems: 3 } });
+  service.patchField({ minLength: '5', description: 'Item description' }, 1);
+  expect(patches).toEqual([]);
+  expect(array.children[0].minLength).toBe('2');
+  service.save();
+  expect(patches).toHaveLength(1);
+  expect(patches[0]).toMatchObject({
+    fieldExtras: { minItems: 3, 'x-array': 'kept' },
+    children: [
+      {
+        id: item.id,
+        minLength: '5',
+        description: 'Item description',
+        fieldExtras: { 'x-item': 'kept' },
+      },
+    ],
+  });
+});
+
+it('discards all array levels and resets section navigation when cancelled', () => {
+  const service = new ModelingFieldDetailModalService();
+  const array = {
+    ...createEmptyModelingField(),
+    name: 'tags',
+    type: 'array' as const,
+    children: [{ ...createEmptyModelingField(), name: 'items' }],
+  };
+  const patches: Partial<ModelingField>[] = [];
+  service.openField(array, (patch) => patches.push(patch));
+  service.itemDepth.set(1);
+  service.patchField({ description: 'Unsaved' }, 1);
+  service.close();
+  expect(patches).toEqual([]);
+  service.openField(array, (patch) => patches.push(patch));
+  expect(service.itemDepth()).toBe(0);
+  service.save();
+  expect(patches).toEqual([]);
+});
+
+it('prevents saving an unresolved item reference or an array without items', () => {
+  const service = new ModelingFieldDetailModalService();
+  const item = { ...createEmptyModelingField(), name: 'items', type: 'model' as const };
+  const array = { ...createEmptyModelingField(), type: 'array' as const, children: [item] };
+  const patches: Partial<ModelingField>[] = [];
+  service.openField(array, (patch) => patches.push(patch));
+  expect(service.canSave()).toBe(false);
+  service.save();
+  expect(patches).toEqual([]);
+  expect(service.state().open).toBe(true);
+  service.patchField({ schemaRef: '#/components/schemas/Product' }, 1);
+  expect(service.canSave()).toBe(true);
+  service.patchField({ children: [] });
+  expect(service.canSave()).toBe(false);
 });

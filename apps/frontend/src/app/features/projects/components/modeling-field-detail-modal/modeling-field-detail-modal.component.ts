@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, HostListener, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   ButtonComponent,
@@ -10,7 +10,6 @@ import {
   TextareaComponent,
 } from '@apiora/angular-ui';
 import {
-  convertFieldsToSchemaEntries,
   isCombinationFieldType,
   isNumericModelingFieldType,
   isScalarModelingFieldType,
@@ -28,6 +27,7 @@ import {
   type ModelingScalarFieldType,
 } from '@apiora/studio-spec';
 
+import { modelingFieldTypePatch } from '../modeling-type-menu/modeling-field-type-change.util';
 import { ModelingFieldDetailModalService } from './modeling-field-detail-modal.service';
 
 type FieldTextKey = keyof Pick<
@@ -71,7 +71,20 @@ type FieldBooleanKey = keyof Pick<
 export class ModelingFieldDetailModalComponent {
   protected readonly modal = inject(ModelingFieldDetailModalService);
 
-  protected readonly fieldTypes = MODELING_FIELD_TYPES;
+  protected readonly fieldTypes = computed(() =>
+    MODELING_FIELD_TYPES.filter(
+      (type) => !this.isSwagger2() || (type !== 'oneOf' && type !== 'anyOf'),
+    ),
+  );
+  protected readonly specVersion = computed(() => {
+    const state = this.modal.state();
+    return state.open && state.mode === 'field' ? state.specVersion : '3.0.3';
+  });
+  protected readonly isSwagger2 = computed(() => this.specVersion().startsWith('2.'));
+  protected readonly showNullable = computed(
+    () => this.specVersion().startsWith('3.0') && this.isScalarField(),
+  );
+  protected readonly showExclusiveFlags = computed(() => !this.specVersion().startsWith('3.1'));
   protected readonly arrayLimitKeys = ['minItems', 'maxItems'] as const;
   protected readonly parameterTypes = MODELING_PARAMETER_PRIMITIVE_TYPES;
   protected readonly parameterLocationOptions = MODELING_PARAMETER_LOCATION_OPTIONS;
@@ -81,11 +94,18 @@ export class ModelingFieldDetailModalComponent {
 
   protected readonly isParameterMode = computed(() => this.mode() === 'parameter');
 
-  protected readonly field = computed(() => {
+  protected readonly rootField = computed(() => {
     const state = this.modal.state();
     return state.open && state.mode === 'field' ? state.field : null;
   });
 
+  protected readonly field = computed(() => {
+    let field = this.rootField();
+    for (let depth = 0; depth < this.modal.itemDepth(); depth++)
+      field = field?.children?.[0] ?? null;
+    return field;
+  });
+  protected readonly isArrayEditor = computed(() => this.rootField()?.type === 'array');
   protected readonly parameter = computed(() => {
     const state = this.modal.state();
     return state.open && state.mode === 'parameter' ? state.parameter : null;
@@ -93,17 +113,15 @@ export class ModelingFieldDetailModalComponent {
 
   protected readonly isArrayItem = computed(() => {
     const state = this.modal.state();
-    return state.open && state.mode === 'field' && state.arrayItem;
+    return this.modal.itemDepth() > 0 || (state.open && state.mode === 'field' && state.arrayItem);
   });
 
   protected readonly modalTitle = computed(() =>
     this.isParameterMode()
       ? 'Parameter details'
-      : this.isArrayItem()
-        ? 'Array items details'
-        : this.field()?.type === 'array'
-          ? 'Array details'
-          : 'Field details',
+      : this.rootField()?.type === 'array'
+        ? 'Array details'
+        : 'Field details',
   );
 
   protected readonly entityLabel = computed(() =>
@@ -116,7 +134,7 @@ export class ModelingFieldDetailModalComponent {
       return name || '(empty)';
     }
 
-    const name = this.field()?.name.trim();
+    const name = this.rootField()?.name.trim();
     return name || '(empty)';
   });
 
@@ -163,13 +181,6 @@ export class ModelingFieldDetailModalComponent {
     return field ? readModelingFieldBehavior(field) : 'readWrite';
   });
 
-  @HostListener('document:keydown.escape')
-  protected onEscape(): void {
-    if (this.modal.state().open) {
-      this.modal.close();
-    }
-  }
-
   protected close(): void {
     this.modal.close();
   }
@@ -179,11 +190,11 @@ export class ModelingFieldDetailModalComponent {
   }
 
   protected updateFieldText(key: FieldTextKey, value: string): void {
-    this.modal.patchField({ [key]: value });
+    this.patchField({ [key]: value });
   }
 
   protected updateFieldBoolean(key: FieldBooleanKey, checked: boolean): void {
-    this.modal.patchField({ [key]: checked });
+    this.patchField({ [key]: checked });
   }
 
   protected updateArrayLimit(key: 'minItems' | 'maxItems', value: string): void {
@@ -196,17 +207,17 @@ export class ModelingFieldDetailModalComponent {
       if (!Number.isSafeInteger(limit) || limit < 0) return;
       extras[key] = limit;
     }
-    this.modal.patchField({ fieldExtras: extras });
+    this.patchField({ fieldExtras: extras });
   }
 
   protected updateUniqueItems(checked: boolean): void {
     const field = this.field();
     if (field?.type !== 'array') return;
-    this.modal.patchField({ fieldExtras: { ...field.fieldExtras, uniqueItems: checked } });
+    this.patchField({ fieldExtras: { ...field.fieldExtras, uniqueItems: checked } });
   }
 
   protected updateFieldRequired(checked: boolean): void {
-    this.modal.patchField({ required: checked });
+    this.patchField({ required: checked });
   }
 
   protected updateParameterRequired(checked: boolean): void {
@@ -245,9 +256,16 @@ export class ModelingFieldDetailModalComponent {
   }
 
   protected updateBehavior(value: string): void {
-    this.modal.patchField(
+    this.patchField(
       patchModelingFieldBehavior(value as ReturnType<typeof readModelingFieldBehavior>),
     );
+  }
+
+  protected selectArraySection(depth: number): void {
+    this.modal.itemDepth.set(depth);
+  }
+  private patchField(patch: Partial<ModelingField>): void {
+    this.modal.patchField(patch, this.modal.itemDepth());
   }
 
   protected updateFieldType(value: string): void {
@@ -256,26 +274,6 @@ export class ModelingFieldDetailModalComponent {
       return;
     }
 
-    const nextType = value as ModelingFieldType;
-    if (nextType === 'model') {
-      this.modal.patchField({
-        type: 'model',
-        schemaRef: field.schemaRef ?? '',
-        children: [],
-      });
-      return;
-    }
-
-    const patch: Partial<ModelingField> = {
-      type: nextType,
-      schemaRef: undefined,
-    };
-
-    if (isCombinationFieldType(nextType) && !isCombinationFieldType(field.type)) {
-      patch.children = convertFieldsToSchemaEntries(field.children ?? []);
-      patch.expanded = true;
-    }
-
-    this.modal.patchField(patch);
+    this.patchField(modelingFieldTypePatch(field, value as ModelingFieldType));
   }
 }

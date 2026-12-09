@@ -239,6 +239,7 @@
                             [selectedFieldId]="selectedFieldId()"
                             [lintHighlight]="lintHighlight()"
                             (fieldsChange)="updateSelectedModelFields($event)"
+                            (expansionChange)="updateSelectedModelFields($event, false)"
                             (fieldsReorder)="reorderFields($event)"
                             (selectField)="selectedFieldId.set($event)"
                           />
@@ -372,6 +373,7 @@
                             "
                             [lintHighlight]="lintHighlight()"
                             (fieldsChange)="updateEndpointSchemaFields($event)"
+                            (expansionChange)="updateEndpointSchemaFields($event, false)"
                             (fieldsReorder)="reorderEndpointFields($event)"
                             (selectField)="selectedFieldId.set($event)"
                           />

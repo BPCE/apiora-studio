@@ -331,8 +331,8 @@ describe('openapi-spec-modeling.util', () => {
       type: 'model',
       schemaRef: '#/components/schemas/Tag',
     });
-    expect(fieldTypeTreeLabel(tags!)).toBe('[Tag]');
-    expect(fieldTypeTreeLabel(photos!)).toBe('[string]');
+    expect(fieldTypeTreeLabel(tags!)).toBe('array[Tag]');
+    expect(fieldTypeTreeLabel(photos!)).toBe('array[string]');
     expect(fieldTypeAllowsChildren('array')).toBe(true);
   });
 
@@ -371,7 +371,7 @@ describe('openapi-spec-modeling.util', () => {
           },
         ],
       }),
-    ).toBe('[string<uuid>]');
+    ).toBe('array[string<uuid>]');
   });
 
   it('parses a root array schema of objects', () => {

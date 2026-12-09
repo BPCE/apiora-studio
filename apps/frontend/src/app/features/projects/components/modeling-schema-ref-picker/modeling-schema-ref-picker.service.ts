@@ -23,6 +23,7 @@ export class ModelingSchemaRefPickerService {
   readonly projectModels = signal<ModelingModel[]>([]);
   readonly passthroughSchemaNames = signal<string[]>([]);
 
+  private returnFocus: HTMLElement | null = null;
   private applyHandler: ((ref: string) => void) | null = null;
 
   setProjectSchemas(
@@ -41,7 +42,13 @@ export class ModelingSchemaRefPickerService {
     return buildSchemaRefCatalog(this.projectModels(), this.passthroughSchemaNames());
   }
 
-  open(fieldId: string, schemaRef: string, onApply: (ref: string) => void): void {
+  open(
+    fieldId: string,
+    schemaRef: string,
+    onApply: (ref: string) => void,
+    returnFocus: HTMLElement | null = null,
+  ): void {
+    this.returnFocus = returnFocus;
     this.applyHandler = onApply;
     this.state.set({
       open: true,
@@ -87,5 +94,7 @@ export class ModelingSchemaRefPickerService {
   private close(): void {
     this.applyHandler = null;
     this.state.set(CLOSED);
+    if (this.returnFocus?.isConnected) this.returnFocus.focus();
+    this.returnFocus = null;
   }
 }

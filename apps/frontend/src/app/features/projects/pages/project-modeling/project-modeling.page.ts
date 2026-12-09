@@ -603,8 +603,8 @@ export class ProjectModelingPage implements OnInit {
   protected setEndpointSchemaSourceMode(mode: 'inline' | 'ref'): void {
     setEndpointSchemaSourceMode(this.actionsHost, mode);
   }
-  protected updateEndpointSchemaFields(fields: ModelingField[]): void {
-    updateEndpointSchemaFields(this.actionsHost, fields);
+  protected updateEndpointSchemaFields(fields: ModelingField[], persist = true): void {
+    updateEndpointSchemaFields(this.actionsHost, fields, persist);
   }
   protected updateEndpointSchemaExemple(exemple: string): void {
     updateEndpointSchemaExemple(this.actionsHost, exemple);
@@ -685,8 +685,8 @@ export class ProjectModelingPage implements OnInit {
   protected updateModelDescription(description: string): void {
     updateModelingModelDescription(this.actionsHost, description);
   }
-  protected updateSelectedModelFields(fields: ModelingField[]): void {
-    updateSelectedModelingModelFields(this.actionsHost, fields);
+  protected updateSelectedModelFields(fields: ModelingField[], persist = true): void {
+    updateSelectedModelingModelFields(this.actionsHost, fields, persist);
   }
   protected switchTab(tab: 'form' | 'code' | 'assistant'): void {
     this.codeEditor.switchTab(tab, () => {

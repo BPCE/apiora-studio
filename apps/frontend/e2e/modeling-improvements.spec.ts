@@ -121,8 +121,10 @@ test('array labels hide items, nested composition members can be added without n
   await installMockedProjectApi(page, SOURCE);
   await openProjectStep(page, 'modeling');
   const tree = page.locator('app-modeling-fields-tree');
-  await expect(tree).toContainText('[Customer]');
-  await expect(tree).toContainText('[[number]]');
+  await expect(tree.getByRole('group', { name: 'array[Customer]', exact: true })).toHaveCount(1);
+  await expect(tree.getByRole('group', { name: 'array[array[number]]', exact: true })).toHaveCount(
+    1,
+  );
   await expect(tree).not.toContainText('items');
   await page
     .locator('.modeling-explorer__model-row')
@@ -132,7 +134,7 @@ test('array labels hide items, nested composition members can be added without n
   await expect(page.locator('.project-modeling__structure-name')).toHaveText('Payment');
   await expect(tree).toContainText('oneOf');
   const slot = tree.locator('.field-row__schema-type').first();
-  await slot.click();
+  await slot.getByRole('button', { name: 'Change type: Customer', exact: true }).click();
   await page
     .locator('.modeling-type-menu')
     .getByRole('menuitem', { name: 'anyOf', exact: true })

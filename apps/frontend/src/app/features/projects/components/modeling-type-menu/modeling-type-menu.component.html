@@ -8,6 +8,8 @@
       [style.left.px]="state.left"
       [style.max-height.px]="state.maxHeight"
       role="menu"
+      tabindex="-1"
+      (keydown)="onMenuKeydown($event)"
       aria-label="Select a type"
     >
       <div class="modeling-type-menu__head">Select a type</div>

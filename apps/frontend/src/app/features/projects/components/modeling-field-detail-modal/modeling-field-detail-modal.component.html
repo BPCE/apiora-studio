@@ -17,403 +17,449 @@
     @if (parameter(); as current) {
       <apiora-modal-body>
         <div class="field-detail-modal__scroll">
-        <div class="field-detail-modal__body">
-          <div class="field-detail-modal__toolbar">
-            <div class="field-detail-modal__identity">
-              <span class="field-detail-modal__entity-label">{{ entityLabel() }}</span>
-              <span
-                class="field-detail-modal__entity-name"
-                [attr.title]="entityNameLabel()"
-              >{{ entityNameLabel() }}</span>
+          <div class="field-detail-modal__body">
+            <div class="field-detail-modal__toolbar">
+              <div class="field-detail-modal__identity">
+                <span class="field-detail-modal__entity-label">{{ entityLabel() }}</span>
+                <span class="field-detail-modal__entity-name" [attr.title]="entityNameLabel()">{{
+                  entityNameLabel()
+                }}</span>
+              </div>
+              <div class="field-detail-modal__controls">
+                <label class="field-detail-modal__inline-check">
+                  <input
+                    type="checkbox"
+                    [checked]="current.required"
+                    (change)="updateParameterRequired($any($event.target).checked)"
+                  />
+                  <span>Required</span>
+                </label>
+              </div>
             </div>
-            <div class="field-detail-modal__controls">
-              <label class="field-detail-modal__inline-check">
+
+            <div class="field-detail-modal__grid field-detail-modal__grid--2">
+              <div class="field-detail-modal__field">
+                <label class="apiora-label" for="detail-parameter-type">Type</label>
+                <select
+                  id="detail-parameter-type"
+                  class="apiora-select"
+                  [ngModel]="current.type"
+                  (ngModelChange)="updateParameterType($event)"
+                >
+                  @for (type of parameterTypes; track type) {
+                    <option [value]="type">{{ type }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="field-detail-modal__field">
+                <label class="apiora-label" for="detail-parameter-in">Location</label>
+                <select
+                  id="detail-parameter-in"
+                  class="apiora-select"
+                  [ngModel]="current.in"
+                  (ngModelChange)="updateParameterLocation($event)"
+                >
+                  @for (option of parameterLocationOptions; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            <div class="field-detail-modal__field">
+              <label class="apiora-label" for="detail-description">Description</label>
+              <apiora-textarea
+                inputId="detail-description"
+                [rows]="2"
+                placeholder="Parameter description..."
+                [ngModel]="current.description"
+                (ngModelChange)="updateParameterText('description', $event)"
+              />
+            </div>
+
+            <div class="field-detail-modal__grid field-detail-modal__grid--2">
+              <div class="field-detail-modal__field">
+                <label class="apiora-label" for="detail-format">Format</label>
                 <input
-                  type="checkbox"
-                  [checked]="current.required"
-                  (change)="updateParameterRequired($any($event.target).checked)"
+                  id="detail-format"
+                  type="text"
+                  class="apiora-input"
+                  placeholder="Ex: email, date, uuid..."
+                  [value]="current.format"
+                  (input)="updateParameterText('format', $any($event.target).value)"
                 />
-                <span>Required</span>
-              </label>
+              </div>
+
+              <div class="field-detail-modal__field">
+                <label class="apiora-label" for="detail-example">Example</label>
+                <input
+                  id="detail-example"
+                  type="text"
+                  class="apiora-input"
+                  placeholder="Ex: john@example.com"
+                  [value]="current.example"
+                  (input)="updateParameterText('example', $any($event.target).value)"
+                />
+              </div>
             </div>
           </div>
-
-          <div class="field-detail-modal__grid field-detail-modal__grid--2">
-            <div class="field-detail-modal__field">
-              <label class="apiora-label" for="detail-parameter-type">Type</label>
-              <select
-                id="detail-parameter-type"
-                class="apiora-select"
-                [ngModel]="current.type"
-                (ngModelChange)="updateParameterType($event)"
-              >
-                @for (type of parameterTypes; track type) {
-                  <option [value]="type">{{ type }}</option>
-                }
-              </select>
-            </div>
-
-            <div class="field-detail-modal__field">
-              <label class="apiora-label" for="detail-parameter-in">Location</label>
-              <select
-                id="detail-parameter-in"
-                class="apiora-select"
-                [ngModel]="current.in"
-                (ngModelChange)="updateParameterLocation($event)"
-              >
-                @for (option of parameterLocationOptions; track option.value) {
-                  <option [value]="option.value">{{ option.label }}</option>
-                }
-              </select>
-            </div>
-          </div>
-
-          <div class="field-detail-modal__field">
-            <label class="apiora-label" for="detail-description">Description</label>
-            <apiora-textarea
-              inputId="detail-description"
-              [rows]="2"
-              placeholder="Parameter description..."
-              [ngModel]="current.description"
-              (ngModelChange)="updateParameterText('description', $event)"
-            />
-          </div>
-
-          <div class="field-detail-modal__grid field-detail-modal__grid--2">
-            <div class="field-detail-modal__field">
-              <label class="apiora-label" for="detail-format">Format</label>
-              <input
-                id="detail-format"
-                type="text"
-                class="apiora-input"
-                placeholder="Ex: email, date, uuid..."
-                [value]="current.format"
-                (input)="updateParameterText('format', $any($event.target).value)"
-              />
-            </div>
-
-            <div class="field-detail-modal__field">
-              <label class="apiora-label" for="detail-example">Example</label>
-              <input
-                id="detail-example"
-                type="text"
-                class="apiora-input"
-                placeholder="Ex: john@example.com"
-                [value]="current.example"
-                (input)="updateParameterText('example', $any($event.target).value)"
-              />
-            </div>
-          </div>
-        </div>
         </div>
       </apiora-modal-body>
     }
   } @else if (field(); as current) {
     <apiora-modal-body>
       <div class="field-detail-modal__scroll">
-      <div class="field-detail-modal__body">
-        <div class="field-detail-modal__toolbar">
-          <div class="field-detail-modal__identity">
-            <span class="field-detail-modal__entity-label">{{ entityLabel() }}</span>
-            <span
-              class="field-detail-modal__entity-name"
-              [attr.title]="entityNameLabel()"
-            >{{ entityNameLabel() }}</span>
-          </div>
-          @if (showRequired() || isScalarField()) {
-          <div class="field-detail-modal__controls">
-            @if (showRequired()) {
-              <label class="field-detail-modal__inline-check">
-                <input
-                  type="checkbox"
-                  [checked]="current.required"
-                  (change)="updateFieldRequired($any($event.target).checked)"
-                />
-                <span>Required</span>
-              </label>
-            }
-            @if (isScalarField()) {
-              <div class="field-detail-modal__inline-toggle">
-                <span>Nullable</span>
-                <apiora-switch
-                  ariaLabel="Nullable"
-                  [ngModel]="current.nullable"
-                  (ngModelChange)="updateFieldBoolean('nullable', $event)"
-                />
-              </div>
-              <div class="field-detail-modal__inline-toggle">
-                <span>deprecated</span>
-                <apiora-switch
-                  ariaLabel="deprecated"
-                  [ngModel]="current.deprecated"
-                  (ngModelChange)="updateFieldBoolean('deprecated', $event)"
-                />
-              </div>
-            }
-          </div>
-          }
-        </div>
-
-        <div class="field-detail-modal__field">
-          <label class="apiora-label" for="detail-field-type">Type</label>
-          <select
-            id="detail-field-type"
-            class="apiora-select"
-            [ngModel]="current.type"
-            (ngModelChange)="updateFieldType($event)"
-          >
-            @for (type of fieldTypes; track type) {
-              <option [value]="type">{{ type }}</option>
-            }
-          </select>
-        </div>
-
-        @if (current.type === 'array') {
-          <div class="field-detail-modal__grid field-detail-modal__grid--2">
-            @for (key of arrayLimitKeys; track key) {
-              <div class="field-detail-modal__field">
-                <label class="apiora-label" [for]="'detail-' + key">{{ key }}</label>
-                <input
-                  [id]="'detail-' + key"
-                  type="number"
-                  min="0"
-                  step="1"
-                  class="apiora-input"
-                  [value]="current.fieldExtras?.[key] ?? ''"
-                  (input)="updateArrayLimit(key, $any($event.target).value)"
-                />
-              </div>
-            }
-          </div>
-          <label class="field-detail-modal__inline-check">
-            <input
-              type="checkbox"
-              [checked]="current.fieldExtras?.['uniqueItems'] === true"
-              (change)="updateUniqueItems($any($event.target).checked)"
-            />
-            <span>uniqueItems</span>
-          </label>
-        }
-
-        @if (showSchemaRef()) {
-          <div class="field-detail-modal__field">
-            <label class="apiora-label" for="detail-schema-ref">
-              Schema <code class="field-detail-modal__code">$ref</code>
-            </label>
-            <input
-              id="detail-schema-ref"
-              type="text"
-              class="apiora-input apiora-input-mono"
-              placeholder="#/components/schemas/ModelName"
-              [value]="current.schemaRef ?? ''"
-              (input)="updateFieldText('schemaRef', $any($event.target).value)"
-            />
-          </div>
-        }
-
-        <div class="field-detail-modal__field">
-          <label class="apiora-label" for="detail-description">Description</label>
-          <apiora-textarea
-            inputId="detail-description"
-            [rows]="2"
-            placeholder="Field description..."
-            [ngModel]="current.description"
-            (ngModelChange)="updateFieldText('description', $event)"
-          />
-        </div>
-
-        @if (isScalarField()) {
-          @if (!isBooleanField()) {
-            <div class="field-detail-modal__grid field-detail-modal__grid--2">
-              <div class="field-detail-modal__field">
-                <label class="apiora-label" for="detail-format">format</label>
-                <select
-                  id="detail-format"
-                  class="apiora-select"
-                  [ngModel]="current.format"
-                  (ngModelChange)="updateFieldText('format', $event)"
-                >
-                  @for (option of formatOptions(); track option.value) {
-                    <option [value]="option.value">{{ option.label }}</option>
-                  }
-                </select>
-              </div>
-
-              <div class="field-detail-modal__field">
-                <label class="apiora-label" for="detail-behavior">behavior</label>
-                <select
-                  id="detail-behavior"
-                  class="apiora-select"
-                  [ngModel]="fieldBehavior()"
-                  (ngModelChange)="updateBehavior($event)"
-                >
-                  @for (option of behaviorOptions; track option.value) {
-                    <option [value]="option.value">{{ option.label }}</option>
-                  }
-                </select>
-              </div>
-            </div>
-          } @else {
-            <div class="field-detail-modal__field">
-              <label class="apiora-label" for="detail-behavior">behavior</label>
-              <select
-                id="detail-behavior"
-                class="apiora-select"
-                [ngModel]="fieldBehavior()"
-                (ngModelChange)="updateBehavior($event)"
+        <div class="field-detail-modal__body">
+          @if (isArrayEditor()) {
+            <nav class="field-detail-modal__sections" aria-label="Array configuration sections">
+              <button
+                type="button"
+                class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                [attr.aria-pressed]="modal.itemDepth() === 0"
+                (click)="selectArraySection(0)"
               >
-                @for (option of behaviorOptions; track option.value) {
-                  <option [value]="option.value">{{ option.label }}</option>
+                Array configuration
+              </button>
+              <button
+                type="button"
+                class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                [attr.aria-pressed]="modal.itemDepth() > 0"
+                [disabled]="!rootField()?.children?.length"
+                (click)="selectArraySection(1)"
+              >
+                Array items configuration
+              </button>
+              @if (modal.itemDepth() > 0 && current.type === 'array') {
+                <button
+                  type="button"
+                  class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                  (click)="selectArraySection(modal.itemDepth() + 1)"
+                >
+                  Edit nested items
+                </button>
+              }
+            </nav>
+            <h3 class="field-detail-modal__section-title">
+              {{ modal.itemDepth() ? 'Array items configuration' : 'Array configuration'
+              }}{{ modal.itemDepth() > 1 ? ' · depth ' + modal.itemDepth() : '' }}
+            </h3>
+          }
+          @if (current.unsupported) {
+            <p>This schema is preserved and read-only. Use Code Editor to edit it.</p>
+          }
+          <fieldset class="field-detail-modal__editor" [disabled]="!!current.unsupported">
+            <div class="field-detail-modal__toolbar">
+              <div class="field-detail-modal__identity">
+                <span class="field-detail-modal__entity-label">{{ entityLabel() }}</span>
+                <span class="field-detail-modal__entity-name" [attr.title]="entityNameLabel()">{{
+                  entityNameLabel()
+                }}</span>
+              </div>
+              @if (showRequired() || isScalarField()) {
+                <div class="field-detail-modal__controls">
+                  @if (showRequired()) {
+                    <label class="field-detail-modal__inline-check">
+                      <input
+                        type="checkbox"
+                        [checked]="current.required"
+                        (change)="updateFieldRequired($any($event.target).checked)"
+                      />
+                      <span>Required</span>
+                    </label>
+                  }
+                  @if (isScalarField()) {
+                    @if (showNullable()) {
+                      <div class="field-detail-modal__inline-toggle">
+                        <span>Nullable</span>
+                        <apiora-switch
+                          ariaLabel="Nullable"
+                          [ngModel]="current.nullable"
+                          (ngModelChange)="updateFieldBoolean('nullable', $event)"
+                        />
+                      </div>
+                    }
+                    <div class="field-detail-modal__inline-toggle">
+                      <span>deprecated</span>
+                      <apiora-switch
+                        ariaLabel="deprecated"
+                        [ngModel]="current.deprecated"
+                        (ngModelChange)="updateFieldBoolean('deprecated', $event)"
+                      />
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="field-detail-modal__field">
+              <label class="apiora-label" for="detail-field-type">Type</label>
+              <select
+                id="detail-field-type"
+                class="apiora-select"
+                [ngModel]="current.type"
+                (ngModelChange)="updateFieldType($event)"
+              >
+                @for (type of fieldTypes(); track type) {
+                  <option [value]="type">{{ type }}</option>
                 }
               </select>
             </div>
-          }
 
-          <div class="field-detail-modal__grid field-detail-modal__grid--2">
-            <div class="field-detail-modal__field">
-              <label class="apiora-label" for="detail-default">default</label>
-              <input
-                id="detail-default"
-                type="text"
-                class="apiora-input"
-                placeholder="Default value"
-                [value]="current.fieldDefault"
-                (input)="updateFieldText('fieldDefault', $any($event.target).value)"
-              />
-            </div>
+            @if (current.type === 'array') {
+              <div class="field-detail-modal__grid field-detail-modal__grid--2">
+                @for (key of arrayLimitKeys; track key) {
+                  <div class="field-detail-modal__field">
+                    <label class="apiora-label" [for]="'detail-' + key">{{ key }}</label>
+                    <input
+                      [id]="'detail-' + key"
+                      type="number"
+                      min="0"
+                      step="1"
+                      class="apiora-input"
+                      [value]="current.fieldExtras?.[key] ?? ''"
+                      (input)="updateArrayLimit(key, $any($event.target).value)"
+                    />
+                  </div>
+                }
+              </div>
+              <label class="field-detail-modal__inline-check">
+                <input
+                  type="checkbox"
+                  [checked]="current.fieldExtras?.['uniqueItems'] === true"
+                  (change)="updateUniqueItems($any($event.target).checked)"
+                />
+                <span>uniqueItems</span>
+              </label>
+            }
+
+            @if (showSchemaRef()) {
+              <div class="field-detail-modal__field">
+                <label class="apiora-label" for="detail-schema-ref">
+                  Schema <code class="field-detail-modal__code">$ref</code>
+                </label>
+                <input
+                  id="detail-schema-ref"
+                  type="text"
+                  class="apiora-input apiora-input-mono"
+                  placeholder="#/components/schemas/ModelName"
+                  [value]="current.schemaRef ?? ''"
+                  (input)="updateFieldText('schemaRef', $any($event.target).value)"
+                />
+              </div>
+            }
 
             <div class="field-detail-modal__field">
-              <label class="apiora-label" for="detail-example">example</label>
-              <input
-                id="detail-example"
-                type="text"
-                class="apiora-input"
-                placeholder="Example value"
-                [value]="current.example"
-                (input)="updateFieldText('example', $any($event.target).value)"
-              />
-            </div>
-          </div>
-
-          @if (!isBooleanField()) {
-            <div class="field-detail-modal__field">
-              <label class="apiora-label" for="detail-enum">enum</label>
+              <label class="apiora-label" for="detail-description">Description</label>
               <apiora-textarea
-                inputId="detail-enum"
+                inputId="detail-description"
                 [rows]="2"
-                placeholder="One value per line"
-                [ngModel]="current.enumText"
-                (ngModelChange)="updateFieldText('enumText', $event)"
+                placeholder="Field description..."
+                [ngModel]="current.description"
+                (ngModelChange)="updateFieldText('description', $event)"
               />
             </div>
-          }
 
-          @if (isNumericField()) {
-            <div class="field-detail-modal__grid field-detail-modal__grid--3">
-              <div class="field-detail-modal__field">
-                <label class="apiora-label" for="detail-minimum">minimum</label>
-                <input
-                  id="detail-minimum"
-                  type="text"
-                  class="apiora-input"
-                  placeholder=">= 0"
-                  [value]="current.minimum"
-                  (input)="updateFieldText('minimum', $any($event.target).value)"
-                />
+            @if (isScalarField()) {
+              @if (!isBooleanField()) {
+                <div class="field-detail-modal__grid field-detail-modal__grid--2">
+                  <div class="field-detail-modal__field">
+                    <label class="apiora-label" for="detail-format">format</label>
+                    <select
+                      id="detail-format"
+                      class="apiora-select"
+                      [ngModel]="current.format"
+                      (ngModelChange)="updateFieldText('format', $event)"
+                    >
+                      @for (option of formatOptions(); track option.value) {
+                        <option [value]="option.value">{{ option.label }}</option>
+                      }
+                    </select>
+                  </div>
+
+                  <div class="field-detail-modal__field">
+                    <label class="apiora-label" for="detail-behavior">behavior</label>
+                    <select
+                      id="detail-behavior"
+                      class="apiora-select"
+                      [ngModel]="fieldBehavior()"
+                      (ngModelChange)="updateBehavior($event)"
+                    >
+                      @for (option of behaviorOptions; track option.value) {
+                        <option [value]="option.value">{{ option.label }}</option>
+                      }
+                    </select>
+                  </div>
+                </div>
+              } @else {
+                <div class="field-detail-modal__field">
+                  <label class="apiora-label" for="detail-behavior">behavior</label>
+                  <select
+                    id="detail-behavior"
+                    class="apiora-select"
+                    [ngModel]="fieldBehavior()"
+                    (ngModelChange)="updateBehavior($event)"
+                  >
+                    @for (option of behaviorOptions; track option.value) {
+                      <option [value]="option.value">{{ option.label }}</option>
+                    }
+                  </select>
+                </div>
+              }
+
+              <div class="field-detail-modal__grid field-detail-modal__grid--2">
+                <div class="field-detail-modal__field">
+                  <label class="apiora-label" for="detail-default">default</label>
+                  <input
+                    id="detail-default"
+                    type="text"
+                    class="apiora-input"
+                    placeholder="Default value"
+                    [value]="current.fieldDefault"
+                    (input)="updateFieldText('fieldDefault', $any($event.target).value)"
+                  />
+                </div>
+
+                <div class="field-detail-modal__field">
+                  <label class="apiora-label" for="detail-example">example</label>
+                  <input
+                    id="detail-example"
+                    type="text"
+                    class="apiora-input"
+                    placeholder="Example value"
+                    [value]="current.example"
+                    (input)="updateFieldText('example', $any($event.target).value)"
+                  />
+                </div>
               </div>
 
-              <div class="field-detail-modal__field">
-                <label class="apiora-label" for="detail-maximum">maximum</label>
-                <input
-                  id="detail-maximum"
-                  type="text"
-                  class="apiora-input"
-                  placeholder=">= 0"
-                  [value]="current.maximum"
-                  (input)="updateFieldText('maximum', $any($event.target).value)"
-                />
-              </div>
+              @if (!isBooleanField()) {
+                <div class="field-detail-modal__field">
+                  <label class="apiora-label" for="detail-enum">enum</label>
+                  <apiora-textarea
+                    inputId="detail-enum"
+                    [rows]="2"
+                    placeholder="One value per line"
+                    [ngModel]="current.enumText"
+                    (ngModelChange)="updateFieldText('enumText', $event)"
+                  />
+                </div>
+              }
 
-              <div class="field-detail-modal__field">
-                <label class="apiora-label" for="detail-multiple-of">multipleOf</label>
-                <input
-                  id="detail-multiple-of"
-                  type="text"
-                  class="apiora-input"
-                  placeholder=">= 0"
-                  [value]="current.multipleOf"
-                  (input)="updateFieldText('multipleOf', $any($event.target).value)"
-                />
-              </div>
-            </div>
+              @if (isNumericField()) {
+                <div class="field-detail-modal__grid field-detail-modal__grid--3">
+                  <div class="field-detail-modal__field">
+                    <label class="apiora-label" for="detail-minimum">minimum</label>
+                    <input
+                      id="detail-minimum"
+                      type="text"
+                      class="apiora-input"
+                      placeholder=">= 0"
+                      [value]="current.minimum"
+                      (input)="updateFieldText('minimum', $any($event.target).value)"
+                    />
+                  </div>
 
-            <div class="field-detail-modal__controls field-detail-modal__controls--row">
-              <div class="field-detail-modal__inline-toggle">
-                <span>exclusiveMin</span>
-                <apiora-switch
-                  ariaLabel="exclusiveMin"
-                  [ngModel]="current.exclusiveMinimum"
-                  (ngModelChange)="updateFieldBoolean('exclusiveMinimum', $event)"
-                />
-              </div>
-              <div class="field-detail-modal__inline-toggle">
-                <span>exclusiveMax</span>
-                <apiora-switch
-                  ariaLabel="exclusiveMax"
-                  [ngModel]="current.exclusiveMaximum"
-                  (ngModelChange)="updateFieldBoolean('exclusiveMaximum', $event)"
-                />
-              </div>
-            </div>
-          }
+                  <div class="field-detail-modal__field">
+                    <label class="apiora-label" for="detail-maximum">maximum</label>
+                    <input
+                      id="detail-maximum"
+                      type="text"
+                      class="apiora-input"
+                      placeholder=">= 0"
+                      [value]="current.maximum"
+                      (input)="updateFieldText('maximum', $any($event.target).value)"
+                    />
+                  </div>
 
-          @if (isStringField()) {
-            <div class="field-detail-modal__grid field-detail-modal__grid--2">
-              <div class="field-detail-modal__field">
-                <label class="apiora-label" for="detail-min-length">minLength</label>
-                <input
-                  id="detail-min-length"
-                  type="text"
-                  class="apiora-input"
-                  placeholder=">= 0"
-                  [value]="current.minLength"
-                  (input)="updateFieldText('minLength', $any($event.target).value)"
-                />
-              </div>
+                  <div class="field-detail-modal__field">
+                    <label class="apiora-label" for="detail-multiple-of">multipleOf</label>
+                    <input
+                      id="detail-multiple-of"
+                      type="text"
+                      class="apiora-input"
+                      placeholder=">= 0"
+                      [value]="current.multipleOf"
+                      (input)="updateFieldText('multipleOf', $any($event.target).value)"
+                    />
+                  </div>
+                </div>
 
-              <div class="field-detail-modal__field">
-                <label class="apiora-label" for="detail-max-length">maxLength</label>
-                <input
-                  id="detail-max-length"
-                  type="text"
-                  class="apiora-input"
-                  placeholder=">= 0"
-                  [value]="current.maxLength"
-                  (input)="updateFieldText('maxLength', $any($event.target).value)"
-                />
-              </div>
-            </div>
+                @if (showExclusiveFlags()) {
+                  <div class="field-detail-modal__controls field-detail-modal__controls--row">
+                    <div class="field-detail-modal__inline-toggle">
+                      <span>exclusiveMin</span>
+                      <apiora-switch
+                        ariaLabel="exclusiveMin"
+                        [ngModel]="current.exclusiveMinimum"
+                        (ngModelChange)="updateFieldBoolean('exclusiveMinimum', $event)"
+                      />
+                    </div>
+                    <div class="field-detail-modal__inline-toggle">
+                      <span>exclusiveMax</span>
+                      <apiora-switch
+                        ariaLabel="exclusiveMax"
+                        [ngModel]="current.exclusiveMaximum"
+                        (ngModelChange)="updateFieldBoolean('exclusiveMaximum', $event)"
+                      />
+                    </div>
+                  </div>
+                }
+              }
+              @if (isStringField()) {
+                <div class="field-detail-modal__grid field-detail-modal__grid--2">
+                  <div class="field-detail-modal__field">
+                    <label class="apiora-label" for="detail-min-length">minLength</label>
+                    <input
+                      id="detail-min-length"
+                      type="text"
+                      class="apiora-input"
+                      placeholder=">= 0"
+                      [value]="current.minLength"
+                      (input)="updateFieldText('minLength', $any($event.target).value)"
+                    />
+                  </div>
 
-            <div class="field-detail-modal__field">
-              <label class="apiora-label" for="detail-pattern">pattern</label>
-              <input
-                id="detail-pattern"
-                type="text"
-                class="apiora-input apiora-input-mono"
-                placeholder="Regular expression"
-                [value]="current.pattern"
-                (input)="updateFieldText('pattern', $any($event.target).value)"
-              />
-            </div>
-          }
-        }
-      </div>
+                  <div class="field-detail-modal__field">
+                    <label class="apiora-label" for="detail-max-length">maxLength</label>
+                    <input
+                      id="detail-max-length"
+                      type="text"
+                      class="apiora-input"
+                      placeholder=">= 0"
+                      [value]="current.maxLength"
+                      (input)="updateFieldText('maxLength', $any($event.target).value)"
+                    />
+                  </div>
+                </div>
+
+                <div class="field-detail-modal__field">
+                  <label class="apiora-label" for="detail-pattern">pattern</label>
+                  <input
+                    id="detail-pattern"
+                    type="text"
+                    class="apiora-input apiora-input-mono"
+                    placeholder="Regular expression"
+                    [value]="current.pattern"
+                    (input)="updateFieldText('pattern', $any($event.target).value)"
+                  />
+                </div>
+              }
+            }
+          </fieldset>
+        </div>
       </div>
     </apiora-modal-body>
   }
 
   <apiora-modal-footer>
-    <apiora-button type="button" variant="primary" size="sm" (clicked)="save()">
+    <apiora-button
+      type="button"
+      variant="primary"
+      size="sm"
+      [disabled]="!modal.canSave()"
+      (clicked)="save()"
+    >
       Save
     </apiora-button>
   </apiora-modal-footer>

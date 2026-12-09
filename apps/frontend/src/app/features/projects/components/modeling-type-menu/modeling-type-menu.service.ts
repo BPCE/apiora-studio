@@ -33,6 +33,7 @@ export class ModelingTypeMenuService {
   readonly state = signal<ModelingTypeMenuState>(CLOSED);
 
   private selectHandler: ((type: string) => void) | null = null;
+  private anchor: HTMLElement | null = null;
   private anchorRect: RectLike | null = null;
 
   open(
@@ -41,6 +42,7 @@ export class ModelingTypeMenuService {
     kind: ModelingTypeMenuKind,
     onSelect: (type: string) => void,
   ): void {
+    this.anchor = anchor;
     const rect = anchor.getBoundingClientRect();
     this.anchorRect = {
       top: rect.top,
@@ -85,10 +87,12 @@ export class ModelingTypeMenuService {
 
   select(type: string): void {
     this.selectHandler?.(type);
-    this.close();
+    this.close(true);
   }
 
-  close(): void {
+  close(restoreFocus = false): void {
+    if (restoreFocus && this.anchor?.isConnected) this.anchor.focus();
+    this.anchor = null;
     this.selectHandler = null;
     this.anchorRect = null;
     this.state.set(CLOSED);

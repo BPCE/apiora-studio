@@ -48,6 +48,7 @@ export class ModelingFieldsTreeComponent {
   } | null>(null);
 
   readonly fieldsChange = output<ModelingField[]>();
+  readonly expansionChange = output<ModelingField[]>();
   readonly selectField = output<string>();
   readonly fieldsReorder = output<ModelingFieldsReorder>();
 
@@ -79,7 +80,15 @@ export class ModelingFieldsTreeComponent {
     if (event.patch.name !== undefined && !this.canRenameField(event.fieldId, event.patch.name))
       return;
     if (this.findFieldByFieldId(this.fields(), event.fieldId)?.unsupported) return;
-    this.fieldsChange.emit(this.patchFieldTree(this.fields(), event.fieldId, event.patch));
+    if (
+      this.isStructuralItem(event.fieldId) &&
+      ('name' in event.patch || 'required' in event.patch)
+    )
+      return;
+    const fields = this.patchFieldTree(this.fields(), event.fieldId, event.patch);
+    if (Object.keys(event.patch).every((key) => key === 'expanded'))
+      this.expansionChange.emit(fields);
+    else this.fieldsChange.emit(fields);
   }
 
   protected onNameEnter(event: ModelingFieldNameEnterEvent): void {
@@ -129,9 +138,16 @@ export class ModelingFieldsTreeComponent {
     this.commitFieldsAndFocus(fields, `${fieldId}-child-${childIndex}`, child.id);
   }
 
+  private isStructuralItem(fieldId: string): boolean {
+    const parentId = this.parentFieldId(fieldId);
+    return parentId === null
+      ? this.modelType() === 'array'
+      : this.findFieldByFieldId(this.fields(), parentId)?.type === 'array';
+  }
+
   private canRenameField(fieldId: string, name: string): boolean {
     const field = this.findFieldByFieldId(this.fields(), fieldId);
-    if (!field) return false;
+    if (!field || this.isStructuralItem(fieldId)) return false;
     const parentId = this.parentFieldId(fieldId);
     const siblings =
       parentId === null

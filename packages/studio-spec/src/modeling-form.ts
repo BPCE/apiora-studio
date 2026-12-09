@@ -148,9 +148,9 @@ export function fieldTypeTreeLabel(field: ModelingField): string {
   if (field.type === 'array') {
     const item = field.children?.[0];
     if (!item) {
-      return '[]';
+      return 'array[]';
     }
-    return `[${fieldTypeTreeLabel(item)}]`;
+    return `array[${fieldTypeTreeLabel(item)}]`;
   }
   let label: string;
   if (field.type !== 'model') {
