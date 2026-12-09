@@ -1,6 +1,6 @@
 import { assertSafeModelingGraph } from './modeling-graph-safety';
 import { MODELING_SCHEMA_SOURCE, preserveModelingSchema } from './modeling-schema-source';
-import { normalizeModelingField } from './modeling-form';
+import { isLeafModelingModelType, normalizeModelingField } from './modeling-form';
 import type { ModelingField, ModelingFieldType, ModelingModel } from './modeling-types';
 
 export function buildSchemasFromModels(
@@ -32,6 +32,14 @@ export function buildSchemaFromModel(model: ModelingModel): Record<string, unkno
 function buildModelProjection(model: ModelingModel): Record<string, unknown> {
   const modelType = model.type || 'object';
   const extras = { ...(model.schemaExtras ?? {}) };
+
+  if (isLeafModelingModelType(modelType)) {
+    const field = model.fields[0];
+    const schema = field ? buildFieldSchema(field) : { type: modelType };
+    if (typeof schema !== 'object')
+      throw new Error('A reusable primitive or reference needs a representable root schema.');
+    return { ...schema, ...extras };
+  }
 
   if (modelType === 'allOf' || modelType === 'oneOf' || modelType === 'anyOf') {
     const list = model.fields.map((field) => buildFieldSchema(field));
@@ -181,8 +189,8 @@ function applyFieldMeta(schema: Record<string, unknown>, field: ModelingField): 
   if (fieldText(field.description)) {
     schema['description'] = fieldText(field.description);
   }
-  if (fieldText(field.format)) {
-    schema['format'] = fieldText(field.format);
+  if (field.format) {
+    schema['format'] = field.format;
   }
   if (fieldText(field.example)) {
     const parsed = tryParseExample(field.example);

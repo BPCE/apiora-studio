@@ -483,7 +483,8 @@
   color: rgb(100 116 139);
 }
 
-:host-context(.dark) .project-modeling__middle-tab:hover:not(.project-modeling__middle-tab--active) {
+:host-context(.dark)
+  .project-modeling__middle-tab:hover:not(.project-modeling__middle-tab--active) {
   color: rgb(203 213 225);
 }
 
@@ -1411,4 +1412,29 @@
   flex-direction: column;
   gap: 0.5rem;
   padding: 0.75rem;
+}
+
+.modeling-root--string {
+  color: rgb(22 163 74);
+}
+.modeling-root--integer {
+  color: rgb(202 138 4);
+}
+.modeling-root--number {
+  color: rgb(234 88 12);
+}
+.modeling-root--boolean {
+  color: rgb(147 51 234);
+}
+:host-context(.dark) .modeling-root--string {
+  color: rgb(74 222 128);
+}
+:host-context(.dark) .modeling-root--integer {
+  color: rgb(250 204 21);
+}
+:host-context(.dark) .modeling-root--number {
+  color: rgb(251 146 60);
+}
+:host-context(.dark) .modeling-root--boolean {
+  color: rgb(192 132 252);
 }

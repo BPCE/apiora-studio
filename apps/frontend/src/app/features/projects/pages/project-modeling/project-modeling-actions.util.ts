@@ -1,9 +1,10 @@
-import { type Signal, type WritableSignal } from '@angular/core';
+import type { Signal, WritableSignal } from '@angular/core';
 
 import type { ToastService } from '@apiora/angular-ui';
 
 import {
   clearModelingSchemaRefsInEndpointSchemasDoc,
+  isLeafModelingModelType,
   modelingSchemaReferencePaths,
   createEmptyModelingParameter,
   createNewModelingModel,
@@ -15,6 +16,7 @@ import {
   type ModelingParameter,
 } from '@apiora/studio-spec';
 
+import type { ModelingFieldDetailModalService } from '../../components/modeling-field-detail-modal/modeling-field-detail-modal.service';
 import type { ModelingSchemaRefPickerService } from '../../components/modeling-schema-ref-picker/modeling-schema-ref-picker.service';
 import {
   MODELING_ENDPOINT_SCHEMA_TYPE_MENU_ITEMS,
@@ -327,7 +329,7 @@ export function updateModelingModelDescription(
 }
 
 export function updateSelectedModelingModelFields(
-  host: ModelingActionsHost,
+  host: Pick<ModelingActionsHost, 'models' | 'selectedModelId' | 'bumpSave'>,
   fields: ModelingField[],
   persist = true,
 ): void {
@@ -380,5 +382,35 @@ export function openModelingModelTypeMenu(host: ModelingActionsHost, event: Mous
     modelingTypeMenuItemsForSpec(MODELING_MODEL_TYPE_MENU_ITEMS, host.specVersion()),
     'model',
     (type) => updateModelingModelType(host, type),
+  );
+}
+
+/** Edit a reusable primitive/reference through the existing anonymous-schema modal. */
+export function openModelingRootDetails(
+  host: Pick<ModelingActionsHost, 'models' | 'selectedModelId' | 'specVersion' | 'bumpSave'>,
+  modal: ModelingFieldDetailModalService,
+): void {
+  const model = host.models().find((candidate) => candidate.id === host.selectedModelId());
+  const field = model?.fields[0];
+  if (!model || !field || !isLeafModelingModelType(model.type)) return;
+  modal.openField(
+    field,
+    (patch) => {
+      const current = host.models().find((candidate) => candidate.id === host.selectedModelId());
+      const target = current?.fields[0];
+      if (
+        !current ||
+        current.id !== model.id ||
+        current.type !== model.type ||
+        !target ||
+        target.id !== field.id ||
+        target.type !== field.type ||
+        target.schemaRef !== field.schemaRef
+      )
+        return;
+      updateSelectedModelingModelFields(host, [{ ...target, ...patch }]);
+    },
+    false,
+    host.specVersion(),
   );
 }

@@ -1,5 +1,9 @@
 import {
   clearModelingSchemaRefsInFields,
+  buildSchemaFromModel,
+  isLeafModelingModelType,
+  parseModelingSchemaField,
+  updateModelingRootSchema,
   convertRootFieldsForModelCombination,
   isCombinationFieldType,
   normalizeModelingField,
@@ -8,6 +12,8 @@ import {
   type ModelingModel,
   type ModelingModelType,
 } from '@apiora/studio-spec';
+
+import { modelingFieldTypePatch } from '../../components/modeling-type-menu/modeling-field-type-change.util';
 
 export function applyDeletedModel(
   models: ModelingModel[],
@@ -53,6 +59,14 @@ export function applyModelType(models: ModelingModel[], id: string, type: string
       return model;
     }
     const nextType = type as ModelingModelType;
+    if (model.type === nextType) return model;
+    if (isLeafModelingModelType(model.type) || isLeafModelingModelType(nextType)) {
+      const field = parseModelingSchemaField(buildSchemaFromModel(model));
+      return (
+        updateModelingRootSchema(model, { ...field, ...modelingFieldTypePatch(field, nextType) }) ??
+        model
+      );
+    }
     const wasComb = isCombinationFieldType(model.type);
     const isComb = isCombinationFieldType(nextType);
     const fields =
@@ -87,7 +101,10 @@ export function applyModelDescription(
       delete extras['description'];
     }
     const schemaExtras = Object.keys(extras).length > 0 ? extras : undefined;
-    return { ...model, schemaExtras };
+    const fields = isLeafModelingModelType(model.type)
+      ? model.fields.map((field) => ({ ...field, description }))
+      : model.fields;
+    return { ...model, schemaExtras, fields };
   });
 }
 
@@ -97,6 +114,10 @@ export function applyModelFields(
   fields: ModelingField[],
 ): ModelingModel[] {
   return models.map((model) =>
-    model.id === id ? { ...model, fields: fields.map(normalizeModelingField) } : model,
+    model.id !== id
+      ? model
+      : isLeafModelingModelType(model.type) && fields[0]
+        ? (updateModelingRootSchema(model, fields[0]) ?? model)
+        : { ...model, fields: fields.map(normalizeModelingField) },
   );
 }

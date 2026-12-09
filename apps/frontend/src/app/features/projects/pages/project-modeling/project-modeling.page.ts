@@ -110,6 +110,7 @@ import {
   openEndpointSchemaRefPicker,
   openEndpointSchemaTypeMenu,
   openModelingModelTypeMenu,
+  openModelingRootDetails,
   removeModelingParameter,
   requestDeleteModelingModel,
   setEndpointSchemaSourceMode,
@@ -121,7 +122,6 @@ import {
   updateModelingModelDescription,
   updateModelingModelExemple,
   updateModelingModelName,
-  updateModelingModelType,
   updateModelingParameter,
   updateSelectedModelingModelFields,
 } from './project-modeling-actions.util';
@@ -351,7 +351,7 @@ export class ProjectModelingPage implements OnInit {
   protected codeEditor!: ProjectStepCodeEditorBridge;
   protected lintFocus!: ProjectStepLintFocusBridge;
 
-  private readonly workspaceView = createModelingWorkspaceView({
+  protected readonly workspaceView = createModelingWorkspaceView({
     models: this.models,
     selectedModelId: this.selectedModelId,
     deleteModelTargetId: this.deleteModelTargetId,
@@ -666,8 +666,8 @@ export class ProjectModelingPage implements OnInit {
   protected setModelShared(shared: boolean): void {
     setModelingModelShared(this.actionsHost, shared);
   }
-  protected updateModelType(type: string): void {
-    updateModelingModelType(this.actionsHost, type);
+  protected openRootSchemaDetails(): void {
+    openModelingRootDetails(this.actionsHost, this.detailModal);
   }
   protected openModelTypeMenu(event: MouseEvent): void {
     openModelingModelTypeMenu(this.actionsHost, event);

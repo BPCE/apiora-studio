@@ -226,10 +226,24 @@
                           >
                             {{ selectedModel()?.type ?? 'object' }}
                           </button>
-                          <span class="project-modeling__field-count">{{ fieldCountLabel() }}</span>
+                          @if (workspaceView.rootSchemaIsLeaf()) {
+                            <button
+                              type="button"
+                              class="apiora-btn apiora-btn-ghost-icon"
+                              aria-label="Schema details"
+                              title="Schema details"
+                              (click)="openRootSchemaDetails()"
+                            >
+                              <i class="ph ph-info" aria-hidden="true"></i>
+                            </button>
+                          } @else {
+                            <span class="project-modeling__field-count">{{
+                              fieldCountLabel()
+                            }}</span>
+                          }
                         </div>
 
-                        @if (schemaTreeExpanded()) {
+                        @if (schemaTreeExpanded() && !workspaceView.rootSchemaIsLeaf()) {
                           <app-modeling-fields-tree
                             class="project-modeling__fields-tree"
                             [specVersion]="specVersion()"

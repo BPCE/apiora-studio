@@ -36,13 +36,14 @@ describe('openapi-spec-modeling.util', () => {
         type: 'object',
         properties: { id: { type: 'string' } },
       },
-      ExternalRef: { $ref: '#/components/schemas/Other' },
+      ScopedSchema: { $id: 'https://schemas.example.test/customer', type: 'object' },
     });
 
     expect(models).toHaveLength(1);
     expect(models[0]?.name).toBe('User');
-    expect(passthroughSchemas['ExternalRef']).toEqual({
-      $ref: '#/components/schemas/Other',
+    expect(passthroughSchemas['ScopedSchema']).toEqual({
+      $id: 'https://schemas.example.test/customer',
+      type: 'object',
     });
   });
 

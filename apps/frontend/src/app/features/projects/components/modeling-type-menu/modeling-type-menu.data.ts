@@ -94,6 +94,7 @@ export function modelingTypeMenuItemsForSpec(
 }
 
 export const MODELING_MODEL_TYPE_MENU_ITEMS: ModelingTypeMenuItem[] = [
+  ...MODELING_FIELD_TYPE_MENU_ITEMS.slice(0, 4),
   {
     type: 'object',
     icon: 'ph-brackets-curly',

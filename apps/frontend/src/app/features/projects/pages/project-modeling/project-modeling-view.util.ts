@@ -1,4 +1,5 @@
 import { computed, type Signal } from '@angular/core';
+import { isLeafModelingModelType } from '@apiora/studio-spec';
 import type {
   ModelingEndpointSchemaDoc,
   ModelingModel,
@@ -137,6 +138,10 @@ export function createModelingWorkspaceView(input: ModelingWorkspaceViewInput) {
     return name || 'Untitled';
   });
 
+  const rootSchemaIsLeaf = computed(() =>
+    isLeafModelingModelType(selectedModel()?.type ?? 'object'),
+  );
+
   const fieldCountLabel = computed(() => {
     const count = selectedModel()?.fields.length ?? 0;
     return `{${count}}`;
@@ -221,6 +226,7 @@ export function createModelingWorkspaceView(input: ModelingWorkspaceViewInput) {
     selectedRouteLabel,
     parameterDisplayName,
     fieldCountLabel,
+    rootSchemaIsLeaf,
     endpointSchemaResolvedModel,
     endpointSchemaDisplayFields,
     endpointSchemaDisplayModelType,
