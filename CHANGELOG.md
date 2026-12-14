@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.0](https://github.com/BPCE/apiora-studio/compare/v0.34.1...v0.35.0) (2026-12-14)
+
+
+### Features
+
+* **ci:** publish the docs image with releases ([#188](https://github.com/BPCE/apiora-studio/issues/188)) ([0bb3164](https://github.com/BPCE/apiora-studio/commit/0bb31640592975b004a93eb480609fe3babcc3d9))
+
 ## [0.34.1](https://github.com/BPCE/apiora-studio/compare/v0.34.0...v0.34.1) (2026-12-14)
 
 
