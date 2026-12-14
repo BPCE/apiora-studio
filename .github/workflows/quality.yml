@@ -66,6 +66,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check lockstep versions and release coverage
+        run: |
+          pnpm check:versions
+          pnpm test:versions
+
       - name: Run affected quality checks
         if: ${{ !inputs.full }}
         env:

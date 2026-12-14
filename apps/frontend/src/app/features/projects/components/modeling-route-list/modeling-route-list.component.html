@@ -29,7 +29,7 @@
   <div
     class="modeling-route-list"
     [appModelingReorder]="routeKeys()"
-    [appModelingReorderDisabled]="!!searchQuery().trim()"
+    [appModelingReorderDisabled]="reorderLocked()"
     (reordered)="reordered.emit($event)"
   >
     @for (route of visibleRoutes(); track routeKey(route)) {
@@ -37,7 +37,7 @@
         class="modeling-route-list__row-wrap"
         cdkDrag
         [cdkDragData]="routeKey(route)"
-        [cdkDragDisabled]="!!searchQuery().trim()"
+        [cdkDragDisabled]="reorderLocked()"
       >
         <button type="button" [appModelingReorderHandle]="routeKey(route)">
           <i class="ph ph-dots-six-vertical" aria-hidden="true"></i>

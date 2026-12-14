@@ -1,6 +1,6 @@
 {
   "name": "@apiora/oas-diff",
-  "version": "0.0.1",
+  "version": "0.33.0",
   "private": true,
   "description": "Semantic OpenAPI document diff for Apiora OAS Tools, CLI, and future VS Code reuse",
   "license": "Apache-2.0",

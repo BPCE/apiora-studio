@@ -48,6 +48,8 @@ Keep TypeScript files under **800 lines**. Extract helpers, parsers, or controll
 
 ```bash
 pnpm install
+pnpm check:versions
+pnpm test:versions
 pnpm build
 pnpm test:ui
 pnpm test:back
@@ -62,6 +64,10 @@ pnpm build:back
 - How-to → `docs/guides/`
 - Technical design → `docs/architecture/`
 - Product → `docs/product/`
+
+## Product versioning
+
+All workspace manifests follow `version.txt`. Release Please updates their `$.version` fields in the same root Release PR; do not bump package versions separately. For new package coverage, troubleshooting and the future independent-release procedure, see [Product versions and lockstep releases](./docs/architecture/02-packages-and-workspace.md#product-versions-and-lockstep-releases).
 
 ## Recovering a failed release
 

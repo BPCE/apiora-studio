@@ -38,6 +38,7 @@ jobs:
       release_id: ${{ steps.release.outputs.id || steps.resume.outputs.id }}
       release_sha: ${{ steps.release.outputs.sha || steps.resume.outputs.sha }}
       security_base: ${{ steps.resume.outputs.base || github.event.before }}
+      release_pr_number: ${{ steps.release.outputs.pr && fromJSON(steps.release.outputs.pr).number || '' }}
     steps:
       - name: Refuse a full rerun of an unfinished release
         if: ${{ github.event_name == 'push' && github.run_attempt > 1 }}
@@ -122,6 +123,38 @@ jobs:
             exit 1
           fi
 
+  release-pr-versions:
+    name: Validate generated release PR versions
+    needs: release
+    if: ${{ needs.release.outputs.release_pr_number != '' }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Validate here too: GITHUB_TOKEN-created PR CI may require manual approval.
+      - name: Checkout generated release PR
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/pull/${{ needs.release.outputs.release_pr_number }}/head
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          version: 11.24.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+
+      - name: Check release PR without installing application dependencies
+        run: |
+          node scripts/check-versions.mjs
+          node --test scripts/check-versions.spec.mjs
+
   release-quality:
     name: Validate main commit
     needs:
@@ -169,6 +202,7 @@ jobs:
     needs:
       - release
       - release-quality
+      - release-pr-versions
       - application-sboms
       - security
       - sast
@@ -179,6 +213,7 @@ jobs:
         env:
           RELEASE_RESULT: ${{ needs.release.result }}
           QUALITY_RESULT: ${{ needs.release-quality.result }}
+          PR_VERSIONS_RESULT: ${{ needs.release-pr-versions.result }}
           SBOMS_RESULT: ${{ needs.application-sboms.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
           RELEASE_CREATED: ${{ needs.release.outputs.release_created }}
@@ -189,6 +224,10 @@ jobs:
             || [[ "$SBOMS_RESULT" != "success" ]] \
             || [[ "$SECURITY_RESULT" != "success" ]]; then
             echo "::error::Required checks failed: release=$RELEASE_RESULT, quality=$QUALITY_RESULT, sboms=$SBOMS_RESULT, security=$SECURITY_RESULT"
+            exit 1
+          fi
+          if [[ "$PR_VERSIONS_RESULT" != "success" && "$PR_VERSIONS_RESULT" != "skipped" ]]; then
+            echo "::error::Generated release PR version check failed: $PR_VERSIONS_RESULT"
             exit 1
           fi
           if [[ "$RELEASE_CREATED" == "true" && "$SAST_RESULT" != "success" ]]; then

@@ -1,0 +1,14 @@
+<div
+  [appModelingReorder]="visibleNames()"
+  [appModelingReorderDisabled]="reorderLocked()"
+  (reordered)="reordered.emit($event)"
+>
+  @for (name of visibleNames(); track name) {
+    <div cdkDrag [cdkDragData]="name" [cdkDragDisabled]="reorderLocked()" class="component-row">
+      <button type="button" [appModelingReorderHandle]="name">
+        <i class="ph ph-dots-six-vertical" aria-hidden="true"></i>
+      </button>
+      <span>{{ name }}</span>
+    </div>
+  }
+</div>
