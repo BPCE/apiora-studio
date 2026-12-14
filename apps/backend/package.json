@@ -75,7 +75,7 @@
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-prettier": "^5.2.2",
     "eslint-plugin-simple-import-sort": "^13.0.0",
-    "faker": "^5.5.3",
+    "@faker-js/faker": "^5.5.3",
     "globals": "^17.0.0",
     "jest": "^30.0.0",
     "jest-environment-node": "^30.4.0",
