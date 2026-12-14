@@ -52,12 +52,16 @@ jobs:
           printf 'tag=%s\nversion=%s\nid=%s\n' "$tag" "${tag#v}" \
             "$(jq -er '.id' "$RUNNER_TEMP/release.json")" >> "$GITHUB_OUTPUT"
           components="$(jq -ec --arg version "${tag#v}" '
-            if ((.body // "") | contains("APIORA_LINTER_ENGINE_ID="))
+            . as $release
+            | if ((.body // "") | contains("APIORA_LINTER_ENGINE_ID="))
               or any(.assets[]?; .name == "apiora-studio-linter-\($version).spdx.json"
                 or .name == "apiora-studio-linter-production.spdx.json")
             then ["backend", "frontend", "linter"]
             else ["backend", "frontend"]
             end
+            | if any($release.assets[]?; .name == "apiora-studio-docs-\($version).spdx.json"
+                or .name == "apiora-studio-docs-production.spdx.json")
+              then . + ["docs"] else . end
           ' "$RUNNER_TEMP/release.json")"
           printf 'components=%s\n' "$components" >> "$GITHUB_OUTPUT"
 
@@ -86,14 +90,19 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/release-inputs" "$RUNNER_TEMP/scan-reports"
+          files=("apiora-studio-$COMPONENT-$VERSION.spdx.json")
+          patterns=(--pattern "${files[0]}")
+          # Docs ships static assets and nginx, with no Node dependency tree in its image.
+          if [[ "$COMPONENT" != "docs" ]]; then
+            files+=("apiora-studio-$COMPONENT-production.spdx.json")
+            patterns+=(--pattern "${files[1]}")
+          fi
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern "apiora-studio-$COMPONENT-$VERSION.spdx.json" \
-            --pattern "apiora-studio-$COMPONENT-production.spdx.json" \
-            --dir "$RUNNER_TEMP/release-inputs"
+            "${patterns[@]}" --dir "$RUNNER_TEMP/release-inputs"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" \
             > "$RUNNER_TEMP/assets.json"
-          for file in "$RUNNER_TEMP/release-inputs/apiora-studio-$COMPONENT-$VERSION.spdx.json" \
-            "$RUNNER_TEMP/release-inputs/apiora-studio-$COMPONENT-production.spdx.json"; do
+          for filename in "${files[@]}"; do
+            file="$RUNNER_TEMP/release-inputs/$filename"
             checksum="$(jq -er --arg name "${file##*/}" '
               [.[][] | select(.name == $name and .state == "uploaded")]
               | if length == 1 then .[0].digest else error("missing or duplicate release asset") end
@@ -114,6 +123,7 @@ jobs:
             | tee "$RUNNER_TEMP/scan-reports/source.txt" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Scan released application dependencies
+        if: ${{ env.COMPONENT != 'docs' }}
         uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
         env:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'

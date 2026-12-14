@@ -38,6 +38,12 @@ on:
       linter_digest:
         description: Immutable digest of the published linter image
         value: ${{ jobs.images.outputs.linter_digest }}
+      docs_image:
+        description: Fully qualified documentation image name
+        value: ${{ jobs.images.outputs.docs_image }}
+      docs_digest:
+        description: Immutable digest of the published documentation image
+        value: ${{ jobs.images.outputs.docs_digest }}
       linter_engine_id:
         description: Engine identity emitted by the built linter image
         value: ${{ jobs.images.outputs.linter_engine_id }}
@@ -55,6 +61,7 @@ jobs:
       BACKEND_IMAGE: ghcr.io/bpce/apiora-studio-backend
       FRONTEND_IMAGE: ghcr.io/bpce/apiora-studio-frontend
       LINTER_IMAGE: ghcr.io/bpce/apiora-studio-linter
+      DOCS_IMAGE: ghcr.io/bpce/apiora-studio-docs
       IMAGE_TAG: build-${{ github.run_id }}-${{ github.run_attempt }}
     outputs:
       backend_image: ${{ env.BACKEND_IMAGE }}
@@ -63,6 +70,8 @@ jobs:
       frontend_digest: ${{ steps.push-frontend.outputs.digest }}
       linter_image: ${{ env.LINTER_IMAGE }}
       linter_digest: ${{ steps.push-linter.outputs.digest }}
+      docs_image: ${{ env.DOCS_IMAGE }}
+      docs_digest: ${{ steps.push-docs.outputs.digest }}
       linter_engine_id: ${{ steps.verify-linter.outputs.engine_id }}
     steps:
       - name: Checkout source
@@ -149,6 +158,31 @@ jobs:
           cache-from: type=gha,scope=release-linter-amd64
           cache-to: type=gha,mode=max,scope=release-linter-amd64
 
+      - name: Build docs image locally
+        id: build-docs
+        if: ${{ !cancelled() && steps.builder.outcome == 'success' }}
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: .
+          file: apps/docs/Dockerfile
+          target: runtime
+          no-cache-filters: runtime
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: false
+          load: true
+          tags: ${{ env.DOCS_IMAGE }}:${{ env.IMAGE_TAG }}
+          labels: |
+            org.opencontainers.image.title=Apiora Studio Docs
+            org.opencontainers.image.description=Static documentation site for Apiora Studio
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.revision=${{ inputs.revision }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=Apache-2.0
+          cache-from: type=gha,scope=release-docs-amd64
+          cache-to: type=gha,mode=max,scope=release-docs-amd64
+
       - name: Check the linter worker and record its engine ID
         id: verify-linter
         if: ${{ !cancelled() && steps.build-linter.outcome == 'success' }}
@@ -170,6 +204,27 @@ jobs:
               await linter.close();
             '
           printf 'engine_id=%s\n' "$engine_id" >> "$GITHUB_OUTPUT"
+
+      - name: Check the docs site without external network access
+        if: ${{ !cancelled() && steps.build-docs.outcome == 'success' }}
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          container="apiora-docs-smoke-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'docker rm --force "$container" > /dev/null 2>&1 || true' EXIT
+          docker run --detach --name "$container" --network none --read-only \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,noexec,nosuid,size=32m "$DOCS_IMAGE:$IMAGE_TAG"
+          for attempt in {1..20}; do
+            if docker exec "$container" wget --quiet --spider http://127.0.0.1:8080/healthz; then
+              break
+            fi
+            printf 'Waiting for docs server (%s/20)\n' "$attempt"
+            sleep 1
+          done
+          for path in healthz "" guides/getting-started/ search-index.json; do
+            docker exec "$container" wget --quiet --spider "http://127.0.0.1:8080/$path"
+          done
 
       - name: Select image scan policy
         id: grype-policy
@@ -252,6 +307,28 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Scan docs image
+        id: scan-docs
+        if: ${{ !cancelled() && steps.build-docs.outcome == 'success' }}
+        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        env:
+          GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
+        with:
+          image: docker:${{ env.DOCS_IMAGE }}:${{ env.IMAGE_TAG }}
+          grype-version: v0.120.1
+          config: ${{ steps.grype-policy.outputs.config }}
+          severity-cutoff: high
+          output-format: json
+
+      - name: Retain docs vulnerability report
+        if: ${{ always() && steps.scan-docs.outputs.json != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: image-scan-docs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.scan-docs.outputs.json }}
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Free local build cache before ZAP
         if: ${{ inputs.publish }}
         env:
@@ -302,6 +379,17 @@ jobs:
         if: ${{ inputs.publish }}
         env:
           TAG: ${{ env.LINTER_IMAGE }}:${{ env.IMAGE_TAG }}
+        run: |
+          set -euo pipefail
+          docker push "$TAG"
+          digest="$(docker buildx imagetools inspect "$TAG" --format '{{json .Manifest}}' | jq -er '.digest')"
+          printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Publish scanned docs image
+        id: push-docs
+        if: ${{ inputs.publish }}
+        env:
+          TAG: ${{ env.DOCS_IMAGE }}:${{ env.IMAGE_TAG }}
         run: |
           set -euo pipefail
           docker push "$TAG"
