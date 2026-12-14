@@ -56,7 +56,8 @@
     "docs:build": "pnpm --filter @apiora/docs build",
     "docs:serve": "pnpm --filter @apiora/docs serve",
     "docs:preview": "pnpm --filter @apiora/docs preview",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:dependencies": "node --test scripts/pacote-tar-compat.spec.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.3",
