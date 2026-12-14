@@ -1,6 +1,6 @@
 # Development workflow
 
-Install first: root **[README](../../README.md)**. Then:
+Install first: root **[README](https://github.com/BPCE/apiora-studio/blob/main/README.md)**. Then:
 
 ```bash
 pnpm db:setup   # once
@@ -126,4 +126,4 @@ If `ng serve` cannot resolve `@apiora/contracts` or OpenAPI packages, run `pnpm 
 | Docker Compose reports a missing variable | Complete every required value in `apps/backend/.env` and `.env.secrets` |
 | Storybook looks unstyled | Ensure `@apiora/design-tokens/index.css` is in Storybook `angular.json` styles |
 
-For install / proxy issues, see [INSTALL.md](../../INSTALL.md#corporate-proxy). For corporate/self-signed Git TLS on ruleset clone (`GIT_SSL_NO_VERIFY`, git/libcurl only), see [INSTALL.md](../../INSTALL.md#corporate-git-tls-ruleset-clone).
+For install / proxy issues, see [INSTALL.md](https://github.com/BPCE/apiora-studio/blob/main/INSTALL.md#corporate-proxy). For corporate/self-signed Git TLS on ruleset clone (`GIT_SSL_NO_VERIFY`, git/libcurl only), see [INSTALL.md](https://github.com/BPCE/apiora-studio/blob/main/INSTALL.md#corporate-git-tls-ruleset-clone).

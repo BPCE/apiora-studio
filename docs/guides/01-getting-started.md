@@ -1,6 +1,6 @@
 # Getting started
 
-Install and run the stack from the root **[README](../../README.md)**. This page is only what to do after `pnpm dev`.
+Install and run the stack from the root **[README](https://github.com/BPCE/apiora-studio/blob/main/README.md)**. This page is only what to do after `pnpm dev`.
 
 ## Open the studio
 
@@ -22,4 +22,4 @@ You land on the studio hub. Create a REST API or import an OpenAPI file to start
 
 - Daily commands: [Development workflow](./02-development.md)
 - API collection: [Bruno](./06-bruno.md)
-- Docker / proxy: [INSTALL.md](../../INSTALL.md)
+- Docker / proxy: [INSTALL.md](https://github.com/BPCE/apiora-studio/blob/main/INSTALL.md)

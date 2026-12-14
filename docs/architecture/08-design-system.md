@@ -70,7 +70,7 @@ Template-parity components use **`ViewEncapsulation.None`** and the same CSS cla
 
 `LogoWordmark`, `LogoTagline`, `ProblemList`, `ProblemItem`, `ThemeService`
 
-Conventions: `OnPush`, signal `input()` / `output()` / `model()`, `ControlValueAccessor` on form controls. See [angular-ui conventions](../../packages/angular-ui/CONVENTIONS.md).
+Conventions: `OnPush`, signal `input()` / `output()` / `model()`, `ControlValueAccessor` on form controls. See [angular-ui conventions](https://github.com/BPCE/apiora-studio/blob/main/packages/angular-ui/CONVENTIONS.md).
 
 ## @apiora/storybook
 

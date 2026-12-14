@@ -1,6 +1,6 @@
 # Documentation
 
-Clone and run the studio from the root **[README](../README.md)**. This folder is reference material, not the install path.
+Clone and run the studio from the root **[README](https://github.com/BPCE/apiora-studio/blob/main/README.md)**. This folder is reference material, not the install path.
 
 | Folder                                   | For                                                             |
 | ---------------------------------------- | --------------------------------------------------------------- |

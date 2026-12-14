@@ -70,7 +70,7 @@ Reference: [PostgreSQL schema](../../architecture/05-postgresql-schema.md) secti
 
 ## `GET /lint` contract
 
-Reference: [shared contracts guide](../../guides/04-shared-contracts.md), [@apiora/contracts](../../../packages/contracts/README.md).
+Reference: [shared contracts guide](../../guides/04-shared-contracts.md), [@apiora/contracts](https://github.com/BPCE/apiora-studio/blob/main/packages/contracts/README.md).
 
 ```json
 {
@@ -268,5 +268,5 @@ What would be problematic: Spectral **inside** the `PUT /spec` request without c
 
 - [Features and flows](../../product/03-features-and-flows.md) (lint section)
 - [Realtime collaboration](../../architecture/06-realtime-collaboration.md) (events)
-- [Data and Drizzle](../../../apps/backend/docs/04-data-and-drizzle.md) (`project_lint_state`)
-- [Projects, spec, and lint](../../../apps/backend/docs/08-projects-and-spec.md) (`GetProjectLintUseCase`)
+- [Data and Drizzle](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/docs/04-data-and-drizzle.md) (`project_lint_state`)
+- [Projects, spec, and lint](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/docs/08-projects-and-spec.md) (`GetProjectLintUseCase`)

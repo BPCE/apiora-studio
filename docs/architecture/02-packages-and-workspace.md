@@ -62,7 +62,7 @@ Use the `workspace:` protocol in `package.json`:
 }
 ```
 
-`@apiora/contracts` holds the shared Zod API schemas consumed by both the backend and the frontend. See [@apiora/contracts](../../packages/contracts/README.md) and the [shared contracts guide](../guides/04-shared-contracts.md).
+`@apiora/contracts` holds the shared Zod API schemas consumed by both the backend and the frontend. See [@apiora/contracts](https://github.com/BPCE/apiora-studio/blob/main/packages/contracts/README.md) and the [shared contracts guide](../guides/04-shared-contracts.md).
 
 OpenAPI **check** and **lint** live in dedicated packages reusable by the backend, frontend, and a future VS Code extension. See [Openapi Tooling Packages](./10-openapi-tooling-packages.md).
 

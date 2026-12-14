@@ -150,4 +150,4 @@ A **ReadWriteMany** volume (NFS, CSI) is required if several pods write the same
 - Separate JWT for admin vs workspace.
 - WS room: verify `project.workspace_id === jwt.workspace_id` before join.
 
-Implementation detail: [hexagonal architecture](../../apps/backend/docs/01-hexagonal-architecture.md).
+Implementation detail: [hexagonal architecture](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/docs/01-hexagonal-architecture.md).

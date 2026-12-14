@@ -1,6 +1,6 @@
 # Backend integration
 
-Install the stack from the root **[README](../../README.md)**. The API lives in `apps/backend` (`@apiora/backend`).
+Install the stack from the root **[README](https://github.com/BPCE/apiora-studio/blob/main/README.md)**. The API lives in `apps/backend` (`@apiora/backend`).
 
 API base: `http://localhost:3000/v1`. Solo API: `pnpm dev:back`.
 
@@ -57,6 +57,6 @@ See [Shared Contracts](../guides/04-shared-contracts.md). Do not add a separate 
 
 ## Further reading
 
-- [Backend docs](../../apps/backend/README.md)
+- [Backend docs](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/README.md)
 - [Architecture: backend stack](../architecture/03-backend-stack-and-modules.md)
 - [Product: features and flows](../product/03-features-and-flows.md)

@@ -6,12 +6,12 @@ Shared libraries for `@apiora/oas-diagnostics`, `@apiora/oas-parser`, `@apiora/o
 
 | Package | Folder | Role | Runtime |
 |---------|--------|------|---------|
-| `@apiora/oas-diagnostics` | [oas-diagnostics](../../packages/oas-diagnostics/README.md) | Shared diagnostic types, Spectral mapping, YAML line resolution | Browser + Node |
-| `@apiora/oas-parser` | [oas-parser](../../packages/oas-parser/README.md) | Syntax + structural validation (`checkOpenApi`) | Browser + Node |
-| `@apiora/oas-check` | [oas-check](../../packages/oas-check/README.md) | Selectable style rulesets for OAS Check (`checkOpenApiWithRuleset`) | Browser + Node |
-| `@apiora/oas-diff` | [oas-diff](../../packages/oas-diff/README.md) | Semantic OpenAPI diff (`diffOpenApi`) | Browser + Node |
-| `@apiora/oas-spectral` | [oas-spectral](../../packages/oas-spectral/README.md) | Spectral lint + ruleset resolution (`lintOpenApiContent`) | Node only |
-| `@apiora/studio-spec` | [studio-spec](../../packages/studio-spec/README.md) | Studio OpenAPI spec model: journey step forms, `x-apiora` extensions, YAML build/parse | Browser + Node |
+| `@apiora/oas-diagnostics` | [oas-diagnostics](https://github.com/BPCE/apiora-studio/blob/main/packages/oas-diagnostics/README.md) | Shared diagnostic types, Spectral mapping, YAML line resolution | Browser + Node |
+| `@apiora/oas-parser` | [oas-parser](https://github.com/BPCE/apiora-studio/blob/main/packages/oas-parser/README.md) | Syntax + structural validation (`checkOpenApi`) | Browser + Node |
+| `@apiora/oas-check` | [oas-check](https://github.com/BPCE/apiora-studio/blob/main/packages/oas-check/README.md) | Selectable style rulesets for OAS Check (`checkOpenApiWithRuleset`) | Browser + Node |
+| `@apiora/oas-diff` | [oas-diff](https://github.com/BPCE/apiora-studio/blob/main/packages/oas-diff/README.md) | Semantic OpenAPI diff (`diffOpenApi`) | Browser + Node |
+| `@apiora/oas-spectral` | [oas-spectral](https://github.com/BPCE/apiora-studio/blob/main/packages/oas-spectral/README.md) | Spectral lint + ruleset resolution (`lintOpenApiContent`) | Node only |
+| `@apiora/studio-spec` | [studio-spec](https://github.com/BPCE/apiora-studio/blob/main/packages/studio-spec/README.md) | Studio OpenAPI spec model: journey step forms, `x-apiora` extensions, YAML build/parse | Browser + Node |
 
 Planned later:
 
@@ -124,5 +124,5 @@ Root `pnpm build` builds all packages under `packages/**` (including these four)
 
 - [Features and flows: Spectral lint](../product/03-features-and-flows.md)
 - [Studio spec session](./11-studio-spec-session.md)
-- [Backend data and Drizzle](../../apps/backend/docs/04-data-and-drizzle.md)
+- [Backend data and Drizzle](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/docs/04-data-and-drizzle.md)
 - [Packages and workspace](./02-packages-and-workspace.md)

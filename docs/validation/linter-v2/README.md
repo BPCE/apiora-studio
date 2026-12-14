@@ -13,7 +13,7 @@ belong to each report's validation date.
 
 These are the reports currently available; missing phase reports are not implied
 to exist. Historical legacy/shadow commands describe their respective phases.
-For the current runtime, use the [linter README](../../../apps/linter/README.md).
+For the current runtime, use the [linter README](https://github.com/BPCE/apiora-studio/blob/main/apps/linter/README.md).
 
 ## Design references
 
