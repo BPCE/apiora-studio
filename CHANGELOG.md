@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.0](https://github.com/BPCE/apiora-studio/compare/v0.33.0...v0.34.0) (2026-12-14)
+
+
+### Features
+
+* **studio:** align versions, sort Modeling lists and package docs ([#184](https://github.com/BPCE/apiora-studio/issues/184)) ([07fdfa0](https://github.com/BPCE/apiora-studio/commit/07fdfa04999c4a75d13280219bf5565334fb4dd6))
+
 ## [0.33.0](https://github.com/BPCE/apiora-studio/compare/v0.32.1...v0.33.0) (2026-12-09)
 
 

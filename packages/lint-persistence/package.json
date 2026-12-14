@@ -1,6 +1,6 @@
 {
   "name": "@apiora/lint-persistence",
-  "version": "0.33.0",
+  "version": "0.34.0",
   "private": true,
   "description": "PostgreSQL lint jobs, spec revisions, and ruleset catalogue persistence for Apiora",
   "license": "Apache-2.0",
