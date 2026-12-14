@@ -44,4 +44,8 @@ Open `http://localhost:3001`. The image serves the production Docusaurus output,
 
 `Dockerfile.dockerignore` is specific to this build: the root ignore file excludes `docs/` and `apps/docs/` for the other images. Dependencies are installed only for the documentation app with the frozen workspace lockfile; no other application is built.
 
-The site remains configured for `https://docs.apiora.studio` in `docusaurus.config.ts`. When hosting it elsewhere, update the site's public URL/base path for canonical links and the sitemap, and set the frontend's `DOCS_URL` to the URL users can reach. This Dockerfile does not change automatic image publication or add a Compose service.
+The site remains configured for `https://docs.apiora.studio` in `docusaurus.config.ts`. When hosting it elsewhere, update the site's public URL/base path for canonical links and the sitemap, and set the frontend's `DOCS_URL` to the URL users can reach.
+
+The release pipeline builds, scans and publishes `ghcr.io/bpce/apiora-studio-docs` alongside the other application images. It uses the same release tags and immutable digests, publishes a container SBOM, and includes the image in scheduled release security scans.
+
+The runtime contains nginx and compiled static assets. Its container SBOM does not inventory the npm dependencies used to build the site or the libraries embedded in browser bundles. No separate Node production-dependency inventory is published for docs. No Compose service is added.
