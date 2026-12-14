@@ -33,7 +33,7 @@ allowBuilds:
 # Do not fail install when other packages' scripts are skipped (pnpm 9 onlyBuiltDependencies parity).
 strictDepBuilds: false
 
-# Same-major security pins from `pnpm audit`. Do not override individual
+# Security pins from `pnpm audit`. Do not override individual
 # @angular/* packages — bump the 21.2 lockfile together instead.
 overrides:
   '@babel/core@7': 7.29.7
@@ -50,6 +50,9 @@ overrides:
   browserslist: 4.29.0
   'colord@2': 2.9.7
   compression: 1.8.2
+  'cross-spawn@7': 7.1.1
+  # css-what 8 is ESM; the workspace uses Node 24, which supports require(ESM).
+  css-what: 8.1.0
   # Upstream 4.3.1 is the last release and stays inside GHSA-gcqx-w48m-w2h4.
   deepmerge: npm:@shivammathur/deepmerge@4.3.2
   'dompurify@3': 3.5.0
@@ -57,13 +60,14 @@ overrides:
   'fast-uri@3': 3.1.9
   follow-redirects: 1.16.3
   form-data: 4.0.6
-  # 10.x and 13.x stay inside GHSA-3g3m-2fjr-6pw4. 7.x is outside the range.
+  # Older glob releases have no fix for GHSA-c6wh-w8c3-cv3g.
+  'glob@7': 14.0.6
   'glob@10': 14.0.6
   'glob@13': 14.0.6
   '@grpc/grpc-js': 1.14.5
   hono: 4.13.18
-  'http-proxy-middleware@2': 2.0.10
-  'http-proxy-middleware@3': 3.0.7
+  'http-proxy-middleware@2': 2.0.12
+  'http-proxy-middleware@3': 3.0.11
   'image-size@2': 2.0.4
   immutable: 5.1.9
   ip-address: 10.7.6
@@ -76,15 +80,18 @@ overrides:
   'mermaid@11': 11.17.2
   'multer@2': 2.5.0
   'nanoid@3': 3.3.19
+  # node-gyp 13 supports tar 8; node-gyp 12 still expects legacy Node streams.
+  'node-gyp@12': 13.2.0
   # 9.x and 10.x stay inside GHSA-g3hv-75wg-m249. 3.x and 5.x are outside the range.
-  'minimatch@9': 11.0.8
-  'minimatch@10': 11.0.8
+  'minimatch@9': 11.0.10
+  'minimatch@10': 11.0.10
+  'minimatch@11': 11.0.10
   'pacote@21': 21.5.1
   'piscina@5': 5.3.2
   'postcss@8': 8.5.28
   'postcss-selector-parser@6': 6.1.5
   'postcss-selector-parser@7': 7.1.6
-  'protobufjs@7': 7.6.5
+  'protobufjs@7': 7.6.6
   'qs@6': 6.16.1
   serialize-javascript: 7.1.4
   shell-quote: 1.11.0
@@ -93,7 +100,11 @@ overrides:
   'uuid@10': 11.1.1
   'sigstore@4': 4.1.1
   'svgo@3': 3.3.5
-  'tar@7': 7.5.22
+  # tar 7 has no patched release for the current advisories; tar 8 requires Node 22+.
+  'tar@7': 8.0.2
+  'terser@5': 5.51.3
+  # test-exclude 6 promisifies glob's removed callback API. Version 8 uses promises.
+  'test-exclude@6': 8.0.0
   tmp: 0.2.7
   # Docusaurus 3.10 still requests tinypool 1.x, which has no patched release.
   tinypool: 2.1.2
@@ -101,10 +112,11 @@ overrides:
   'undici@7': 7.30.2
   'vite@7': 7.3.7
   'vitest@4': 4.1.11
-  websocket-driver: 0.7.5
+  websocket-driver: 0.8.3
   'webpack-dev-middleware': 7.4.6
   'webpack-dev-server@5': 5.2.6
-  'ws@8': 8.21.3
+  'ws@7': 7.5.14
+  'ws@8': 8.23.0
   'zod@4': 4.6.7
 
 # The khroma patch is only needed where mermaid is installed. Backend images omit it.
@@ -112,6 +124,7 @@ allowUnusedPatches: true
 
 patchedDependencies:
   khroma@2.1.0: patches/khroma@2.1.0.patch
+  pacote@21.5.1: patches/pacote@21.5.1.patch
 
 minimumReleaseAgeExclude:
   - '@hono/node-server@2.1.8'
