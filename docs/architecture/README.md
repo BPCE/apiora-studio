@@ -1,6 +1,6 @@
 # Technical architecture
 
-How the monorepo is built. To run it, use the root **[README](../../README.md)**.
+How the monorepo is built. To run it, use the root **[README](https://github.com/BPCE/apiora-studio/blob/main/README.md)**.
 
 ## Index
 
@@ -27,7 +27,7 @@ Actual implementation and measurement results are listed in the [validation repo
 
 Hexagonal architecture, HTTP contracts, tests:
 
-- [Backend docs](../../apps/backend/docs/README.md)
+- [Backend docs](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/docs/README.md)
 
 ## Product specifications
 

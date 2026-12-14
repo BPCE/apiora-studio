@@ -54,7 +54,7 @@
 - [x] Project + workspace check (404)
 - [x] Unit + e2e tests
 - [x] Bruno: `put-project-spec.bru`
-- [x] Docs / OpenAPI up to date ([projects and spec](../../../apps/backend/docs/08-projects-and-spec.md), [shared contracts](../../guides/04-shared-contracts.md))
+- [x] Docs / OpenAPI up to date ([projects and spec](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/docs/08-projects-and-spec.md), [shared contracts](../../guides/04-shared-contracts.md))
 
 **Note:** target studio flow = Yjs (section 5). `PUT` = Bruno bridge, scripts, or interim front (debounce).
 

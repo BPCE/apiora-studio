@@ -19,6 +19,16 @@ import type { ModelingModel, ModelingParameter, OpenApiHttpMethod } from '@apior
 
 import { buildLintControlClass } from '../../utils/lint/core/project-lint-control.util';
 import type { LinterSeverityFilter } from '../../utils/lint/core/project-lint-display.util';
+import {
+  isModelingListReorderLocked,
+  sortModelingListItems,
+  type ModelingListSortMode,
+} from '../modeling-list-sort/modeling-list-sort';
+import { ModelingListSortMenuComponent } from '../modeling-list-sort/modeling-list-sort-menu.component';
+import {
+  applyModelingListSortMode,
+  readStoredModelingListSortModes,
+} from '../modeling-list-sort/modeling-list-sort.storage';
 import { ModelingParametersListComponent } from '../modeling-parameters-list/modeling-parameters-list.component';
 import { ModelingComponentListComponent } from '../modeling-reorder/modeling-component-list.component';
 import {
@@ -58,6 +68,7 @@ export const MODELING_EXPLORER_FOLDERS: {
     ModelingReorderDirective,
     ModelingReorderHandleDirective,
     ModelingComponentListComponent,
+    ModelingListSortMenuComponent,
     FormsModule,
     NgClass,
     ModelingRouteListComponent,
@@ -73,6 +84,7 @@ export class ModelingExplorerComponent {
 
   protected readonly explorerFolders = MODELING_EXPLORER_FOLDERS;
   protected readonly editingModelId = signal<string | null>(null);
+  protected readonly sortModes = signal(readStoredModelingListSortModes());
   private modelNameBeforeEdit = '';
 
   readonly reorderModel = output<ModelingReorder>();
@@ -80,9 +92,6 @@ export class ModelingExplorerComponent {
   readonly reorderRoute = output<ModelingReorder>();
   readonly reorderComponent = output<{ category: string; move: ModelingReorder }>();
   readonly componentNames = input<Partial<Record<string, string[]>>>({});
-  protected modelKeys(): string[] {
-    return this.filteredModels().map((model) => model.id);
-  }
   readonly models = input.required<ModelingModel[]>();
   readonly safetyMessage = input<string | null>(null);
   readonly unsupportedSchemas = input<Record<string, unknown>>({});
@@ -125,7 +134,33 @@ export class ModelingExplorerComponent {
 
   protected readonly requestBodyMethods: OpenApiHttpMethod[] = ['POST', 'PUT', 'PATCH'];
 
-  protected filteredModels(): ModelingModel[] {
+  protected readonly modelsReorderLocked = computed(
+    () =>
+      isModelingListReorderLocked(this.sortMode('models'), this.searchQuery()) ||
+      !!this.editingModelId(),
+  );
+
+  protected modelKeys(): string[] {
+    return this.visibleModels().map((model) => model.id);
+  }
+
+  protected sortMode(folder: ModelingExplorerFolderKey): ModelingListSortMode {
+    return this.sortModes()[folder];
+  }
+
+  protected setSortMode(folder: ModelingExplorerFolderKey, mode: ModelingListSortMode): void {
+    this.sortModes.update((state) => applyModelingListSortMode(state, folder, mode));
+  }
+
+  protected visibleModels(): ModelingModel[] {
+    return sortModelingListItems(
+      this.filteredModels(),
+      (model) => model.name,
+      this.sortMode('models'),
+    );
+  }
+
+  private filteredModels(): ModelingModel[] {
     const query = this.searchQuery().trim().toLowerCase();
     if (!query) {
       return this.models();

@@ -6,6 +6,11 @@ import { RouterLink } from '@angular/router';
 import { methodBadgeClass, type OpenApiHttpMethod } from '@apiora/studio-spec';
 
 import {
+  isModelingListReorderLocked,
+  sortModelingListItems,
+  type ModelingListSortMode,
+} from '../modeling-list-sort/modeling-list-sort';
+import {
   ModelingReorderDirective,
   ModelingReorderHandleDirective,
   type ModelingReorder,
@@ -31,19 +36,21 @@ export type ModelingRouteListEmptyState = 'none' | 'no-routes' | 'no-write-route
 })
 export class ModelingRouteListComponent {
   readonly reordered = output<ModelingReorder>();
-  protected routeKeys(): string[] {
-    return this.visibleRoutes().map((route) => this.routeKey(route));
-  }
   readonly routes = input.required<ModelingRouteListItem[]>();
   readonly selectedKey = input<string | null>(null);
   readonly editorKind = input<'model' | 'requestBody' | 'response' | 'parameter'>('model');
   readonly filterMethods = input<OpenApiHttpMethod[] | null>(null);
   readonly emptyMessage = input('No matches');
   readonly searchQuery = input('');
+  readonly sortMode = input<ModelingListSortMode>('document');
   readonly kind = input<ModelingRouteListKind>('response');
   readonly projectId = input('');
 
   readonly selectRoute = output<string>();
+
+  protected readonly reorderLocked = computed(() =>
+    isModelingListReorderLocked(this.sortMode(), this.searchQuery()),
+  );
 
   protected readonly pathsLink = computed(() => `/workspace/projects/${this.projectId()}/paths`);
 
@@ -64,7 +71,19 @@ export class ModelingRouteListComponent {
     return 'fallback';
   });
 
+  protected routeKeys(): string[] {
+    return this.visibleRoutes().map((route) => this.routeKey(route));
+  }
+
   protected visibleRoutes(): ModelingRouteListItem[] {
+    return sortModelingListItems(
+      this.filteredRoutes(),
+      (route) => `${route.path}\0${route.method}`,
+      this.sortMode(),
+    );
+  }
+
+  private filteredRoutes(): ModelingRouteListItem[] {
     const query = this.searchQuery().trim().toLowerCase();
     const routes = this.methodFilteredRoutes();
     if (!query) {

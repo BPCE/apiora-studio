@@ -1,6 +1,6 @@
 # Product documentation
 
-What Apiora is for, what ships today, and what comes next. To run the studio, use the root **[README](../../README.md)**.
+What Apiora is for, what ships today, and what comes next. To run the studio, use the root **[README](https://github.com/BPCE/apiora-studio/blob/main/README.md)**.
 
 ## Index
 
@@ -21,4 +21,4 @@ What Apiora is for, what ships today, and what comes next. To run the studio, us
 | OpenAPI import, Spectral lint, OAS Diff / Check / Edit | Shared assets catalog |
 | Studio journey (Info → Endpoints) | Per-project permissions |
 
-Architecture: [architecture/](../architecture/). Backend: [apps/backend/docs](../../apps/backend/docs/README.md).
+Architecture: [architecture/](../architecture/). Backend: [apps/backend/docs](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/docs/README.md).

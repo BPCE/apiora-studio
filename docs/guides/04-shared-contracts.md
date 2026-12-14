@@ -2,7 +2,7 @@
 
 How request/response shapes flow from a single Zod schema to the backend DTOs, the OpenAPI document, and the frontend types and runtime validation.
 
-Package reference: [@apiora/contracts](../../packages/contracts/README.md).
+Package reference: [@apiora/contracts](https://github.com/BPCE/apiora-studio/blob/main/packages/contracts/README.md).
 
 ## Overview
 

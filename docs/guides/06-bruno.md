@@ -10,7 +10,7 @@ Contains `bruno.json` and `.bru` requests.
 
 ## Prerequisites
 
-Install from the root **[README](../../README.md)**, then keep the API running (`pnpm dev` or `pnpm dev:back`).
+Install from the root **[README](https://github.com/BPCE/apiora-studio/blob/main/README.md)**, then keep the API running (`pnpm dev` or `pnpm dev:back`).
 
 ## Open the collection
 

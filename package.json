@@ -1,5 +1,6 @@
 {
   "name": "apiora-studio",
+  "version": "0.33.0",
   "private": true,
   "packageManager": "pnpm@11.24.0",
   "engines": {
@@ -7,6 +8,8 @@
     "pnpm": ">=11 <12"
   },
   "scripts": {
+    "check:versions": "node scripts/check-versions.mjs",
+    "test:versions": "node --test scripts/check-versions.spec.mjs",
     "build": "turbo run build --filter='./packages/*'",
     "build:all": "turbo run build",
     "lint": "turbo run lint",

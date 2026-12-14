@@ -1,6 +1,6 @@
 # Guides
 
-Install lives in the root **[README](../../README.md)**. Use these pages after the stack is running.
+Install lives in the root **[README](https://github.com/BPCE/apiora-studio/blob/main/README.md)**. Use these pages after the stack is running.
 
 | Guide | Content |
 |-------|---------|
@@ -11,4 +11,4 @@ Install lives in the root **[README](../../README.md)**. Use these pages after t
 | [Bruno](./06-bruno.md) | HTTP collection |
 | [Docusaurus](./07-docusaurus.md) | Docs site |
 
-Advanced: [recreate the Angular app](./05-frontend-setup.md). Code style: [CONTRIBUTING.md](../../CONTRIBUTING.md).
+Advanced: [recreate the Angular app](./05-frontend-setup.md). Code style: [CONTRIBUTING.md](https://github.com/BPCE/apiora-studio/blob/main/CONTRIBUTING.md).

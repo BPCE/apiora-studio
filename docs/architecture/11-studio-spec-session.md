@@ -126,7 +126,7 @@ full-suite lint-fixture failures. The backend lint pipeline is unchanged.
 | `apps/frontend/.../utils/project-spec-save.queue.ts` | Serial PUTs + `beforeunload` |
 | `packages/studio-spec` | Form types, snapshots, export vs persist YAML |
 
-Contract sync e2e: [Frontend e2e](../../apps/frontend/e2e/README.md).
+Contract sync e2e: [Frontend e2e](https://github.com/BPCE/apiora-studio/blob/main/apps/frontend/e2e/README.md).
 
 ## Related
 

@@ -1,4 +1,4 @@
-@if (filteredParameters().length === 0) {
+@if (visibleParameters().length === 0) {
   <p class="modeling-parameters-list__empty">
     @if (parameters().length === 0) {
       No parameters yet
@@ -10,10 +10,10 @@
   <div
     class="modeling-parameters-list"
     [appModelingReorder]="parameterKeys()"
-    [appModelingReorderDisabled]="!!searchQuery().trim()"
+    [appModelingReorderDisabled]="reorderLocked()"
     (reordered)="reordered.emit($event)"
   >
-    @for (param of filteredParameters(); track param.id) {
+    @for (param of visibleParameters(); track param.id) {
       <div
         class="modeling-parameters-list__row"
         role="group"
@@ -22,7 +22,7 @@
         (keydown.enter)="$event.target === $event.currentTarget && selectParameter.emit(param.id)"
         cdkDrag
         [cdkDragData]="param.id"
-        [cdkDragDisabled]="!!searchQuery().trim()"
+        [cdkDragDisabled]="reorderLocked()"
         [class.modeling-parameters-list__row--active]="isSelected(param.id)"
         (click)="selectParameter.emit(param.id)"
       >

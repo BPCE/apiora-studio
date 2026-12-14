@@ -11,10 +11,12 @@ const config: Config = {
   baseUrl: '/',
 
   onBrokenLinks: 'warn',
-  onBrokenMarkdownLinks: 'warn',
 
   markdown: {
     mermaid: true,
+    hooks: {
+      onBrokenMarkdownLinks: 'warn',
+    },
   },
 
   themes: [
@@ -25,6 +27,7 @@ const config: Config = {
         hashed: true,
         language: ['en'],
         docsRouteBasePath: '/',
+        docsDir: '../../docs',
         indexBlog: false,
         searchBarShortcut: true,
         searchBarShortcutKeymap: 'mod+k',

@@ -1,0 +1,10 @@
+<button
+  type="button"
+  class="apiora-btn apiora-btn-secondary apiora-btn-xs modeling-list-sort-menu__trigger"
+  [class.modeling-list-sort-menu__trigger--active]="mode() !== 'document'"
+  [attr.aria-label]="triggerLabel()"
+  [title]="triggerLabel()"
+  (click)="cycleMode($event)"
+>
+  <i class="ph text-sm" [class]="triggerIcon()" aria-hidden="true"></i>
+</button>

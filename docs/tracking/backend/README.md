@@ -45,6 +45,6 @@ Contract revisions are immutable S3 snapshots. Local development uses the Seawee
 
 ## Related documentation
 
-- Implementation: [projects and spec](../../../apps/backend/docs/08-projects-and-spec.md)
-- Shared contracts: [Shared Contracts](../../guides/04-shared-contracts.md), [@apiora/contracts](../../../packages/contracts/README.md)
+- Implementation: [projects and spec](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/docs/08-projects-and-spec.md)
+- Shared contracts: [Shared Contracts](../../guides/04-shared-contracts.md), [@apiora/contracts](https://github.com/BPCE/apiora-studio/blob/main/packages/contracts/README.md)
 - Generated OpenAPI: `apps/backend/openapi/openapi.yaml` (`pnpm openapi:generate`)

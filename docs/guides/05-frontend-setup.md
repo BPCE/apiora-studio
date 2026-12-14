@@ -1,6 +1,6 @@
 # Frontend setup
 
-The Angular app already lives in `apps/frontend`. Install from the root **[README](../../README.md)**. This page is only how to **recreate** the app from scratch.
+The Angular app already lives in `apps/frontend`. Install from the root **[README](https://github.com/BPCE/apiora-studio/blob/main/README.md)**. This page is only how to **recreate** the app from scratch.
 
 See [Frontend Application](../architecture/09-frontend-application.md) for conventions.
 
