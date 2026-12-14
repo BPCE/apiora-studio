@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.1](https://github.com/BPCE/apiora-studio/compare/v0.34.0...v0.34.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** resolve Dependabot security alerts ([#186](https://github.com/BPCE/apiora-studio/issues/186)) ([effae7d](https://github.com/BPCE/apiora-studio/commit/effae7dfa671c0ff65e101fe0f9fa1fad7ddedad))
+
 ## [0.34.0](https://github.com/BPCE/apiora-studio/compare/v0.33.0...v0.34.0) (2026-12-14)
 
 

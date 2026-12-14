@@ -1,6 +1,6 @@
 {
   "name": "@apiora/oas-parser",
-  "version": "0.34.0",
+  "version": "0.34.1",
   "private": true,
   "description": "Fast OpenAPI syntax and structural checks for Apiora editors, backend admission, and VS Code extensions",
   "license": "Apache-2.0",
