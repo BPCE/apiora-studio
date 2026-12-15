@@ -65,7 +65,6 @@
     "@testcontainers/postgresql": "^11.14.0",
     "@types/bcrypt": "^6.0.0",
     "@types/express": "^5.0.0",
-    "@types/faker": "^5.5.9",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.20.0",
@@ -75,7 +74,7 @@
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-prettier": "^5.2.2",
     "eslint-plugin-simple-import-sort": "^13.0.0",
-    "@faker-js/faker": "^5.5.3",
+    "@faker-js/faker": "^10.6.0",
     "globals": "^17.0.0",
     "jest": "^30.0.0",
     "jest-environment-node": "^30.4.0",
@@ -99,7 +98,14 @@
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
+      "^.+\\.(t|j)s$": [
+        "ts-jest",
+        {
+          "tsconfig": {
+            "allowJs": true
+          }
+        }
+      ]
     },
     "moduleNameMapper": {
       "^@app/(.*)$": "<rootDir>/$1",
@@ -112,6 +118,9 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "transformIgnorePatterns": [
+      "node_modules/(?!(\\.pnpm/|@faker-js/faker/))"
+    ]
   }
 }
