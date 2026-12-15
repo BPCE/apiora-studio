@@ -36,6 +36,14 @@ The Library API stores `isbn` as a 13-character string. Clicking the type opens 
   <img src="./docs/assets/readme/field-types.gif" alt="Opening the type menu for isbn, inspecting its example and 13-character length constraints, and saving it as required.">
 </p>
 
+### Reorder properties
+
+Drag the handle next to `isbn` and drop it below `author` in the `Book` model. Open **Code Editor** to see the new order in the YAML. The exported contract preserves that order.
+
+<p align="center">
+  <img src="./docs/assets/readme/reorder-properties.gif" alt="Moving isbn below author in the Book model, then locating isbn in the reordered YAML properties.">
+</p>
+
 ### Schema composition
 
 The `DigitalBook` schema combines the catalog metadata in `Book` with the access details in `DigitalAccess`. Select `allOf` and add a reference to each schema. A valid digital book must satisfy both schemas.
