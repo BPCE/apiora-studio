@@ -1,50 +1,21 @@
 <h1 align="center">
-  <img src="./apps/frontend/public/img/logo-small.png" width="72" alt=""><br>
-  Apiora Studio
+  <img src="./docs/assets/readme/apiora-studio-banner.png" width="100%" alt="Apiora Studio — Visual OpenAPI modeling, Swagger UI preview, Spectral linting and team guidelines.">
 </h1>
 
 <p align="center">
-  <strong>Design OpenAPI contracts and check them against your team's rules with Spectral.</strong><br>
-  An open-source, self-hosted API design studio by <a href="https://github.com/BPCE">BPCE</a>.
+  <strong>Apiora Studio</strong> is an open-source, self-hosted API design studio by <a href="https://github.com/BPCE">BPCE</a>.<br>
+  Model your API visually, edit the YAML and check your contract against your team's rules.
 </p>
 
 <p align="center">
-  <a href="#run-spectral">Spectral</a> ·
-  <a href="#project-diagnostics">Diagnostics</a> ·
-  <a href="#guidelines">Guidelines</a> ·
   <a href="#api-design">API design</a> ·
   <a href="#modeling">Modeling</a> ·
+  <a href="#endpoints">Endpoints</a> ·
+  <a href="#security">Security</a> ·
+  <a href="#run-spectral">Spectral</a> ·
+  <a href="#guidelines">Guidelines</a> ·
   <a href="#run-apiora-locally">Installation</a> ·
-  <a href="./docs/README.md">Documentation</a> ·
-  <a href="./CONTRIBUTING.md">Contribute</a>
-</p>
-
-## Run Spectral
-
-In **OAS Check**, choose a ruleset, paste an OpenAPI document and click **Check**. You can also use **Load file** to import a contract and run the check automatically. Apiora groups diagnostics by severity. Click a diagnostic with a source location to jump to the corresponding line in the YAML.
-
-In this Library API example, the **Library standards** ruleset requires camelCase operation IDs. Spectral flags `list_books` on line 16.
-
-<p align="center">
-  <img src="./docs/assets/readme/spectral-check.gif" alt="Running Spectral in OAS Check, then clicking the naming error to select list_books on line 16.">
-</p>
-
-## Project diagnostics
-
-Apiora queues a Spectral check when you save a new contract revision or change the project's ruleset. Open the **Linter** tab and filter the results by severity.
-
-Here, switching to **Library standards** reveals the same naming error on `GET /books`. Click it to open **Endpoints** and highlight the **Operation ID** field containing `list_books`.
-
-<p align="center">
-  <img src="./docs/assets/readme/spectral-lint.gif" alt="Switching to Library standards, filtering for errors and jumping from the Spectral diagnostic to the highlighted Operation ID field for GET /books.">
-</p>
-
-## Guidelines
-
-Search published **Guidelines** alongside the editor. In this example, the team's **Operation IDs** guide recommends `listBooks` for `GET /books`. Replace `list_books` with `listBooks` in the YAML and save. The next Spectral run clears the naming error. The unrelated warning and informational message remain visible.
-
-<p align="center">
-  <img src="./docs/assets/readme/guidelines.gif" alt="Finding Operation IDs in Guidelines, correcting list_books to listBooks in the code editor and confirming zero errors in Linter.">
+  <a href="./docs/README.md">Documentation</a>
 </p>
 
 ## API design
@@ -75,6 +46,14 @@ The `DigitalBook` schema combines the catalog metadata in `Book` with the access
 
 Use `oneOf` when exactly one schema must match, or `anyOf` when at least one must match.
 
+## Endpoints
+
+`GET /books/{id}` takes a required path parameter, `id`. The response links to the `Book` schema for `200 OK`. The **Errors** tab lists `404` for a missing book.
+
+<p align="center">
+  <img src="./docs/assets/readme/endpoints.gif" alt="Inspecting the id path parameter, response and error definition for GET /books/{id}.">
+</p>
+
 ## Security
 
 The Library API requires a bearer token by default. `GET /books` requires a catalog key instead, supplied in the `X-Catalog-Key` header. **Security** shows the schemes, the global requirement and the override for that operation.
@@ -83,12 +62,32 @@ The Library API requires a bearer token by default. `GET /books` requires a cata
   <img src="./docs/assets/readme/api-security.gif" alt="Reviewing BearerAuth and CatalogKey in Security, then comparing the global and operation-level requirements in the YAML.">
 </p>
 
-## Endpoints
+## Run Spectral
 
-`GET /books/{id}` takes a required path parameter, `id`. The response links to the `Book` schema for `200 OK`. The **Errors** tab lists `404` for a missing book.
+In **OAS Check**, choose a ruleset, paste an OpenAPI document and click **Check**. You can also use **Load file** to import a contract and run the check automatically. Apiora groups diagnostics by severity. Click a diagnostic with a source location to jump to the corresponding line in the YAML.
+
+In this Library API example, the **Library standards** ruleset requires camelCase operation IDs. Spectral flags `list_books` on line 16.
 
 <p align="center">
-  <img src="./docs/assets/readme/endpoints.gif" alt="Inspecting the id path parameter, response and error definition for GET /books/{id}.">
+  <img src="./docs/assets/readme/spectral-check.gif" alt="Running Spectral in OAS Check, then clicking the naming error to select list_books on line 16.">
+</p>
+
+## Project diagnostics
+
+Apiora queues a Spectral check when you save a new contract revision or change the project's ruleset. Open the **Linter** tab and filter the results by severity.
+
+Here, switching to **Library standards** reveals the same naming error on `GET /books`. Click it to open **Endpoints** and highlight the **Operation ID** field containing `list_books`.
+
+<p align="center">
+  <img src="./docs/assets/readme/spectral-lint.gif" alt="Switching to Library standards, filtering for errors and jumping from the Spectral diagnostic to the highlighted Operation ID field for GET /books.">
+</p>
+
+## Guidelines
+
+Search published **Guidelines** alongside the editor. In this example, the team's **Operation IDs** guide recommends `listBooks` for `GET /books`. Replace `list_books` with `listBooks` in the YAML and save. The next Spectral run clears the naming error. The unrelated warning and informational message remain visible.
+
+<p align="center">
+  <img src="./docs/assets/readme/guidelines.gif" alt="Finding Operation IDs in Guidelines, correcting list_books to listBooks in the code editor and confirming zero errors in Linter.">
 </p>
 
 ## Review and export
