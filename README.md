@@ -1,16 +1,110 @@
-![apiora_logo](./apps/frontend/public/img/logo-reveal.png)
+<h1 align="center">
+  <img src="./apps/frontend/public/img/logo-small.png" width="72" alt=""><br>
+  Apiora Studio
+</h1>
 
-# Apiora Studio
+<p align="center">
+  <strong>Design OpenAPI contracts and check them against your team's rules with Spectral.</strong><br>
+  An open-source, self-hosted API design studio by <a href="https://github.com/BPCE">BPCE</a>.
+</p>
 
-[![Node.js](https://img.shields.io/badge/node-24-brightgreen)](https://nodejs.org/)
-[![pnpm](https://img.shields.io/badge/pnpm-11-orange)](https://pnpm.io/)
-[![Release](https://img.shields.io/github/v/release/BPCE/apiora-studio?display_name=tag&sort=semver)](https://github.com/BPCE/apiora-studio/releases)
-[![License](https://img.shields.io/github/license/BPCE/apiora-studio)](./LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/BPCE/apiora-studio/release.yml?branch=main&label=CI)](https://github.com/BPCE/apiora-studio/actions/workflows/release.yml)
+<p align="center">
+  <a href="#run-spectral">Spectral</a> ·
+  <a href="#project-diagnostics">Diagnostics</a> ·
+  <a href="#guidelines">Guidelines</a> ·
+  <a href="#api-design">API design</a> ·
+  <a href="#modeling">Modeling</a> ·
+  <a href="#run-apiora-locally">Installation</a> ·
+  <a href="./docs/README.md">Documentation</a> ·
+  <a href="./CONTRIBUTING.md">Contribute</a>
+</p>
 
-Open-source **API Design Studio** by [BPCE](https://github.com/BPCE): design OpenAPI contracts in a workspace, lint them against your rules, preview them in Swagger UI, and export them.
+## Run Spectral
 
-![apiora_journey](./apps/frontend/public/img/api-journey.png)
+In **OAS Check**, choose a ruleset, paste an OpenAPI document and click **Check**. You can also use **Load file** to import a contract and run the check automatically. Apiora groups diagnostics by severity. Click a diagnostic with a source location to jump to the corresponding line in the YAML.
+
+In this Library API example, the **Library standards** ruleset requires camelCase operation IDs. Spectral flags `list_books` on line 16.
+
+<p align="center">
+  <img src="./docs/assets/readme/spectral-check.gif" alt="Running Spectral in OAS Check, then clicking the naming error to select list_books on line 16.">
+</p>
+
+## Project diagnostics
+
+Apiora queues a Spectral check when you save a new contract revision or change the project's ruleset. Open the **Linter** tab and filter the results by severity.
+
+Here, switching to **Library standards** reveals the same naming error on `GET /books`. Click it to open **Endpoints** and highlight the **Operation ID** field containing `list_books`.
+
+<p align="center">
+  <img src="./docs/assets/readme/spectral-lint.gif" alt="Switching to Library standards, filtering for errors and jumping from the Spectral diagnostic to the highlighted Operation ID field for GET /books.">
+</p>
+
+## Guidelines
+
+Search published **Guidelines** alongside the editor. In this example, the team's **Operation IDs** guide recommends `listBooks` for `GET /books`. Replace `list_books` with `listBooks` in the YAML and save. The next Spectral run clears the naming error. The unrelated warning and informational message remain visible.
+
+<p align="center">
+  <img src="./docs/assets/readme/guidelines.gif" alt="Finding Operation IDs in Guidelines, correcting list_books to listBooks in the code editor and confirming zero errors in Linter.">
+</p>
+
+## API design
+
+The form, code editor and Swagger UI share one OpenAPI document. In **Paths**, changing the **Action** for `GET /books` updates the operation summary in both the preview and the YAML.
+
+<p align="center">
+  <img src="./docs/assets/readme/api-design.gif" alt="The Library API in API Info, followed by a change to GET /books in Paths and the matching summary in Swagger UI and YAML.">
+</p>
+
+## Modeling
+
+### Field types and constraints
+
+The Library API stores `isbn` as a 13-character string. Clicking the type opens a menu of primitives, arrays, model references and composition options. **Field details** shows the description, example and length constraints. Marking the field as required adds `isbn` to the schema's `required` list.
+
+<p align="center">
+  <img src="./docs/assets/readme/field-types.gif" alt="Opening the type menu for isbn, inspecting its example and 13-character length constraints, and saving it as required.">
+</p>
+
+### Schema composition
+
+The `DigitalBook` schema combines the catalog metadata in `Book` with the access details in `DigitalAccess`. Select `allOf` and add a reference to each schema. A valid digital book must satisfy both schemas.
+
+<p align="center">
+  <img src="./docs/assets/readme/schema-composition.gif" alt="Selecting allOf for DigitalBook, then using the schema picker to add references to Book and DigitalAccess.">
+</p>
+
+Use `oneOf` when exactly one schema must match, or `anyOf` when at least one must match.
+
+## Security
+
+The Library API requires a bearer token by default. `GET /books` requires a catalog key instead, supplied in the `X-Catalog-Key` header. **Security** shows the schemes, the global requirement and the override for that operation.
+
+<p align="center">
+  <img src="./docs/assets/readme/api-security.gif" alt="Reviewing BearerAuth and CatalogKey in Security, then comparing the global and operation-level requirements in the YAML.">
+</p>
+
+## Endpoints
+
+`GET /books/{id}` takes a required path parameter, `id`. The response links to the `Book` schema for `200 OK`. The **Errors** tab lists `404` for a missing book.
+
+<p align="center">
+  <img src="./docs/assets/readme/endpoints.gif" alt="Inspecting the id path parameter, response and error definition for GET /books/{id}.">
+</p>
+
+## Review and export
+
+- The **Problems** panel flags YAML and OpenAPI structure issues while you edit.
+- **OAS Diff** compares parsed specifications, so formatting changes and reordered object keys do not appear as differences.
+- **Export** downloads the OpenAPI contract as YAML.
+
+## Run Apiora locally
+
+| Installation    | Requirements                        | Instructions                                                           |
+| --------------- | ----------------------------------- | ---------------------------------------------------------------------- |
+| From source     | Node.js 24, pnpm 11, Docker and Git | [Set up the development environment](./INSTALL.md#develop-from-source) |
+| Prebuilt images | Docker Engine, Compose v2 and Git   | [Run with Docker images](#run-with-docker-images)                      |
+
+After startup, follow [Getting started](./docs/guides/01-getting-started.md) to create and join a workspace. Open **Projects** to create an OpenAPI 3.0 or 3.1 contract, or import an existing one.
 
 ## Run with Docker images
 
@@ -18,13 +112,14 @@ Use Docker Engine with Docker Compose v2 and Git. **Node.js and pnpm are not
 required on the host.** The configuration below pulls prebuilt images from GHCR;
 it does not compile the applications.
 
+Use a [published release](https://github.com/BPCE/apiora-studio/releases) that lists **all four images** for the same version (backend, frontend, linter and docs). If none does, use the [source installation](./INSTALL.md#develop-from-source). The images target `linux/amd64`. ARM hosts need compatible emulation.
+
+<details>
+<summary><strong>Configure and start the Docker Compose stack</strong></summary>
+
 ### 1. Select a published release
 
-Choose a **published, non-draft release** from [Releases](https://github.com/BPCE/apiora-studio/releases).
-Check that it lists all four images: backend, frontend, linter and docs. Use the
-same version for all of them. `version.txt`, a merged release PR or a draft release
-does not mean its images have been published. The `latest` tag follows successful
-publication; pin a version for a repeatable installation.
+Pin the version from the published release notes without the leading `v` for a repeatable installation. The `latest` tag follows successful publication. A draft release, a merged release PR or a change to `version.txt` does not guarantee that the images are available. The commands below use Bash or Zsh.
 
 ```bash
 git clone --depth 1 https://github.com/BPCE/apiora-studio.git
@@ -116,20 +211,16 @@ Ports are bound to loopback. For a shared deployment, configure public origins,
 TLS/reverse proxy, storage credentials and `DOCS_URL` for the browser-visible docs
 address. Read the [deployment and upgrade notes](./INSTALL.md#published-images).
 
+</details>
+
 ## Develop from source
 
 Contributors need **Node.js 24**, **pnpm 11** and Docker. Follow
 [the source installation guide](./INSTALL.md#develop-from-source) for package
 installation, local services and the development commands.
 
-## Next
+## Contributing
 
-| | |
-|--|--|
-| Commands, Docker, proxy, Git TLS | [INSTALL.md](./INSTALL.md) |
-| First-use walkthrough | [Getting started](./docs/guides/01-getting-started.md) |
-| Contribute | [CONTRIBUTING.md](./CONTRIBUTING.md) |
-| Product and architecture | [docs/](./docs/README.md) |
-| Security reports | [SECURITY.md](./SECURITY.md) |
+See the [contribution guide](./CONTRIBUTING.md) and [architecture notes](./docs/architecture/README.md) to get started. The [installation guide](./INSTALL.md) covers commands, Docker, proxy and Git TLS settings. To report a vulnerability privately, follow the [security policy](./SECURITY.md).
 
-Licensed under [Apache 2.0](./LICENSE).
+Apiora Studio is licensed under the [Apache License 2.0](./LICENSE).
