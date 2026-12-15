@@ -64,7 +64,7 @@ overrides:
   'glob@7': 14.0.6
   'glob@10': 14.0.6
   'glob@13': 14.0.6
-  '@grpc/grpc-js': 1.14.5
+  '@grpc/grpc-js': 1.14.7
   hono: 4.13.18
   'http-proxy-middleware@2': 2.0.12
   'http-proxy-middleware@3': 3.0.11
