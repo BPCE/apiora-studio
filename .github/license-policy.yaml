@@ -1,5 +1,7 @@
 license:
   notice:
+    # Attribution-only data license used by caniuse-lite; retain upstream notices.
+    - CC-BY-4.0
     - OFL-1.1
   unencumbered: []
   permissive:

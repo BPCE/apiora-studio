@@ -1,0 +1,14 @@
+diff --git a/dist/server/server/utils/processPluginOptions.js b/dist/server/server/utils/processPluginOptions.js
+index 3931105f34e14ff6a001067abd3039ae6e502bf0..5b784914bfc5840042fcb486cbd458f34c29816e 100644
+--- a/dist/server/server/utils/processPluginOptions.js
++++ b/dist/server/server/utils/processPluginOptions.js
+@@ -9,6 +9,9 @@ function processPluginOptions(options, { siteDir, siteConfig: { themeConfig }, }
+     ensureArray(config, "docsRouteBasePath");
+     ensureArray(config, "blogRouteBasePath");
+     ensureArray(config, "language");
++    if (config.language.length !== 1 || config.language[0] !== "en") {
++        throw new Error("Apiora local search supports English only; additional language modules require a separate license review.");
++    }
+     ensureArray(config, "docsDir");
+     ensureArray(config, "blogDir");
+     ensureArray(config, "ignoreFiles");

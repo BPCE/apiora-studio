@@ -1,0 +1,11 @@
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -20,5 +20,6 @@
+     "hashish": "0.0.3",
+     "urun": "0.0.4"
+   },
+-  "optionalDependencies": {}
++  "optionalDependencies": {},
++  "license": "MIT"
+ }

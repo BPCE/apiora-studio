@@ -8,6 +8,7 @@ Read this file before editing, together with any instructions in the affected di
 - Write documentation, code comments, and **all product UI copy** (labels, toasts, empty states, spinners, errors, tooltips, aria text) in **English**. Do not add French or other localized strings in the apps. Preserve Unicode test fixtures and upstream licence notices only.
 - Apply DRY, KISS and YAGNI. Preserve the hexagonal architecture and NestJS/Drizzle conventions. Avoid unrelated refactoring, file moves and abstractions without a concrete need.
 - Keep style cleanups separate from behavior changes. Preserve existing local work and do not commit or push unless requested.
+- Use `ci:`, `chore:`, `docs:` or `test:` for CI, build, maintenance, documentation or test-only changes without application behavior changes. Reserve `feat:` and `fix:` for application behavior changes: scopes such as `fix(ci):` still trigger Release Please version bumps. Apply this to commit messages, PR titles and final merge/squash messages.
 
 ## New workspace packages
 

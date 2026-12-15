@@ -15,6 +15,16 @@ Prefer focused conventional commits:
 - `feat(frontend): workspace list page`
 - `chore: update pnpm lockfile`
 - `docs: clarify file storage paths`
+- `ci(release): correct image publication conditions`
+
+Use `ci:`, `chore:`, `docs:` or `test:` for changes limited to CI, build tooling,
+maintenance, documentation or tests that do not change application behavior.
+Reserve `feat:` and `fix:` for application features and fixes. Release Please uses
+the commit **type**, so `fix(ci):` and `feat(ci):` still trigger version bumps.
+
+Apply the same convention to PR titles and the final merge or squash message.
+Check the message shown by GitHub before merging; a CI-only correction should
+not create an application version bump.
 
 ## Code style
 

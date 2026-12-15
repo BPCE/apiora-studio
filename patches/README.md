@@ -26,3 +26,19 @@ These tests run in the quality workflow without accessing the network.
 
 Remove this patch when pacote natively supports tar 8, after running the same
 compatibility checks against the replacement version.
+
+## require-like 0.1.2
+
+The published package includes Felix Geisendörfer's MIT license in `License`, but
+its manifest has no SPDX license field. This patch declares `MIT` without changing
+code or the upstream license text, so SPDX consumers retain the correct metadata.
+
+## @easyops-cn/docusaurus-search-local 0.52.3
+
+Apiora configures only English local search. Lunr already includes English, so the
+workspace override removes the plugin's unused `lunr-languages` dependency, which
+is licensed MPL-1.1. The patch rejects any non-English language configuration
+before index generation, instead of failing later on a missing optional module.
+The English index and search UI remain unchanged. Other languages require a
+separate dependency/license review. Remove the patch and override together if
+that support is intentionally introduced.

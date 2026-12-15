@@ -6,6 +6,7 @@ settings:
   injectWorkspacePackages: true
 
 overrides:
+  '@easyops-cn/docusaurus-search-local@0.52.3>lunr-languages': '-'
   '@babel/core@7': 7.29.7
   '@hono/node-server@1': 2.1.8
   '@modelcontextprotocol/sdk': 1.32.2
@@ -81,8 +82,10 @@ overrides:
   zod@4: 4.6.7
 
 patchedDependencies:
+  '@easyops-cn/docusaurus-search-local@0.52.3': d73677278bc48c5f09093f1988ac9a0bf4aee9c1e0aeb12a7c7225e8284700c9
   khroma@2.1.0: 5fd7af5f1d2ed51a0f8bacb06298488036ee556a7885f75c7ed8e9e9aa14d9a7
   pacote@21.5.1: e030bdddc1816dd1e0f7338c9cfcf8028ce8fd41543618e54140924c7f3c1770
+  require-like@0.1.2: 0db3ee93aa763d8fdeab0ddfe50aad0b7335ceb0ead3bd530fdd8304f0e3e2fc
 
 importers:
 
@@ -289,7 +292,7 @@ importers:
         version: 3.10.1(@docusaurus/plugin-content-docs@3.10.1(@mdx-js/react@3.1.1(@types/react@18.3.29)(react@19.2.6))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(typescript@5.6.3)(uglify-js@3.19.3))(@mdx-js/react@3.1.1(@types/react@18.3.29)(react@19.2.6))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(typescript@5.6.3)(uglify-js@3.19.3)
       '@easyops-cn/docusaurus-search-local':
         specifier: ^0.52.0
-        version: 0.52.3(@docusaurus/theme-common@3.10.1(@docusaurus/plugin-content-docs@3.10.1(@mdx-js/react@3.1.1(@types/react@18.3.29)(react@19.2.6))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(typescript@5.6.3)(uglify-js@3.19.3))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(uglify-js@3.19.3))(@mdx-js/react@3.1.1(@types/react@18.3.29)(react@19.2.6))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(typescript@5.6.3)(uglify-js@3.19.3)
+        version: 0.52.3(patch_hash=d73677278bc48c5f09093f1988ac9a0bf4aee9c1e0aeb12a7c7225e8284700c9)(@docusaurus/theme-common@3.10.1(@docusaurus/plugin-content-docs@3.10.1(@mdx-js/react@3.1.1(@types/react@18.3.29)(react@19.2.6))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(typescript@5.6.3)(uglify-js@3.19.3))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(uglify-js@3.19.3))(@mdx-js/react@3.1.1(@types/react@18.3.29)(react@19.2.6))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(typescript@5.6.3)(uglify-js@3.19.3)
       '@mdx-js/react':
         specifier: ^3.1.0
         version: 3.1.1(@types/react@18.3.29)(react@19.2.6)
@@ -9295,9 +9298,6 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lunr-languages@1.20.0:
-    resolution: {integrity: sha512-3LVgE7ekWXt04NBci/hjm+NXJxXZeRXuyClL0kA0HONyBOjxhP3ZQkuWIM4Ok3pbeptUW/rj3XcJcJuJVPwPYA==}
-
   lunr@2.3.9:
     resolution: {integrity: sha512-zTU3DaZaF3Rt9rhN3uBMGQD3dD2/vFQqnvZCDv4dl5iOzq2IZQqTxu90r4E5J+nP70J3ilqVCrbho2eWaeW8Ow==}
 
@@ -15988,7 +15988,7 @@ snapshots:
       cssesc: 3.0.0
       immediate: 3.3.0
 
-  '@easyops-cn/docusaurus-search-local@0.52.3(@docusaurus/theme-common@3.10.1(@docusaurus/plugin-content-docs@3.10.1(@mdx-js/react@3.1.1(@types/react@18.3.29)(react@19.2.6))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(typescript@5.6.3)(uglify-js@3.19.3))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(uglify-js@3.19.3))(@mdx-js/react@3.1.1(@types/react@18.3.29)(react@19.2.6))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(typescript@5.6.3)(uglify-js@3.19.3)':
+  '@easyops-cn/docusaurus-search-local@0.52.3(patch_hash=d73677278bc48c5f09093f1988ac9a0bf4aee9c1e0aeb12a7c7225e8284700c9)(@docusaurus/theme-common@3.10.1(@docusaurus/plugin-content-docs@3.10.1(@mdx-js/react@3.1.1(@types/react@18.3.29)(react@19.2.6))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(typescript@5.6.3)(uglify-js@3.19.3))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(uglify-js@3.19.3))(@mdx-js/react@3.1.1(@types/react@18.3.29)(react@19.2.6))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(typescript@5.6.3)(uglify-js@3.19.3)':
     dependencies:
       '@docusaurus/plugin-content-docs': 3.10.1(@mdx-js/react@3.1.1(@types/react@18.3.29)(react@19.2.6))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(debug@4.4.3(supports-color@10.2.2))(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(typescript@5.6.3)(uglify-js@3.19.3)
       '@docusaurus/theme-common': 3.10.1(@docusaurus/plugin-content-docs@3.10.1(@mdx-js/react@3.1.1(@types/react@18.3.29)(react@19.2.6))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(typescript@5.6.3)(uglify-js@3.19.3))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.28))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.28)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(supports-color@10.2.2)(uglify-js@3.19.3)
@@ -16005,7 +16005,6 @@ snapshots:
       fs-extra: 10.1.0
       klaw-sync: 6.0.0
       lunr: 2.3.9
-      lunr-languages: 1.20.0
       mark.js: 8.11.1
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
@@ -21666,7 +21665,7 @@ snapshots:
   eval@0.1.8:
     dependencies:
       '@types/node': 24.12.4
-      require-like: 0.1.2
+      require-like: 0.1.2(patch_hash=0db3ee93aa763d8fdeab0ddfe50aad0b7335ceb0ead3bd530fdd8304f0e3e2fc)
 
   event-target-shim@5.0.1: {}
 
@@ -23663,8 +23662,6 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
-
-  lunr-languages@1.20.0: {}
 
   lunr@2.3.9: {}
 
@@ -26010,7 +26007,7 @@ snapshots:
 
   require-from-string@2.0.2: {}
 
-  require-like@0.1.2: {}
+  require-like@0.1.2(patch_hash=0db3ee93aa763d8fdeab0ddfe50aad0b7335ceb0ead3bd530fdd8304f0e3e2fc): {}
 
   requires-port@1.0.0: {}
 
