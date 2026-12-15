@@ -79,7 +79,12 @@ describe('targeted Modeling form commits', () => {
     candidate.components.schemas.Account = candidate.components.schemas.Customer;
     delete candidate.components.schemas.Customer;
     const yaml = stringify(candidate);
-    expect(commitModelingEdit(state, PROJECT_ID, yaml, yaml, { kind: 'model' })).toBe(true);
+    expect(
+      commitModelingEdit(state, PROJECT_ID, yaml, yaml, {
+        kind: 'model',
+        rename: { from: 'Customer', to: 'Account' },
+      }),
+    ).toBe(true);
     const doc = parse(state.get(PROJECT_ID)?.exportYaml ?? '');
     expect(doc.components.schemas.Consumer.if.$ref).toBe('#/components/schemas/Account');
     expect(doc.components.schemas.Consumer.example.$ref).toBe('#/components/schemas/Customer');

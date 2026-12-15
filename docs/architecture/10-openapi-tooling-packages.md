@@ -126,3 +126,31 @@ Root `pnpm build` builds all packages under `packages/**` (including these four)
 - [Studio spec session](./11-studio-spec-session.md)
 - [Backend data and Drizzle](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/docs/04-data-and-drizzle.md)
 - [Packages and workspace](./02-packages-and-workspace.md)
+
+## YAML and AST ownership
+
+`checkOpenApi` parses once and shares that document with structural position
+resolution. `@apiora/oas-diagnostics` owns a source-bound AST position resolver for
+batch diagnostics, with an explicit dependency on the existing `yaml` runtime.
+It uses native ranges and local references rather than indentation heuristics.
+Spectral ranges remain preferred when already precise. Style checks and the OAS
+Check UI reuse one lazily constructed resolver for each batch.
+
+Modeling keeps its revision-bound snapshot and transactional native clone. Model
+renames carry explicit intention from the Angular action to the domain mutation;
+a catalog diff alone cannot authorize reference rewriting. Safety inspections,
+protected aliases, serialization verification and atomic publication remain required.
+
+`js-yaml` remains in form/import/snapshot adapters. Its default and core schemas do
+not have the same timestamp, merge-key, set or YAML 1.1 behavior as `yaml`; the
+libraries are not interchangeable without a separate compatibility migration.
+See the [dated audit, decisions and measurements](../validation/modeling-architecture-consolidation.md#yaml-and-ast-consolidation--2026-12-15).
+
+The [final PR 209 review](../validation/modeling-architecture-consolidation.md#final-pr-209-engineering-review--2026-12-15)
+measures complete Spectral runs and real isolated API/worker scenarios. The durable
+worker explicitly disables optional position enrichment. Standalone enriched calls
+retain Spectral's original public source document and use native AST fallback only
+when its public source locator cannot provide a position. Internal diagnostic paths
+preserve literal percent characters; only actual URI reference fragments are decoded.
+Ace coordinate conversion occurs at the editor boundary, leaving wire positions
+one-based. No result-cache identity or network topology change is required.

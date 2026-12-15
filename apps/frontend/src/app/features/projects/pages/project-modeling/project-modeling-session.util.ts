@@ -307,7 +307,10 @@ export function applyModelingYamlEditorText(host: ModelingSessionHost, text: str
   return true;
 }
 
-export function syncModelingSessionFromForm(host: ModelingSessionHost): boolean {
+export function syncModelingSessionFromForm(
+  host: ModelingSessionHost,
+  intent?: ModelingEditContext,
+): boolean {
   if (
     !host.getAutoSaveEnabled() ||
     host.loading() ||
@@ -325,7 +328,9 @@ export function syncModelingSessionFromForm(host: ModelingSessionHost): boolean 
           kind,
           key: kind === 'requestBody' ? host.selectedRequestBodyKey() : host.selectedResponseKey(),
         }
-      : { kind };
+      : kind === 'model' && intent?.kind === 'model'
+        ? intent
+        : { kind };
   const entry = host.specSession.get(host.getProjectId());
   if (!entry) return false;
   let candidate: OpenApiDocument | null;

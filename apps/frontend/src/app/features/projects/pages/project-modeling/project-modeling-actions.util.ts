@@ -286,7 +286,10 @@ export function updateModelingModelName(host: ModelingActionsHost, id: string, n
     );
   }
 
-  host.bumpSave();
+  host.bumpSave({
+    kind: 'model',
+    ...(oldName && oldName !== newName ? { rename: { from: oldName, to: newName } } : {}),
+  });
 }
 
 export function setModelingModelShared(host: ModelingActionsHost, shared: boolean): void {

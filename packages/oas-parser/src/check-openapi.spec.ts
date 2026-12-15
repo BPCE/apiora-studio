@@ -11,7 +11,11 @@ import {
 // Observe the public parse API while retaining the real YAML implementation.
 vi.mock('yaml', async (importOriginal) => {
   const actual = await importOriginal<typeof yaml>();
-  return { ...actual, parse: vi.fn(actual.parse) };
+  return {
+    ...actual,
+    parse: vi.fn(actual.parse),
+    parseDocument: vi.fn(actual.parseDocument),
+  };
 });
 
 describe('checkOpenApi', () => {
@@ -40,9 +44,7 @@ describe('checkOpenApi', () => {
     const result = checkOpenApi('openapi: 3.0.3\npaths: {}\n');
 
     expect(result.ok).toBe(false);
-    expect(
-      result.problems.some((problem) => problem.code === 'oas-info-required'),
-    ).toBe(true);
+    expect(result.problems.some((problem) => problem.code === 'oas-info-required')).toBe(true);
   });
 
   it('reports yaml parse errors with line numbers when possible', () => {
@@ -101,8 +103,7 @@ describe('single-pass project admission parity', () => {
     },
     {
       name: 'YAML 1.1 scalar conversions',
-      content:
-        '%YAML 1.1\n---\ninfo: {title: Demo, version: 1.0, description: yes}',
+      content: '%YAML 1.1\n---\ninfo: {title: Demo, version: 1.0, description: yes}',
     },
     {
       name: 'explicit set tag',
@@ -110,19 +111,15 @@ describe('single-pass project admission parity', () => {
     },
     {
       name: 'unresolved document reference is not fetched during admission',
-      content:
-        'external: {$ref: "missing.yaml#/Item"}\ninfo: {title: Reference}',
+      content: 'external: {$ref: "missing.yaml#/Item"}\ninfo: {title: Reference}',
     },
     { name: 'alias expansion limit', content: aliasLimitYaml },
   ];
 
   const previousValidation = (content: string) => {
-    if (!content.trim())
-      return { valid: false, message: 'Spec content must not be empty' };
+    if (!content.trim()) return { valid: false, message: 'Spec content must not be empty' };
     const result = checkOpenApi(content, { level: 'syntax' });
-    return result.ok
-      ? { valid: true }
-      : { valid: false, message: result.problems[0]?.message };
+    return result.ok ? { valid: true } : { valid: false, message: result.problems[0]?.message };
   };
   const outcome = (run: () => unknown) => {
     try {
@@ -133,24 +130,70 @@ describe('single-pass project admission parity', () => {
     }
   };
 
-  it.each(fixtures)(
-    'preserves validation and exception priority for $name',
-    ({ content }) => {
-      expect(outcome(() => validateProjectSpecYaml(content))).toEqual(
-        outcome(() => previousValidation(content)),
-      );
-    },
-  );
+  it.each(fixtures)('preserves validation and exception priority for $name', ({ content }) => {
+    expect(outcome(() => validateProjectSpecYaml(content))).toEqual(
+      outcome(() => previousValidation(content)),
+    );
+  });
+
+  // Frozen pre-consolidation syntax behavior: two parses, original error priority and messages.
+  const legacySyntax = (content: string) => {
+    if (!content.trim()) return { ok: true, document: {}, problems: [] };
+    const doc = yaml.parseDocument(content, { keepSourceTokens: true });
+    const first = doc.errors[0];
+    if (first)
+      return {
+        ok: false,
+        document: null,
+        problems: [
+          {
+            severity: 'error',
+            code: 'yaml-parse',
+            message: `Invalid YAML: ${first.message}`,
+            line: first.linePos?.[0]?.line,
+            column: first.linePos?.[0]?.col,
+          },
+        ],
+      };
+    const parsed: unknown = yaml.parse(content);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))
+      return {
+        ok: false,
+        document: null,
+        problems: [
+          {
+            severity: 'error',
+            code: 'yaml-root-object',
+            message: 'Spec must be a YAML object (OpenAPI document)',
+          },
+        ],
+      };
+    return { ok: true, document: parsed, problems: [] };
+  };
+
+  it.each(fixtures)('preserves the original syntax result for $name', ({ content }) => {
+    expect(outcome(() => checkOpenApi(content, { level: 'syntax' }))).toEqual(
+      outcome(() => legacySyntax(content)),
+    );
+  });
+
+  it('parses once even when many structural diagnostics need positions', () => {
+    vi.mocked(yaml.parseDocument).mockClear();
+    vi.mocked(yaml.parse).mockClear();
+    const result = checkOpenApi(
+      'openapi: 3.1.0\ninfo: {}\nservers: [null, {}, {}]\npaths: {"/orders": {get: false}}',
+    );
+    expect(result.problems.length).toBeGreaterThan(4);
+    expect(yaml.parseDocument).toHaveBeenCalledTimes(1);
+    expect(yaml.parse).not.toHaveBeenCalled();
+  });
 
   it('returns the same JavaScript graph as the previous parser', () => {
-    const content =
-      'defaults: &info {title: Anchored, version: 1.0.0}\ninfo: *info';
+    const content = 'defaults: &info {title: Anchored, version: 1.0.0}\ninfo: *info';
     const result = parseProjectSpecYaml(content);
     expect(result.valid).toBe(true);
     if (result.valid)
-      expect(result.document).toEqual(
-        checkOpenApi(content, { level: 'syntax' }).document,
-      );
+      expect(result.document).toEqual(checkOpenApi(content, { level: 'syntax' }).document);
   });
 
   it('parses once and extracts info without parsing again', () => {
@@ -158,8 +201,7 @@ describe('single-pass project admission parity', () => {
     parse.mockClear();
     const result = parseProjectSpecYaml('info: {title: Once, version: 1.0.0}');
     expect(result.valid).toBe(true);
-    if (result.valid)
-      expect(parseOpenApiInfoFields(result.document).title).toBe('Once');
+    if (result.valid) expect(parseOpenApiInfoFields(result.document).title).toBe('Once');
     expect(parse).toHaveBeenCalledTimes(1);
   });
 });

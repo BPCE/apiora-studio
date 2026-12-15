@@ -1,9 +1,9 @@
-import { yamlLineForPointer } from './yaml-line-for-pointer';
+import { createYamlPositionResolver } from './yaml-position-resolver';
+import type { YamlPositionResolver } from './yaml-position-resolver';
 
 import type { CheckProblem, OpenApiDiagnostic } from './types';
 
-const isDocumentRootLine = (line: number | undefined): boolean =>
-  line == null || line <= 1;
+const isDocumentRootLine = (line: number | undefined): boolean => line == null || line <= 1;
 
 /**
  * Attach or refine YAML editor positions using JSON Pointer -> line resolution.
@@ -13,13 +13,18 @@ const isDocumentRootLine = (line: number | undefined): boolean =>
 export const attachYamlPositions = (
   diagnostics: OpenApiDiagnostic[],
   rawYaml: string,
-): OpenApiDiagnostic[] =>
-  diagnostics.map((diagnostic) => {
+  sourceResolver?: YamlPositionResolver,
+): OpenApiDiagnostic[] => {
+  let resolveLine = sourceResolver;
+  return diagnostics.map((diagnostic) => {
     if (!diagnostic.path || diagnostic.path === '#') {
       return diagnostic;
     }
 
-    const pointerLine = yamlLineForPointer(rawYaml, diagnostic.path);
+    if (diagnostic.line != null && diagnostic.line > 1 && diagnostic.column != null)
+      return diagnostic;
+    resolveLine ??= createYamlPositionResolver(rawYaml);
+    const pointerLine = resolveLine(diagnostic.path);
     if (pointerLine == null) {
       return diagnostic;
     }
@@ -42,6 +47,7 @@ export const attachYamlPositions = (
       column: spectralIsRoot ? 1 : (diagnostic.column ?? 1),
     };
   });
+};
 
 export const checkProblemsToWorkbenchSeverity = (
   severity: CheckProblem['severity'],

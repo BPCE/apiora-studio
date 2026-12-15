@@ -698,6 +698,10 @@ importers:
         version: 4.1.11(@types/node@26.1.2)(jsdom@28.1.0(@noble/hashes@1.8.0)(supports-color@10.2.2))(vite@7.3.7(@types/node@26.1.2)(jiti@2.7.0)(less@4.9.0(supports-color@10.2.2))(sass@1.99.0)(terser@5.51.3)(tsx@4.22.3)(yaml@2.9.0))
 
   packages/oas-diagnostics:
+    dependencies:
+      yaml:
+        specifier: ^2.9.0
+        version: 2.9.0
     devDependencies:
       tsup:
         specifier: ^8.5.0
@@ -755,6 +759,9 @@ importers:
       '@stoplight/spectral-core':
         specifier: ^1.23.0
         version: 1.23.0
+      '@stoplight/spectral-parsers':
+        specifier: ^1.0.5
+        version: 1.0.5
       '@stoplight/spectral-ruleset-bundler':
         specifier: ^1.7.0
         version: 1.7.0

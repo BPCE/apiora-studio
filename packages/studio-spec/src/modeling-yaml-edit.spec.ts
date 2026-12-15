@@ -121,3 +121,65 @@ describe('native Modeling mutations', () => {
     ).toBeNull();
   });
 });
+
+it.each([false, true])(
+  'does not infer a model rename from removal and insertion (same schema: %s)',
+  (sameSchema) => {
+    const source = SOURCE + '    Consumer: { $ref: "#/components/schemas/Customer" }\n';
+    const candidate = parse(source);
+    const originalSchema = candidate.components.schemas.Customer;
+    delete candidate.components.schemas.Customer;
+    candidate.components.schemas.Account = sameSchema ? originalSchema : { type: 'integer' };
+    const result = mutateModelingYaml(
+      { exportYaml: source, persistedYaml: source },
+      candidate,
+      '',
+      {
+        kind: 'model',
+      },
+    );
+    expect(result).not.toBeNull();
+    expect(parse(result!.persistedYaml).components.schemas.Consumer.$ref).toBe(
+      '#/components/schemas/Customer',
+    );
+    expect(candidate.components.schemas.Consumer.$ref).toBe('#/components/schemas/Customer');
+  },
+);
+
+it('rejects a stale explicit rename without mutating its proposal or snapshot', () => {
+  const candidate = parse(SOURCE);
+  candidate.components.schemas.Account = candidate.components.schemas.Customer;
+  delete candidate.components.schemas.Customer;
+  const before = structuredClone(candidate);
+  const result = mutateModelingYaml({ exportYaml: SOURCE, persistedYaml: SOURCE }, candidate, '', {
+    kind: 'model',
+    rename: { from: 'Missing', to: 'Account' },
+  });
+  expect(result).toBeNull();
+  expect(candidate).toEqual(before);
+});
+
+it.each(['2.0', '3.1.0'])('renames explicitly without mutating the caller for %s', (version) => {
+  const initial = parse(SOURCE);
+  initial.components.schemas.Consumer = { $ref: '#/components/schemas/Customer/properties/name' };
+  if (version === '2.0') {
+    initial.swagger = version;
+    delete initial.openapi;
+    initial.definitions = initial.components.schemas;
+    initial.definitions.Consumer.$ref = '#/definitions/Customer/properties/name';
+    delete initial.components;
+  }
+  const source = stringify(initial);
+  const candidate = parse(source);
+  const schemas = version === '2.0' ? candidate.definitions : candidate.components.schemas;
+  schemas['Account/Primary~$&'] = schemas.Customer;
+  delete schemas.Customer;
+  const before = structuredClone(candidate);
+  const result = mutateModelingYaml({ exportYaml: source, persistedYaml: source }, candidate, '', {
+    kind: 'model',
+    rename: { from: 'Customer', to: 'Account/Primary~$&' },
+  });
+  expect(result).not.toBeNull();
+  expect(result!.exportYaml).toContain('Account~1Primary~0$&/properties/name');
+  expect(candidate).toEqual(before);
+});

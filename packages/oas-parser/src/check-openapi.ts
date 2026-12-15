@@ -26,7 +26,7 @@ export const checkOpenApi = (
     return { ok: true, document: {}, problems: [] };
   }
 
-  const doc = parseDocument(content, { keepSourceTokens: true });
+  const doc = parseDocument(content);
   if (doc.errors.length > 0) {
     const first = doc.errors[0]!;
     const linePos = first.linePos?.[0];
@@ -45,7 +45,7 @@ export const checkOpenApi = (
     };
   }
 
-  const parsed = parse(content);
+  const parsed: unknown = doc.toJS();
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return {
       ok: false,
@@ -65,7 +65,7 @@ export const checkOpenApi = (
     return { ok: true, document, problems: [] };
   }
 
-  const problems = runStructuralChecks(document, content);
+  const problems = runStructuralChecks(document, content, doc);
 
   return {
     ok: problems.every((problem) => problem.severity !== 'error'),
@@ -78,9 +78,7 @@ export type ParseProjectSpecYamlResult =
   | { valid: true; document: Record<string, unknown> }
   | { valid: false; message: string };
 
-export const parseProjectSpecYaml = (
-  content: string,
-): ParseProjectSpecYamlResult => {
+export const parseProjectSpecYaml = (content: string): ParseProjectSpecYamlResult => {
   if (!content.trim()) {
     return { valid: false, message: 'Spec content must not be empty' };
   }
@@ -93,11 +91,7 @@ export const parseProjectSpecYaml = (
     return { valid: false, message: `Invalid YAML: ${error.message}` };
   }
 
-  if (
-    document === null ||
-    typeof document !== 'object' ||
-    Array.isArray(document)
-  ) {
+  if (document === null || typeof document !== 'object' || Array.isArray(document)) {
     return {
       valid: false,
       message: 'Spec must be a YAML object (OpenAPI document)',

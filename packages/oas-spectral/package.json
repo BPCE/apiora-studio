@@ -32,7 +32,8 @@
     "@stoplight/spectral-ruleset-bundler": "^1.7.0",
     "@stoplight/spectral-rulesets": "^1.22.2",
     "@stoplight/spectral-runtime": "^1.1.4",
-    "yaml": "^2.9.0"
+    "yaml": "^2.9.0",
+    "@stoplight/spectral-parsers": "^1.0.5"
   },
   "devDependencies": {
     "@types/node": "^24.12.4",

@@ -2,6 +2,7 @@ import { type Signal, type WritableSignal } from '@angular/core';
 import {
   endpointKeyFromParts,
   type ModelingEndpointSchemasDoc,
+  type ModelingEditContext,
   type ModelingModel,
   type ModelingParametersDoc,
 } from '@apiora/studio-spec';
@@ -54,7 +55,7 @@ export type ModelingExplorerHost = {
   selectParameter: (id: string) => void;
   selectRequestBodyRoute: (key: string) => void;
   selectResponseRoute: (key: string) => void;
-  bumpSave: () => void;
+  bumpSave: (context?: ModelingEditContext) => void;
 };
 
 export function getActiveExplorerSectionKey(
