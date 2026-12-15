@@ -88,11 +88,21 @@ export function patchSecurityYaml(
       const projected = buildSecuritySchemesComponent([scheme], swagger ? 'swagger2' : 'openapi');
       if (!Object.hasOwn(projected, name)) throw new Error('Unsupported scheme');
       const original = document.getIn(schemePath, true);
-      const merged = mergeSecuritySchemesRich(
-        { [name]: isMap(original) ? original.toJSON() : undefined },
-        projected,
-      );
-      update(schemePath, asRecord(merged)?.[name]);
+      if (!isMap(original)) {
+        update(schemePath, projected[name]);
+        continue;
+      }
+
+      ensureWritable(schemePath);
+      const locked: Record<string, unknown> = original.toJSON();
+      const merged = asRecord(mergeSecuritySchemesRich({ [name]: locked }, projected));
+      const fields = asRecord(merged?.[name]);
+      if (!fields) throw new Error('Invalid scheme');
+      for (const field of new Set([...Object.keys(locked), ...Object.keys(fields)])) {
+        if (stableJson(locked[field]) !== stableJson(fields[field])) {
+          update([...schemePath, field], fields[field]);
+        }
+      }
     }
   }
   return document.toString({ lineWidth: 0, verifyAliasOrder: true });

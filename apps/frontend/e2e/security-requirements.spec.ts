@@ -11,6 +11,9 @@ test.skip(
   'Requires the isolated API, PostgreSQL and S3 fixture',
 );
 
+const KEY = { type: 'apiKey', in: 'header', name: 'X-Catalog-Key' };
+const BEARER = { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' };
+const SCHEMES = ['components', 'securitySchemes'];
 const GLOBAL = [{ BearerAuth: [] }];
 const OVERRIDE = [{ CatalogKey: [] }];
 const BOOKS = ['paths', '/books', 'get', 'security'];
@@ -45,6 +48,26 @@ async function reload(page: Page) {
   await page.reload();
   await expect(page.locator('#security-scheme-0-name')).toBeVisible();
 }
+
+async function configureKey(page: Page, index: number) {
+  await page.locator(`#security-scheme-${index}-type`).selectOption('api-key');
+  await page.locator(`#security-scheme-${index}-api-key-in`).selectOption('header');
+  await page.locator(`#security-scheme-${index}-api-key-name`).fill(KEY.name);
+}
+
+test('creates a header API key through Security and exports it after reload', async ({ page }) => {
+  const saved = await openSecurityProject(page);
+  await page.getByRole('button', { name: 'Add scheme' }).click();
+  await page.locator('#security-scheme-1-name').fill('CatalogKey');
+  await configureKey(page, 1);
+  await expect
+    .poll(async () => documentOf(await saved()).getIn([...SCHEMES, 'CatalogKey', 'name']))
+    .toEqual(KEY.name);
+  await reload(page);
+  await expect(page.locator('#security-scheme-1-name')).toHaveValue('CatalogKey');
+  await expect(page.locator('#security-scheme-1-api-key-name')).toHaveValue(KEY.name);
+  expect(valueAt(await exported(page), SCHEMES)).toEqual({ BearerAuth: BEARER, CatalogKey: KEY });
+});
 
 test('overrides only GET /books through the form and persists the selection', async ({ page }) => {
   const saved = await openSecurityProject(page, WITH_KEY);
@@ -128,4 +151,34 @@ test('synchronizes Code Editor and the form even when the override matches the d
   await reload(page);
   await expect(scheme).toHaveValue('BearerAuth');
   expect(valueAt(await exported(page), BOOKS)).toEqual(GLOBAL);
+});
+
+test('switches a newly saved JWT Bearer scheme to a header API key', async ({ page }) => {
+  const saved = await openSecurityProject(page);
+  await page.getByRole('button', { name: 'Add scheme' }).click();
+  await page.locator('#security-scheme-1-name').fill('CatalogKey');
+  const path = [...SCHEMES, 'CatalogKey'];
+  await expect.poll(async () => valueAt(documentOf(await saved()), path)).toEqual(BEARER);
+  await configureKey(page, 1);
+  await expect.poll(async () => documentOf(await saved()).getIn([...path, 'name'])).toBe(KEY.name);
+  await reload(page);
+  await expect(page.locator('#security-scheme-1-type')).toHaveValue('api-key');
+  expect(valueAt(await exported(page), path)).toEqual(KEY);
+});
+test('switches HTTP Bearer to API key without retaining HTTP fields', async ({ page }) => {
+  const saved = await openSecurityProject(
+    page,
+    LIBRARY + '      description: Library access\n      x-owner: Catalog\n',
+  );
+  await configureKey(page, 0);
+  await expect
+    .poll(async () => documentOf(await saved()).getIn([...SCHEMES, 'BearerAuth', 'name']))
+    .toBe(KEY.name);
+  await reload(page);
+  await expect(page.locator('#security-scheme-0-type')).toHaveValue('api-key');
+  expect(valueAt(await exported(page), [...SCHEMES, 'BearerAuth'])).toEqual({
+    ...KEY,
+    description: 'Library access',
+    'x-owner': 'Catalog',
+  });
 });

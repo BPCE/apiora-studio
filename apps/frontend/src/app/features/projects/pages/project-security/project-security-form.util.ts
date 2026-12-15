@@ -160,7 +160,12 @@ export function updateSecuritySchemeAt(
     );
   }
 
-  if (patch.oauthScopes !== undefined && nextName) {
+  const stopsUsingScopes =
+    (previous?.type === 'oauth2' || previous?.type === 'openIdConnect') &&
+    patch.type !== undefined &&
+    patch.type !== 'oauth2' &&
+    patch.type !== 'openIdConnect';
+  if ((patch.oauthScopes !== undefined || stopsUsingScopes) && nextName) {
     const allowed = new Set(oauthScopesByScheme(schemes)[nextName] ?? []);
     globalRequirements = globalRequirements.map((req) =>
       req.scheme === nextName
