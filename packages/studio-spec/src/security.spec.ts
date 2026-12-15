@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  applySecurityToPaths,
   buildGlobalSecurityArray,
   buildSecuritySchemesComponent,
   endpointSecurityKey,
@@ -72,6 +73,39 @@ paths:
 
     const op = (paths['/users'] as Record<string, unknown>)['get'] as Record<string, unknown>;
     expect(op.security).toEqual([{ ApiKey: ['read'] }]);
+  });
+
+  it('round-trips explicit defaults, disabled access, AND groups, OAuth scopes and anonymous alternatives', () => {
+    const form = parseSecurityFromOpenApiYaml(`
+openapi: 3.0.3
+info: { title: Library, version: '1' }
+security: [{ BearerAuth: [] }]
+paths:
+  /books:
+    get: { security: [{ OAuth: [read, list], Key: [] }, { BearerAuth: [] }, {}] }
+    post: { security: [] }
+    put: { security: [{ BearerAuth: [] }] }
+    delete: {}
+`);
+    const paths = { '/books': { get: {}, post: {}, put: {}, delete: {} } };
+    expect(applySecurityToPaths(paths, form.endpointOverrides)).toEqual({
+      '/books': {
+        get: { security: [{ OAuth: ['read', 'list'], Key: [] }, { BearerAuth: [] }, {}] },
+        post: { security: [] },
+        put: { security: [{ BearerAuth: [] }] },
+        delete: {},
+      },
+    });
+    expect(paths['/books'].get).toEqual({});
+  });
+
+  it('clears only operation security when restoring inheritance in a complete form', () => {
+    const paths = { '/books': { get: { summary: 'List books', security: [] } } };
+    expect(applySecurityToPaths(paths, {}, 'replace')).toEqual({
+      '/books': { get: { summary: 'List books' } },
+    });
+    expect(applySecurityToPaths(paths, {})).toEqual(paths);
+    expect(paths['/books'].get.security).toEqual([]);
   });
 
   it('parses swagger 2 securityDefinitions', () => {

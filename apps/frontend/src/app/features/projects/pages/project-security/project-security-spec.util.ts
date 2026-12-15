@@ -39,7 +39,7 @@ export function buildSecuritySpecExtras(
   // "POST /pet" and wipes locked richness). Overlay security onto existing paths.
   const paths =
     Object.keys(base.paths).length > 0
-      ? applySecurityToPaths(base.paths, securityState.endpointOverrides)
+      ? applySecurityToPaths(base.paths, securityState.endpointOverrides, 'replace')
       : routeRows.length > 0
         ? mergePathsWithSecurity(
             routeRows.map((row) => ({
