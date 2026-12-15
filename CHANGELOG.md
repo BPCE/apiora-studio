@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.1](https://github.com/BPCE/apiora-studio/compare/v0.35.0...v0.35.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **yaml:** consolidate parsing and resolve diagnostics from AST ([#209](https://github.com/BPCE/apiora-studio/issues/209)) ([e37f730](https://github.com/BPCE/apiora-studio/commit/e37f730256b6abddf8936b08c233d606b21c4739))
+
 ## [0.35.0](https://github.com/BPCE/apiora-studio/compare/v0.34.1...v0.35.0) (2026-12-14)
 
 
