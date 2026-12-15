@@ -59,6 +59,7 @@ jobs:
             any(startswith("apps/backend/")) and
             any(startswith("apps/frontend/")) and
             any(startswith("apps/linter/")) and
+            any(startswith("apps/docs/")) and
             any(startswith("packages/")))' \
             "$RUNNER_TEMP/sast/opengrep.json" >/dev/null
 
