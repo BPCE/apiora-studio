@@ -269,7 +269,7 @@ jobs:
 
       - name: Retain backend vulnerability report
         if: ${{ always() && steps.scan-backend.outputs.json != '' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-scan-backend-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.scan-backend.outputs.json }}
@@ -278,7 +278,7 @@ jobs:
 
       - name: Retain frontend vulnerability report
         if: ${{ always() && steps.scan-frontend.outputs.json != '' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-scan-frontend-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.scan-frontend.outputs.json }}
@@ -300,7 +300,7 @@ jobs:
 
       - name: Retain linter vulnerability report
         if: ${{ always() && steps.scan-linter.outputs.json != '' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-scan-linter-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.scan-linter.outputs.json }}
@@ -322,7 +322,7 @@ jobs:
 
       - name: Retain docs vulnerability report
         if: ${{ always() && steps.scan-docs.outputs.json != '' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-scan-docs-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.scan-docs.outputs.json }}
