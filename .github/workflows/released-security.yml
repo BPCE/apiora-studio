@@ -124,7 +124,7 @@ jobs:
 
       - name: Scan released application dependencies
         if: ${{ env.COMPONENT != 'docs' }}
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         env:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
@@ -145,7 +145,7 @@ jobs:
 
       - name: Scan released image by digest
         if: ${{ !cancelled() && steps.inputs.outcome == 'success' && steps.login.outcome == 'success' }}
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         env:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:

@@ -244,7 +244,7 @@ jobs:
       - name: Scan backend image
         id: scan-backend
         if: ${{ !cancelled() && steps.build-backend.outcome == 'success' }}
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         env:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
@@ -257,7 +257,7 @@ jobs:
       - name: Scan frontend image
         id: scan-frontend
         if: ${{ !cancelled() && steps.build-frontend.outcome == 'success' }}
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         env:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
@@ -288,7 +288,7 @@ jobs:
       - name: Scan linter image
         id: scan-linter
         if: ${{ !cancelled() && steps.build-linter.outcome == 'success' }}
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         env:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
@@ -310,7 +310,7 @@ jobs:
       - name: Scan docs image
         id: scan-docs
         if: ${{ !cancelled() && steps.build-docs.outcome == 'success' }}
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         env:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
