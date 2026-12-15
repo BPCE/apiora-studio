@@ -240,7 +240,13 @@ jobs:
     needs:
       - release
       - quality-gate
-    if: ${{ needs.release.outputs.release_created == 'true' }}
+    # Override the implicit success() check: an optional ancestor may be skipped.
+    if: >-
+      ${{ !cancelled()
+          && needs.release.outputs.release_created == 'true'
+          && needs.release.result == 'success'
+          && needs.quality-gate.result == 'success'
+      }}
     permissions:
       contents: read
       packages: write
@@ -257,7 +263,13 @@ jobs:
     needs:
       - release
       - publish-images
-    if: ${{ needs.release.outputs.release_created == 'true' }}
+    # Override the implicit success() check: an optional ancestor may be skipped.
+    if: >-
+      ${{ !cancelled()
+          && needs.release.outputs.release_created == 'true'
+          && needs.release.result == 'success'
+          && needs.publish-images.result == 'success'
+      }}
     permissions:
       contents: read
       packages: read
@@ -275,7 +287,13 @@ jobs:
     needs:
       - release
       - publish-images
-    if: ${{ needs.release.outputs.release_created == 'true' }}
+    # Override the implicit success() check: an optional ancestor may be skipped.
+    if: >-
+      ${{ !cancelled()
+          && needs.release.outputs.release_created == 'true'
+          && needs.release.result == 'success'
+          && needs.publish-images.result == 'success'
+      }}
     permissions:
       contents: read
       packages: read
@@ -293,7 +311,13 @@ jobs:
     needs:
       - release
       - publish-images
-    if: ${{ needs.release.outputs.release_created == 'true' }}
+    # Override the implicit success() check: an optional ancestor may be skipped.
+    if: >-
+      ${{ !cancelled()
+          && needs.release.outputs.release_created == 'true'
+          && needs.release.result == 'success'
+          && needs.publish-images.result == 'success'
+      }}
     permissions:
       contents: read
       packages: read
@@ -311,7 +335,13 @@ jobs:
     needs:
       - release
       - publish-images
-    if: ${{ needs.release.outputs.release_created == 'true' }}
+    # Override the implicit success() check: an optional ancestor may be skipped.
+    if: >-
+      ${{ !cancelled()
+          && needs.release.outputs.release_created == 'true'
+          && needs.release.result == 'success'
+          && needs.publish-images.result == 'success'
+      }}
     permissions:
       contents: read
       packages: read
@@ -334,7 +364,18 @@ jobs:
       - publish-linter-sbom
       - publish-docs-sbom
       - application-sboms
-    if: ${{ needs.release.outputs.release_created == 'true' }}
+    # Override the implicit success() check: an optional ancestor may be skipped.
+    if: >-
+      ${{ !cancelled()
+          && needs.release.outputs.release_created == 'true'
+          && needs.release.result == 'success'
+          && needs.publish-images.result == 'success'
+          && needs.publish-backend-sbom.result == 'success'
+          && needs.publish-frontend-sbom.result == 'success'
+          && needs.publish-linter-sbom.result == 'success'
+          && needs.publish-docs-sbom.result == 'success'
+          && needs.application-sboms.result == 'success'
+      }}
     permissions:
       actions: read
       contents: write
@@ -389,6 +430,7 @@ jobs:
             | sha256sum --check --strict
           sha256sum --check --strict application-SHA256SUMS
           test -s apiora-studio-linter-production.spdx.json
+          test -s apiora-studio-docs-production.spdx.json
 
       - name: Attach and verify SBOM release assets
         run: |

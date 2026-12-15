@@ -90,13 +90,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/release-inputs" "$RUNNER_TEMP/scan-reports"
-          files=("apiora-studio-$COMPONENT-$VERSION.spdx.json")
-          patterns=(--pattern "${files[0]}")
-          # Docs ships static assets and nginx, with no Node dependency tree in its image.
-          if [[ "$COMPONENT" != "docs" ]]; then
-            files+=("apiora-studio-$COMPONENT-production.spdx.json")
-            patterns+=(--pattern "${files[1]}")
-          fi
+          files=("apiora-studio-$COMPONENT-$VERSION.spdx.json" "apiora-studio-$COMPONENT-production.spdx.json")
+          patterns=(--pattern "${files[0]}" --pattern "${files[1]}")
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
             "${patterns[@]}" --dir "$RUNNER_TEMP/release-inputs"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" \
@@ -123,7 +118,6 @@ jobs:
             | tee "$RUNNER_TEMP/scan-reports/source.txt" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Scan released application dependencies
-        if: ${{ env.COMPONENT != 'docs' }}
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         env:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'

@@ -1,0 +1,31 @@
+# Use with compose.yaml and --no-build. Select one published version for all apps.
+services:
+  migrate:
+    image: ${APIORA_IMAGE_REGISTRY:-ghcr.io/bpce}/apiora-studio-backend:${APIORA_VERSION:?Set APIORA_VERSION to a published release version}
+
+  backend:
+    image: ${APIORA_IMAGE_REGISTRY:-ghcr.io/bpce}/apiora-studio-backend:${APIORA_VERSION:?Set APIORA_VERSION to a published release version}
+
+  linter:
+    image: ${APIORA_IMAGE_REGISTRY:-ghcr.io/bpce}/apiora-studio-linter:${APIORA_VERSION:?Set APIORA_VERSION to a published release version}
+
+  frontend:
+    image: ${APIORA_IMAGE_REGISTRY:-ghcr.io/bpce}/apiora-studio-frontend:${APIORA_VERSION:?Set APIORA_VERSION to a published release version}
+    environment:
+      DOCS_URL: ${DOCS_URL:-http://localhost:3001}
+
+  docs:
+    image: ${APIORA_IMAGE_REGISTRY:-ghcr.io/bpce}/apiora-studio-docs:${APIORA_VERSION:?Set APIORA_VERSION to a published release version}
+    read_only: true
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "127.0.0.1:${DOCS_PORT:-3001}:8080"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m,uid=101,gid=101
+    pids_limit: 128
+    stop_grace_period: 10s
+    restart: unless-stopped

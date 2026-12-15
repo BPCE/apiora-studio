@@ -69,6 +69,9 @@ jobs:
       - name: Verify dependency compatibility
         run: pnpm test:dependencies
 
+      - name: Verify release publication conditions
+        run: pnpm test:release
+
       - name: Check lockstep versions and release coverage
         run: |
           pnpm check:versions

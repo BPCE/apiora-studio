@@ -46,6 +46,8 @@ Open `http://localhost:3001`. The image serves the production Docusaurus output,
 
 The site remains configured for `https://docs.apiora.studio` in `docusaurus.config.ts`. When hosting it elsewhere, update the site's public URL/base path for canonical links and the sitemap, and set the frontend's `DOCS_URL` to the URL users can reach.
 
-The release pipeline builds, scans and publishes `ghcr.io/bpce/apiora-studio-docs` alongside the other application images. It uses the same release tags and immutable digests, publishes a container SBOM, and includes the image in scheduled release security scans.
+The release pipeline builds, scans and publishes `ghcr.io/bpce/apiora-studio-docs` alongside the other application images. It uses the same release tags and immutable digests, publishes container and npm production-dependency SBOMs, checks production licenses, and includes both inventories in scheduled release security scans.
 
-The runtime contains nginx and compiled static assets. Its container SBOM does not inventory the npm dependencies used to build the site or the libraries embedded in browser bundles. No separate Node production-dependency inventory is published for docs. No Compose service is added.
+The runtime contains nginx and compiled static assets. The separate npm inventory covers the production dependencies used to build those assets, including client libraries. Both inventories are attached to the release and verified by checksum, just like backend, frontend and linter.
+
+Local search uses English, matching the site's configured locale. The workspace removes the unused `lunr-languages` dependency and rejects other search languages explicitly; enabling another language requires reviewing its dependency licenses. Upstream license files remain distributed with their packages. `caniuse-lite`'s CC-BY-4.0 data license is classified as an attribution notice in the shared license policy.
