@@ -64,10 +64,10 @@ Use `oneOf` when exactly one schema must match, or `anyOf` when at least one mus
 
 ## Security
 
-The Library API requires a bearer token by default. `GET /books` requires a catalog key instead, supplied in the `X-Catalog-Key` header. **Security** shows the schemes, the global requirement and the override for that operation.
+The Library API uses `BearerAuth` by default. In **API Security**, add an `api-key` scheme named `CatalogKey` and set its header to `X-Catalog-Key`. Under `GET /books`, choose **Add security line** and select `CatalogKey`. Apiora saves the override automatically. `POST /loans` still inherits `BearerAuth`.
 
 <p align="center">
-  <img src="./docs/assets/readme/api-security.gif" alt="Reviewing BearerAuth and CatalogKey in Security, then comparing the global and operation-level requirements in the YAML.">
+  <img src="./docs/assets/readme/api-security.gif" alt="Creating CatalogKey for the X-Catalog-Key header and applying it to GET /books while POST /loans inherits BearerAuth.">
 </p>
 
 ## Run Spectral
