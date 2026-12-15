@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.2](https://github.com/BPCE/apiora-studio/compare/v0.35.1...v0.35.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **security:** persist operation-level requirements and clean up incompatible authentication properties ([#219](https://github.com/BPCE/apiora-studio/issues/219)) ([b4ac17a](https://github.com/BPCE/apiora-studio/commit/b4ac17ae3103b3364b2037c2d5b9daf23d234068))
+
 ## [0.35.1](https://github.com/BPCE/apiora-studio/compare/v0.35.0...v0.35.1) (2026-12-15)
 
 
