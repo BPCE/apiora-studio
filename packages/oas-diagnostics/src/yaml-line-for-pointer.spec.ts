@@ -103,3 +103,78 @@ describe('attachYamlPositions', () => {
     expect(diagnostic?.column).toBe(11);
   });
 });
+
+describe('YAML subtree boundaries', () => {
+  it('does not find a missing child in a sibling model', () => {
+    const yaml =
+      'components:\n  schemas:\n    Customer:\n      type: object\n    Account:\n      properties:\n        name: {type: string}\n';
+    expect(yamlLineForPointer(yaml, '#/components/schemas/Customer/properties/name')).toBe(2);
+  });
+});
+
+describe('AST source positions', () => {
+  it.each([
+    ['empty key', '"":\n  name: value\n', '#//name', 1],
+    [
+      'numeric map key',
+      'responses:\n  200:\n    description: OK\n',
+      '#/responses/200/description',
+      2,
+    ],
+    ['escaped pointer', '"a/b":\n  "~name": value\n', '#/a~1b/~0name', 1],
+    ['URI fragment', '"a b":\n  "c/d": value\n', '#/a%20b/c~1d', 1],
+    ['quoted escaped key', '"a\\"b":\n  name: value\n', '/a"b/name', 1],
+    ['flow mapping', 'schemas: {Customer: {type: string}}\n', '#/schemas/Customer/type', 0],
+    ['flow sequence', 'enum: [first, second]\n', '#/enum/1', 0],
+    [
+      'nested arrays',
+      'items:\n  - names:\n      - first\n      - second\n  - names: [third]\n',
+      '#/items/0/names/1',
+      3,
+    ],
+    [
+      'nested array boundary',
+      'items:\n  - names:\n      - first\n  - name: second\n',
+      '#/items/1/name',
+      3,
+    ],
+    ['absent array child', 'items:\n  - names: [first]\nnext: [other]\n', '#/items/4/name', 0],
+    [
+      'anchor child',
+      'source: &source\n  properties:\n    name: {type: string}\nalias: *source\n',
+      '#/alias/properties/name',
+      2,
+    ],
+    ['alias cycle', 'source: &source\n  child: *source\n', '#/source/child/child/child/name', 1],
+    ['ref cycle', 'first: {$ref: "#/second"}\nsecond: {$ref: "#/first"}\n', '#/first/missing', 0],
+    [
+      'external ref is opaque',
+      'schema:\n  $ref: https://blocked.invalid/model.yaml\nother:\n  type: string\n',
+      '#/schema/type',
+      0,
+    ],
+    ['incomplete source', 'info:\n  title: [unclosed\n', '#/info/title', 1],
+    ['duplicate source key', 'info:\n  title: First\n  title: Second\n', '#/info/title', 1],
+    ['CRLF', 'info:\r\n  title: Demo\r\n', '#/info/title', 1],
+    ['root empty key', '"": value\n', '#/', 0],
+    ['missing root child', 'info: {}\n', '#/paths', null],
+    ['invalid escape', 'info: {}\n', '#/bad~2key', null],
+    ['invalid fragment', 'info: {}\n', '#/bad%ZZ', null],
+  ])('resolves %s', (_name, source, pointer, line) => {
+    expect(yamlLineForPointer(source, pointer)).toBe(line);
+  });
+
+  it('does not cross into a second YAML document', () => {
+    expect(yamlLineForPointer('info: {}\n---\npaths: {}\n', '#/paths')).toBeNull();
+  });
+});
+
+it('resolves a finite path through a recursive alias without expanding it', () => {
+  const source = 'root: &root\n  name: value\n  child: *root\n';
+  expect(yamlLineForPointer(source, '#/root/child/child/name')).toBe(1);
+});
+
+it('resolves an anchored scalar used as a mapping key at the alias occurrence', () => {
+  const source = 'name: &field title\ninfo:\n  *field : Demo\n';
+  expect(yamlLineForPointer(source, '#/info/title')).toBe(2);
+});

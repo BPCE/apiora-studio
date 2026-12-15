@@ -1,31 +1,22 @@
-import { spectralPathToJsonPointer } from '@apiora/oas-diagnostics';
-import { yamlLineForPointer } from '@apiora/oas-diagnostics';
+import { spectralPathToJsonPointer, createYamlPositionResolver } from '@apiora/oas-diagnostics';
 
-import type { CheckProblem } from '@apiora/oas-diagnostics';
+import type { CheckProblem, YamlPositionResolver } from '@apiora/oas-diagnostics';
+import type { Document } from 'yaml';
 
 import { detectSpecIdentity } from './spec-identity';
 
-const HTTP_OPS = [
-  'get',
-  'put',
-  'post',
-  'delete',
-  'patch',
-  'options',
-  'head',
-  'trace',
-] as const;
+const HTTP_OPS = ['get', 'put', 'post', 'delete', 'patch', 'options', 'head', 'trace'] as const;
 
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0;
 
 const attachRow = (
   problem: CheckProblem,
-  rawYaml: string,
+  resolveLine: YamlPositionResolver,
   pathParts: Array<string | number>,
 ): CheckProblem => {
   const pointer = spectralPathToJsonPointer(pathParts);
-  const line = yamlLineForPointer(rawYaml, pointer);
+  const line = resolveLine(pointer);
   if (line == null) {
     return { ...problem, path: pointer };
   }
@@ -40,7 +31,7 @@ const attachRow = (
 
 const lintServers = (
   doc: Record<string, unknown>,
-  rawYaml: string,
+  resolveLine: YamlPositionResolver,
   out: CheckProblem[],
 ): void => {
   if (doc.servers === undefined) {
@@ -55,7 +46,7 @@ const lintServers = (
           code: 'oas-servers-array',
           message: '"servers" must be an array when present.',
         },
-        rawYaml,
+        resolveLine,
         ['servers'],
       ),
     );
@@ -71,7 +62,7 @@ const lintServers = (
             code: 'oas-servers-item-object',
             message: 'Each "servers" entry must be an object.',
           },
-          rawYaml,
+          resolveLine,
           ['servers', index],
         ),
       );
@@ -87,7 +78,7 @@ const lintServers = (
             code: 'oas-servers-url',
             message: 'Each "servers" entry must define a non-empty "url".',
           },
-          rawYaml,
+          resolveLine,
           ['servers', index, 'url'],
         ),
       );
@@ -97,7 +88,7 @@ const lintServers = (
 
 const lintPaths = (
   doc: Record<string, unknown>,
-  rawYaml: string,
+  resolveLine: YamlPositionResolver,
   out: CheckProblem[],
 ): void => {
   if (doc.paths === undefined) {
@@ -112,7 +103,7 @@ const lintPaths = (
           code: 'oas-paths-object',
           message: '"paths" must be an object when present.',
         },
-        rawYaml,
+        resolveLine,
         ['paths'],
       ),
     );
@@ -129,7 +120,7 @@ const lintPaths = (
             code: 'oas-path-item-object',
             message: `Path "${pathKey}" must be an object.`,
           },
-          rawYaml,
+          resolveLine,
           ['paths', pathKey],
         ),
       );
@@ -155,7 +146,7 @@ const lintPaths = (
               code: 'oas-operation-object',
               message: `Operation "${operation}" on "${pathKey}" must be an object.`,
             },
-            rawYaml,
+            resolveLine,
             ['paths', pathKey, operation],
           ),
         );
@@ -166,14 +157,12 @@ const lintPaths = (
 
 const lintSwagger2 = (
   doc: Record<string, unknown>,
-  rawYaml: string,
+  resolveLine: YamlPositionResolver,
   out: CheckProblem[],
 ): void => {
   if (
     doc.definitions !== undefined &&
-    (!doc.definitions ||
-      typeof doc.definitions !== 'object' ||
-      Array.isArray(doc.definitions))
+    (!doc.definitions || typeof doc.definitions !== 'object' || Array.isArray(doc.definitions))
   ) {
     out.push(
       attachRow(
@@ -182,7 +171,7 @@ const lintSwagger2 = (
           code: 'swagger-definitions-object',
           message: '"definitions" must be an object when present.',
         },
-        rawYaml,
+        resolveLine,
         ['definitions'],
       ),
     );
@@ -196,7 +185,7 @@ const lintSwagger2 = (
           code: 'swagger-host-string',
           message: '"host" must be a non-empty string when present.',
         },
-        rawYaml,
+        resolveLine,
         ['host'],
       ),
     );
@@ -210,7 +199,7 @@ const lintSwagger2 = (
           code: 'swagger-basepath-string',
           message: '"basePath" must be a non-empty string when present.',
         },
-        rawYaml,
+        resolveLine,
         ['basePath'],
       ),
     );
@@ -220,13 +209,14 @@ const lintSwagger2 = (
 export const runStructuralChecks = (
   doc: Record<string, unknown>,
   rawYaml: string,
+  parsed?: Document,
 ): CheckProblem[] => {
+  const resolveLine = createYamlPositionResolver(rawYaml, parsed);
   const out: CheckProblem[] = [];
   const identity = detectSpecIdentity(doc);
   const hasSwagger = identity.family === 'swagger';
   const hasOpenapi = isNonEmptyString(doc.openapi);
-  const hasSwaggerField =
-    typeof doc.swagger === 'string' || typeof doc.swagger === 'number';
+  const hasSwaggerField = typeof doc.swagger === 'string' || typeof doc.swagger === 'number';
 
   if (!hasOpenapi && !hasSwaggerField) {
     out.push(
@@ -234,10 +224,9 @@ export const runStructuralChecks = (
         {
           severity: 'error',
           code: 'oas-openapi-version',
-          message:
-            'Missing or empty version field (expected "openapi" 3.x or "swagger" 2.0).',
+          message: 'Missing or empty version field (expected "openapi" 3.x or "swagger" 2.0).',
         },
-        rawYaml,
+        resolveLine,
         ['openapi'],
       ),
     );
@@ -251,7 +240,7 @@ export const runStructuralChecks = (
           code: 'oas-info-required',
           message: 'Missing required "info" object.',
         },
-        rawYaml,
+        resolveLine,
         ['info'],
       ),
     );
@@ -267,7 +256,7 @@ export const runStructuralChecks = (
           code: 'oas-info-title',
           message: 'Missing required "info.title".',
         },
-        rawYaml,
+        resolveLine,
         ['info', 'title'],
       ),
     );
@@ -281,18 +270,18 @@ export const runStructuralChecks = (
           code: 'oas-info-version',
           message: 'Missing required "info.version".',
         },
-        rawYaml,
+        resolveLine,
         ['info', 'version'],
       ),
     );
   }
 
   if (hasSwagger) {
-    lintSwagger2(doc, rawYaml, out);
+    lintSwagger2(doc, resolveLine, out);
   } else {
-    lintServers(doc, rawYaml, out);
+    lintServers(doc, resolveLine, out);
   }
-  lintPaths(doc, rawYaml, out);
+  lintPaths(doc, resolveLine, out);
 
   if (doc.tags !== undefined && !Array.isArray(doc.tags)) {
     out.push(
@@ -302,7 +291,7 @@ export const runStructuralChecks = (
           code: 'oas-tags-array',
           message: '"tags" must be an array when present.',
         },
-        rawYaml,
+        resolveLine,
         ['tags'],
       ),
     );
@@ -311,9 +300,7 @@ export const runStructuralChecks = (
   if (
     !hasSwagger &&
     doc.components !== undefined &&
-    (!doc.components ||
-      typeof doc.components !== 'object' ||
-      Array.isArray(doc.components))
+    (!doc.components || typeof doc.components !== 'object' || Array.isArray(doc.components))
   ) {
     out.push(
       attachRow(
@@ -322,7 +309,7 @@ export const runStructuralChecks = (
           code: 'oas-components-object',
           message: '"components" must be an object when present.',
         },
-        rawYaml,
+        resolveLine,
         ['components'],
       ),
     );

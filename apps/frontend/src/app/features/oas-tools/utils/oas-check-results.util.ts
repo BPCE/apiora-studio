@@ -1,5 +1,5 @@
-import type { CheckProblem } from '@apiora/oas-diagnostics';
-import { yamlLineForPointer } from '@apiora/oas-diagnostics';
+import type { CheckProblem, YamlPositionResolver } from '@apiora/oas-diagnostics';
+import { createYamlPositionResolver } from '@apiora/oas-diagnostics';
 import type { ProblemSeverity } from '@apiora/angular-ui';
 
 export type CheckProblemGroup = 'error' | 'warn' | 'info';
@@ -16,7 +16,9 @@ export const CHECK_PROBLEM_GROUPS: ReadonlyArray<{
   { id: 'info', label: 'Info', icon: 'ph-info' },
 ];
 
-export function groupCheckProblems(problems: CheckProblem[]): Record<CheckProblemGroup, CheckProblem[]> {
+export function groupCheckProblems(
+  problems: CheckProblem[],
+): Record<CheckProblemGroup, CheckProblem[]> {
   return {
     error: problems.filter((problem) => problem.severity === 'error'),
     warn: problems.filter((problem) => problem.severity === 'warn'),
@@ -54,7 +56,7 @@ export function enrichCheckProblemsWithYamlLines(
     return problems;
   }
 
-  const lines = yaml.split(/\r?\n/);
+  let resolveLine: YamlPositionResolver | undefined;
 
   return problems.map((problem) => {
     if (problem.line != null && problem.line > 1) {
@@ -64,7 +66,7 @@ export function enrichCheckProblemsWithYamlLines(
       return problem;
     }
 
-    const zeroBased = yamlLineForPointer(lines, problem.path);
+    const zeroBased = (resolveLine ??= createYamlPositionResolver(yaml))(problem.path);
     if (zeroBased == null) {
       return problem;
     }

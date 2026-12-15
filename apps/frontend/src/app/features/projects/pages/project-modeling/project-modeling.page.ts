@@ -50,7 +50,7 @@ import {
   type ModelingParametersDoc,
   type ModelingModel,
 } from '@apiora/studio-spec';
-import type { OpenApiDocument } from '@apiora/studio-spec';
+import type { ModelingEditContext, OpenApiDocument } from '@apiora/studio-spec';
 
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
@@ -775,10 +775,10 @@ export class ProjectModelingPage implements OnInit {
     }
   }
 
-  private bumpSave(): void {
+  private bumpSave(context?: ModelingEditContext): void {
     if (this.loading()) return;
     this.allowFormSessionExport = true;
-    if (!syncModelingSessionFromForm(this.sessionHost)) return;
+    if (!syncModelingSessionFromForm(this.sessionHost, context)) return;
     this.formRevision.update((revision) => revision + 1);
     this.saveRevision.update((revision) => revision + 1);
     this.codeEditor?.notifyFormRevision();

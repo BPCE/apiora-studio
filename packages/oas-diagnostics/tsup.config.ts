@@ -8,4 +8,5 @@ export default defineConfig((options) => ({
   // Watch rebuilds must not wipe dist/: dependent packages resolve types from here in parallel.
   clean: !options.watch,
   treeshake: true,
+  external: ['yaml'],
 }));

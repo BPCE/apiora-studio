@@ -79,6 +79,27 @@ Typical pairing:
 - `@apiora/oas-parser` on `onDidChangeTextDocument` (fast feedback)
 - `@apiora/oas-spectral` on save (Spectral, governance source of truth)
 
+## Batch YAML positions
+
+`yamlLineForPointer` resolves one pointer. For a batch, create one source-bound resolver
+and reuse it; pass the matching `yaml` document when the operation already parsed it.
+Only pass a freshly parsed document whose ranges match that exact source; mutated
+Modeling transaction ASTs are not source-position indexes.
+The resolver follows only local JSON Pointer references and never retrieves resources.
+It returns a zero-based line, falling back to the deepest existing parent; a missing
+root property has no position. Alias and local-reference cycles terminate without
+expanding the document. Source ranges from incomplete YAML are best effort.
+
+```ts
+import { createYamlPositionResolver } from '@apiora/oas-diagnostics';
+
+const resolveLine = createYamlPositionResolver(yamlSource);
+const lines = pointers.map((pointer) => resolveLine(pointer));
+```
+
+`attachYamlPositions` constructs this index lazily at most once per batch and retains
+precise non-root Spectral ranges. No AST or position index is cached globally.
+
 ## Scripts
 
 | Script | Action |

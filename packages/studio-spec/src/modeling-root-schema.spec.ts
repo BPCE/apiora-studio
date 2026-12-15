@@ -160,7 +160,14 @@ components:
       schemas: buildSchemasFromModels(renamed, partition.passthroughSchemas),
     },
   };
-  const result = mutateModelingYaml(entry, next, '', { kind: 'model' }, undefined, snapshot);
+  const result = mutateModelingYaml(
+    entry,
+    next,
+    '',
+    { kind: 'model', rename: { from: 'Email', to: 'ContactEmail' } },
+    undefined,
+    snapshot,
+  );
   if (!result) throw new Error('Rename rejected');
   expect(result.persistedYaml).toContain('# Keep Email comment');
   expect(Object.keys(result.doc.components?.['schemas'] ?? {})).toEqual([

@@ -337,3 +337,369 @@ The remote feature head remains `6eeca3c` until final push authorization.
 - `pnpm-lock.yaml`
 - `scripts/benchmark-modeling-architecture.mjs`
 - `scripts/modeling-review-live.mjs`
+
+## YAML and AST consolidation — 2026-12-15
+
+This section records a separate engineering review on `feature/yaml-ast-consolidation`,
+starting from `526f5f3` (main, including the Babel and gRPC dependency updates).
+Earlier sections remain historical evidence. No staging, commit, push, PR or release
+is part of this review. The changes do not modify HTTP contracts, infrastructure,
+versioning, lint identity, queueing, result reuse or publication fencing.
+
+### Audit and verified findings
+
+| Finding | Evidence and decision |
+| --- | --- |
+| Two complete parses in `checkOpenApi` | Confirmed: `parseDocument(content)` followed by `parse(content)`. Reuse `doc.toJS()` and pass the same AST to structural checks. Source tokens are not consumed by this API; native ranges remain available without `keepSourceTokens`. |
+| YAML positions can escape a subtree | Confirmed before correction: `#/components/schemas/Customer/properties/name` incorrectly matched the neighboring Account's name (zero-based line 6 instead of Customer's line 2). The reproduction is retained in the local test source; no Git commit was made. |
+| Line/indentation scanning is sufficient for all YAML | Refuted: it drops empty pointer segments and cannot reliably locate nested sequences, quoted escapes or flow collections. Replace it with AST map/sequence navigation and source offsets. |
+| One AST parse per diagnostic is necessary | Refuted. One source-bound resolver serves the entire batch. Structural checks reuse their existing document. Precise non-root Spectral ranges and empty batches do not trigger parsing. Style checks and OAS Check enrichment construct the resolver lazily once. |
+| A removed/added schema pair proves a rename | Refuted by a failing test: removing Customer and adding an unrelated Account rewrote Consumer's `$ref` and mutated the caller's proposal. Require an explicit `{ kind: 'model', rename: { from, to } }` matching the actual catalog change. Equal schemas also require intention. |
+| Modeling needs two pre-patch `toJS()` conversions | Refuted. Maintain the private native-value projection during an explicit rename and reuse it for patch comparisons. One conversion per successful edit is removed. |
+| A single YAML library is behaviorally interchangeable | Refuted by local runtime probes below. Keep both libraries and their existing schemas. |
+| All repeated traversals are dispensable | Refuted. Candidate graph checks, protected alias checks, transaction cloning, final graph/alias inspection and serializer alias-order verification enforce different guarantees. They remain. |
+
+The initial reproductions failed before implementation. Their assertions remain in
+`packages/oas-diagnostics/src/yaml-line-for-pointer.spec.ts` and
+`packages/studio-spec/src/modeling-yaml-edit.spec.ts`. The tests were not weakened
+or replaced with snapshots of incorrect output.
+
+### Parsing, conversion and serialization inventory
+
+| Path | Current responsibility and remaining work |
+| --- | --- |
+| `oas-parser/check-openapi.ts` | Editor syntax/structure: one native YAML parse and conversion, existing syntax-error priority. Structural positions reuse this AST. |
+| `oas-parser/parseProjectSpecYaml` in the same file | Backend admission already parsed once. Keep its direct `parse` path and error handling. `SaveProjectSpecUseCase` consumes its parsed document for admission metadata. |
+| `oas-parser/parse-info-fields.ts`, `update-info-title.ts` | Independent public operations for metadata extraction/update; parse the supplied string once. No global document cache is introduced. |
+| `oas-diagnostics/{yaml-position-resolver,attach-positions}.ts` | One AST/line index per batch needing fallback positions; native map indexes are local to that resolver. No JS conversion or external resource resolution. |
+| `oas-check/{check-openapi-with-ruleset,style-checks}.ts` | Structural validation owns its parse. Style positions are a separate lazily parsed batch when required; an AST is not added to the existing public result shape just to expose internal parser state. |
+| `studio-spec/yaml.ts`, `oas-diff/diff-openapi.ts` | Call the shared parser, benefiting from its single-pass conversion. |
+| `studio-spec/snapshots.ts` | Snapshot hydration still invokes multiple adapters: initial CORE graph check, identity/extras, needs/endpoints and three Modeling extension adapters. The benchmark counts these loads. Some use DEFAULT and others CORE; replacing all with one shared value would change conversion semantics. Deferred to a schema-compatibility migration. |
+| `studio-spec/info.ts` | CORE parsing, document/extension assembly and `js-yaml.dump` with `noRefs`; noRefs remains behind existing graph safety. |
+| `studio-spec/{needs,paths,security,endpoints-parse,modeling-parameters}.ts` | Existing DEFAULT-schema parsing in independent form adapters. Paths also exposes a parsed-object adapter. |
+| `studio-spec/{modeling-request-bodies,modeling-responses}.ts` | Existing CORE-schema parsing of private extension payloads. |
+| `studio-spec/import-openapi.ts` | Existing DEFAULT import, graph checks and normalized dump. This is intentionally distinct from preserving native YAML nodes in Modeling. |
+| `studio-spec/modeling-yaml-{document,paths,order,edit,safety}.ts` | Exact-source snapshot, isolated AST clone, targeted mutation, protected alias checks, serialization and final validation. `mergeModelingStudioYaml` can parse two sources when studio metadata must be merged; the identical-source fast path remains. |
+| `studio-spec/modeling-schema-{source,parse,build}.ts` | Native schema/projection comparison and form conversions. `JSON.stringify` comparisons remain where they identify semantic field changes or retain unsupported source fields. |
+| `oas-spectral/lint-openapi.ts` | Spectral owns its independent analysis parse. Range mapping retains precise positions; batch fallback parses at most once only if needed. No resolver, ruleset cache, worker or lint-result cache change. |
+| `oas-spectral/expand-missing-operation-id-diagnostics.ts` | Additional parse only on a particular degraded Spectral runtime-error path, to enumerate missing operation IDs. Retained: moving a parsed Spectral document across this error boundary would require a separate compatibility change. |
+| `oas-spectral/ruleset-bundle.ts` | Ruleset YAML and JS dependency analysis, distinct from contract parsing. Untouched. |
+| Frontend `project-spec-session.{parse,hydrate,merge}.ts` | CORE preview parsing and existing form dumps/locked merges. Source identity, revision fencing, invalid-draft behavior and persisted acknowledgements remain unchanged. |
+| Frontend `project-modeling-{actions,session,edit}.util.ts` and page | Pass explicit rename intention synchronously through projection to the domain transaction. No persistent pending-rename flag or asynchronous intent cache. Publication still compares the expected session entry. |
+| Backend get/import/metadata helpers; linter `worker.ts` | YAML-to-JSON downloads, import normalization, independent metadata access and admission/reference checks remain separate operations. The worker's reference guard and Spectral execution are unchanged. |
+
+The checked-in editor uses Ace (`openapi-yaml-editor.component.ts` and its loader).
+The audited frontend/package sources contain no Monaco integration. No editor or
+worker resource configuration is changed by this work.
+
+### Position and mutation decisions
+
+The resolver accepts RFC 6901 plain pointers or URI fragments, preserves empty
+segments, decodes `~0`/`~1`, distinguishes numeric map keys from sequence indexes,
+and uses native key/item ranges. Flow collections and CRLF input retain source-line
+mapping. Missing descendants fall back to their deepest existing parent; a missing
+root property returns null. Invalid or incomplete documents use available nodes
+best effort, without `toJS()` or alias expansion. Duplicate keys select the first
+source occurrence. A second YAML document is not used to invent a position in the
+first. Invalid pointer escapes return null.
+
+Value aliases follow native targets with cycle protection, including finite paths
+through recursive aliases. Anchored scalar mapping keys resolve at the alias key
+occurrence, not the anchor definition. Local OpenAPI references are followed only when direct descent
+fails, with visited-reference protection. External `$ref` values stay opaque. No
+HTTP, filesystem fetch, remote resolver or new network destination is introduced.
+Precise Spectral ranges remain authoritative, including inline value columns.
+
+An explicit model rename preserves its native pair, key location/order, comments
+and unsupported neighbors. Existing schema-reference traversal excludes annotations,
+example payloads, extension data and external `$id` scopes. Reuse the existing
+`renameModelingSchemaRef` helper, including literal replacement for `$` characters.
+A mismatched/stale rename refuses the transaction. No-op/failure leaves the source
+snapshot untouched. A rename copies only JS proposal ancestors containing references before updating
+them; opaque values and untouched branches retain their identity. Ordinary edits
+do not copy the full JS contract. The native transaction
+clone and the final invariants remain mandatory.
+
+The first non-mutating proposal implementation rewrote some references twice and
+regressed rename performance (about 4.9 seconds at 50,000 lines in the screening
+run). That implementation was rejected. The final implementation normalizes only
+a private rename proposal before patch comparisons, preserving one native rewrite
+per existing reference. Final build validation also excluded the browser/Node-specific
+`structuredClone` global from the framework-independent library: a focused copy-on-write
+proposal operation preserves opaque values and compiles with its existing ES2022 types. Final measurements below supersede that screening run.
+
+### Library governance probes
+
+The same local inputs were evaluated with the installed `yaml` and both `js-yaml`
+schemas; results are retained in the benchmark evidence.
+
+| Input | `yaml` default | `js-yaml` DEFAULT | `js-yaml` CORE |
+| --- | --- | --- | --- |
+| Plain `2026-12-15` | String | Date | String |
+| YAML merge key `<<` | Literal map entry | Expanded merge | Literal map entry |
+| `%YAML 1.1` with `yes` | Boolean true | String | String |
+| Explicit `!!set` | Set | Plain object | Rejected |
+
+Shared aliases and recursive aliases are also actual graph identities, not OpenAPI
+reference strings. The parser parity suite compares the new syntax path against
+a frozen copy of the old two-pass implementation for empty/scalar roots, malformed
+collections, duplicates, multiple documents, unresolved/shared/recursive aliases,
+expansion limits, YAML 1.1 conversions and explicit tags. A global migration or
+shared CORE object for DEFAULT consumers is not justified by these results.
+
+### Measurement protocol
+
+The benchmark source is `scripts/benchmark-yaml-ast.mjs`. It bundles historical
+package sources from Git and current sources into the same local runtime without
+changing the checkout. Synthetic OAS 3.1 contracts contain exactly 1,000, 3,000,
+10,000, 20,000 and 50,000 lines, many named schemas and local references. SHA-256
+identifies every input. The batch contains 1,000 diagnostics distributed over the
+full schema catalog. Warm edits reuse a snapshot bound to the exact source; three
+successive edits publish each resulting snapshot. Rename rewrites real consumers.
+Every edit is checked against its intended semantic document. Shared alias edits,
+syntax errors, multiple documents and cyclic refusal have additional assertions.
+
+Phases separately measure hydration, AST opening, syntax/structural checks, batch
+positions, AST clone, a reference full-JS clone, `toJS`, JSON comparisons, inspection,
+targeted mutation, serialization and final invariants; end-to-end cases measure
+warm edits, successive edits, rename and reorder. Candidate construction and result
+assertions are included in end-to-end timings, not in isolated phase measurements.
+Counters track native parses, js-yaml loads, AST clones/conversions/serializations,
+YAML safety inspections, graph checks and schema-reference traversals. They do not
+claim to count every internal parser/serializer visit.
+
+Two warmups precede seven measured samples. Explicit GC precedes each Node sample;
+GC/JIT remain sources of variance. CPU is process CPU time, heap/RSS deltas are
+before/after operation samples, and max RSS is the largest sampled RSS for that
+operation, not an instrumented peak or retained browser heap. RSS is affected by
+allocator history. P95 is the empirical nearest-rank statistic; with seven samples
+it is the maximum and is not a robust production-tail estimate. Node and Chromium
+results must not be compared as equivalent runtimes.
+
+Browser probes use native browser YAML builds in a blank Chromium page with offline
+networking and a closed loopback proxy. A queued timer measures main-thread delay
+caused by synchronous syntax validation and warm mutation. This measures library
+blocking, not full UI interaction latency or rendering. It does not imply a new
+worker or a background scheduling change.
+
+Reproduce the Node and browser campaigns **sequentially**, without concurrent builds
+or tests, using the same installed dependencies:
+
+```sh
+YAML_BENCHMARK_BASE=526f5f3 YAML_BENCHMARK_SAMPLES=7 \
+  YAML_BENCHMARK_OUTPUT=/tmp/apiora-yaml-node.json \
+  node --expose-gc scripts/benchmark-yaml-ast.mjs
+
+YAML_BENCHMARK_BASE=526f5f3 YAML_BENCHMARK_SAMPLES=7 \
+  YAML_BENCHMARK_SKIP_MATRIX=1 YAML_BENCHMARK_BROWSER=1 \
+  YAML_BENCHMARK_OUTPUT=/tmp/apiora-yaml-browser.json \
+  node --expose-gc scripts/benchmark-yaml-ast.mjs
+```
+
+### Final measured results
+
+Environment: Apple M4 Pro, 12 logical CPUs, 24 GiB RAM,
+darwin 25.5.0, Node v24.15.0, yaml 2.9.0, js-yaml 4.3.2, Chromium
+140.0.7339.186. Same fixtures/dependencies and two warmups/seven samples per side.
+The full phase, CPU, sampled heap/RSS, operation-count and browser timer evidence
+is in [yaml-ast-benchmark.json](./yaml-ast-benchmark.json).
+
+All table durations are milliseconds. Syntax and diagnostic P95 values are sample
+maxima under the protocol above.
+
+| Lines | Syntax median before → after | Syntax P95 before → after | 1,000 positions median before → after | Positions P95 before → after |
+| --- | --- | --- | --- | --- |
+| 1,000 | 22.71 → 11.66 | 24.91 → 12.37 | 26.62 → 13.47 | 27.90 → 13.83 |
+| 3,000 | 62.35 → 31.40 | 66.84 → 33.04 | 74.95 → 32.19 | 78.75 → 32.33 |
+| 10,000 | 222.22 → 107.67 | 227.31 → 113.31 | 243.61 → 92.31 | 256.94 → 98.08 |
+| 20,000 | 533.29 → 292.40 | 558.27 → 308.32 | 506.04 → 199.29 | 510.58 → 215.46 |
+| 50,000 | 2367.55 → 1100.23 | 2424.51 → 1214.69 | 1321.71 → 775.36 | 1329.92 → 783.37 |
+
+| Lines | Warm edit median before → after | Three edits median before → after | Rename median before → after | Reorder median before → after |
+| --- | --- | --- | --- | --- |
+| 1,000 | 8.12 → 8.13 | 21.24 → 20.48 | 9.50 → 9.08 | 6.92 → 6.72 |
+| 3,000 | 24.84 → 23.42 | 70.04 → 67.79 | 30.52 → 30.89 | 19.36 → 20.33 |
+| 10,000 | 73.69 → 75.61 | 213.90 → 217.56 | 118.20 → 121.63 | 60.39 → 59.28 |
+| 20,000 | 140.65 → 137.30 | 421.99 → 400.41 | 263.89 → 258.81 | 113.06 → 114.12 |
+| 50,000 | 374.59 → 347.92 | 1056.72 → 1034.26 | 1099.53 → 1101.76 | 294.08 → 287.55 |
+
+No general warm-edit, rename or reorder speedup is inferred from small differences.
+Warm editing at 10,000 lines is slightly slower in this Node sample; unaffected
+hydration/opening/clone/reorder phases also vary. The reliable structural changes
+are the parse/conversion counts and the reproduced integrity fixes.
+
+At 50,000 lines, isolated post-change phase medians/P95 are:
+
+| Phase | Median | P95 |
+| --- | --- | --- |
+| hydration | 277.04 | 295.67 |
+| open | 1152.36 | 1322.12 |
+| clone | 156.06 | 156.34 |
+| proposalClone | 13.85 | 14.29 |
+| toJS | 6.96 | 6.99 |
+| comparison | 5.85 | 5.94 |
+| inspection | 46.11 | 47.90 |
+| targetedMutation | 0.01 | 0.03 |
+| serialization | 85.85 | 97.56 |
+| invariants | 46.32 | 47.54 |
+
+Hydration still performs eight js-yaml loads and thirteen graph traversals on this
+fixture. It was measured and deliberately retained because its adapters do not all
+use the same schema. A warm ordinary mutation retains one AST clone, one YAML
+serialization, one YAML safety inspection and two graph checks. Its full AST→JS
+conversions drop from four to three; three successive edits drop from twelve to
+nine. Syntax/structural checks drop from two YAML parses to one. Batch fallback
+positions move from repeated line scans to one AST parse; precise Spectral ranges
+require zero extra parses. Native clone and serialization still dominate warm edits.
+
+| Lines | Browser syntax median before → after | Browser warm edit median before → after | Syntax queued-timer delay after | Warm-edit queued-timer delay after |
+| --- | --- | --- | --- | --- |
+| 1,000 | 9.40 → 4.80 | 5.00 → 5.30 | 4.80 | 5.30 |
+| 3,000 | 38.20 → 13.40 | 16.00 → 14.60 | 13.40 | 14.60 |
+| 10,000 | 107.90 → 51.80 | 50.90 → 48.50 | 51.80 | 48.50 |
+| 20,000 | 263.00 → 129.20 | 102.80 → 98.40 | 129.40 | 98.50 |
+| 50,000 | 1106.20 → 494.00 | 259.70 → 267.80 | 494.10 | 267.90 |
+
+The browser still executes synchronous long tasks on large contracts. Its warm-edit
+results do not show a consistent improvement; at 50,000 lines the median increases
+slightly in this campaign. No claim is made that editor blocking has disappeared.
+The queued timer is direct evidence of library main-thread blocking, not a complete
+user-interaction or rendering benchmark.
+
+### Sparse fallback regression and residual costs
+
+**Known performance regression:** resolving a single fallback pointer from a cold
+source requires a complete AST instead of the previous approximate line scan.
+The focused run uses the same valid fixtures, seven samples and two warmups:
+
+| Lines | Previous median/P95 | AST resolver median/P95 |
+| --- | --- | --- |
+| 1,000 | 0.06 / 0.06 | 11.96 / 12.54 |
+| 10,000 | 0.28 / 0.29 | 109.24 / 111.77 |
+| 50,000 | 1.39 / 1.41 | 1120.03 / 1268.87 |
+
+This is a correctness/cold-start tradeoff, not a universal positioning speedup.
+It must be considered when sizing workers that produce only a few root/missing
+Spectral ranges on very large contracts. Structural checks already share their
+AST; precise Spectral ranges bypass indexing. The frontend enrichment's existing
+100,000-character/250-problem ceilings remain unchanged. No global AST cache or
+silent loss of diagnostic positions is introduced to hide this cost.
+
+A separate local parser profile confirmed that disabling unique-key checks could
+reduce cold AST construction time. That shortcut was **not implemented**: native
+parser defaults, duplicate detection in admission/structural validation and all
+Modeling integrity checks remain intact. The position resolver is a best-effort
+locator, not a validator; reducing work there would need a deliberately scoped
+parser-compatibility decision. Default parser validation was not weakened merely
+to improve benchmark results.
+
+Partially invalid sources are measured separately at 1,000, 10,000 and 50,000
+lines for both syntax failure and batch positions. Their paired inputs and
+samples are in `browser.edgeResults` in the evidence JSON (these phases execute
+in Node before the browser probes). Shared-alias edits and cyclic/multiple-document
+refusals have semantic assertions in each campaign and dedicated regression tests.
+
+Reproduce the focused valid-source fallback campaign with:
+
+```sh
+YAML_BENCHMARK_BASE=526f5f3 YAML_BENCHMARK_SAMPLES=7 \
+  YAML_BENCHMARK_SKIP_MATRIX=1 YAML_BENCHMARK_EDGE_OPERATIONS=sparsePositions \
+  YAML_BENCHMARK_OUTPUT=/tmp/apiora-yaml-sparse.json \
+  node --expose-gc scripts/benchmark-yaml-ast.mjs
+```
+
+### Review decisions and intentionally deferred work
+
+- Retain the native transaction clone: it is the isolation boundary for failure
+  and stale-session rejection. No shared AST is modified in place.
+- Retain candidate/final graph checks, protected alias comparisons, unsupported
+  schema preservation, alias-order verification and snapshot invalidation rules.
+- Retain graph-safe `JSON.stringify` comparisons. Removing them without an equally
+  precise ownership/invariant proof would change patch/no-op behavior.
+- Retain the two YAML libraries and mixed-schema snapshot adapters. The measured
+  eight-load hydration path is a concrete future target, not a safe global rename
+  from one parser to another.
+- Retain Spectral's parser, ruleset cache, degraded-operation recovery parse,
+  reference guard, durable worker/cache pipeline and diagnostic result contracts.
+- Do not introduce a Web Worker, global AST cache, new HTTP endpoint, service,
+  remote import or network destination. A worker/off-thread strategy or reuse of
+  Spectral's own source map needs separate application-level measurements and parity.
+- The first reference-rewrite regression was rejected after measurement. The final
+  rename copies reference ancestors once and keeps one existing-reference native rewrite.
+- No broad style cleanup, version bump, infrastructure change or dependency-version
+  upgrade is part of this diff. The diagnostics package declares `yaml` 2.9.0,
+  already present in the workspace, because it now owns native AST access.
+
+The rename rows use a focused seven-sample rerun after replacing the full JS copy
+with reference-ancestor copying; all input hashes were checked against the main
+campaign. Their raw results are retained as `renameRecheck`. The standalone
+`proposalClone` phase is a reference full-JS clone experiment, not a phase used by
+ordinary mutations or the final rename implementation.
+
+Do not pass a mutated Modeling transaction AST to a position resolver as if its
+ranges were freshly parsed: serialization does not rebuild source offsets. The
+production structural-position path passes the document freshly parsed from its
+exact source; Spectral fallback builds its own per-operation source index. Reusing
+Modeling's editing snapshot to avoid this cost would risk stale diagnostic ranges.
+
+### Final verification and remaining limitations
+
+The stabilized code passed these checks, after the rename compilation issue was
+corrected without adding DOM/Node types or dependencies to the shared package:
+
+| Check | Result |
+| --- | --- |
+| `turbo run lint typecheck build --concurrency=1` | 30/30 tasks passed, including Angular, backend, worker and docs builds. |
+| `pnpm --filter @apiora/backend test --runInBand` | 51 suites / 193 tests passed. |
+| `turbo run test --filter='!@apiora/backend' --concurrency=1` | 21/21 tasks passed, including their required builds. |
+| Diagnostics / parser / studio-spec | 65 / 59 / 209 tests passed (5 / 3 / 25 suites). |
+| OAS Check / diff / Spectral | 5 / 7 / 62 tests passed (1 / 2 / 9 suites), including Business BPCE diagnostic parity. |
+| Frontend / linter | 602 / 31 tests passed (103 / 4 suites), including session identity, stale acknowledgements and cache/publication scenarios. |
+| Browser `modeling-integrity`, `modeling-schema-compatibility`, `modeling-save-coalescing` | Final full run: 17/17 passed in 45.8 seconds. API mocked, non-loopback access directed to a closed local proxy. |
+| Changed TypeScript/benchmark formatting | 23 files checked; the existing studio/frontend configurations were reused. Unmodified barrel/explorer formatting was preserved using ranges. |
+| `pnpm install --frozen-lockfile --ignore-scripts --offline` | Passed; no lockfile regeneration required. |
+| `node scripts/check-versions.mjs` | 17 manifests/release manifest match 0.35.0. No versioning change. |
+| `git diff --check` | Passed. |
+| `pnpm peers check` | Reports an inherited gRPC peer mismatch: installed 1.14.7 versus 1.14.5 in the Terminus lock record. Both records and the workspace override are identical to baseline main. Not suppressed or changed here. |
+
+There are 56 added test cases relative to the starting diagnostics/parser/studio
+suites. An initial browser run passed 16/17 and timed out during drag/drop in the
+3.0.2 lifecycle test. Its isolated rerun and the final full run passed. No assertion,
+timeout or retry policy was relaxed to obtain the final result. This remains a
+recorded timing-sensitive test observation, not proof of deterministic browser timing.
+
+The frontend retains four existing accessibility lint warnings and existing CommonJS
+optimization warnings. They do not fail the build and are outside this diff. No
+lint/TypeScript rule, integrity guard or test was disabled. Formatter-only changes
+outside the affected implementation were excluded where baseline layout differed.
+
+The browser suite covers Swagger 2/OAS 3.x edits, unsupported neighboring schemas,
+cyclic refusal without save, shared anchors/read-only aliases, referenced-model
+removal refusal, inline request edits, opaque payloads, rename followed by another
+edit, inverse/no-op saving, navigation flush, 412 preservation, project switching,
+reorder, export/download and reload. These are local mocked-API scenarios, not a
+new replay against a live BPCE backend, PostgreSQL, S3 or durable worker. Existing
+backend/linter unit and Spectral reference tests pass; no production dataset or
+BPCE environment was available for certification. Real lint-cache hit/miss and
+cross-service network traffic were not newly measured by this YAML-focused review.
+
+Residual risks are explicit: cold sparse positioning is slower, large synchronous
+browser tasks remain, snapshot hydration still parses eight times with mixed
+schemas, empirical tails/memory samples are limited, and custom/production
+contracts beyond the test corpus are unverified. Validate the sparse-fallback rate
+and worker latency on representative sanitized BPCE workloads before treating
+these package microbenchmarks as a production capacity estimate. A later source-map
+reuse/off-thread investigation must preserve diagnostic parity and require no new
+network opening.
+
+The implementation introduces no network destination or HTTP protocol change:
+all new work is in-process AST/proposal processing. The existing network topology,
+lint hashing/cache identity, durable job lifecycle and save coalescing remain intact.
+No staging, commit, push or release was performed; this report and diff await review.
+
+The batch, sparse and incomplete-position rows were remeasured after scalar alias-key
+coverage was added. Paired seven-sample results are retained in `positionsRecheck`,
+and source hashes match the earlier corpus. Syntax, mutation, cloning and browser
+probe paths were unchanged by that key-location correction. No figures from the
+screening rename regression or double-counted preliminary instrumentation are used
+as final operation-count evidence.

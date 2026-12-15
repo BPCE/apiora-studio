@@ -1,6 +1,8 @@
 import { ModelingYamlDocument } from './modeling-yaml-document';
 import { inspectModelingGraph } from './modeling-graph-safety';
 import { modelingSchemaReferencePaths } from './modeling-schema-reference-paths';
+import { renameModelingSchemaRef } from './modeling-schema-ref';
+import { prepareModelingRenameProposal } from './modeling-rename-proposal';
 import { omitApioraStudioExtensions, stripApioraStudioExtensionsFromYaml } from './info';
 import type { OpenApiDocument } from './info';
 import { isMap, isSeq } from 'yaml';
@@ -10,7 +12,8 @@ import type { ModelingYamlPath } from './modeling-yaml-order';
 import { mergeModelingStudioYaml, modelingEndpointSchemaPath } from './modeling-yaml-paths';
 
 export type ModelingEditContext =
-  | { kind: 'model' | 'parameter' }
+  | { kind: 'model'; rename?: { from: string; to: string } }
+  | { kind: 'parameter' }
   | { kind: 'requestBody' | 'response'; key: string | null };
 
 /** A form is a partial projection: only its explicitly owned schema may be patched. */
@@ -48,7 +51,7 @@ export function mutateModelingYaml(
     )
       return null;
     const previous: OpenApiDocument = document.toJS();
-    const next = candidate as OpenApiDocument;
+    let next = candidate as OpenApiDocument;
     const paths: ModelingYamlPath[] = [];
     if (context.kind === 'model') {
       paths.push(previous['swagger'] ? ['definitions'] : ['components', 'schemas']);
@@ -78,9 +81,18 @@ export function mutateModelingYaml(
       const added = Object.keys(afterSchemas ?? {}).filter(
         (key) => !Object.hasOwn(beforeSchemas ?? {}, key),
       );
-      const oldName = removed[0];
-      const newName = added[0];
-      if (removed.length === 1 && added.length === 1 && oldName && newName && beforeSchemas) {
+      const rename = context.rename;
+      if (
+        rename &&
+        (removed.length !== 1 ||
+          added.length !== 1 ||
+          removed[0] !== rename.from ||
+          added[0] !== rename.to)
+      ) {
+        throw new Error('The rename does not match the current schema catalog.');
+      }
+      if (rename && beforeSchemas) {
+        const { from: oldName, to: newName } = rename;
         const map = document.getIn(root, true);
         if (!isMap(map)) return null;
         const pair = map.items.find((item) => String(item.key) === oldName);
@@ -88,29 +100,18 @@ export function mutateModelingYaml(
         pair.key = document.createNode(newName);
         beforeSchemas[newName] = beforeSchemas[oldName];
         delete beforeSchemas[oldName];
-        const encoded = newName.replaceAll('~', '~0').replaceAll('/', '~1');
         for (const path of modelingSchemaReferencePaths(previous, oldName)) {
           const ref = valueAt(previous, path);
           if (typeof ref !== 'string') continue;
-          const updated = ref.replace(
-            /^(#\/(?:components\/schemas|definitions)\/)[^/]+/,
-            `$1${encoded}`,
-          );
+          const updated = renameModelingSchemaRef(ref, oldName, newName);
           document.setIn(path, updated);
+          setValueAt(previous, path, updated);
         }
-        for (const path of modelingSchemaReferencePaths(next, oldName)) {
-          const ref = valueAt(next, path);
-          if (typeof ref === 'string')
-            setValueAt(
-              next,
-              path,
-              ref.replace(/^(#\/(?:components\/schemas|definitions)\/)[^/]+/, `$1${encoded}`),
-            );
-        }
+        next = prepareModelingRenameProposal(next, oldName, newName);
         changed = true;
       }
     }
-    const patchedBefore = document.toJS();
+    const patchedBefore = previous;
     const patchedAfter = next;
     for (const path of paths) {
       changed = patch(path, valueAt(patchedBefore, path), valueAt(patchedAfter, path)) || changed;
@@ -157,7 +158,14 @@ export function mutateModelingYaml(
         const added = Object.keys(afterRecord).filter((key) => !Object.hasOwn(beforeRecord, key));
         const oldKey = removed[0];
         const newKey = added[0];
+        const schemaCatalog =
+          context.kind === 'model' &&
+          paths.some(
+            (owned) =>
+              owned.length === path.length && owned.every((key, index) => key === path[index]),
+          );
         if (
+          !schemaCatalog &&
           removed.length === 1 &&
           added.length === 1 &&
           oldKey &&

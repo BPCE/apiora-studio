@@ -44,3 +44,16 @@ import {
   loadSpecSnapshotsFromYaml,
 } from '@apiora/studio-spec';
 ```
+
+## Explicit model renames
+
+Native mutations accept `ModelingEditContext`. A rename must identify both names:
+`{ kind: 'model', rename: { from: 'Customer', to: 'Account' } }`.
+The removed and inserted schema names must match that intention. Ordinary removal
+and insertion never rewrite references. The engine retains the existing native key
+and comments for an explicit rename, updates literal schema references, and leaves
+annotation data and external references opaque. A rename copies only proposal ancestors containing references
+before updating them; the caller and canonical session remain unchanged until
+atomic publication. Ordinary edits reuse their proposal without a JS contract clone.
+
+See the [YAML/AST engineering validation](../../docs/validation/modeling-architecture-consolidation.md#yaml-and-ast-consolidation--2026-12-15).
