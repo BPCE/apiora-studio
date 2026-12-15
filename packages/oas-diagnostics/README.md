@@ -112,3 +112,17 @@ precise non-root Spectral ranges. No AST or position index is cached globally.
 - `@apiora/oas-parser` - syntax and structural validation
 - `@apiora/oas-spectral` - Spectral lint runner
 - `@apiora/contracts` - HTTP API shapes (`ProjectLintResponse`)
+
+### Pointer encoding and retained source positions
+
+Diagnostic pointers emitted by `spectralPathToJsonPointer` keep literal percent
+characters; their `#` marker does not make them URI-encoded fragments.
+`jsonPointerToSegments(pointer)` preserves that contract. Actual OpenAPI `$ref`
+fragments use `jsonPointerToSegments(ref, 'uri-fragment')`, decoding URI escapes
+exactly once before RFC 6901 escaping. Do not URI-decode persisted diagnostic paths.
+
+`attachYamlPositions` accepts an optional source line resolver. The Spectral package
+provides one backed by the original public Spectral source document, retaining the
+native resolver only where public locations are unavailable (notably aliases).
+Neither resolved document data nor mutated Modeling AST ranges replace source maps.
+See the [final PR review](../../docs/validation/modeling-architecture-consolidation.md#final-pr-209-engineering-review--2026-12-15).

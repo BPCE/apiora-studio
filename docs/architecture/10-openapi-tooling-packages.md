@@ -145,3 +145,12 @@ protected aliases, serialization verification and atomic publication remain requ
 not have the same timestamp, merge-key, set or YAML 1.1 behavior as `yaml`; the
 libraries are not interchangeable without a separate compatibility migration.
 See the [dated audit, decisions and measurements](../validation/modeling-architecture-consolidation.md#yaml-and-ast-consolidation--2026-12-15).
+
+The [final PR 209 review](../validation/modeling-architecture-consolidation.md#final-pr-209-engineering-review--2026-12-15)
+measures complete Spectral runs and real isolated API/worker scenarios. The durable
+worker explicitly disables optional position enrichment. Standalone enriched calls
+retain Spectral's original public source document and use native AST fallback only
+when its public source locator cannot provide a position. Internal diagnostic paths
+preserve literal percent characters; only actual URI reference fragments are decoded.
+Ace coordinate conversion occurs at the editor boundary, leaving wire positions
+one-based. No result-cache identity or network topology change is required.

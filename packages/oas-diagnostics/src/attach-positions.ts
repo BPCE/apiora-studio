@@ -13,8 +13,9 @@ const isDocumentRootLine = (line: number | undefined): boolean => line == null |
 export const attachYamlPositions = (
   diagnostics: OpenApiDiagnostic[],
   rawYaml: string,
+  sourceResolver?: YamlPositionResolver,
 ): OpenApiDiagnostic[] => {
-  let resolveLine: YamlPositionResolver | undefined;
+  let resolveLine = sourceResolver;
   return diagnostics.map((diagnostic) => {
     if (!diagnostic.path || diagnostic.path === '#') {
       return diagnostic;

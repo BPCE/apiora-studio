@@ -1,3 +1,4 @@
+import { jsonPointerToSegments } from './json-pointer-to-segments';
 import { isAlias, isMap, isNode, isScalar, isSeq, parseDocument } from 'yaml';
 import type { Document, Node, YAMLMap } from 'yaml';
 
@@ -7,24 +8,6 @@ interface MapEntry {
   node: Node | null;
   offset: number | undefined;
 }
-
-/** Decode an RFC 6901 pointer, including URI fragments, without discarding empty keys. */
-const segmentsForPointer = (pointer: string): string[] | null => {
-  let value = pointer;
-  if (value.startsWith('#')) {
-    try {
-      value = decodeURIComponent(value.slice(1));
-    } catch {
-      return null;
-    }
-  }
-  if (value === '') return [];
-  if (!value.startsWith('/') || /~(?:[^01]|$)/.test(value)) return null;
-  return value
-    .slice(1)
-    .split('/')
-    .map((part) => part.replace(/~1/g, '/').replace(/~0/g, '~'));
-};
 
 /** One source-bound AST and line index per operation; never resolves external resources. */
 export const createYamlPositionResolver = (
@@ -70,8 +53,9 @@ export const createYamlPositionResolver = (
   };
 
   return (pointer) => {
-    let segments = segmentsForPointer(pointer);
-    if (!segments?.length) return null;
+    const original = jsonPointerToSegments(pointer);
+    if (!original?.length) return null;
+    let segments = original.map((key) => ({ key, original: true }));
     let node = document.contents;
     let offset: number | undefined;
     let index = 0;
@@ -86,14 +70,15 @@ export const createYamlPositionResolver = (
       }
       const segment = segments[index]!;
       let child: MapEntry | undefined;
-      if (isMap(node)) child = entries(node).get(segment);
-      else if (isSeq(node) && /^(0|[1-9]\d*)$/.test(segment)) {
-        const item = node.items[Number(segment)];
+      if (isMap(node)) child = entries(node).get(segment.key);
+      else if (isSeq(node) && /^(0|[1-9]\d*)$/.test(segment.key)) {
+        const item = node.items[Number(segment.key)];
         if (isNode(item)) child = { node: item, offset: item.range?.[0] };
       }
       if (child) {
         offset = child.offset ?? offset;
         node = child.node;
+        if (segment.original) refs.clear();
         index += 1;
         aliases.clear();
         continue;
@@ -106,10 +91,13 @@ export const createYamlPositionResolver = (
           ref.value.startsWith('#') &&
           !refs.has(ref.value)
         ) {
-          const target = segmentsForPointer(ref.value);
+          const target = jsonPointerToSegments(ref.value, 'uri-fragment');
           if (target) {
             refs.add(ref.value);
-            segments = [...target, ...segments.slice(index)];
+            segments = [
+              ...target.map((key) => ({ key, original: false })),
+              ...segments.slice(index),
+            ];
             index = 0;
             node = document.contents;
             continue;

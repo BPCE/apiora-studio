@@ -703,3 +703,322 @@ and source hashes match the earlier corpus. Syntax, mutation, cloning and browse
 probe paths were unchanged by that key-location correction. No figures from the
 screening rename regression or double-counted preliminary instrumentation are used
 as final operation-count evidence.
+
+
+## Final PR 209 engineering review — 2026-12-15
+
+**GO WITH KNOWN LIMITATIONS** applies to PR #209 with the corrections below.
+The original revision `6113766` received a **NO GO** because of the confirmed
+positioning and reference traversal defects.
+
+The initial sparse-position figures above describe the original native-AST fallback,
+not the durable worker's actual execution path. This final review supersedes their
+operational interpretation. The standalone native resolver and alias fallback can
+still incur that cost; ordinary Spectral fallback now reuses the original source.
+
+Evidence: [complete measurements and sanitized real-test results](./yaml-ast-final-review.json).
+Main source reference: `24a24deb1ac5cc52f91941ad5e9965f926101dfa`; reviewed PR reference:
+`611376621b5c0e53e08faefe345168be1e17f336`. Paired source builds use the same installed
+runtime/dependencies and identical content/ruleset hashes, isolating the code change;
+they are not separate clean installs of both historical lockfiles.
+
+### Confirmed defects and corrections
+
+1. **Internal pointer/URI mismatch.** `spectralPathToJsonPointer` emits RFC 6901
+   escaping without URI encoding. Decoding its output as a URI changes literal
+   `%2F`/`%20` keys and rejects bare `%`. Four endpoint/key round-trip reproductions
+   failed on 6113766. The producer's persisted format is unchanged. The shared
+   `jsonPointerToSegments` defaults to internal pointers; actual local `$ref`
+   fragments explicitly request URI decoding, exactly once. No heuristic guesses
+   whether a percent sign was literal. Empty keys and RFC `~0`/`~1` remain supported.
+2. **Finite recursive references.** A global set of ref strings stopped a legitimate
+   second traversal of the same recursive schema. The reproducer now reaches the
+   correct property. Reference-target segments are distinguished from original
+   requested segments; only consumption of the latter resets cycle tracking.
+   Merely keying the guard by the expanding suffix was rejected: a reference such
+   as `A -> #/A/missing` grows the suffix forever. A bounded subprocess reproduced
+   that failed candidate (1,000 ms timeout); final tests cover both finite recursion
+   and non-consuming expanding cycles. No arbitrary traversal-depth cutoff was added.
+3. **Inherited Ace coordinate mismatch.** Real browser validation found a diagnostic
+   for source line 2 annotated at line 3. Parser/HTTP positions stay one-based;
+   `openapi-yaml-editor.component.ts` converts rows and columns to zero-based Ace
+   coordinates at the presentation boundary. This was inherited, not introduced by
+   6113766. The corrected real test verifies annotation, marker and activation cursor
+   all at zero-based row 1; the checked-in Playwright test also checks label `L2:1`.
+
+### Public Spectral APIs and source lifetime
+
+The installed public exports are `@stoplight/spectral-core` 1.23.0 `Document` and
+`Spectral.run`, and `@stoplight/spectral-parsers` 1.0.5 `Yaml`. Their shipped public
+`document.d.ts` exposes `data` and `getRangeForJsonPath(path, closest?)`;
+`spectral.d.ts` accepts a `Document` in `run`. The declarations and implementation
+were inspected, and ESM/CommonJS/off-thread package tests exercise the built exports.
+No protected parser result, private inventory, resolver graph or internal import is used.
+The already installed parser is declared as a direct dependency at the same version;
+no third-party version upgrade is introduced.
+
+Previously `run(content)` constructed its source document internally and discarded
+access to it before Apiora enrichment. The package now constructs **one** original
+`Document(content, Yaml)` inside the same error boundary and passes it to `run`.
+The source document is retained only for that operation. `runWithResolved().resolved`
+is not used as a source map: dereferenced paths may not exist at that location in
+the original YAML. The worker's source URI remains absent, preserving relative-ref
+behavior; parser options, formats and ruleset resolution remain unchanged.
+
+The Node-only `source-position-resolver.ts` walks original source data, follows only
+local refs and asks the public source locator for the existing path/nearest parent.
+It preserves finite-recursion/cycle protection and unknown-target parents. Array
+indexes are passed as numbers. Public locations are unavailable for some alias
+descendants; that case lazily creates the native AST resolver once, preserving
+correct anchor positions. Tests prove ordinary sparse fallback performs zero extra
+native parses and two alias queries create only one native resolver.
+
+The framework-independent diagnostics package receives an optional line-resolver
+callback, not a Spectral type. Existing two-argument callers retain the native path.
+No global AST/source cache is added. Neither a mutated Modeling AST nor its stale
+source ranges is reused. Precise non-root Spectral diagnostics still bypass fallback.
+
+### Operational measurements
+
+**The production durable worker does not run diagnostic enrichment.**
+`apps/linter/src/worker.ts:90` performs its existing external-ref guard parse, then
+calls Spectral with `attachPositions: false` at line 95. This setting is unchanged.
+Thus potential fallback diagnostics are present in its output but are not enriched
+there: native-position resolver constructions, enrichment parses and enrichment time
+are zero for every measured worker-mode run, on main and the corrected PR.
+Each run has one guard parse plus one Spectral source parse; no duplicate Spectral
+parse was introduced by explicitly retaining the source document.
+
+`benchmark-spectral-review.mjs` measures the complete Spectral engine invocation,
+including a native input parse in worker mode, with builtin OAS and the checked-in
+Business BPCE bundle. Worker transport, the guard's additional object walk, SQL/S3
+I/O and publication are covered by the real campaign separately, not folded into
+these CPU microbenchmarks. One warmup and three measured samples per paired case,
+explicit GC before each sample, Node 24.15.0 / Apple M4 Pro. P95 is the maximum of
+three samples and is not a production-tail estimate. CPU is process CPU, including
+GC helpers. Sampled heap/RSS are not instrumented peaks; the benchmark process also
+retains both implementations and baseline comparison data, so its RSS is not a
+Piscina-thread heap requirement or a pod sizing recommendation.
+
+All durations below are milliseconds. "Fallback candidates" excludes root/global
+paths; it does not mean the production worker actually performs fallback.
+
+| Lines | Ruleset | Diagnostics | Already precise | Fallback candidates | Main median/P95 | PR median/P95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1,000 | oas-default | 200 | 199 | 0 | 30.56 / 32.15 | 29.88 / 30.45 |
+| 1,000 | business-bpce | 2,390 | 1,988 | 394 | 121.98 / 125.06 | 117.00 / 120.24 |
+| 3,000 | oas-default | 600 | 599 | 0 | 84.81 / 87.39 | 83.92 / 89.62 |
+| 3,000 | business-bpce | 7,190 | 5,988 | 1,194 | 343.14 / 352.23 | 351.24 / 358.71 |
+| 10,000 | oas-default | 2,000 | 1,999 | 0 | 332.61 / 334.04 | 329.83 / 334.27 |
+| 10,000 | business-bpce | 23,990 | 19,988 | 3,994 | 1682.74 / 1702.94 | 1693.78 / 1702.82 |
+| 20,000 | oas-default | 4,000 | 3,999 | 0 | 937.02 / 941.84 | 929.50 / 934.13 |
+| 20,000 | business-bpce | 47,990 | 39,988 | 7,994 | 5146.01 / 5194.62 | 5147.00 / 5191.78 |
+| 50,000 | oas-default | 10,000 | 9,999 | 0 | 4652.67 / 4765.09 | 4680.80 / 4738.07 |
+| 50,000 | business-bpce | 119,990 | 99,988 | 19,994 | 30094.76 / 30342.46 | 28978.91 / 29877.01 |
+
+The paired full runs assert identical diagnostic codes, severities, paths and messages.
+A separate frozen string-based Spectral-call test checks the full worker diagnostic
+objects including source coordinates; Business golden tests and the real source-line
+checks also pass. No significant worker throughput improvement or degradation is
+inferred from these small timing differences: enrichment remains disabled there.
+At 50,000 lines the wide-schema stress fixture produces 119,990 Business diagnostics
+and approaches/exceeds the existing 30,000 ms task default on main already. It is
+not certified to fit the default 256 MiB worker heap or a BPCE pod's CPU/memory quota.
+That is an existing workload/resource boundary, not a sparse-fallback regression.
+Do not treat this stress point as a guaranteed production SLA or change limits to
+make it pass. Representative BPCE input sizes and configured budgets still need
+capacity sign-off in the target environment.
+
+The first screening run also attempted optional full enrichment of every Business
+diagnostic. Its 20,000-line case did not finish its warmup/three-sample batch within
+65 seconds after the preceding case; it was stopped. This is a censored **batch**,
+not a claim that one job exceeded 65 seconds. Production does not use this path.
+The controlled matrix below measures actual fallback demand separately.
+
+### Controlled sparse/fallback matrix
+
+The same original Spectral source document is already available in all variants;
+its creation is outside the enrichment-only timing. Columns compare main's historical
+scanner, the frozen PR 6113766 native-AST fallback, and the corrected retained-source
+adapter. The old scanner is a benchmark reference only; it is not restored to runtime.
+There are 0, 1, 5, 10, 50, 100 and 1,000 actual missing-format fallback diagnostics,
+distributed over each complete schema catalog. Every returned line is asserted.
+
+| Lines | Fallback count | Main median | 6113766 median | Corrected PR median |
+| --- | --- | --- | --- | --- |
+| 1,000 | 0 | 0.010 | 0.015 | 0.013 |
+| 1,000 | 1 | 0.134 | 11.686 | 0.099 |
+| 1,000 | 5 | 0.239 | 12.028 | 0.107 |
+| 1,000 | 10 | 0.459 | 11.798 | 0.153 |
+| 1,000 | 50 | 1.940 | 11.354 | 0.310 |
+| 1,000 | 100 | 3.775 | 12.379 | 0.563 |
+| 1,000 | 1,000 | 42.116 | 13.594 | 3.008 |
+| 3,000 | 0 | 0.008 | 0.008 | 0.009 |
+| 3,000 | 1 | 0.141 | 32.514 | 0.047 |
+| 3,000 | 5 | 0.562 | 29.394 | 0.057 |
+| 3,000 | 10 | 1.117 | 29.377 | 0.233 |
+| 3,000 | 50 | 5.350 | 28.821 | 0.969 |
+| 3,000 | 100 | 10.425 | 29.465 | 0.769 |
+| 3,000 | 1,000 | 105.564 | 30.513 | 6.539 |
+| 10,000 | 0 | 0.006 | 0.006 | 0.007 |
+| 10,000 | 1 | 0.379 | 106.533 | 0.049 |
+| 10,000 | 5 | 1.752 | 107.022 | 0.157 |
+| 10,000 | 10 | 3.507 | 116.133 | 0.207 |
+| 10,000 | 50 | 17.552 | 106.060 | 0.965 |
+| 10,000 | 100 | 34.819 | 106.615 | 1.788 |
+| 10,000 | 1,000 | 343.413 | 109.536 | 17.172 |
+| 20,000 | 0 | 0.009 | 0.009 | 0.012 |
+| 20,000 | 1 | 0.886 | 242.262 | 0.089 |
+| 20,000 | 5 | 3.565 | 242.240 | 0.204 |
+| 20,000 | 10 | 7.113 | 248.688 | 0.415 |
+| 20,000 | 50 | 35.481 | 246.260 | 1.675 |
+| 20,000 | 100 | 72.080 | 247.268 | 3.161 |
+| 20,000 | 1,000 | 738.956 | 249.736 | 32.163 |
+| 50,000 | 0 | 0.010 | 0.010 | 0.008 |
+| 50,000 | 1 | 1.961 | 1056.693 | 0.356 |
+| 50,000 | 5 | 9.306 | 1075.968 | 0.618 |
+| 50,000 | 10 | 18.500 | 1075.246 | 1.039 |
+| 50,000 | 50 | 91.033 | 1002.856 | 4.271 |
+| 50,000 | 100 | 183.916 | 1032.181 | 8.927 |
+| 50,000 | 1,000 | 1925.165 | 1101.347 | 73.681 |
+
+For nonempty batches 6113766 builds one AST and performs one additional native parse;
+for ordinary source-locatable batches the corrected PR builds zero native resolvers
+and performs zero extra parses. Empty batches parse nothing. A lightweight public
+source-locator closure is scoped to an enriched call, while precise diagnostics
+perform no lookup. Alias descendants without public source locations retain the
+known cold AST cost, once per operation. The default durable worker is unaffected
+because it requests no enrichment at all. The raw JSON retains all timings, CPU,
+heap/RSS samples and parser/resolver counters; no theoretical gain is presented as
+a measured full-worker gain.
+
+Reproduce the two paired campaigns sequentially, with current dependencies installed:
+
+```sh
+SPECTRAL_REVIEW_OUTPUT=/tmp/spectral-jobs.json \
+  node --expose-gc scripts/benchmark-spectral-review.mjs
+SPECTRAL_REVIEW_MICRO_ONLY=1 SPECTRAL_REVIEW_OUTPUT=/tmp/spectral-fallbacks.json \
+  node --expose-gc scripts/benchmark-spectral-review.mjs
+```
+
+### Cache identity, result reuse and rollout
+
+- `apps/linter/build.ts:8` includes distributed oas-spectral/oas-diagnostics code
+  in the engine fingerprint, together with the frozen lockfile and runtime package
+  versions (lines 28–48). `engine.ts` additionally hashes Node version and resolver
+  policy. Normal builds already cover these code changes; no arbitrary version,
+  protocol, job identity or cache salt is introduced.
+- `worker.ts:51` keys the compiled-ruleset cache by engine, resolver policy and
+  immutable bundle hash, verifies transport bytes and retains its bounded LRU.
+  This is a **compiled ruleset cache**, not cross-revision analysis-result reuse.
+- Request identity and result reuse are distinct. Save replay with the same request
+  ID returns the same acknowledgement and creates one revision/job/run. Check-request
+  replay can return its existing result for the original request; a new request ID
+  represents a new execution. Nothing here rewrites historical request identities.
+- `claim-lint-job.ts:36` filters exact engine compatibility. Settlement/publication
+  also fence lease, generation, revision, ruleset, engine, policy and current request.
+  An incompatible worker cannot silently consume another engine's jobs.
+- `project-lint-read.queries.ts:40` compares published job/state engine identities;
+  it does **not** invalidate every publication merely because the configured API
+  engine changed. Legacy transition code handles legacy-v1 specifically, not every
+  future build. Old publications may remain current until a normal new request.
+  That is safe for these corrections: the durable worker's unenriched result format
+  and coordinates are unchanged. Structural checks/Ace presentation are client-side,
+  and optional source enrichment is not stored by this worker. Internal pointer
+  serialization is unchanged, so existing cached raw paths remain consumable.
+- Roll out matching API configuration and worker engine IDs derived from the actual
+  built worker image/runtime. During overlap, old workers drain old-engine requests;
+  new workers claim new-engine requests. Without a matching worker, jobs wait rather
+  than being processed under the wrong identity. The review does not certify a
+  particular BPCE deployment's rollout automation. A future stored-result semantic
+  change would need a targeted reanalysis policy; no global invalidation is justified
+  for the present worker path.
+
+The real test derived a previous engine ID from the earlier **local build artifact**,
+not an invented ID or a claimed main production image. While the isolated current
+worker was paused and a genuine new API-created job was queued, an old-engine claim
+returned null. The worker was resumed in a finally block; a new publication completed,
+the prior publication was stale, and pinned old pagination returned HTTP 409. Normal
+ETag reuse returned 304 with zero new jobs. Existing engine-stamp tests also verify
+relocation invariance and sensitivity to distributed code, lockfile, Node and policy.
+
+### Real isolated validation and network controls
+
+The existing `modeling-review-environment.mjs` created a unique
+`modeling_review_<uuid>` database and `modeling-review-<uuid>` S3 bucket on local
+services, a real Nest API and the real durable Piscina worker. No production data
+was used. Existing engineering scripts were reused; ephemeral copies added browser
+proxy/route restrictions and HTTP-origin recording. Node socket connections were
+restricted to loopback by a test-only preload. No application/infrastructure network
+policy was changed. Credentials stayed in the mode-0600 state file, not the report.
+
+Ten existing live scenarios passed: ordinary save, late acknowledgement, lost-ack
+replay, stale precondition, unsupported-schema integrity for Swagger 2/OAS 3.0/OAS 3.1,
+shared-alias neighbor preservation, cyclic refusal without a save/job, and idempotent
+save replay. They check accepted PUTs, revisions, jobs, actual Spectral executions,
+publication generations and saved diagnostic lines. Three real schema lifecycle
+scenarios (3.0.2/3.0.3/3.1.0) additionally passed referenced-model rename, opaque
+neighbor preservation, save coalescing, export and reload. The targeted
+`yaml-ast-final-review-live.mjs` checks nonempty published diagnostics against saved
+YAML, ETag reuse, engine mismatch fencing, stale pagination and Ace annotations,
+markers and activation cursor. Ace’s Problems console displays local structural
+diagnostics; it is not the durable worker’s linter-aside stream. Server publication
+coordinates were checked against immutable saved YAML separately. The checked-in
+Ace Playwright regression passes too.
+
+Across the isolated session (including reproductions/setup), instrumentation observed
+50 real pool executions: one compiled-ruleset cache miss, 49 hits and one maximum
+cache entry. These are execution/cache observations, not 50 distinct test scenarios.
+Observed browser HTTP origins were `127.0.0.1:4200` and logical `localhost:3000`;
+the latter was forwarded to the isolated real API at `127.0.0.1:3107`. API/worker used
+local PostgreSQL and S3. Non-loopback browser requests were blocked, and no denied
+non-loopback Node connection was recorded. This is an application-level controlled
+egress test, not a packet capture or a certification of BPCE production routing.
+There are no new production network destinations, remote imports, worker endpoints
+or frontend-to-storage/database connections in this diff.
+
+Reproduction entry points: build the workspace; start the isolated environment with
+`node scripts/modeling-review-environment.mjs start`; start the local frontend on
+4200; run the existing live scripts with that private state file and the targeted
+new script; stop using the environment script's guarded `stop` command. The new
+script validates the isolated database prefix and local URLs. Set
+`YAML_REVIEW_PREVIOUS_ENGINE_ARTIFACT` to a saved prior build stamp to include the
+controlled engine-claim check. Never copy the private state file into documentation.
+
+### Contradictory diff review and acceptance conditions
+
+The extra surface is limited to a shared pointer decoder, the Node-only public-source
+adapter, an optional backwards-compatible diagnostics callback, explicit traversal
+progress, the Ace coordinate boundary, tests and engineering evidence. The two tree
+walkers operate on different owned representations (native YAML nodes versus public
+Spectral source data); a generic cross-parser visitor was deliberately not introduced.
+No global AST cache, unbounded source retention, internal Spectral API, hydration
+refactor, js-yaml migration, Web Worker, general Angular optimization, gRPC fix or
+manual cache invalidation is included. Source metadata dies with its operation;
+the existing compiled-ruleset cache remains bounded. Existing consumers keep their
+public diagnostic/HTTP schemas and one-based wire coordinates.
+
+Acceptance requires delivering the local fixes before merge, retaining the native
+fallback for unsupported source-map locations, deploying matching engine identities,
+and treating the 50,000-line/high-diagnostic fixture as a resource-limit stress case,
+not a guaranteed default-worker SLA. Production datasets, container quotas, rolling
+orchestrator behavior and packet-level routing were not available for certification.
+Subject to those explicit conditions, **GO WITH KNOWN LIMITATIONS**. No new network
+opening or global result-cache flush is required by these changes.
+
+
+### Final verification of the review corrections
+
+The corrected tree passes 71 diagnostics tests, 73 Spectral tests (including built
+ESM/CJS and off-thread consumers), 59 parser tests, 209 studio-spec tests, 602 frontend
+tests, 193 backend tests and 31 linter tests; other workspace test tasks also pass.
+The new mocked Ace test passes, in addition to the 14 real isolated scenarios above.
+A separate 105-case matrix rerun asserts the exact expected source line for every
+fallback count/size/implementation; its single samples are validation evidence and
+are not substituted for the three-sample timing tables. The reproductions remain
+checked in. The existing gRPC peer mismatch remains outside scope.
+
+The local API/worker were stopped and their unique database/bucket were removed
+using the guarded existing helper; the owned frontend was stopped too. Existing
+Docker services and development data were left running/unchanged. No private state
+file, token or database connection string is included in the evidence JSON.

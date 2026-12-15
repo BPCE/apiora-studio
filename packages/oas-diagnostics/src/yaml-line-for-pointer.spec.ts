@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { attachYamlPositions } from './attach-positions';
+import { spectralPathToJsonPointer } from './spectral-path-to-json-pointer';
 import { yamlLineForPointer } from './yaml-line-for-pointer';
 
 const SAMPLE = `openapi: 3.0.3
@@ -122,7 +123,12 @@ describe('AST source positions', () => {
       2,
     ],
     ['escaped pointer', '"a/b":\n  "~name": value\n', '#/a~1b/~0name', 1],
-    ['URI fragment', '"a b":\n  "c/d": value\n', '#/a%20b/c~1d', 1],
+    [
+      'URI fragment in a local ref',
+      '"a b":\n  "c/d": value\nschema: {$ref: "#/a%20b"}\n',
+      '#/schema/c~1d',
+      1,
+    ],
     ['quoted escaped key', '"a\\"b":\n  name: value\n', '/a"b/name', 1],
     ['flow mapping', 'schemas: {Customer: {type: string}}\n', '#/schemas/Customer/type', 0],
     ['flow sequence', 'enum: [first, second]\n', '#/enum/1', 0],
@@ -177,4 +183,27 @@ it('resolves a finite path through a recursive alias without expanding it', () =
 it('resolves an anchored scalar used as a mapping key at the alias occurrence', () => {
   const source = 'name: &field title\ninfo:\n  *field : Demo\n';
   expect(yamlLineForPointer(source, '#/info/title')).toBe(2);
+});
+
+it.each(['%', '%2F', '%20', 'a/b~c%2F'])('round-trips an internal pointer containing %s', (key) => {
+  const source = `paths:\n  ${JSON.stringify('/' + key)}:\n    get: {}\n`;
+  expect(yamlLineForPointer(source, spectralPathToJsonPointer(['paths', '/' + key, 'get']))).toBe(
+    2,
+  );
+});
+
+it('follows the same recursive ref again after consuming finite path segments', () => {
+  const source =
+    'components:\n  schemas:\n    Node:\n      properties:\n        name: {type: string}\n        child: {$ref: "#/components/schemas/Node"}\n';
+  expect(
+    yamlLineForPointer(
+      source,
+      '#/components/schemas/Node/properties/child/properties/child/properties/name',
+    ),
+  ).toBe(4);
+});
+
+it('terminates refs whose expansion grows without consuming the original path', () => {
+  const source = 'A: {$ref: "#/A/missing"}\n';
+  expect(yamlLineForPointer(source, '#/A/name')).toBe(0);
 });

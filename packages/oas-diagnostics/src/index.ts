@@ -30,3 +30,4 @@ export {
 } from './compare-lint-analyses';
 
 export { createYamlPositionResolver, type YamlPositionResolver } from './yaml-position-resolver';
+export { jsonPointerToSegments } from './json-pointer-to-segments';

@@ -11,13 +11,26 @@ import { mapSpectralRuntimeErrors } from "./map-spectral-runtime-errors";
 import { resolveRuleset } from "./resolve-ruleset";
 import { rulesetRefKey } from "./ruleset-ref-key";
 import type { RulesetRef } from "./types";
+import type { YamlParserResult } from "@stoplight/spectral-parsers";
+import * as spectralParsers from "@stoplight/spectral-parsers";
+import { createSpectralSourceResolver } from "./source-position-resolver";
 import * as spectralCore from "@stoplight/spectral-core";
-import type { Spectral as SpectralInstance } from "@stoplight/spectral-core";
+import type {
+  Document as SpectralDocument,
+  Spectral as SpectralInstance,
+} from "@stoplight/spectral-core";
 
 // Spectral is CommonJS: Node ESM cannot infer its tslib re-exports.
-const { Spectral } =
+const { Spectral, Document } =
   (spectralCore as typeof spectralCore & { default?: typeof spectralCore })
     .default ?? spectralCore;
+
+const { Yaml } =
+  (
+    spectralParsers as typeof spectralParsers & {
+      default?: typeof spectralParsers;
+    }
+  ).default ?? spectralParsers;
 
 export interface LintOpenApiOptions {
   attachPositions?: boolean;
@@ -85,10 +98,14 @@ const runSpectralResult = async (
   spectral: SpectralInstance,
   options: Pick<LintOpenApiOptions, "attachPositions">,
 ): Promise<SpectralAnalysisResult> => {
+  let document:
+    | SpectralDocument<unknown, YamlParserResult<unknown>>
+    | undefined;
   let results;
 
   try {
-    results = await spectral.run(content);
+    document = new Document(content, Yaml);
+    results = await spectral.run(document);
   } catch (error) {
     const diagnostics = expandMissingOperationIdDiagnostics(
       content,
@@ -101,7 +118,11 @@ const runSpectralResult = async (
 
     return {
       quality: "degraded",
-      diagnostics: attachYamlPositions(diagnostics, content),
+      diagnostics: attachYamlPositions(
+        diagnostics,
+        content,
+        document ? createSpectralSourceResolver(document, content) : undefined,
+      ),
     };
   }
 
@@ -113,7 +134,11 @@ const runSpectralResult = async (
 
   return {
     quality: "complete",
-    diagnostics: attachYamlPositions(diagnostics, content),
+    diagnostics: attachYamlPositions(
+      diagnostics,
+      content,
+      document ? createSpectralSourceResolver(document, content) : undefined,
+    ),
   };
 };
 

@@ -759,6 +759,9 @@ importers:
       '@stoplight/spectral-core':
         specifier: ^1.23.0
         version: 1.23.0
+      '@stoplight/spectral-parsers':
+        specifier: ^1.0.5
+        version: 1.0.5
       '@stoplight/spectral-ruleset-bundler':
         specifier: ^1.7.0
         version: 1.7.0
