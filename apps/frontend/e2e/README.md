@@ -18,9 +18,22 @@ pnpm test:front:e2e
 
 Playwright starts `ng serve` on `127.0.0.1:4200` unless a server is already running (`reuseExistingServer`). Skip auto-start with `E2E_SKIP_WEBSERVER=1` when you already have the app up.
 
+## Security persistence
+
+Run `security-requirements.spec.ts` from the repository root with the isolated review environment. It uses a temporary PostgreSQL database, object storage and a real API. Start the local dependencies and build the backend and worker first. Use the directory printed by the start command as `REVIEW_DIR`.
+
+```bash
+node scripts/modeling-review-environment.mjs start
+REVIEW_DIR='/tmp/apiora-modeling-review-<id>'
+APIORA_REVIEW_STATE="$REVIEW_DIR/state.json" pnpm --filter @apiora/frontend exec playwright test security-requirements.spec.ts
+node scripts/modeling-review-environment.mjs stop "$REVIEW_DIR"
+```
+
+The suite skips when `APIORA_REVIEW_STATE` is unset. Keep the state file private.
+
 ## What is mocked
 
-API calls under `/v1/**` are mocked (no backend required). Auth is a fake JWT in `sessionStorage`. Spec YAML is held in memory so PUT updates survive tab navigation within a test.
+In the other suites, API calls under `/v1/**` are mocked (no backend required). Auth is a fake JWT in `sessionStorage`. Spec YAML is held in memory so PUT updates survive tab navigation within a test.
 
 ## Scenarios (`project-sync.spec.ts`)
 

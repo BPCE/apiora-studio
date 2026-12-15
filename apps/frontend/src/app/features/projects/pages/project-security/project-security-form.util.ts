@@ -18,6 +18,7 @@ export type EndpointSecurityBlock = {
   method: string;
   path: string;
   lines: EndpointSecurityLineForm[];
+  inherits: boolean;
 };
 
 export function namedSecuritySchemes(schemes: SecuritySchemeForm[]): string[] {
@@ -80,6 +81,7 @@ export function buildEndpointSecurityBlocks(
       method: row.method,
       path: row.path,
       lines: overrides[key] ?? [],
+      inherits: !Object.hasOwn(overrides, key),
     };
   });
 }
@@ -121,7 +123,10 @@ export function removeSecuritySchemeAt(
   const globalRequirements = form.globalRequirements.filter((req) => req.scheme !== removed);
   const endpointOverrides = { ...form.endpointOverrides };
   for (const [key, lines] of Object.entries(endpointOverrides)) {
-    endpointOverrides[key] = lines.filter((line) => line.scheme !== removed);
+    if (!lines.length) continue;
+    const remaining = lines.filter((line) => line.scheme !== removed);
+    if (remaining.length) endpointOverrides[key] = remaining;
+    else delete endpointOverrides[key];
   }
   return { ...form, schemes, globalRequirements, endpointOverrides };
 }
@@ -235,7 +240,9 @@ export function removeEndpointSecurityLineAt(
   lineIndex: number,
 ): OpenApiSecurityForm {
   const lines = (form.endpointOverrides[blockKey] ?? []).filter((_, i) => i !== lineIndex);
-  const endpointOverrides = { ...form.endpointOverrides, [blockKey]: lines };
+  const endpointOverrides = { ...form.endpointOverrides };
+  if (lines.length) endpointOverrides[blockKey] = lines;
+  else delete endpointOverrides[blockKey];
   return { ...form, endpointOverrides };
 }
 

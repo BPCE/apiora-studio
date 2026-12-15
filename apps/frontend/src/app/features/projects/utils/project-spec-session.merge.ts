@@ -562,7 +562,7 @@ export function mergeComponentsRich(
  * Form rebuilds often lose oauth scope descriptions (`write:pets: write:pets`).
  * Keep locked descriptions when the form only has tautological scope text.
  */
-function mergeSecuritySchemesRich(locked: unknown, next: unknown): unknown {
+export function mergeSecuritySchemesRich(locked: unknown, next: unknown): unknown {
   const lockedRec = asRecord(locked) ?? {};
   const nextRec = asRecord(next);
   if (!nextRec) {

@@ -87,7 +87,7 @@ import { PROJECT_STEP_CODE_CONSOLE_HEIGHT_KEY } from '../../utils/editor/project
 import { scheduleSyncProjectCurrentStep } from '../../utils/project-current-step.util';
 import {
   applyCodeEditorYaml,
-  applyFormExport,
+  applySecurityFormEdit,
   bootstrapSessionAfterPageHydrate,
   createProjectSpecPersistHost,
   mergeInfoWithLatestProjectState,
@@ -388,6 +388,15 @@ export class ProjectSecurityPage implements OnInit {
     this.schedulePersistFromForm();
   }
 
+  protected setEndpointAuthentication(key: string, inherit: boolean): void {
+    this.patchSecurityForm((form) => {
+      const endpointOverrides = { ...form.endpointOverrides };
+      if (inherit) delete endpointOverrides[key];
+      else endpointOverrides[key] = [];
+      return { ...form, endpointOverrides };
+    });
+  }
+
   protected updateEndpointLine(
     blockKey: string,
     lineIndex: number,
@@ -575,11 +584,22 @@ export class ProjectSecurityPage implements OnInit {
   }
 
   private patchSecurityForm(updater: (form: OpenApiSecurityForm) => OpenApiSecurityForm): void {
+    if (!this.autoSaveEnabled || this.loading()) return;
+    const previous = this.securityForm();
+    const next = updater(previous);
+    try {
+      applySecurityFormEdit(this.specSession, this.projectId, previous, next);
+    } catch {
+      this.toast.show(
+        'Cannot safely update security. Check for duplicate schemes or shared YAML nodes.',
+        { variant: 'danger' },
+      );
+      return;
+    }
+    this.securityForm.set(next);
     this.allowFormSessionExport = true;
-    this.securityForm.update(updater);
     this.syncSpecExtrasSecurityComponents();
     this.formRevision.update((revision) => revision + 1);
-    this.syncSessionFromForm();
     this.codeEditor?.notifyFormRevision();
   }
 
@@ -647,19 +667,6 @@ export class ProjectSecurityPage implements OnInit {
       this.specPersist.enqueue();
     }
     return true;
-  }
-
-  private syncSessionFromForm(): void {
-    if (!this.autoSaveEnabled || this.loading() || !this.allowFormSessionExport) {
-      return;
-    }
-    applyFormExport(
-      this.specSession,
-      this.projectId,
-      this.buildExportYaml(),
-      this.buildCurrentYaml(),
-      { schemesAuthority: true },
-    );
   }
 
   private applyPersistedSpec(saved: ProjectSpecPersistSaved): void {
