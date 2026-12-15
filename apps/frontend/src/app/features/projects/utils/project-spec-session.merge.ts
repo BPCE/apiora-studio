@@ -558,11 +558,40 @@ export function mergeComponentsRich(
   return result;
 }
 
+// Only discard fields owned by the authentication method being replaced.
+function previousSchemeFields(
+  previous: Record<string, unknown>,
+  next: Record<string, unknown>,
+): string[] {
+  if (!next['type']) return [];
+  if (previous['type'] === next['type']) {
+    return previous['type'] === 'http' &&
+      previous['scheme'] === 'bearer' &&
+      next['scheme'] &&
+      next['scheme'] !== 'bearer'
+      ? ['bearerFormat']
+      : [];
+  }
+
+  switch (previous['type']) {
+    case 'http':
+      return ['scheme', 'bearerFormat'];
+    case 'apiKey':
+      return ['in', 'name'];
+    case 'openIdConnect':
+      return ['openIdConnectUrl'];
+    case 'oauth2':
+      return 'flows' in previous ? ['flows'] : ['flow', 'authorizationUrl', 'tokenUrl', 'scopes'];
+    default:
+      return [];
+  }
+}
+
 /**
  * Form rebuilds often lose oauth scope descriptions (`write:pets: write:pets`).
  * Keep locked descriptions when the form only has tautological scope text.
  */
-function mergeSecuritySchemesRich(locked: unknown, next: unknown): unknown {
+export function mergeSecuritySchemesRich(locked: unknown, next: unknown): unknown {
   const lockedRec = asRecord(locked) ?? {};
   const nextRec = asRecord(next);
   if (!nextRec) {
@@ -583,6 +612,9 @@ function mergeSecuritySchemesRich(locked: unknown, next: unknown): unknown {
     }
 
     const mergedScheme: Record<string, unknown> = { ...lockedScheme, ...nextSchemeRec };
+    for (const field of previousSchemeFields(lockedScheme, nextSchemeRec)) {
+      if (!Object.hasOwn(nextSchemeRec, field)) delete mergedScheme[field];
+    }
     const lockedFlows = asRecord(lockedScheme['flows']);
     const nextFlows = asRecord(nextSchemeRec['flows']);
     if (lockedFlows && nextFlows) {

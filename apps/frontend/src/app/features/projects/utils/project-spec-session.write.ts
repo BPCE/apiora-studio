@@ -1,8 +1,10 @@
 import {
   inspectModelingGraph,
+  mergeModelingStudioYaml,
   omitApioraStudioExtensions,
   stripApioraStudioExtensionsFromYaml,
   type OpenApiDocument,
+  type OpenApiSecurityForm,
 } from '@apiora/studio-spec';
 
 import type {
@@ -21,6 +23,7 @@ import {
   isBlankOpenApiYaml,
   tryParseOpenApiPreviewDocument,
 } from './project-spec-session.parse';
+import { patchSecurityYaml } from './project-spec-session.security';
 
 function documentFromExportYaml(yaml: string): OpenApiDocument {
   if (isBlankOpenApiYaml(yaml)) {
@@ -87,6 +90,26 @@ export function applyCodeEditorYaml(
     persistedYaml: persistedYaml.trim() || lockedExport || EMPTY_OPENAPI_YAML,
     exportLocked: true,
     origin: 'code',
+  });
+}
+
+export function applySecurityFormEdit(
+  session: ProjectSpecSessionService,
+  projectId: string,
+  before: OpenApiSecurityForm,
+  after: OpenApiSecurityForm,
+): void {
+  const previous = session.get(projectId);
+  const source =
+    previous && !isBlankOpenApiYaml(previous.exportYaml)
+      ? mergeModelingStudioYaml(previous.exportYaml, previous.persistedYaml)
+      : EMPTY_OPENAPI_YAML;
+  const persistedYaml = patchSecurityYaml(source, before, after);
+  writeSession(session, projectId, previous, {
+    exportYaml: stripApioraStudioExtensionsFromYaml(persistedYaml),
+    persistedYaml,
+    exportLocked: true,
+    origin: 'form',
   });
 }
 

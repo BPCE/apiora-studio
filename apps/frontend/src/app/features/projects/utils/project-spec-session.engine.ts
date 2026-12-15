@@ -25,6 +25,7 @@ export {
 export {
   applyCodeEditorYaml,
   applyFormExport,
+  applySecurityFormEdit,
   hydrateSessionFromServer,
   bootstrapSessionAfterPageHydrate,
   resolveEditorYaml,

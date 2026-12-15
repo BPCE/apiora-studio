@@ -21,6 +21,7 @@ export { bindProjectSpecUnloadGuard, createSerialPersist } from './project-spec-
 export {
   applyCodeEditorYaml,
   applyFormExport,
+  applySecurityFormEdit,
   bootstrapSessionAfterPageHydrate,
   EMPTY_OPENAPI_YAML,
   hydrateSessionFromServer,
