@@ -64,7 +64,7 @@ overrides:
   form-data: 4.0.7
   # Older glob releases have no fix for GHSA-c6wh-w8c3-cv3g.
   'glob@7': 14.0.9
-  'glob@10': 14.0.6
+  'glob@10': 14.0.9
   'glob@13': 14.0.6
   '@grpc/grpc-js': 1.14.7
   hono: 4.13.18
