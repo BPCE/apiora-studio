@@ -297,3 +297,36 @@ paths: {}
     expect(doc.info['x-vendor-tag']).toBe('billing');
   });
 });
+
+describe.each(['\n', '\r\n'])('Studio metadata removal with %j', (eol) => {
+  it.each(['"x-public-note"', "'x-public-note'", 'x-public-note'])(
+    'keeps the following %s property',
+    (key) => {
+      const header =
+        ['openapi: 3.1.0', 'info:', '  title: Catalog', "  version: '1.0.0'", 'paths: {}', ''].join(
+          eol,
+        ) + eol;
+      const note = [key + ': |+', '  Must survive', '', ''].join(eol);
+      expect(stripApioraStudioExtensionsFromYaml(header + 'x-apiora-needs: {}' + eol + note)).toBe(
+        header + note,
+      );
+    },
+  );
+  it('keeps comments, anchors, nested metadata and scalar text verbatim', () => {
+    const before = ['public: &base', '  x-apiora-nested: true', '# before', ''].join(eol);
+    const after = ['# public', 'copy: *base', 'note: >+', '  x-apiora-needs: {}', '', ''].join(eol);
+    const metadata = ['"x-apiora-needs":', '  name: *base', "'x-apiora-tags': {}", ''].join(eol);
+    expect(stripApioraStudioExtensionsFromYaml(before + metadata + after)).toBe(before + after);
+  });
+});
+
+it('preserves public flow entries around adjacent private entries', () => {
+  const source =
+    '{"x-apiora-a":1,"title":"Catalog","x-apiora-b":2,"x-apiora-c":3,"paths":{},"x-apiora-d":4}';
+  expect(stripApioraStudioExtensionsFromYaml(source)).toBe('{"title":"Catalog","paths":{}}');
+});
+
+it('preserves the original source if removing metadata would break a public alias', () => {
+  const source = 'x-apiora-needs: &shared { name: Catalog }\npublic: *shared\n';
+  expect(stripApioraStudioExtensionsFromYaml(source)).toBe(source);
+});

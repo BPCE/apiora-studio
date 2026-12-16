@@ -7,7 +7,7 @@ import {
   isOpenApiStudioContentTooLarge,
 } from '@apiora/contracts';
 import { normalizeOpenApiImportToYaml } from '@apiora/studio-spec';
-import { parse } from 'yaml';
+import { parse, parseDocument } from 'yaml';
 import { describe, expect, it } from 'vitest';
 
 import { ProjectSpecSessionService } from '../services/project-spec-session.service';
@@ -16,6 +16,7 @@ import {
   applyCodeEditorYaml,
   hydrateSessionFromServer,
   resolveEditorYaml,
+  resolveHydrateContent,
 } from './project-spec-session.engine';
 
 const PROJECT_ID = randomUUID();
@@ -84,3 +85,37 @@ it('admits converted JSON without counting a phantom final line', () => {
   expect(parse(result.yaml)).toEqual(doc);
   checkAdmission(result.yaml, result.yaml.match(/\n/g)?.length ?? 0);
 });
+
+it.each(['|+', '>+'])(
+  'hydrates the exact local %s revision despite whitespace-only changes',
+  (indicator) => {
+    const remote = HEADER + '\nx-note: ' + indicator + '\n  text\n';
+    for (const draft of [remote + '\n', remote.slice(0, -1) + '  \n']) {
+      const session = new ProjectSpecSessionService();
+      hydrateSessionFromServer(session, PROJECT_ID, draft);
+      expect(parse(draft)).not.toEqual(parse(remote));
+      expect(resolveHydrateContent(PROJECT_ID, remote, session)).toBe(draft);
+    }
+  },
+);
+
+it.each([499_999, 500_000, 500_001])(
+  'checks all %i units before and after YAML serialization',
+  (size) => {
+    const source = (HEADER + '\nx-note: ').padEnd(size, 'a');
+    const serialized = parseDocument(source).toString({ lineWidth: 0 });
+    expect(serialized).toBe(source + '\n');
+    checkAdmission(source, 4);
+    checkAdmission(serialized, 4);
+    const session = new ProjectSpecSessionService();
+    applyCodeEditorYaml(session, PROJECT_ID, serialized, serialized);
+    expect(resolveSessionPersistYaml(session, PROJECT_ID, source)).toBe(serialized);
+    expect(resolveEditorYaml(session, PROJECT_ID, source)).toBe(serialized);
+    // A user can shorten an oversized draft and retry without discarding the revision.
+    if (serialized.length > 500_000) {
+      const corrected = HEADER + '\nx-note: shorter\n';
+      applyCodeEditorYaml(session, PROJECT_ID, corrected, corrected);
+      checkAdmission(resolveEditorYaml(session, PROJECT_ID, serialized), 4);
+    }
+  },
+);

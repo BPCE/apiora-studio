@@ -2,16 +2,17 @@ import { ModelingYamlDocument } from './modeling-yaml-document';
 import { omitApioraStudioExtensions } from './info';
 import type { ModelingYamlEditResult } from './modeling-yaml-edit';
 import { stripApioraStudioExtensionsFromYaml } from './info';
+import { stripStudioSourceRanges } from './studio-yaml-source';
 import type { OpenApiDocument } from './info';
 import type { ModelingYamlPath } from './modeling-yaml-order';
 import { isMap, isScalar, parseDocument } from 'yaml';
 
 /** Preserve the export's YAML nodes while retaining existing private studio payloads. */
 export function mergeModelingStudioYaml(exportYaml: string, persistedYaml: string): string {
-  if (stripApioraStudioExtensionsFromYaml(persistedYaml) === exportYaml) return persistedYaml;
   if (!persistedYaml.includes('x-apiora-')) return exportYaml;
+  const persisted = parseDocument(persistedYaml, { keepSourceTokens: true });
+  if (stripStudioSourceRanges(persistedYaml, persisted) === exportYaml) return persistedYaml;
   const document = parseDocument(exportYaml);
-  const persisted = parseDocument(persistedYaml);
   if (
     document.errors.length ||
     persisted.errors.length ||
