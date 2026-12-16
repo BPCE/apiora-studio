@@ -1,0 +1,190 @@
+# Angular performance audit
+
+16 December 2026 · Apiora Studio 0.35.2 · main `133e819` including #209 (`e37f730`) · audit branch `feature/angular-performance-engineering`
+
+**Decision.** Prioritize repeated projection work and the import/export boundary. Keep the 20,000-line guard pending [capacity and integrity evidence](large-contract-support-audit.md). The application already uses zoneless change detection. There is no measured case here for a framework migration or blanket virtualization. See the [independent PR plan](../tickets/angular-performance-engineering.md) and [machine-readable samples](angular-performance-baseline.json).
+
+## Measurement contract
+
+- Apple M4 Pro, 12 logical CPUs, 24 GiB, Darwin 25.5.0 arm64, Node 24.15.0, Angular 21.2.27 production, Playwright 1.55.1 headless Chromium 140.0.7339.186, 1480 × 960. Local desktop, sequential clients, no CPU/network shaping, no production data or quota simulation. Other host activity and thermal state uncontrolled.
+- Reused [Modeling review](../../scripts/modeling-review-environment.mjs), [worker tracing](../../scripts/k6/trace-pipeline.mjs), real NestJS in test mode, private PostgreSQL database and SeaweedFS S3 bucket, real Piscina consumer. Default fixture rule checks descriptions below `$..properties.*`. Separate runs use the [offline Business fixture](../../packages/oas-spectral/fixtures/business-bpce/README.md). Local login token injected before navigation. Only project setup and independent observations use the Node client. Browser actions exercise the actual SPA.
+- [Harness](../../scripts/angular-performance-audit.mjs) serves built assets with gzip and a one-hour cache on 127.0.0.1:4200, proxies `/v1` to loopback port 3107 and returns empty runtime overrides. Browser DNS restriction and a dead proxy except loopback, service workers blocked. All retained runs show zero observed foreign-origin page requests and zero page exceptions. This counter excludes null origins, counts attempts, and cannot certify infrastructure egress. Node-side instrumentation restricted service sockets to local destinations during this campaign. No new runtime destinations, direct browser storage calls or production traffic. Package installation was separate.
+- Cold means fresh browser context with an empty browser cache in an existing browser process. Warm means same-tab document navigation with cached assets. Both rebuild Angular state. The local server and worker may already be warm. Repeats use the identical project three times per size. Other replicates vary a one-letter fixture label to isolate jobs. Single-pass size sweeps describe shape. They cannot establish percentiles.
+- `measure` times the action through two animation frames, including Playwright and locator waits. `eventMax` is the maximum delivered Event Timing duration with interaction ID and 16 ms reporting threshold per window, a synthetic input-through-presentation proxy. Zero means no qualifying observation. Field INP requires real user sessions. `long` and `max` count and bound observed long tasks. `blocking` sums duration above 50 ms for each such task within the action window, a local TBT analogue. Async reporting can shift events between phases. No Lighthouse navigation score.
+- CDP TaskDuration delta (`cpuTask`) estimates renderer activity in ms, without OS CPU accounting. ScriptDuration, LayoutDuration and RecalcStyleDuration overlap other measurements. DOM counts elements in the document. `http` counts page request events including cache hits, `api` counts paths under `/v1/`, `puts` counts spec PUTs. Observer `mounts` and `freeze` count host insertions, not React commits. See profile below for actual method hits. `sha` is the first 12 hex digits of the synthetic input SHA-256. The JSON header defines tuple columns. All times are in milliseconds unless marked otherwise.
+
+## Opening and rendering
+
+Median of three per cell, `repeatSmall` and `repeat`. Open ends at the first visible model plus two frames. Preview is a separate wait until Swagger DOM attachment plus two frames. Locator polling rounds the preview wait to roughly 800 ms here. It cannot determine first visible pixel time.
+
+|  Lines | Phase        |  Wall |  Task | Script | Layout / style | Long tasks / max | Blocking |    DOM |
+| -----: | ------------ | ----: | ----: | -----: | -------------: | ---------------: | -------: | -----: |
+|  1,000 | Cold         | 308.4 | 288.2 |  231.9 |     13.9 / 4.5 |          2 / 119 |       94 |    736 |
+|  1,000 | Warm         | 212.6 | 154.3 |   99.6 |      2.5 / 3.3 |           1 / 66 |       16 |    736 |
+|  1,000 | Cold preview | 798.4 | 103.5 |   43.8 |      4.6 / 0.3 |            0 / 0 |        0 |  1,329 |
+| 20,000 | Cold         | 926.9 | 879.1 |  808.1 |    20.5 / 10.6 |          3 / 625 |      658 |  4,831 |
+| 20,000 | Warm         | 738.4 | 728.6 |  663.3 |      8.3 / 9.4 |          2 / 599 |      550 |  4,831 |
+| 20,000 | Cold preview | 798.8 | 374.0 |   91.2 |     13.8 / 0.3 |          1 / 259 |      209 | 10,429 |
+| 20,000 | Warm preview | 806.1 | 342.9 |   75.2 |     12.6 / 0.3 |          1 / 245 |      195 | 10,429 |
+
+At 20,000 lines cold open ranged from 909.9 to 930.8 ms, warm from 737.0 to 739.2. Cached scripts still leave a median 599 ms uninterrupted task. The [size sweep](large-contract-support-audit.md) separates lines from model count. With 502 models, filtering `Item000` and clearing took 64.2 and 52.4 ms versus 38.6 and 26.3 for 47 models. Neither median shows a long task. The two file-import runs separately measured Info → Modeling at 611.3 and 902.0 ms.
+
+## What runs on a change
+
+Separate optimized build with local source maps. CDP precise function coverage and CPU sampling with timeline tracing, two 3,000-line runs (`coverage`, `covB`). Angular DevTools development hooks would change this build. Function counts are diagnostic, dependent on V8 optimization and the pinned map locations in `calls`. Re-map when dependencies change. `refreshView` includes embedded views. Ticks and repaints have different lifetimes. Blank activity appears as zero for the selected functions only.
+
+| Window                                            | Angular ticks / refreshView | js-yaml load / dump | yaml parseDocument / toJS / toString | Graph guard calls | Swagger render / mount |
+| ------------------------------------------------- | --------------------------: | ------------------: | -----------------------------------: | ----------------: | ---------------------: |
+| Navigate through Swagger attachment               |                     9 / 732 |              12 / 2 |                            3 / 3 / 0 |            16,624 |                  1 / 1 |
+| Filter Customer                                   |                      1 / 24 |               0 / 0 |                            0 / 0 / 0 |                 0 |                  0 / 0 |
+| Change name and tab away                          |                     2 / 374 |               0 / 0 |                            1 / 4 / 1 |                34 |                  0 / 0 |
+| Await save and publication                        |                 5 / 299–300 |               9 / 0 |                            0 / 0 / 0 |                31 |                  1 / 0 |
+| Switch to Ace                                     |                      1 / 23 |               1 / 1 |                            1 / 1 / 0 |             3,703 |                  0 / 0 |
+| Switch to Linter, replace Ace text and await save |                   8–9 / 157 |              19 / 4 |                            3 / 3 / 0 |            12,942 |                  0 / 0 |
+
+Graph counts include subtree checks. Multiplying them by whole-document cost would overstate work. The previous [hydration microbenchmark](yaml-ast-benchmark.json) counted eight loads and thirteen traversals in a narrower operation. Navigation also prepares the page, session, form and preview. No before/after speedup can be inferred. The edit window already benefits from source-bound mutation. Save still invokes snapshot parsing and multiple readers. In both profiles the explorer template ran once during edit and once while waiting for publication. The field-row template ran four times during edit. This gives testable invalidation boundaries, without proving that every refresh was redundant.
+
+First profile, 8,184 samples including synthetic text insertion. Top mapped leaf samples were Swagger bundle 304, js-yaml 191, graph safety 133, lexer 73 and parser 45. Program 3,876, idle 3,068 and unmapped 190 limit attribution. Across this instrumented sequence, complete timeline events summed to 993 ms Layout, 101.2 UpdateLayoutTree, 11.8 PrePaint, 23 Paint, 8.2 EvaluateScript and 1.1 v8.compile. These are non-exclusive event sums. Total parsing cost and single-open cost cannot be isolated from them. Coverage changes execution speed. Use the uninstrumented-build rows above for user timings.
+
+## Interactions and correctness
+
+Three 3,000-line runs (`ui`, `uiB`, `uiC`). Medians include checks and automation where relevant.
+
+| Action                                                  |             Wall ms | Evidence and limits                                                                                                                                                                      |
+| ------------------------------------------------------- | ------------------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scroll model list                                       |             1,022.3 | 60 scripted frame steps, p95 frame interval 17 ms. No evidence of sustained jank here.                                                                                                   |
+| Select nested model, collapse, reopen                   |    78 / 64.3 / 64.7 | Model selection event maximum median 48 ms. One branch exercised.                                                                                                                        |
+| Drag last field to first                                |               235.5 | Includes ten pointer steps. Field order changed in all runs. Median event maximum 48 ms.                                                                                                 |
+| Add, remove, rename referenced model                    | 90.8 / 81.8 / 131.5 | Field count restored. Saved and exported CustomerLink points to Client.                                                                                                                  |
+| Open Ace, invalid YAML annotation, missing info.version | 137.9 / 30.8 / 48.2 | Real editor, programmatic invalid values. Clicking the problem took 65.7 ms and moved the cursor to info. Preview host still present. Marker geometry and pixel equivalence unverified.  |
+| Type comment, undo and redo                             |        497.5 / 47.4 | Includes 20 ms per typed character. Median maximum typing event 32 ms. Content changed on undo and matched on redo.                                                                      |
+| Three rapid revisions                                   |             2,231.7 | Includes persistence and waiting for a non-stale publication. Last value present in storage and export. Two spec PUTs and three jobs including import across each whole interaction run. |
+| Linter first page, next page                            |         334.7 / 129 | 20 then 40 items. Severity filter 64.1 ms, diagnostic click 73 ms. No free-text diagnostic search in this panel.                                                                         |
+
+**Paste control.** Playwright `keyboard.insertText` after select-all took 4,430.8 ms median with a 4,379 ms long task in the middle run by wall time. Script time was small relative to wall time. The separate `transfer` and `transfer20` runs call Ace `onPaste` with the full document and check text and persisted revision markers after each trial. Medians were 39.1 and 113.3 ms over three trials. Different mechanisms and content histories prevent subtraction. Neither simulates a trusted OS clipboard operation. Reproduce with native paste before assigning the multi-second stall to application logic.
+
+**Publication.** The immediate menu option count in `ui` is sampled before stabilization and is unusable. Dedicated `business` runs wait for the intended option, check the selected ruleset ID on the new publication and verify HTTP 409 for the former publication. At 3,000 / 20,000 lines, 3,179 / 11,551 diagnostics, median switch-to-publication 819.2 / 1,843.5 ms, median traced Spectral execution 108.3 / 471.7 ms, three runs each. The 250 ms observer cadence, queue, storage and publication contribute to wall time. Loading 40 → 200 diagnostics raised document elements 1,860 → 2,980 and 5,136 → 6,256. Only the first 200 were rendered. No evidence that scrolling all 11,551 would remain smooth. No uncontrolled concurrent-writer race was induced.
+
+## Source map of work and risk
+
+Paths below are relative to `apps/frontend/src/app/features/projects/` unless explicit. Counts from [static scan](../../scripts/angular-performance-summary.mjs) cover 194 non-spec app TypeScript files and external HTML templates. Token counts include imports and comments. They measure review scope. Runtime counts come from CDP.
+
+### Change detection, signals and projections
+
+- `apps/frontend/src/app/app.config.ts:18–22` enables zoneless. All 57 app component files and 39 non-test, non-story components found in `packages/angular-ui/src` declare OnPush. No app tokens for NgZone, markForCheck or detectChanges. No zone.js bytes in the build. Signal writes, component events and template consumers deserve attention first.
+- 369 signal, 239 computed, 35 effect, six untracked, six toObservable and four toSignal mentions. `pages/project-modeling/project-modeling.page.ts:308–327,391–415,458–481` combines reference lists, response/body schemas, form revision, tab and live editor data. The preview computed supplies a conditional builder. The picker follows whole model and passthrough collections. Detail synchronization reads several lists and selection keys before an untracked call. Untracked suppresses incidental dependencies inside the call, while the declared upstream reads still invalidate it. Form and save revisions have different purposes. Preserve both until event ordering is proven.
+- `services/project-spec-session.service.ts:34–115` owns live export text, persisted text with Studio extensions, acknowledgement and a document tied to the current entry. `services/project-workspace.store.ts` holds the workspace view. `pages/project-modeling/project-modeling-session.util.ts:185–210` derives additional projections. `utils/project-spec-persist.util.ts:119–132` rebuilds state on acknowledgement. `project-modeling.page.ts:720–722` eagerly evaluates `buildExportYaml()` as a fallback argument. Test a lazy fallback against locked, empty, pending and unsupported-schema cases. Avoid caching mutable forms or reusing a mutated tree as a source position index.
+- In `packages/studio-spec/src/`, `snapshots.ts:131–149`, `info.ts:690–691`, `modeling-responses.ts:47` and `modeling-request-bodies.ts:49` use CORE. `needs.ts:161`, `endpoints-parse.ts:599` and `modeling-parameters.ts:195` use DEFAULT. Timestamp construction and YAML merge handling can change values. Share a read-only parsed value only within one source, schema and operation, with independent error paths. Validate aliases, comments, dates, merges, unsupported extensions, empty and invalid inputs. Avoid cross-revision caches. `modeling-schema-parse.ts:86,111,260`, `modeling-schema-build.ts:24,98–100` and `modeling-form.ts:76,105,151` also guard graph boundaries. Preserve checks on untrusted or newly assembled subtrees.
+
+### RxJS, forms and synchronization
+
+- 71 subscribe, 81 takeUntilDestroyed, three unsubscribe, 13 switchMap, eight concatMap, two exhaustMap and no shareReplay or mergeMap mentions. Pairing token counts cannot prove teardown. `utils/project-spec-persist.host.ts:89–126,189–204` retains serial writes and lifecycle cleanup. `utils/project-spec-save.scheduler.ts:6–35` maintains a quiet timer plus a deadline. Modeling sets 600 / 2,500 ms (`project-modeling.page.ts:249`). The single-response switch to updating the current step is sequenced after PUT. Cancelling writes with a top-level switchMap could lose ordering. Each matrix edit produced one spec PUT. Six to seven API requests on opening include workspace and lint reads. No duplicate write observed, no claim of endpoint-level GET deduplication.
+- 46 FormGroup, 11 FormArray, 12 valueChanges and zero statusChanges mentions. `pages/project-paths/project-paths.page.ts:274,345–367,588` separates programmatic updates with event suppression. Rebuilding nested controls and validation during full loads deserves a separate control-identity trace if Paths is optimized. Modeling field interaction is primarily signal and document driven. No evidence here of a validator storm or a per-keystroke rebuild of the entire project form. Constructor and validator invocations across every route were not measured.
+- `components/openapi-yaml-editor/openapi-yaml-editor.component.ts:50–68,125–151` and `utils/editor/yaml-editor-workbench.ts:154–170,499–548` connect Ace change notifications, text reads, syntax/structural checks and markers. `utils/editor/project-step-code-editor.bridge.ts:76–89,133–141,174–194` schedules later processing (280/300 ms windows in `project-step-code-editor.constants.ts:1–5`). Reading text before coalescing can still cost work. Keep cursor, dirty state, last valid document, export, undo and revision identity in lockstep.
+- `components/project-linter-panel/project-linter-panel.component.ts:46,139–160,205,324–392,459–460` and its template lines 10,48 implement filters, effect cleanup, page loading, append by copying and track keys. `utils/lint/core/project-lint-poll.const.ts:3–7` uses short HTTP intervals then 5 s gaps for about three minutes. Maintain stale-page checks, unsubscribe and generation guards. The test observer polls independently. Optimizing GET traffic requires matching endpoint, revision, request scope and cancellation.
+
+### Rendering and lifetimes
+
+- 77 external-template loops, six tracking by index. `components/modeling-explorer/modeling-explorer.component.html:93,162` tracks IDs and folder keys. Its TypeScript lines 143–174 filter and sort from template methods and rebuild drag key arrays. `components/modeling-fields-tree/modeling-field-row.component.html:164–202` recurses by child ID and uses index for type segments. Index-based tracking on presentation fragments alone does not demonstrate a reorder bug. Prefer a single computed filtered view and derived keys if profiling shows repeated work. Recheck manual order, alphabetical modes and edit focus.
+- `pages/project-modeling/project-modeling.page.html:527–542` gates preview. `components/swagger-preview/swagger-preview.component.ts:28,47–112,116–158,169–241` loads Swagger lazily, delays rendering 400 ms, serializes to compare, checks tag layout, can update in place or remount, temporarily duplicates content for visual continuity and restores scroll by generation. Initial attachment produced one mount, the observed save one render without another mount, hidden edit zero Swagger renders. Remaining hidden work includes the editor and persistence. No explicit third-party unmount seen. Verify tag changes, late bundle resolution, cleanup and last-valid content using DOM assertions before changing lifecycle. Host presence alone proves none of these.
+- 16 addEventListener, 15 removeEventListener, 38 setTimeout and four setInterval tokens. Workbench lines 154–170,421,473–486,525–547 clean up editor, resize and splitter bindings, with local controls and transient drag listeners. Check destruction during drag. Preview timers have effect cleanup. Modeling releases its session document at destruction (`project-modeling.page.ts:478–481`). The singleton maps for session text and acknowledgements have no observed size-based eviction. Unsaved state must survive navigation.
+
+### Heap evidence
+
+`memoryB`, one live SPA, 1,000-line contracts, list → Modeling → preview → property edit → successful save → Ace → list. Cycles 1–6 reopen one project, 7–12 rotate three others. Wait 1.2 s, record JS heap before and after two CDP garbage collections, inspect six heap snapshots and delete raw files. Last point adds 8 s idle.
+
+| Cycle | Before / after MiB | JS listeners | Detached native heap nodes |
+| ----- | -----------------: | -----------: | -------------------------: |
+| 0     |          7.6 / 5.5 |          193 |                        105 |
+| 2     |        33.7 / 25.4 |          665 |                      3,629 |
+| 6     |        27.1 / 26.6 |          665 |                      3,629 |
+| 9     |        27.1 / 24.3 |          434 |                      1,868 |
+| 12    |        32.9 / 24.8 |          434 |                      1,868 |
+| Idle  |        24.8 / 24.8 |          434 |                      1,868 |
+
+8.1 MiB reclaimed at cycle 12. About 19.3 MiB more retained than the pre-editor list, including loaded libraries. Two native name matches for Ace and one preview host remain at idle. These are selectors in heap node names. They cannot identify instance counts. No sustained per-cycle growth demonstrated. Minification, string representations, retained library state and forced GC prevent attribution to destroyed components, individual ASTs, forms or diagnostic arrays. Retainer paths, many unique large projects and long-running sessions remain open checks. Do not equate V8 heap to renderer RSS.
+
+### Bundle and loading
+
+`apps/frontend/angular.json:25–66` and production `stats.json`. Initial JS + CSS static import closure 1,196,093 raw bytes, estimated transfer 220.09 kB, only 3,907 bytes below the 1.2 MB error budget. Existing warnings at 900 kB initial and 23.16 kB Modeling stylesheet versus 18 kB warning / 24 kB error. Keep budgets.
+
+| Contributor    | Initial bytes | Interpretation                                                                                                |
+| -------------- | ------------: | ------------------------------------------------------------------------------------------------------------- |
+| Zod            |       454,401 | Shared runtime validation. Trace actual eager schema imports before moving anything.                          |
+| Swagger        |       177,232 | Eager style payload. Bundle JS entry 1,410,322 bytes deferred. Check scoped lazy CSS and first-paint styling. |
+| Phosphor       |       138,998 | Review used icon weights and glyph coverage.                                                                  |
+| Angular core   |       137,935 | Framework baseline.                                                                                           |
+| js-yaml / yaml |         0 / 0 | Lazy 43,565 / 97,868 bytes, distinct semantics and source preservation.                                       |
+| Mermaid        |             0 | 1,447,634 bytes across outputs. CommonJS warnings include cytoscape-fcose, sanitize-url and dayjs.            |
+
+No identical input path contributed positive bytes to multiple JS/CSS outputs by the stats scan. Different package versions, bundled vendor internals and copied assets escape this check. Tree shaking cannot be evaluated from package size alone. Ace is a copied asset loaded via `utils/editor/ace-editor.loader.ts:1–31` and a shared promise, outside the JS module totals. The 20,000-line Modeling route through preview requested 35 JS resources, 900,198 transferred bytes including overhead and 3,163,532 decoded on the first cold sample, zero transfer on warm reload. This route includes lazy chunks. Avoid conflating these values with the initial closure or treating warm/cold differences as pure network time.
+
+## Off-main-thread feasibility
+
+Candidate order after reducing redundant work. Parse and validate immutable editor text, project read-only data, then evaluate source positions on cold fallback paths. AST construction and serialization are synchronous too. Keep transactional mutation and source ownership together. Search and filtering showed limited headroom. Form controls, Angular view work, Ace DOM and Swagger DOM remain on the main thread.
+
+`transfer` / `transfer20` run ten measured same-realm `structuredClone` calls after one warm-up per shape. Mean 3,000 / 20,000 line graph copy 0.19 / 0.79 ms, string 0.03 / 0.06, byte slice 0.01 / 0.04, ownership transfer below timer resolution. Inputs are plain CORE graphs and pre-encoded buffers. This excludes encoding, worker startup, queue delay, cross-thread deserialization and duplicate peak heaps. It provides no estimate for class-based Documents with methods, aliases and comments.
+
+If approved later, prototype a pure browser-safe read-only package operation, one immutable source per project/revision/request identity and a bounded latest-only queue. Discard old results on newer revisions, tab change and destruction. Cancellation cannot interrupt arbitrary synchronous JS without terminating its owner. Validate before applying any response. Keep serial saves and fenced publication independent. Never transfer mutable Modeling state or detach a buffer still in use. Check browser-safe dependencies, same-origin hashed worker and chunk URLs, MIME/cache behavior, deployed CSP `worker-src` and fallbacks with platform owners. No production CSP captured. No external scripts, blob permission change or new network destination assumed. Reject the design if measured scheduling, memory or CSP costs outweigh improved input latency. No worker implemented.
+
+## Maintainability findings, separate from timings
+
+- `project-modeling.page.ts:429,455–456,520–523` asserts the page to explorer, actions, session and ordering hosts via double casts. These bypass assignability across private state, signals and callbacks. Twelve double-cast tokens app-wide. Introduce explicit narrow typed adapters one host at a time with typechecks and tests for callback binding. No runtime benefit claimed.
+- Info (874 lines), session merge (839), Modeling (830), Endpoints (821), Paths (725) combine orchestration, state and projections to varying degrees. Line count alone does not establish a God component. Keep HTTP, timing and controls in Angular. Put independently testable document semantics in studio-spec. Preserve the session's atomic revision boundary. Avoid another façade and global derived-state store.
+- Relative TypeScript import scan found a persistence re-export loop (`utils/project-spec-persist.util.ts:138` ↔ `utils/project-spec-persist.host.ts:24`) and an explorer/sort storage type edge (`components/modeling-explorer/modeling-explorer.component.ts:31` ↔ `components/modeling-list-sort/modeling-list-sort.storage.ts:1`). Distinguish erased types from runtime initialization. Aliases, dynamic generation and package cycles require separate analysis. No dead code proved. A missing coverage hit is insufficient grounds for deletion.
+
+## Reproduce
+
+From repository root at the recorded base with these audit scripts, Node 24, pinned pnpm, local Chromium for Playwright, test-only `apps/backend/.env` and `.env.secrets`, loopback PostgreSQL with create-database access and local S3 with create-bucket access. Use an isolated machine or outbound deny policy allowing loopback during tests. Preinstall dependencies from approved sources before isolation. Free ports 3107 and 4200. No production credentials. [Session](../architecture/11-studio-spec-session.md), [frontend](../architecture/09-frontend-application.md) and [linter](../architecture/12-linter-v2.md) describe invariants.
+
+```bash
+set -euo pipefail
+A=$(mktemp -d)
+export NG_CLI_ANALYTICS=false
+pnpm install --frozen-lockfile --prefer-offline
+pnpm build
+pnpm --filter @apiora/backend build
+pnpm --filter @apiora/linter build
+node apps/frontend/scripts/write-version.mjs
+pnpm --filter @apiora/frontend exec ng build --configuration production --stats-json --output-path "$A/prod"
+pnpm --filter @apiora/frontend exec ng build --configuration production --stats-json --source-map --output-path "$A/mapped"
+node scripts/modeling-review-environment.mjs start > "$A/start.json"
+D=$(node -p "require('$A/start.json').directory")
+trap 'node scripts/modeling-review-environment.mjs stop "$D"' EXIT
+run() {
+  local name=$1 mode=$2 build=prod
+  shift 2
+  if [[ $mode == profile ]]; then build=mapped; fi
+  node scripts/angular-performance-audit.mjs "$D/state.json" "$A/$build" "$mode" "$A/$name.json" "$@"
+}
+cases=()
+for n in 1000 3000 10000 19999 20000 20001 30000 50000; do
+  for v in 2.0 3.0.3 3.1.0; do cases+=("$n:$v"); done
+done
+for n in 20000 20001 30000 50000 100000; do cases+=("$n:3.1.0:sparse"); done
+run matrix cycle "${cases[@]}"
+run limits limits A
+run repeatSmall repeat B 1000
+run repeat repeat A 20000
+run ui interactions A 3000
+run uiB interactions B 3000
+run uiC interactions C 3000
+run coverage profile B 3000
+run covB profile C 3000
+run memoryB memory B 1000
+run transfer transfer A 3000
+run transfer20 transfer A 20000
+run edge boundary B
+run edge2 boundary C
+run business business A 3000
+run bizB business B 3000
+run bizC business C 3000
+run biz20 business B 20000
+run biz20C business C 20000
+run biz20D business D 20000
+node scripts/angular-performance-summary.mjs "$A" "$A/baseline.json"
+```
+
+Run as a Bash script so EXIT cleanup executes. Keep private state and temporary traces out of Git and dispose of the temporary directories securely after stopping. The run names select the final successful samples. Exploratory iterations are excluded. Earlier trials can affect workspace list size and cache warmth. Use a fresh isolated database for comparisons. The generator rejects failed matrix runs, unexpected admissions, incorrect counts, foreign requests and page errors. Inspect the boundary rows separately to detect changes to the reproduced failure. Only the compact baseline belongs in the report.
+
+Verification on this base included two production builds, frontend TypeScript, 609 frontend tests, frontend lint with four existing accessibility warnings (parameter editor line 28, schema reference picker lines 3 and 75) and script syntax checks. No application, dependency, infrastructure or build budget edits.
