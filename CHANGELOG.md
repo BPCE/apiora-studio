@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.3](https://github.com/BPCE/apiora-studio/compare/v0.35.2...v0.35.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* **yaml:** preserve contract round trips at the 20,000-line limit ([#232](https://github.com/BPCE/apiora-studio/issues/232)) ([a023f1c](https://github.com/BPCE/apiora-studio/commit/a023f1c9270aa937032b60355251e6c228b8e431))
+
 ## [0.35.2](https://github.com/BPCE/apiora-studio/compare/v0.35.1...v0.35.2) (2026-12-15)
 
 
