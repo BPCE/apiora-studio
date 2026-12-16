@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 import { APIORA_ENDPOINTS_EXTENSION_KEY, createEmptyEndpointsDoc } from './endpoints';
 import { APIORA_NEEDS_EXTENSION_KEY, createEmptyOpenApiNeedsForm } from './needs';
@@ -329,4 +330,50 @@ it('preserves public flow entries around adjacent private entries', () => {
 it('preserves the original source if removing metadata would break a public alias', () => {
   const source = 'x-apiora-needs: &shared { name: Catalog }\npublic: *shared\n';
   expect(stripApioraStudioExtensionsFromYaml(source)).toBe(source);
+});
+
+describe('Studio metadata key syntax', () => {
+  it('removes the trailing comma when the last private flow entry leaves an empty map', () => {
+    const result = stripApioraStudioExtensionsFromYaml('{? x-apiora-needs : {},}');
+    expect(parse(result)).toEqual({});
+    expect(result).not.toContain(',');
+  });
+
+  it.each([
+    '? x-apiora-needs\n: {}',
+    '!!str x-apiora-needs: {}',
+    '&private x-apiora-needs: {}',
+    '?\r\n  &private !!str "x-apiora-needs"\r\n: {}',
+  ])('removes the complete block entry %j', (entry) => {
+    const source = entry + '\npaths: {}';
+    expect(parse(source)).toEqual({ 'x-apiora-needs': {}, paths: {} });
+    const result = stripApioraStudioExtensionsFromYaml(source);
+    expect(result).toBe('paths: {}');
+    expect(parse(result)).toEqual({ paths: {} });
+  });
+
+  it.each([
+    '{? x-apiora-needs : {}, paths: {}}',
+    '{paths: {}, ? x-apiora-needs : {}}',
+    '{!!str x-apiora-needs: {}, &public paths: {}}',
+    '{&private x-apiora-needs: {}, ? paths : {}}',
+  ])('keeps public flow mapping semantics in %s', (source) => {
+    expect(parse(source)).toEqual({ 'x-apiora-needs': {}, paths: {} });
+    const result = stripApioraStudioExtensionsFromYaml(source);
+    expect(result).not.toContain('x-apiora-');
+    expect(result).not.toContain('&private');
+    expect(result).not.toContain('!!str');
+    expect(parse(result)).toEqual({ paths: {} });
+  });
+
+  it.each([
+    'x-apiora-needs: &shared paths\n*shared : {}',
+    '{x-apiora-needs: &shared paths, *shared : {}}',
+    '&shared x-apiora-needs: {}\npublic: *shared',
+    'x-apiora-needs: &shared paths\npublic:\n  *shared : {}',
+  ])('keeps the original source for a dependent alias in %j', (source) => {
+    const result = stripApioraStudioExtensionsFromYaml(source);
+    expect(result).toBe(source);
+    expect(parse(result)).toEqual(parse(source));
+  });
 });
