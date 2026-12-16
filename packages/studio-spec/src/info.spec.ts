@@ -11,10 +11,18 @@ import {
   parseInfoFromOpenApiYaml,
   parseOpenApiSpecVersion,
   readDocumentTagName,
+  stripApioraStudioExtensionsFromYaml,
 } from './info';
 import { createEmptyOpenApiInfoForm } from './info';
 
 describe('openapi-spec-info.util', () => {
+  it.each(['\n', '\r\n'])('keeps scalar line breaks before Studio metadata (%j)', (eol) => {
+    const contract = ['# note', 'x-description: |+', '  text  ', '', '', ''].join(eol);
+    expect(stripApioraStudioExtensionsFromYaml(contract + 'x-apiora-needs: {}' + eol)).toBe(
+      contract,
+    );
+  });
+
   it('writes the global API tag after servers and before paths', () => {
     const info = createEmptyOpenApiInfoForm();
     info.title = 'Orders with lists';

@@ -171,7 +171,7 @@ export class ImportProjectUseCase {
     let parsed: unknown;
 
     try {
-      parsed = parse(trimmed);
+      parsed = parse(withoutBom);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new ProjectValidationError(`Invalid OpenAPI document: ${message}`);

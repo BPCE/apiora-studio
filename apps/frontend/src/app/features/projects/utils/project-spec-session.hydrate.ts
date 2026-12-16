@@ -21,7 +21,7 @@ export function mergeOpenApiWithStudioExtensions(
     return exportYaml;
   }
   const exportDoc = tryParseOpenApiPreviewDocument(exportYaml);
-  const persistedDoc = tryParseOpenApiPreviewDocument(persisted);
+  const persistedDoc = tryParseOpenApiPreviewDocument(persistedYaml);
   if (!exportDoc || !persistedDoc) {
     return exportYaml;
   }

@@ -87,7 +87,9 @@ export function applyCodeEditorYaml(
   const lockedExport = stripApioraStudioExtensionsFromYaml(editorText);
   writeSession(session, projectId, previous, {
     exportYaml: lockedExport,
-    persistedYaml: persistedYaml.trim() || lockedExport || EMPTY_OPENAPI_YAML,
+    persistedYaml: isBlankOpenApiYaml(persistedYaml)
+      ? lockedExport || EMPTY_OPENAPI_YAML
+      : persistedYaml,
     exportLocked: true,
     origin: 'code',
   });
@@ -122,7 +124,7 @@ export function applyFormExport(
   options?: FormExportMergeOptions,
 ): void {
   const previous = session.get(projectId);
-  const nextPersisted = persistedYaml.trim() || exportYaml;
+  const nextPersisted = isBlankOpenApiYaml(persistedYaml) ? exportYaml : persistedYaml;
   const previousExport = previous?.exportYaml?.trim() ?? '';
 
   if (previous?.exportLocked && !previousExport) {
@@ -178,7 +180,7 @@ export function hydrateSessionFromServer(
   const stripped = stripApioraStudioExtensionsFromYaml(serverContent);
   writeSession(session, projectId, previous, {
     exportYaml: stripped,
-    persistedYaml: serverContent.trim() || EMPTY_OPENAPI_YAML,
+    persistedYaml: isBlankOpenApiYaml(serverContent) ? EMPTY_OPENAPI_YAML : serverContent,
     exportLocked: false,
     origin: 'server',
     lastServerOps: serverOps,
@@ -201,7 +203,9 @@ export function bootstrapSessionAfterPageHydrate(
   if (previous?.exportLocked) {
     writeSession(session, projectId, previous, {
       exportYaml: stripApioraStudioExtensionsFromYaml(previous.exportYaml),
-      persistedYaml: persistedYaml.trim() || previous.persistedYaml || EMPTY_OPENAPI_YAML,
+      persistedYaml: isBlankOpenApiYaml(persistedYaml)
+        ? previous.persistedYaml || EMPTY_OPENAPI_YAML
+        : persistedYaml,
       exportLocked: true,
       origin: previous.origin,
     });

@@ -263,14 +263,15 @@ paths:
     const update = vi.fn(() => of({ ...project, currentStep: 'needs' as const }));
     const service = { getSpec, saveSpec, update } as unknown as ProjectsService;
 
-    persistProjectStepSpec(service, project, 'needs', `${yaml}\n  `).subscribe((saved) => {
-      expect(saved.yaml).toBe(yaml.trim());
+    const source = `${yaml}\n  `;
+    persistProjectStepSpec(service, project, 'needs', source).subscribe((saved) => {
+      expect(saved.yaml).toBe(source);
       expect(saved.info.title).toBe('Swagger Petstore');
       expect(saved.project.currentStep).toBe('needs');
     });
 
     expect(getSpec).not.toHaveBeenCalled();
-    expect(saveSpec).toHaveBeenCalledWith('p1', yaml.trim());
+    expect(saveSpec).toHaveBeenCalledWith('p1', source);
     expect(update).toHaveBeenCalledWith('p1', { currentStep: 'needs' });
   });
 });

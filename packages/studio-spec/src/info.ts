@@ -513,7 +513,8 @@ export function stripApioraStudioExtensionsFromYaml(yaml: string): string {
     return text;
   }
 
-  const lines = text.split('\n');
+  // Keep each terminator with its line, including blank lines owned by block scalars.
+  const lines = text.split(/(?<=\n)/);
   const kept: string[] = [];
   let index = 0;
   while (index < lines.length) {
@@ -549,7 +550,7 @@ export function stripApioraStudioExtensionsFromYaml(yaml: string): string {
     index += 1;
   }
 
-  return kept.join('\n').replace(/\n{3,}/g, '\n\n');
+  return kept.join('');
 }
 
 function parseYamlDocument(content: string): Record<string, unknown> | null {

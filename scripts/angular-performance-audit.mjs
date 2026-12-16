@@ -259,7 +259,7 @@ async function admission(source, row) {
   row.diagnostics = lint.total;
   return { id, saved, lint };
 }
-async function session() {
+async function session(workspaceToken = state.token) {
   const context = await browser.newContext({
     viewport: { width: 1480, height: 960 },
     serviceWorkers: "block",
@@ -299,7 +299,7 @@ async function session() {
           runs.freezes++;
       }
     }).observe(document, { subtree: true, childList: true });
-  }, state.token);
+  }, workspaceToken);
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const cdp = await context.newCDPSession(page);
@@ -1345,7 +1345,49 @@ async function transfer(project, s) {
   }
 }
 
+// A second isolated workspace allows an identical project identity on reimport.
+async function destinationToken() {
+  const id = randomUUID();
+  const email = id + "@example.test";
+  const password = randomUUID();
+  const hash = await backend("bcrypt").hash(password, 10);
+  await db.query(
+    "INSERT INTO workspaces (id,name,slug,email,password_hash) VALUES ($1,$2,$3,$4,$5)",
+    [id, "Round trip", "round-trip-" + id, email, hash],
+  );
+  const login = await api("/auth/login", "POST", { email, password });
+  assert(login.ok);
+  const { token } = await login.json();
+  assert(token);
+  return token;
+}
+
+async function importFile(page, name, source) {
+  await page.goto(origin + "/workspace/projects");
+  await button(page, "New project").first().click();
+  await button(page, "Import").first().click();
+  await page.locator(".openapi-import-modal__file-input").setInputFiles({
+    name,
+    mimeType: "application/yaml",
+    buffer: Buffer.from(source),
+  });
+  await page
+    .locator(".openapi-import-modal__filename")
+    .filter({ hasText: name })
+    .waitFor();
+  const submit = button(page, "Open in OAS Edit");
+  await expect(submit).toBeEnabled();
+  const pending = page.waitForResponse((r) =>
+    r.url().endsWith("/projects/import"),
+  );
+  await submit.click();
+  const response = await pending;
+  assert.equal(response.status(), 201);
+  return response;
+}
+
 async function boundary(label) {
+  const { countOpenApiContentLines } = backend("@apiora/contracts");
   const s = await session(),
     { page, context } = s;
   try {
@@ -1353,20 +1395,7 @@ async function boundary(label) {
       "title: Catalog",
       "title: UI " + label,
     );
-    await page.goto(origin + "/workspace/projects");
-    await button(page, "New project").first().click();
-    await button(page, "Import").first().click();
-    await page.locator(".openapi-import-modal__file-input").setInputFiles({
-      name: "library.yaml",
-      mimeType: "application/yaml",
-      buffer: Buffer.from(source),
-    });
-    const pending = page.waitForResponse((r) =>
-      r.url().endsWith("/projects/import"),
-    );
-    await button(page, "Open in OAS Edit").click();
-    const response = await pending;
-    assert(response.ok());
+    const response = await importFile(page, "library.yaml", source);
     const { id } = await response.json();
     await page.locator("#api-title").waitFor();
     const original = await published(id);
@@ -1392,7 +1421,7 @@ async function boundary(label) {
     await page.keyboard.press("Tab");
     assert((await first).ok());
     const firstSpec = await json(spec);
-    row.firstLines = firstSpec.content.split("\n").length;
+    row.firstLines = countOpenApiContentLines(firstSpec.content);
     const second = put();
     await page
       .locator('input.field-row__name[title="customerName"]')
@@ -1412,8 +1441,8 @@ async function boundary(label) {
     row.current = live.current && !summary.stale;
     assert(row.current);
     const text = await download(page);
-    row.savedLines = current.content.split("\n").length;
-    row.exportLines = text.split("\n").length;
+    row.savedLines = countOpenApiContentLines(current.content);
+    row.exportLines = countOpenApiContentLines(text);
     const expected = load(source, { schema: CORE_SCHEMA });
     const props = expected.components.schemas.Customer.properties;
     props.finalName = props.name;
@@ -1426,31 +1455,29 @@ async function boundary(label) {
     );
     row.reopened = true;
     row.trailingLF = text.endsWith("\n");
-    row.sameWithoutLastLF = text.slice(0, -1) === current.content;
-    await page.goto(origin + "/workspace/projects");
-    await button(page, "New project").first().click();
-    await button(page, "Import").first().click();
-    await page.locator(".openapi-import-modal__file-input").setInputFiles({
-      name: "exported.yaml",
-      mimeType: "application/yaml",
-      buffer: Buffer.from(text),
-    });
-    await page
-      .locator(".openapi-import-modal__filename")
-      .filter({ hasText: "exported.yaml" })
-      .waitFor();
-    row.reimportEnabled = await button(page, "Open in OAS Edit").isEnabled();
-    row.sizeMessage =
-      (await page
-        .locator(".openapi-import-modal__error")
-        .filter({ hasText: "20,000" })
-        .count()) > 0;
-    row.reimportApi = (
-      await api("/projects/import", "POST", {
-        content: text,
-        title: "Boundary " + randomUUID(),
-      })
-    ).status;
+    row.sameAsSaved = text === current.content;
+    assert(row.sameAsSaved);
+    assert.equal(row.savedLines, 20000);
+    assert.equal(row.exportLines, 20000);
+    const token = await destinationToken();
+    const target = await session(token);
+    try {
+      const imported = await importFile(target.page, "exported.yaml", text);
+      row.reimportApi = imported.status();
+
+      const copy = await imported.json();
+      assert.notEqual(copy.id, id);
+      const readback = await api(
+        "/projects/" + copy.id + "/spec",
+        "GET",
+        undefined,
+        { authorization: "Bearer " + token },
+      );
+      assert(readback.ok);
+      assert.equal((await readback.json()).content, text);
+    } finally {
+      await target.context.close();
+    }
     const statuses = await db.query(
       "SELECT status FROM lint_jobs WHERE project_id=$1 ORDER BY created_at",
       [id],

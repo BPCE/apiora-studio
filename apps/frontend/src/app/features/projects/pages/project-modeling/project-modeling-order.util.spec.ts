@@ -84,7 +84,7 @@ describe('Modeling order session commits', () => {
     expect(host.selectedModelId()).toBe(customer.id);
     const entry = host.specSession.get(PROJECT_ID);
     const persisted = resolveSessionPersistYaml(host.specSession, PROJECT_ID, '');
-    expect(persisted).toBe(entry?.persistedYaml.trim());
+    expect(persisted).toBe(entry?.persistedYaml);
     expect(persisted).toContain('# Identifier');
     expect(persisted).toContain('whos: Customers');
     expect(Object.keys(parse(persisted).components.schemas)).toEqual(['Payment', 'Customer']);
