@@ -10,11 +10,7 @@
       </p>
     </div>
     <div class="admin-page__hero-actions">
-      <button
-        type="button"
-        class="apiora-btn apiora-btn-primary"
-        (click)="openCreateDrawer()"
-      >
+      <button type="button" class="apiora-btn apiora-btn-primary" (click)="openCreateDrawer()">
         <i class="ph ph-plus" aria-hidden="true"></i>
         <span>Add ruleset</span>
       </button>
@@ -80,11 +76,7 @@
             title="No rulesets yet"
             description="Paste a Git clone URL — we clone the repo and find the Spectral entry."
           />
-          <button
-            type="button"
-            class="apiora-btn apiora-btn-primary"
-            (click)="openCreateDrawer()"
-          >
+          <button type="button" class="apiora-btn apiora-btn-primary" (click)="openCreateDrawer()">
             <i class="ph ph-plus" aria-hidden="true"></i>
             <span>Add first ruleset</span>
           </button>
@@ -111,8 +103,14 @@
                   >
                     Name
                     <span class="admin-table__sort-arrows" aria-hidden="true">
-                      <i class="ph ph-caret-up" [class.is-active]="sortKey() === 'name' && sortDir() === 'asc'"></i>
-                      <i class="ph ph-caret-down" [class.is-active]="sortKey() === 'name' && sortDir() === 'desc'"></i>
+                      <i
+                        class="ph ph-caret-up"
+                        [class.is-active]="sortKey() === 'name' && sortDir() === 'asc'"
+                      ></i>
+                      <i
+                        class="ph ph-caret-down"
+                        [class.is-active]="sortKey() === 'name' && sortDir() === 'desc'"
+                      ></i>
                     </span>
                   </button>
                 </th>
@@ -125,8 +123,14 @@
                   >
                     Synced
                     <span class="admin-table__sort-arrows" aria-hidden="true">
-                      <i class="ph ph-caret-up" [class.is-active]="sortKey() === 'syncedAt' && sortDir() === 'asc'"></i>
-                      <i class="ph ph-caret-down" [class.is-active]="sortKey() === 'syncedAt' && sortDir() === 'desc'"></i>
+                      <i
+                        class="ph ph-caret-up"
+                        [class.is-active]="sortKey() === 'syncedAt' && sortDir() === 'asc'"
+                      ></i>
+                      <i
+                        class="ph ph-caret-down"
+                        [class.is-active]="sortKey() === 'syncedAt' && sortDir() === 'desc'"
+                      ></i>
                     </span>
                   </button>
                 </th>
@@ -151,7 +155,9 @@
                       }
                       <span
                         class="admin-rulesets__source-badge"
-                        [class.admin-rulesets__source-badge--uploaded]="ruleset.source === 'uploaded'"
+                        [class.admin-rulesets__source-badge--uploaded]="
+                          ruleset.source === 'uploaded'
+                        "
                         [class.admin-rulesets__source-badge--builtin]="ruleset.source === 'builtin'"
                       >
                         {{ sourceLabel(ruleset.source) }}
@@ -272,8 +278,8 @@
           </p>
           @if (isBuiltinRuleset(ruleset)) {
             <p class="admin-rulesets__feedback" role="status">
-              Built-in platform rulesets are managed by the server seed and cannot be edited,
-              synced, or deleted here.
+              Built-in ruleset metadata cannot be edited or deleted. Versions can be prepared
+              and activated below when permitted by the server.
             </p>
           }
         }
@@ -408,11 +414,7 @@
           />
         </apiora-field>
 
-        <apiora-field
-          label="Description"
-          controlId="drawer-ruleset-description"
-          [required]="false"
-        >
+        <apiora-field label="Description" controlId="drawer-ruleset-description" [required]="false">
           <apiora-input
             id="drawer-ruleset-description"
             type="text"
@@ -422,6 +424,38 @@
           />
         </apiora-field>
 
+        @if (!isCreateMode()) {
+          @if (drawerRuleset(); as ruleset) {
+            <section aria-label="Immutable ruleset versions">
+              <p>Active version: {{ ruleset.activeVersionId ?? 'Not initialized' }}</p>
+              @if (canSync(ruleset)) {
+                <button
+                  type="button"
+                  class="apiora-btn apiora-btn-secondary"
+                  [disabled]="isDrawerBusy()"
+                  (click)="syncDrawer()"
+                >
+                  Prepare candidate from Git
+                </button>
+              }
+              <ul>
+                @for (version of versions(); track version.id) {
+                  <li>
+                    <code>{{ version.bundleHash }}</code>
+                    <button
+                      type="button"
+                      class="apiora-btn apiora-btn-secondary"
+                      [disabled]="isDrawerBusy() || version.id === ruleset.activeVersionId"
+                      (click)="activateVersion(version)"
+                    >
+                      {{ version.id === ruleset.activeVersionId ? 'Active' : 'Activate' }}
+                    </button>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        }
         @if (drawerFeedback(); as message) {
           <p
             class="admin-rulesets__feedback"
@@ -448,31 +482,12 @@
               >
                 Delete
               </button>
-              @if (canSync(ruleset)) {
-                <button
-                  type="button"
-                  class="apiora-btn apiora-btn-secondary"
-                  [disabled]="isDrawerBusy()"
-                  (click)="syncDrawer()"
-                >
-                  @if (syncingDrawer()) {
-                    <span>Syncing…</span>
-                  } @else {
-                    <i class="ph ph-arrows-clockwise" aria-hidden="true"></i>
-                    <span>Sync from Git</span>
-                  }
-                </button>
-              }
             }
           }
         </div>
         <div class="admin-rulesets__modal-footer-right">
           @if (drawerIsReadonly()) {
-            <button
-              type="button"
-              class="apiora-btn apiora-btn-primary"
-              (click)="closeDrawer()"
-            >
+            <button type="button" class="apiora-btn apiora-btn-primary" (click)="closeDrawer()">
               Close
             </button>
           } @else {

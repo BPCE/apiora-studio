@@ -6,12 +6,12 @@ Shared libraries for `@apiora/oas-diagnostics`, `@apiora/oas-parser`, `@apiora/o
 
 | Package | Folder | Role | Runtime |
 |---------|--------|------|---------|
-| `@apiora/oas-diagnostics` | [oas-diagnostics](../../packages/oas-diagnostics/README.md) | Shared diagnostic types, Spectral mapping, YAML line resolution | Browser + Node |
-| `@apiora/oas-parser` | [oas-parser](../../packages/oas-parser/README.md) | Syntax + structural validation (`checkOpenApi`) | Browser + Node |
-| `@apiora/oas-check` | [oas-check](../../packages/oas-check/README.md) | Selectable style rulesets for OAS Check (`checkOpenApiWithRuleset`) | Browser + Node |
-| `@apiora/oas-diff` | [oas-diff](../../packages/oas-diff/README.md) | Semantic OpenAPI diff (`diffOpenApi`) | Browser + Node |
-| `@apiora/oas-spectral` | [oas-spectral](../../packages/oas-spectral/README.md) | Spectral lint + ruleset resolution (`lintOpenApiContent`) | Node only |
-| `@apiora/studio-spec` | [studio-spec](../../packages/studio-spec/README.md) | Studio OpenAPI spec model: journey step forms, `x-apiora` extensions, YAML build/parse | Browser + Node |
+| `@apiora/oas-diagnostics` | [oas-diagnostics](https://github.com/BPCE/apiora-studio/blob/main/packages/oas-diagnostics/README.md) | Shared diagnostic types, Spectral mapping, YAML line resolution | Browser + Node |
+| `@apiora/oas-parser` | [oas-parser](https://github.com/BPCE/apiora-studio/blob/main/packages/oas-parser/README.md) | Syntax + structural validation (`checkOpenApi`) | Browser + Node |
+| `@apiora/oas-check` | [oas-check](https://github.com/BPCE/apiora-studio/blob/main/packages/oas-check/README.md) | Selectable style rulesets for OAS Check (`checkOpenApiWithRuleset`) | Browser + Node |
+| `@apiora/oas-diff` | [oas-diff](https://github.com/BPCE/apiora-studio/blob/main/packages/oas-diff/README.md) | Semantic OpenAPI diff (`diffOpenApi`) | Browser + Node |
+| `@apiora/oas-spectral` | [oas-spectral](https://github.com/BPCE/apiora-studio/blob/main/packages/oas-spectral/README.md) | Spectral lint + ruleset resolution (`lintOpenApiContent`) | Node only |
+| `@apiora/studio-spec` | [studio-spec](https://github.com/BPCE/apiora-studio/blob/main/packages/studio-spec/README.md) | Studio OpenAPI spec model: journey step forms, `x-apiora` extensions, YAML build/parse | Browser + Node |
 
 Planned later:
 
@@ -124,5 +124,33 @@ Root `pnpm build` builds all packages under `packages/**` (including these four)
 
 - [Features and flows: Spectral lint](../product/03-features-and-flows.md)
 - [Studio spec session](./11-studio-spec-session.md)
-- [Backend data and Drizzle](../../apps/backend/docs/04-data-and-drizzle.md)
+- [Backend data and Drizzle](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/docs/04-data-and-drizzle.md)
 - [Packages and workspace](./02-packages-and-workspace.md)
+
+## YAML and AST ownership
+
+`checkOpenApi` parses once and shares that document with structural position
+resolution. `@apiora/oas-diagnostics` owns a source-bound AST position resolver for
+batch diagnostics, with an explicit dependency on the existing `yaml` runtime.
+It uses native ranges and local references rather than indentation heuristics.
+Spectral ranges remain preferred when already precise. Style checks and the OAS
+Check UI reuse one lazily constructed resolver for each batch.
+
+Modeling keeps its revision-bound snapshot and transactional native clone. Model
+renames carry explicit intention from the Angular action to the domain mutation;
+a catalog diff alone cannot authorize reference rewriting. Safety inspections,
+protected aliases, serialization verification and atomic publication remain required.
+
+`js-yaml` remains in form/import/snapshot adapters. Its default and core schemas do
+not have the same timestamp, merge-key, set or YAML 1.1 behavior as `yaml`; the
+libraries are not interchangeable without a separate compatibility migration.
+See the [dated audit, decisions and measurements](../validation/modeling-architecture-consolidation.md#yaml-and-ast-consolidation--2026-12-15).
+
+The [final PR 209 review](../validation/modeling-architecture-consolidation.md#final-pr-209-engineering-review--2026-12-15)
+measures complete Spectral runs and real isolated API/worker scenarios. The durable
+worker explicitly disables optional position enrichment. Standalone enriched calls
+retain Spectral's original public source document and use native AST fallback only
+when its public source locator cannot provide a position. Internal diagnostic paths
+preserve literal percent characters; only actual URI reference fragments are decoded.
+Ace coordinate conversion occurs at the editor boundary, leaving wire positions
+one-based. No result-cache identity or network topology change is required.

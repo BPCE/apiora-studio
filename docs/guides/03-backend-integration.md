@@ -1,6 +1,6 @@
 # Backend integration
 
-Install the stack from the root **[README](../../README.md)**. The API lives in `apps/backend` (`@apiora/backend`).
+Install the stack from the root **[README](https://github.com/BPCE/apiora-studio/blob/main/README.md)**. The API lives in `apps/backend` (`@apiora/backend`).
 
 API base: `http://localhost:3000/v1`. Solo API: `pnpm dev:back`.
 
@@ -23,14 +23,14 @@ pnpm --filter @apiora/backend admin:hash-password my-secret
 
 ## Environment
 
-Working directory for `.env` and `APIORA_STORAGE_ROOT` is `apps/backend/`.
+Working directory for `.env` is `apps/backend/`.
 
 | Variable | Role |
 |----------|------|
 | `DATABASE_URL` | PostgreSQL |
 | `JWT_SECRET` | Workspace tokens (min. 32 chars) |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD_HASH` | Admin login |
-| `APIORA_STORAGE_ROOT` | Project `spec.yaml` files (default `./.storage`) |
+| `APIORA_S3_ENDPOINT` / `APIORA_S3_BUCKET` | Object storage for snapshots and ruleset sources |
 
 ## Frontend API base URL
 
@@ -57,6 +57,6 @@ See [Shared Contracts](../guides/04-shared-contracts.md). Do not add a separate 
 
 ## Further reading
 
-- [Backend docs](../../apps/backend/README.md)
+- [Backend docs](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/README.md)
 - [Architecture: backend stack](../architecture/03-backend-stack-and-modules.md)
 - [Product: features and flows](../product/03-features-and-flows.md)

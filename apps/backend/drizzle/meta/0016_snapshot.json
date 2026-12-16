@@ -1,0 +1,1702 @@
+{
+  "id": "89585225-9cd4-4f1f-83cb-cf391df8cc1b",
+  "prevId": "e0fe32a4-0c4b-4574-b86b-aa0304d953cf",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.guidelines": {
+      "name": "guidelines",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.info_extensions": {
+      "name": "info_extensions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "info_extensions_key_unique": {
+          "name": "info_extensions_key_unique",
+          "columns": [
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.lint_jobs": {
+      "name": "lint_jobs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "generation": {
+          "name": "generation",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "spec_revision": {
+          "name": "spec_revision",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ruleset_version_id": {
+          "name": "ruleset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "engine_id": {
+          "name": "engine_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "policy_id": {
+          "name": "policy_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "protocol_version": {
+          "name": "protocol_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "publication_mode": {
+          "name": "publication_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'primary'"
+        },
+        "shadow_of_job_id": {
+          "name": "shadow_of_job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result_quality": {
+          "name": "result_quality",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result_diagnostics": {
+          "name": "result_diagnostics",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result_raw_diagnostics": {
+          "name": "result_raw_diagnostics",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error_code": {
+          "name": "last_error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error_summary": {
+          "name": "last_error_summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "lint_job_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "available_at": {
+          "name": "available_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "attempt_count": {
+          "name": "attempt_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "max_attempts": {
+          "name": "max_attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 5
+        },
+        "lease_owner": {
+          "name": "lease_owner",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_token": {
+          "name": "lease_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_expires_at": {
+          "name": "lease_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "lint_jobs_request_unique": {
+          "name": "lint_jobs_request_unique",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lint_jobs_generation_unique": {
+          "name": "lint_jobs_generation_unique",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "generation",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"lint_jobs\".\"publication_mode\" = 'primary'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lint_jobs_shadow_unique": {
+          "name": "lint_jobs_shadow_unique",
+          "columns": [
+            {
+              "expression": "shadow_of_job_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "engine_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "policy_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "protocol_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"lint_jobs\".\"publication_mode\" = 'shadow'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lint_jobs_claim_idx": {
+          "name": "lint_jobs_claim_idx",
+          "columns": [
+            {
+              "expression": "engine_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "available_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"lint_jobs\".\"status\" = 'queued'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lint_jobs_expired_idx": {
+          "name": "lint_jobs_expired_idx",
+          "columns": [
+            {
+              "expression": "lease_expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"lint_jobs\".\"status\" = 'running'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "lint_jobs_project_id_projects_id_fk": {
+          "name": "lint_jobs_project_id_projects_id_fk",
+          "tableFrom": "lint_jobs",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "lint_jobs_ruleset_version_id_ruleset_versions_id_fk": {
+          "name": "lint_jobs_ruleset_version_id_ruleset_versions_id_fk",
+          "tableFrom": "lint_jobs",
+          "tableTo": "ruleset_versions",
+          "columnsFrom": [
+            "ruleset_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "lint_jobs_shadow_of_job_id_lint_jobs_id_fk": {
+          "name": "lint_jobs_shadow_of_job_id_lint_jobs_id_fk",
+          "tableFrom": "lint_jobs",
+          "tableTo": "lint_jobs",
+          "columnsFrom": [
+            "shadow_of_job_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "lint_jobs_project_id_spec_revision_project_spec_revisions_project_id_revision_fk": {
+          "name": "lint_jobs_project_id_spec_revision_project_spec_revisions_project_id_revision_fk",
+          "tableFrom": "lint_jobs",
+          "tableTo": "project_spec_revisions",
+          "columnsFrom": [
+            "project_id",
+            "spec_revision"
+          ],
+          "columnsTo": [
+            "project_id",
+            "revision"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "lint_jobs_protocol_valid": {
+          "name": "lint_jobs_protocol_valid",
+          "value": "\"lint_jobs\".\"protocol_version\" > 0"
+        },
+        "lint_jobs_mode_valid": {
+          "name": "lint_jobs_mode_valid",
+          "value": "(\"lint_jobs\".\"publication_mode\" = 'primary' AND \"lint_jobs\".\"shadow_of_job_id\" IS NULL) OR (\"lint_jobs\".\"publication_mode\" = 'shadow' AND \"lint_jobs\".\"shadow_of_job_id\" IS NOT NULL)"
+        },
+        "lint_jobs_quality_valid": {
+          "name": "lint_jobs_quality_valid",
+          "value": "\"lint_jobs\".\"result_quality\" IS NULL OR \"lint_jobs\".\"result_quality\" IN ('complete','degraded','failed')"
+        },
+        "lint_jobs_shadow_result_valid": {
+          "name": "lint_jobs_shadow_result_valid",
+          "value": "\"lint_jobs\".\"publication_mode\" <> 'shadow' OR\n      CASE \"lint_jobs\".\"status\"::text\n        WHEN 'succeeded' THEN \"lint_jobs\".\"result_quality\" IS NOT DISTINCT FROM 'complete' AND \"lint_jobs\".\"result_diagnostics\" IS NOT NULL AND \"lint_jobs\".\"result_raw_diagnostics\" IS NOT NULL\n        WHEN 'degraded' THEN \"lint_jobs\".\"result_quality\" IS NOT DISTINCT FROM 'degraded' AND \"lint_jobs\".\"result_diagnostics\" IS NOT NULL AND \"lint_jobs\".\"result_raw_diagnostics\" IS NOT NULL\n        WHEN 'failed' THEN \"lint_jobs\".\"result_quality\" IS NOT DISTINCT FROM 'failed'\n        ELSE true END"
+        },
+        "lint_jobs_generation_positive": {
+          "name": "lint_jobs_generation_positive",
+          "value": "\"lint_jobs\".\"generation\" > 0"
+        },
+        "lint_jobs_attempts_valid": {
+          "name": "lint_jobs_attempts_valid",
+          "value": "\"lint_jobs\".\"max_attempts\" > 0 AND \"lint_jobs\".\"attempt_count\" >= 0 AND \"lint_jobs\".\"attempt_count\" <= \"lint_jobs\".\"max_attempts\""
+        },
+        "lint_jobs_engine_policy_nonempty": {
+          "name": "lint_jobs_engine_policy_nonempty",
+          "value": "length(trim(\"lint_jobs\".\"engine_id\")) > 0 AND length(trim(\"lint_jobs\".\"policy_id\")) > 0"
+        },
+        "lint_jobs_lease_valid": {
+          "name": "lint_jobs_lease_valid",
+          "value": "(\n    \"lint_jobs\".\"status\" = 'running' AND \"lint_jobs\".\"lease_owner\" IS NOT NULL AND length(trim(\"lint_jobs\".\"lease_owner\")) > 0 AND \"lint_jobs\".\"lease_token\" IS NOT NULL AND \"lint_jobs\".\"lease_expires_at\" IS NOT NULL\n  ) OR (\n    \"lint_jobs\".\"status\" <> 'running' AND \"lint_jobs\".\"lease_owner\" IS NULL AND \"lint_jobs\".\"lease_token\" IS NULL AND \"lint_jobs\".\"lease_expires_at\" IS NULL\n  )"
+        },
+        "lint_jobs_finished_valid": {
+          "name": "lint_jobs_finished_valid",
+          "value": "(\"lint_jobs\".\"status\" IN ('queued', 'running')) = (\"lint_jobs\".\"finished_at\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.projects": {
+      "name": "projects",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "spec_revision": {
+          "name": "spec_revision",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "project_type": {
+          "name": "project_type",
+          "type": "project_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'rest'"
+        },
+        "spec_family": {
+          "name": "spec_family",
+          "type": "spec_family",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'openapi'"
+        },
+        "spec_version": {
+          "name": "spec_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'3.0.3'"
+        },
+        "document_version": {
+          "name": "document_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'1.0.0'"
+        },
+        "current_step": {
+          "name": "current_step",
+          "type": "project_step",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'info'"
+        },
+        "active_ruleset_id": {
+          "name": "active_ruleset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "projects_workspace_identity_unique": {
+          "name": "projects_workspace_identity_unique",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "slug",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "spec_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "document_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "projects_workspace_updated_idx": {
+          "name": "projects_workspace_updated_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "projects_active_ruleset_idx": {
+          "name": "projects_active_ruleset_idx",
+          "columns": [
+            {
+              "expression": "active_ruleset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "projects_workspace_id_workspaces_id_fk": {
+          "name": "projects_workspace_id_workspaces_id_fk",
+          "tableFrom": "projects",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "projects_active_ruleset_id_rulesets_id_fk": {
+          "name": "projects_active_ruleset_id_rulesets_id_fk",
+          "tableFrom": "projects",
+          "tableTo": "rulesets",
+          "columnsFrom": [
+            "active_ruleset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "projects_spec_revision_nonnegative": {
+          "name": "projects_spec_revision_nonnegative",
+          "value": "\"projects\".\"spec_revision\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.project_lint_state": {
+      "name": "project_lint_state",
+      "schema": "",
+      "columns": {
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "requested_generation": {
+          "name": "requested_generation",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
+        },
+        "requested_job_id": {
+          "name": "requested_job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_generation": {
+          "name": "published_generation",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
+        },
+        "published_job_id": {
+          "name": "published_job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_spec_revision": {
+          "name": "published_spec_revision",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_ruleset_version_id": {
+          "name": "published_ruleset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_engine_id": {
+          "name": "published_engine_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_policy_id": {
+          "name": "published_policy_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "linted_at": {
+          "name": "linted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "has_errors": {
+          "name": "has_errors",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "diagnostics": {
+          "name": "diagnostics",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "ruleset_id": {
+          "name": "ruleset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "project_lint_state_project_id_projects_id_fk": {
+          "name": "project_lint_state_project_id_projects_id_fk",
+          "tableFrom": "project_lint_state",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "project_lint_state_requested_job_id_lint_jobs_id_fk": {
+          "name": "project_lint_state_requested_job_id_lint_jobs_id_fk",
+          "tableFrom": "project_lint_state",
+          "tableTo": "lint_jobs",
+          "columnsFrom": [
+            "requested_job_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "project_lint_state_published_job_id_lint_jobs_id_fk": {
+          "name": "project_lint_state_published_job_id_lint_jobs_id_fk",
+          "tableFrom": "project_lint_state",
+          "tableTo": "lint_jobs",
+          "columnsFrom": [
+            "published_job_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "project_lint_state_published_ruleset_version_id_ruleset_versions_id_fk": {
+          "name": "project_lint_state_published_ruleset_version_id_ruleset_versions_id_fk",
+          "tableFrom": "project_lint_state",
+          "tableTo": "ruleset_versions",
+          "columnsFrom": [
+            "published_ruleset_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "project_lint_state_generations_valid": {
+          "name": "project_lint_state_generations_valid",
+          "value": "\"project_lint_state\".\"published_generation\" >= 0 AND \"project_lint_state\".\"requested_generation\" >= \"project_lint_state\".\"published_generation\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.project_spec_revisions": {
+      "name": "project_spec_revisions",
+      "schema": "",
+      "columns": {
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "save_request_id": {
+          "name": "save_request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expected_revision": {
+          "name": "expected_revision",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "snapshot_bucket": {
+          "name": "snapshot_bucket",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "snapshot_key": {
+          "name": "snapshot_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "snapshot_version_id": {
+          "name": "snapshot_version_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "snapshot_bytes": {
+          "name": "snapshot_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "project_spec_revisions_project_id_projects_id_fk": {
+          "name": "project_spec_revisions_project_id_projects_id_fk",
+          "tableFrom": "project_spec_revisions",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "project_spec_revisions_project_id_revision_pk": {
+          "name": "project_spec_revisions_project_id_revision_pk",
+          "columns": [
+            "project_id",
+            "revision"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "project_spec_revisions_save_request": {
+          "name": "project_spec_revisions_save_request",
+          "nullsNotDistinct": false,
+          "columns": [
+            "project_id",
+            "save_request_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "project_spec_revisions_save_identity": {
+          "name": "project_spec_revisions_save_identity",
+          "value": "\n      (\"project_spec_revisions\".\"save_request_id\" IS NULL AND \"project_spec_revisions\".\"request_hash\" IS NULL AND \"project_spec_revisions\".\"expected_revision\" IS NULL)\n      OR (\"project_spec_revisions\".\"save_request_id\" IS NOT NULL AND \"project_spec_revisions\".\"request_hash\" IS NOT NULL\n        AND \"project_spec_revisions\".\"request_hash\" ~ '^[0-9a-f]{64}$' AND \"project_spec_revisions\".\"expected_revision\" IS NOT NULL\n        AND \"project_spec_revisions\".\"expected_revision\" = \"project_spec_revisions\".\"revision\" - 1 AND \"project_spec_revisions\".\"snapshot_key\" IS NOT NULL)"
+        },
+        "project_spec_revisions_snapshot_reference": {
+          "name": "project_spec_revisions_snapshot_reference",
+          "value": "(\"project_spec_revisions\".\"snapshot_bucket\" IS NULL AND \"project_spec_revisions\".\"snapshot_key\" IS NULL AND \"project_spec_revisions\".\"snapshot_version_id\" IS NULL AND \"project_spec_revisions\".\"snapshot_bytes\" IS NULL)\n        OR (\"project_spec_revisions\".\"snapshot_bucket\" IS NOT NULL AND length(\"project_spec_revisions\".\"snapshot_bucket\") > 0\n          AND \"project_spec_revisions\".\"snapshot_key\" IS NOT NULL AND length(\"project_spec_revisions\".\"snapshot_key\") > 0\n          AND \"project_spec_revisions\".\"snapshot_bytes\" IS NOT NULL AND \"project_spec_revisions\".\"snapshot_bytes\" >= 0\n          AND (\"project_spec_revisions\".\"snapshot_version_id\" IS NULL OR length(\"project_spec_revisions\".\"snapshot_version_id\") > 0))"
+        },
+        "project_spec_revisions_positive": {
+          "name": "project_spec_revisions_positive",
+          "value": "\"project_spec_revisions\".\"revision\" > 0"
+        },
+        "project_spec_revisions_hash": {
+          "name": "project_spec_revisions_hash",
+          "value": "\"project_spec_revisions\".\"content_hash\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.rulesets": {
+      "name": "rulesets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "source": {
+          "name": "source",
+          "type": "ruleset_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'uploaded'"
+        },
+        "is_platform_default": {
+          "name": "is_platform_default",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "storage_key": {
+          "name": "storage_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "repo_url": {
+          "name": "repo_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ref": {
+          "name": "ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entry_path": {
+          "name": "entry_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "commit_sha": {
+          "name": "commit_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "rulesets_slug_unique": {
+          "name": "rulesets_slug_unique",
+          "columns": [
+            {
+              "expression": "slug",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "rulesets_one_platform_default": {
+          "name": "rulesets_one_platform_default",
+          "columns": [
+            {
+              "expression": "is_platform_default",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"rulesets\".\"is_platform_default\" = true",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ruleset_active_versions": {
+      "name": "ruleset_active_versions",
+      "schema": "",
+      "columns": {
+        "ruleset_id": {
+          "name": "ruleset_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ruleset_active_versions_ruleset_id_rulesets_id_fk": {
+          "name": "ruleset_active_versions_ruleset_id_rulesets_id_fk",
+          "tableFrom": "ruleset_active_versions",
+          "tableTo": "rulesets",
+          "columnsFrom": [
+            "ruleset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "ruleset_active_versions_ruleset_id_version_id_ruleset_versions_ruleset_id_id_fk": {
+          "name": "ruleset_active_versions_ruleset_id_version_id_ruleset_versions_ruleset_id_id_fk",
+          "tableFrom": "ruleset_active_versions",
+          "tableTo": "ruleset_versions",
+          "columnsFrom": [
+            "ruleset_id",
+            "version_id"
+          ],
+          "columnsTo": [
+            "ruleset_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ruleset_promotions": {
+      "name": "ruleset_promotions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "ruleset_id": {
+          "name": "ruleset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "include_implicit": {
+          "name": "include_implicit",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cursor": {
+          "name": "cursor",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "available_at": {
+          "name": "available_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "target_project_id": {
+          "name": "target_project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'promotion'"
+        },
+        "lease_token": {
+          "name": "lease_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_expires_at": {
+          "name": "lease_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ruleset_promotions_retry_unique": {
+          "name": "ruleset_promotions_retry_unique",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ruleset_promotions_pending": {
+          "name": "ruleset_promotions_pending",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ruleset_promotions_ruleset_id_rulesets_id_fk": {
+          "name": "ruleset_promotions_ruleset_id_rulesets_id_fk",
+          "tableFrom": "ruleset_promotions",
+          "tableTo": "rulesets",
+          "columnsFrom": [
+            "ruleset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "ruleset_promotions_parent_id_ruleset_promotions_id_fk": {
+          "name": "ruleset_promotions_parent_id_ruleset_promotions_id_fk",
+          "tableFrom": "ruleset_promotions",
+          "tableTo": "ruleset_promotions",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "ruleset_promotions_target_project_id_projects_id_fk": {
+          "name": "ruleset_promotions_target_project_id_projects_id_fk",
+          "tableFrom": "ruleset_promotions",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "target_project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ruleset_promotions_ruleset_id_version_id_ruleset_versions_ruleset_id_id_fk": {
+          "name": "ruleset_promotions_ruleset_id_version_id_ruleset_versions_ruleset_id_id_fk",
+          "tableFrom": "ruleset_promotions",
+          "tableTo": "ruleset_versions",
+          "columnsFrom": [
+            "ruleset_id",
+            "version_id"
+          ],
+          "columnsTo": [
+            "ruleset_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ruleset_versions": {
+      "name": "ruleset_versions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "ruleset_id": {
+          "name": "ruleset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bundle_hash": {
+          "name": "bundle_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bundle_bucket": {
+          "name": "bundle_bucket",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bundle_key": {
+          "name": "bundle_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bundle_version_id": {
+          "name": "bundle_version_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bundle_content_hash": {
+          "name": "bundle_content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bundle_bytes": {
+          "name": "bundle_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "commit_sha": {
+          "name": "commit_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ruleset_versions_identity_unique": {
+          "name": "ruleset_versions_identity_unique",
+          "columns": [
+            {
+              "expression": "ruleset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ruleset_versions_content_unique": {
+          "name": "ruleset_versions_content_unique",
+          "columns": [
+            {
+              "expression": "ruleset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "bundle_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ruleset_versions_ruleset_id_rulesets_id_fk": {
+          "name": "ruleset_versions_ruleset_id_rulesets_id_fk",
+          "tableFrom": "ruleset_versions",
+          "tableTo": "rulesets",
+          "columnsFrom": [
+            "ruleset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ruleset_versions_object_valid": {
+          "name": "ruleset_versions_object_valid",
+          "value": "(\"ruleset_versions\".\"bundle_bucket\" IS NULL AND \"ruleset_versions\".\"bundle_key\" IS NULL AND \"ruleset_versions\".\"bundle_content_hash\" IS NULL AND \"ruleset_versions\".\"bundle_bytes\" IS NULL AND \"ruleset_versions\".\"bundle_version_id\" IS NULL) OR (\"ruleset_versions\".\"bundle_bucket\" IS NOT NULL AND \"ruleset_versions\".\"bundle_key\" IS NOT NULL AND \"ruleset_versions\".\"bundle_content_hash\" IS NOT NULL AND \"ruleset_versions\".\"bundle_content_hash\" ~ '^[0-9a-f]{64}$' AND \"ruleset_versions\".\"bundle_bytes\" IS NOT NULL AND \"ruleset_versions\".\"bundle_bytes\" > 0)"
+        },
+        "ruleset_versions_hash": {
+          "name": "ruleset_versions_hash",
+          "value": "\"ruleset_versions\".\"bundle_hash\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.workspaces": {
+      "name": "workspaces",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "workspace_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "workspaces_name_unique": {
+          "name": "workspaces_name_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "name"
+          ]
+        },
+        "workspaces_slug_unique": {
+          "name": "workspaces_slug_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "slug"
+          ]
+        },
+        "workspaces_email_unique": {
+          "name": "workspaces_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.lint_job_status": {
+      "name": "lint_job_status",
+      "schema": "public",
+      "values": [
+        "queued",
+        "running",
+        "succeeded",
+        "degraded",
+        "failed",
+        "superseded"
+      ]
+    },
+    "public.project_step": {
+      "name": "project_step",
+      "schema": "public",
+      "values": [
+        "info",
+        "needs",
+        "paths",
+        "modeling",
+        "security",
+        "endpoints"
+      ]
+    },
+    "public.project_type": {
+      "name": "project_type",
+      "schema": "public",
+      "values": [
+        "rest",
+        "asyncapi",
+        "arazzo"
+      ]
+    },
+    "public.spec_family": {
+      "name": "spec_family",
+      "schema": "public",
+      "values": [
+        "openapi",
+        "asyncapi",
+        "arazzo"
+      ]
+    },
+    "public.ruleset_source": {
+      "name": "ruleset_source",
+      "schema": "public",
+      "values": [
+        "builtin",
+        "uploaded"
+      ]
+    },
+    "public.workspace_status": {
+      "name": "workspace_status",
+      "schema": "public",
+      "values": [
+        "active",
+        "archived"
+      ]
+    }
+  },
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

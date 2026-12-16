@@ -123,7 +123,7 @@ No mandatory synchronous `POST /lint` on every user click.
 
 **Testing lint (Bruno)**: `put-project-spec` (spec without `operationId`) → wait ~1 s → `get-project-lint`. Style rules (`operation-operationId`) are usually **warn**: check `summary.warn` and `diagnostics[]`; `hasErrors` is true only for **error** severity.
 
-See [Backend docs](../../apps/backend/README.md).
+See [Backend docs](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/README.md).
 
 ### Import
 

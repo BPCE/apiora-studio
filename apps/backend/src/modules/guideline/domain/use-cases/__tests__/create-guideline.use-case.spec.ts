@@ -18,7 +18,7 @@ describe('[UNIT] CreateGuidelineUseCase', () => {
   it('appends at position 0 when the catalogue is empty', async () => {
     const model = { title: 'Pagination', content: 'Use cursors.' };
     const created = {
-      id: '11111111-1111-4111-8111-111111111111',
+      id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
       title: model.title,
       content: model.content,
       position: 0,
@@ -38,7 +38,7 @@ describe('[UNIT] CreateGuidelineUseCase', () => {
   it('appends after the current max position', async () => {
     const model = { title: 'Errors', content: 'Use problem+json.' };
     const created = {
-      id: '22222222-2222-4222-8222-222222222222',
+      id: '550e8400-e29b-41d4-a716-446655440000',
       title: model.title,
       content: model.content,
       position: 3,

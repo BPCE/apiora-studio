@@ -1,0 +1,16 @@
+@mixin collection {
+  .cdk-drag-placeholder {
+    outline: 1px dashed var(--apiora-color-text-muted);
+    opacity: 0.35;
+  }
+
+  .modeling-reorder-handle {
+    opacity: 0.4;
+    flex-shrink: 0;
+
+    &:hover,
+    &:focus-visible {
+      opacity: 1;
+    }
+  }
+}

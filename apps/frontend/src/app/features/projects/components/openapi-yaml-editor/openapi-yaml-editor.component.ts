@@ -140,6 +140,13 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
     }
 
     const problems = checkOpenApiForEditor(text);
-    this.workbench.setProblems(problems);
+    // Parser locations are one-based; Ace rows and columns are zero-based.
+    this.workbench.setProblems(
+      problems.map((problem) => ({
+        ...problem,
+        row: problem.line == null ? undefined : Math.max(0, problem.line - 1),
+        column: problem.column == null ? undefined : Math.max(0, problem.column - 1),
+      })),
+    );
   }
 }

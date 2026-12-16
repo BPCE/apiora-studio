@@ -64,7 +64,7 @@ describe('modeling-schema-ref', () => {
     });
   });
 
-  it('reconciles orphan endpoint refs on load', () => {
+  it('preserves orphan endpoint refs on load', () => {
     const endpointDoc = createEmptyModelingEndpointSchemasDoc();
     endpointDoc.schemas['POST:/users'] = {
       ...createEmptyModelingEndpointSchemaDoc(),
@@ -77,8 +77,8 @@ describe('modeling-schema-ref', () => {
     ];
     const reconciled = reconcileUnresolvedModelingSchemaRefs(models, endpointDoc);
     expect(reconciled.schemas['POST:/users']).toMatchObject({
-      sourceMode: 'inline',
-      schemaRef: '',
+      sourceMode: 'ref',
+      schemaRef: '#/components/schemas/Model4',
     });
   });
 

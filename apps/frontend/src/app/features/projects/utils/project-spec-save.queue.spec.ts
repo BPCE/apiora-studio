@@ -11,6 +11,15 @@ function fakeDestroyRef(): DestroyRef {
 }
 
 describe('createSerialPersist', () => {
+  it('ignores blank saves and passes block scalar whitespace through unchanged', () => {
+    const persist = vi.fn(() => of(null));
+    const queue = createSerialPersist(fakeDestroyRef(), persist);
+    const source = 'x-note: |+\r\n  last  \r\n\r\n';
+    queue.enqueue('  \n');
+    queue.enqueue(source);
+    expect(persist).toHaveBeenCalledExactlyOnceWith(source);
+  });
+
   it('runs persist calls in enqueue order and stays busy until the queue drains', () => {
     const order: string[] = [];
     const firstDone = new Subject<void>();

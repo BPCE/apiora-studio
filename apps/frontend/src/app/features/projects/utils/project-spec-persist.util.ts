@@ -21,6 +21,7 @@ export { bindProjectSpecUnloadGuard, createSerialPersist } from './project-spec-
 export {
   applyCodeEditorYaml,
   applyFormExport,
+  applySecurityFormEdit,
   bootstrapSessionAfterPageHydrate,
   EMPTY_OPENAPI_YAML,
   hydrateSessionFromServer,
@@ -96,11 +97,12 @@ export function resolveSessionPersistYaml(
     return fallbackYaml;
   }
 
-  const exportYaml = entry.exportLocked && isBlankOpenApiYaml(entry.exportYaml)
-    ? EMPTY_OPENAPI_YAML
-    : entry.exportYaml;
+  const exportYaml =
+    entry.exportLocked && isBlankOpenApiYaml(entry.exportYaml)
+      ? EMPTY_OPENAPI_YAML
+      : entry.exportYaml;
   const merged = mergeOpenApiWithStudioExtensions(exportYaml, entry.persistedYaml);
-  return merged.trim() || fallbackYaml;
+  return isBlankOpenApiYaml(merged) ? fallbackYaml : merged;
 }
 
 /**
@@ -120,12 +122,11 @@ export function persistProjectStepSpec(
   currentStep: ProjectStep,
   yaml: string,
 ): Observable<PersistProjectStepSpecResult> {
-  const content = yaml.trim();
-  return projectsService.saveSpec(project.id, content).pipe(
+  return projectsService.saveSpec(project.id, yaml).pipe(
     switchMap(() => projectsService.update(project.id, { currentStep })),
     map((updated) => {
-      const parsed = parseServerSpecState(content);
-      return { yaml: content, project: updated, info: parsed.info, snapshots: parsed.snapshots };
+      const parsed = parseServerSpecState(yaml);
+      return { yaml, project: updated, info: parsed.info, snapshots: parsed.snapshots };
     }),
   );
 }

@@ -9,7 +9,7 @@
 | Frontend | Angular; HTTP today, WebSocket (Yjs) planned |
 | Backend | NestJS monolith: `Auth`, `AdminAuth`, `Workspace`, `Project`, `Storage`, `Lint` (`Collaboration` planned) |
 | Database | PostgreSQL (metadata, lint cache) |
-| Files | Volume / `APIORA_STORAGE_ROOT` via `StorageAdapter` |
+| Files | S3 via storage adapters |
 | Realtime | **Yjs** + WebSocket (planned); Redis pub/sub if N instances |
 | Lint | Spectral CLI on file paths |
 
@@ -150,4 +150,4 @@ A **ReadWriteMany** volume (NFS, CSI) is required if several pods write the same
 - Separate JWT for admin vs workspace.
 - WS room: verify `project.workspace_id === jwt.workspace_id` before join.
 
-Implementation detail: [hexagonal architecture](../../apps/backend/docs/01-hexagonal-architecture.md).
+Implementation detail: [hexagonal architecture](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/docs/01-hexagonal-architecture.md).

@@ -31,6 +31,7 @@
             type="button"
             class="apiora-btn apiora-btn-secondary apiora-btn-xs modeling-explorer__add-btn"
             title="Add model"
+            [disabled]="!!safetyMessage()"
             (click)="addModel.emit(); $event.stopPropagation()"
           >
             <i class="ph ph-plus text-sm" aria-hidden="true"></i>
@@ -42,22 +43,36 @@
         <div class="modeling-explorer__folder-body">
           <div class="modeling-explorer__search">
             <label class="sr-only" for="model-explorer-search">Search in model list</label>
-            <div class="modeling-explorer__search-inner">
-              <i class="ph ph-magnifying-glass modeling-explorer__search-icon" aria-hidden="true"></i>
-              <input
-                id="model-explorer-search"
-                type="search"
-                class="apiora-input apiora-input-sm apiora-input-explorer-search modeling-explorer__search-input"
-                placeholder="Search in this list..."
-                [ngModel]="searchQuery()"
-                (ngModelChange)="searchQueryChange.emit($event)"
-                autocomplete="off"
+            <div class="modeling-explorer__search-row">
+              <div class="modeling-explorer__search-inner">
+                <i
+                  class="ph ph-magnifying-glass modeling-explorer__search-icon"
+                  aria-hidden="true"
+                ></i>
+                <input
+                  id="model-explorer-search"
+                  type="search"
+                  class="apiora-input apiora-input-sm apiora-input-explorer-search modeling-explorer__search-input"
+                  placeholder="Search in this list..."
+                  [ngModel]="searchQuery()"
+                  (ngModelChange)="searchQueryChange.emit($event)"
+                  autocomplete="off"
+                />
+              </div>
+              <app-modeling-list-sort-menu
+                [mode]="sortMode('models')"
+                (modeChange)="setSortMode('models', $event)"
               />
             </div>
           </div>
           <div class="modeling-explorer__list">
-            <div class="modeling-explorer__list-inner">
-              @if (filteredModels().length === 0) {
+            <div
+              class="modeling-explorer__list-inner"
+              [appModelingReorder]="modelKeys()"
+              [appModelingReorderDisabled]="modelsReorderLocked()"
+              (reordered)="reorderModel.emit($event)"
+            >
+              @if (visibleModels().length === 0) {
                 <p class="modeling-explorer__empty">
                   @if (models().length === 0) {
                     No models yet
@@ -66,12 +81,33 @@
                   }
                 </p>
               }
-              @for (model of filteredModels(); track model.id) {
+              @if (safetyMessage()) {
+                <p class="modeling-explorer__empty" role="alert">{{ safetyMessage() }}</p>
+              }
+              @if (unsupportedSchemaNames().length) {
+                <p class="modeling-explorer__empty">
+                  Unsupported schemas are preserved. Edit in Code Editor:
+                  {{ unsupportedSchemaNames().join(', ') }}.
+                </p>
+              }
+              @for (model of visibleModels(); track model.id) {
                 <div
                   class="modeling-explorer__model-row"
+                  role="group"
+                  tabindex="0"
+                  [attr.aria-label]="'Model ' + model.name"
+                  (keydown.enter)="
+                    $event.target === $event.currentTarget && selectModelRow(model.id, $event)
+                  "
+                  cdkDrag
+                  [cdkDragData]="model.id"
+                  [cdkDragDisabled]="modelsReorderLocked()"
                   [class.modeling-explorer__model-row--active]="isModelSelected(model.id)"
                   (click)="selectModelRow(model.id, $event)"
                 >
+                  <button type="button" [appModelingReorderHandle]="model.id">
+                    <i class="ph ph-dots-six-vertical" aria-hidden="true"></i>
+                  </button>
                   <i class="ph ph-cube modeling-explorer__model-icon" aria-hidden="true"></i>
                   @if (editingModelId() === model.id) {
                     <input
@@ -82,7 +118,9 @@
                       [ngClass]="lintControlClass(model.id)"
                       [value]="model.name"
                       (click)="$event.stopPropagation()"
-                      (input)="updateModelName.emit({ id: model.id, name: $any($event.target).value })"
+                      (input)="
+                        updateModelName.emit({ id: model.id, name: $any($event.target).value })
+                      "
                       (keydown)="handleModelNameKeydown($event, model.id)"
                       (blur)="stopEditingModel()"
                     />
@@ -165,63 +203,81 @@
 
           @if (isFolderOpen(folder.key)) {
             <div class="modeling-explorer__folder-body">
-              @if (
-                (folder.key === 'requestBodies' || folder.key === 'responses') && hasJourneyRoutes()
-              ) {
-                <div class="modeling-explorer__search">
+              <div class="modeling-explorer__search">
+                @if (
+                  (folder.key === 'requestBodies' || folder.key === 'responses') &&
+                  hasJourneyRoutes()
+                ) {
                   <label class="sr-only" [attr.for]="folder.key + '-explorer-search'">
                     Search in this list
                   </label>
-                  <div class="modeling-explorer__search-inner">
-                    <i
-                      class="ph ph-magnifying-glass modeling-explorer__search-icon"
-                      aria-hidden="true"
-                    ></i>
-                    @if (folder.key === 'requestBodies') {
-                      <input
-                        [id]="folder.key + '-explorer-search'"
-                        type="search"
-                        class="apiora-input apiora-input-sm apiora-input-explorer-search modeling-explorer__search-input"
-                        placeholder="Search in this list..."
-                        [ngModel]="requestBodySearchQuery()"
-                        (ngModelChange)="requestBodySearchQueryChange.emit($event)"
-                        autocomplete="off"
-                      />
-                    } @else {
-                      <input
-                        [id]="folder.key + '-explorer-search'"
-                        type="search"
-                        class="apiora-input apiora-input-sm apiora-input-explorer-search modeling-explorer__search-input"
-                        placeholder="Search in this list..."
-                        [ngModel]="responseSearchQuery()"
-                        (ngModelChange)="responseSearchQueryChange.emit($event)"
-                        autocomplete="off"
-                      />
-                    }
-                  </div>
-                </div>
-              }
-              @if (folder.key === 'parameters') {
-                <div class="modeling-explorer__search">
+                }
+                @if (folder.key === 'parameters') {
                   <label class="sr-only" for="parameter-explorer-search">Search parameters</label>
-                  <div class="modeling-explorer__search-inner">
-                    <i
-                      class="ph ph-magnifying-glass modeling-explorer__search-icon"
-                      aria-hidden="true"
-                    ></i>
-                    <input
-                      id="parameter-explorer-search"
-                      type="search"
-                      class="apiora-input apiora-input-sm apiora-input-explorer-search modeling-explorer__search-input"
-                      placeholder="Search in this list..."
-                      [ngModel]="parameterSearchQuery()"
-                      (ngModelChange)="parameterSearchQueryChange.emit($event)"
-                      autocomplete="off"
-                    />
-                  </div>
+                }
+                <div class="modeling-explorer__search-row">
+                  @if (
+                    (folder.key === 'requestBodies' || folder.key === 'responses') &&
+                    hasJourneyRoutes()
+                  ) {
+                    <div class="modeling-explorer__search-inner">
+                      <i
+                        class="ph ph-magnifying-glass modeling-explorer__search-icon"
+                        aria-hidden="true"
+                      ></i>
+                      @if (folder.key === 'requestBodies') {
+                        <input
+                          [id]="folder.key + '-explorer-search'"
+                          type="search"
+                          class="apiora-input apiora-input-sm apiora-input-explorer-search modeling-explorer__search-input"
+                          placeholder="Search in this list..."
+                          [ngModel]="requestBodySearchQuery()"
+                          (ngModelChange)="requestBodySearchQueryChange.emit($event)"
+                          autocomplete="off"
+                        />
+                      } @else {
+                        <input
+                          [id]="folder.key + '-explorer-search'"
+                          type="search"
+                          class="apiora-input apiora-input-sm apiora-input-explorer-search modeling-explorer__search-input"
+                          placeholder="Search in this list..."
+                          [ngModel]="responseSearchQuery()"
+                          (ngModelChange)="responseSearchQueryChange.emit($event)"
+                          autocomplete="off"
+                        />
+                      }
+                    </div>
+                  } @else if (folder.key === 'parameters') {
+                    <div class="modeling-explorer__search-inner">
+                      <i
+                        class="ph ph-magnifying-glass modeling-explorer__search-icon"
+                        aria-hidden="true"
+                      ></i>
+                      <input
+                        id="parameter-explorer-search"
+                        type="search"
+                        class="apiora-input apiora-input-sm apiora-input-explorer-search modeling-explorer__search-input"
+                        placeholder="Search in this list..."
+                        [ngModel]="parameterSearchQuery()"
+                        (ngModelChange)="parameterSearchQueryChange.emit($event)"
+                        autocomplete="off"
+                      />
+                    </div>
+                  } @else {
+                    <div class="modeling-explorer__search-spacer" aria-hidden="true"></div>
+                  }
+                  <app-modeling-list-sort-menu
+                    [mode]="sortMode(folder.key)"
+                    (modeChange)="setSortMode(folder.key, $event)"
+                  />
                 </div>
-              }
+              </div>
               <div class="modeling-explorer__list modeling-explorer__list--compact">
+                <app-modeling-component-list
+                  [names]="componentNames()[folder.key] ?? []"
+                  [sortMode]="sortMode(folder.key)"
+                  (reordered)="reorderComponent.emit({ category: folder.key, move: $event })"
+                />
                 @switch (folder.key) {
                   @case ('requestBodies') {
                     <app-modeling-route-list
@@ -232,7 +288,9 @@
                       [kind]="'requestBody'"
                       [projectId]="projectId()"
                       [searchQuery]="requestBodySearchQuery()"
+                      [sortMode]="sortMode('requestBodies')"
                       (selectRoute)="selectRequestBodyRoute.emit($event)"
+                      (reordered)="reorderRoute.emit($event)"
                     />
                   }
                   @case ('responses') {
@@ -243,7 +301,9 @@
                       [kind]="'response'"
                       [projectId]="projectId()"
                       [searchQuery]="responseSearchQuery()"
+                      [sortMode]="sortMode('responses')"
                       (selectRoute)="selectResponseRoute.emit($event)"
+                      (reordered)="reorderRoute.emit($event)"
                     />
                   }
                   @case ('parameters') {
@@ -252,13 +312,17 @@
                       [selectedParameterId]="selectedParameterId()"
                       [editorKind]="editorKind()"
                       [searchQuery]="parameterSearchQuery()"
+                      [sortMode]="sortMode('parameters')"
                       (selectParameter)="selectParameter.emit($event)"
+                      (reordered)="reorderParameter.emit($event)"
                       (removeParameter)="removeParameter.emit($event)"
                       (updateParameter)="updateParameter.emit($event)"
                     />
                   }
                   @default {
-                    <p class="modeling-explorer__empty">Coming soon</p>
+                    @if (!componentNames()[folder.key]?.length) {
+                      <p class="modeling-explorer__empty">No reusable components</p>
+                    }
                   }
                 }
               </div>

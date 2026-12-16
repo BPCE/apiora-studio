@@ -34,31 +34,28 @@ Install from the repository root **[README](../../README.md)**. Solo API: `pnpm 
 | `DATABASE_URL` / `POSTGRES_PASSWORD` | Matching PostgreSQL connection credentials for host-based development |
 | `JWT_SECRET` | Workspace tokens (min. 32 chars, in `.env.secrets`) |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD_HASH` | Single admin in `.env.secrets` (`pnpm admin:hash-password`) |
-| `APIORA_STORAGE_ROOT` | Root folder for project `spec.yaml` files (default `./.storage`) |
+| `APIORA_S3_ENDPOINT` / `APIORA_S3_BUCKET` | Object storage shared by the API and worker. Use SeaweedFS locally and the configured S3 service in deployment. |
 | `DEFAULT_RULESET_REPO_URL` / `DEFAULT_RULESET_REF` | Git clone used to seed Business API / Universal / Main builtins |
 | `GIT_SSL_NO_VERIFY` | Optional last resort if the Git host uses a corporate/self-signed cert. **Affects only `git` (libcurl), not Node.js HTTPS.** Prefer mounting the CA — see [INSTALL.md](../../INSTALL.md#corporate-git-tls-ruleset-clone) |
 
 Secrets live in `.env.secrets`. Generate the admin hash from the root [README](../../README.md).
 
-### File storage (project specs)
+### Storage and PVC-free deployments
 
-User OpenAPI contracts are **not** in PostgreSQL. Each project has one file:
+Current project revisions use immutable S3 snapshots and PostgreSQL metadata.
+Published ruleset versions keep their existing immutable S3 bundles. Documentary
+Guidelines remain in PostgreSQL.
 
-```text
-{APIORA_STORAGE_ROOT}/w/{workspaceId}/projects/{projectId}/spec.yaml
-```
+S3 also holds default Git source trees, custom imported sources and legacy
+mutable objects. Git clones and source materializations use isolated temporary
+directories and are cleaned after the operation. Docker Compose starts SeaweedFS,
+the API and its lint worker through `pnpm docker:up`.
 
-Example on disk after creating a project:
+Before moving an existing installation off its application volume, inventory and
+back up the historical data. See the [storage engineering report](../../docs/validation/guidelines-s3-storage.md)
+for the optional user-data copy, OpenShift rollout and rollback procedure.
 
-```text
-apps/backend/.storage/w/<workspace-uuid>/projects/<project-uuid>/spec.yaml
-```
-
-- Folder `.storage/` is created automatically on first write.
-- Content is **gitignored** (only `.storage/.gitkeep` is versioned).
-- Change `APIORA_STORAGE_ROOT` in `.env` if you want another path (absolute or relative to `apps/backend/`).
-
-To inspect a spec: open that path in the IDE, or call `GET /v1/projects/:projectId/spec?format=yaml` (JSON `{ format, content }`). For a raw YAML body, send `Accept: text/yaml` (Bruno: `get-project-spec-raw`).
+To inspect a spec: call `GET /v1/projects/:projectId/spec?format=yaml` (JSON `{ format, content }`). For a raw YAML body, send `Accept: text/yaml` (Bruno: `get-project-spec-raw`).
 
 ## Bruno: full test journey
 
@@ -186,13 +183,12 @@ pnpm db:studio
 pnpm admin:hash-password "your-password"
 ```
 
-E2E uses Testcontainers Postgres and `test/support/storage-e2e` for specs (see [`test/README.md`](./test/README.md)).
+E2E provisions isolated PostgreSQL and SeaweedFS containers (see [`test/README.md`](./test/README.md)).
 
 ## Repository layout
 
 ```text
 apps/backend/
-├── .storage/               # Project spec.yaml (local, gitignored except .gitkeep)
 ├── bruno/                  # Manual API tests
 ├── docs/                   # Backend documentation
 ├── drizzle/                # SQL migrations

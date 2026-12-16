@@ -1,35 +1,60 @@
-import { access } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
+import { PLATFORM_RULESET_ENTRY_FILES } from '@apiora/contracts';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
-  PLATFORM_DEFAULT_PRESET,
-  PLATFORM_RULESET_ENTRY_FILES,
-} from '@apiora/contracts';
-import {
-  APIORA_NEEDS_RULESET_PATH,
-  ensureDefaultRulesetCache,
-  getDefaultRulesetOverlayPath,
-} from '@apiora/oas-spectral';
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+  STORAGE_INITIALIZATION_LOCK_PORT,
+  STORAGE_PORT,
+} from '@shared/tokens/port.tokens';
 
 import type { DefaultRulesetCacheResult } from '@apiora/oas-spectral';
 import type { RulesetCachePort } from '@shared/ports/ruleset-cache.port';
+import type { StoragePort } from '@shared/ports/storage.port';
+import type { StorageInitializationLockPort } from '@shared/ports/storage-initialization-lock.port';
 
 import { ConfigurationService } from '@infrastructure/config/configuration.service';
+import { initializeDefaultSources } from '@infrastructure/storage/default-ruleset-sources';
+import { objectHash } from '@infrastructure/storage/s3-immutable-object';
 
 @Injectable()
-export class RulesetCacheService implements OnModuleInit, RulesetCachePort {
+export class RulesetCacheService implements RulesetCachePort {
   private readonly logger = new Logger(RulesetCacheService.name);
   private cacheResult: DefaultRulesetCacheResult | null = null;
 
-  constructor(private readonly configurationService: ConfigurationService) {}
+  private ephemeralRoot: string | null = null;
+  private initialization: Promise<void> | null = null;
 
-  async onModuleInit(): Promise<void> {
-    await this.ensureReady();
+  constructor(
+    private readonly configurationService: ConfigurationService,
+    @Inject(STORAGE_PORT) private readonly storage: StoragePort,
+    @Inject(STORAGE_INITIALIZATION_LOCK_PORT)
+    private readonly initializationLock: StorageInitializationLockPort,
+  ) {}
+
+  async release(): Promise<void> {
+    if (!this.ephemeralRoot) return;
+    await rm(this.ephemeralRoot, { recursive: true, force: true });
+    this.ephemeralRoot = null;
+    this.cacheResult = null;
   }
 
-  /** Re-sync when the cache directory was removed (e.g. manual delete while the app is running). */
-  async ensureReady(): Promise<void> {
+  onModuleDestroy(): Promise<void> {
+    return this.release();
+  }
+
+  /** Share the temporary bootstrap materialization within a single initialization. */
+  ensureReady(): Promise<void> {
+    this.initialization ??= this.initialize().finally(() => {
+      this.initialization = null;
+    });
+    return this.initialization;
+  }
+
+  private async initialize(): Promise<void> {
     const source = this.configurationService.rulesetSource;
+
     if (source.kind === 'path') {
       this.logger.log(
         'Skipping default ruleset cache sync (APIORA_RULESET_PATH override is set)',
@@ -37,46 +62,27 @@ export class RulesetCacheService implements OnModuleInit, RulesetCachePort {
       return;
     }
 
-    const cacheDir = this.configurationService.rulesetCacheDir;
-    const syncOptions = {
-      cacheDir,
-      apioraNeedsRulesetPath: APIORA_NEEDS_RULESET_PATH,
-      repoUrl: source.repoUrl,
-      ref: source.ref,
-      defaultEntryFile: PLATFORM_DEFAULT_PRESET.entryFile,
-      requiredEntryFiles: PLATFORM_RULESET_ENTRY_FILES,
-    };
-
-    if (this.cacheResult) {
-      try {
-        await access(this.cacheResult.overlayPath);
-        this.cacheResult = await ensureDefaultRulesetCache(syncOptions);
-        return;
-      } catch {
-        this.logger.warn(
-          `Ruleset cache missing at ${this.cacheResult.overlayPath}, re-syncing...`,
-        );
-        this.cacheResult = null;
-      }
-    }
-
-    try {
-      getDefaultRulesetOverlayPath();
-      return;
-    } catch {
-      // continue with sync
-    }
-
-    this.logger.log(`Syncing default ruleset cache to ${cacheDir}...`);
-    this.cacheResult = await ensureDefaultRulesetCache(syncOptions);
-
-    this.logger.log(
-      `Default ruleset cache ready at ${this.cacheResult.overlayPath} (commit ${this.cacheResult.commitSha})`,
+    if (this.cacheResult) return;
+    const identity = objectHash(
+      Buffer.from(
+        JSON.stringify({ ...source, entries: PLATFORM_RULESET_ENTRY_FILES }),
+      ),
     );
-  }
-
-  getCacheResult(): DefaultRulesetCacheResult | null {
-    return this.cacheResult;
+    this.ephemeralRoot = await mkdtemp(
+      join(tmpdir(), 'apiora-default-sources-'),
+    );
+    try {
+      this.cacheResult = await initializeDefaultSources(
+        this.storage,
+        this.initializationLock,
+        source,
+        identity,
+        this.ephemeralRoot,
+      );
+    } catch (error) {
+      await this.release();
+      throw error;
+    }
   }
 
   getOverlayPath(): string | undefined {

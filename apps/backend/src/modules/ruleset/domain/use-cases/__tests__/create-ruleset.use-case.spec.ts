@@ -1,6 +1,6 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
-import type { AppConfigPort } from '@shared/ports/app-config.port';
+import type { StoragePort } from '@shared/ports/storage.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import { CreateRulesetUseCase } from '@modules/ruleset/domain/use-cases/create-ruleset.use-case';
@@ -42,11 +42,11 @@ import { resolveRulesetGitSource } from '@modules/ruleset/domain/helpers/resolve
 describe('[UNIT] CreateRulesetUseCase', () => {
   let useCase: CreateRulesetUseCase;
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
-  const appConfig: MockProxy<AppConfigPort> = mock<AppConfigPort>();
+  const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
 
   beforeEach(() => {
     mockReset(rulesetPort);
-    mockReset(appConfig);
+    mockReset(storagePort);
     mockFinalizeStorage.mockClear();
     mockRollbackStorage.mockClear();
     jest.mocked(importRulesetFromGit).mockClear();
@@ -55,16 +55,13 @@ describe('[UNIT] CreateRulesetUseCase', () => {
       ref: 'main',
       entryPath: 'rulesets/main-ruleset.yaml',
     });
-    Object.defineProperty(appConfig, 'storageRoot', {
-      value: '/var/storage',
-    });
-    useCase = new CreateRulesetUseCase(rulesetPort, appConfig);
+    useCase = new CreateRulesetUseCase(rulesetPort, storagePort);
   });
 
   it('imports from Git source then inserts an uploaded catalogue row', async () => {
     rulesetPort.findBySlug.mockResolvedValue(null);
     const created = {
-      id: '11111111-1111-4111-8111-111111111111',
+      id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
       name: 'Retail API rules',
       slug: 'retail-api-rules',
       description: 'Retail',
@@ -94,7 +91,7 @@ describe('[UNIT] CreateRulesetUseCase', () => {
     expect(resolveRulesetGitSource).toHaveBeenCalled();
     expect(importRulesetFromGit).toHaveBeenCalledWith({
       rulesetId: expect.any(String),
-      storageRoot: '/var/storage',
+      storage: storagePort,
       git: {
         repoUrl: 'https://github.com/org/repo.git',
         ref: 'main',
@@ -121,7 +118,7 @@ describe('[UNIT] CreateRulesetUseCase', () => {
   it('passes a private token to the clone without persisting it', async () => {
     rulesetPort.findBySlug.mockResolvedValue(null);
     rulesetPort.insert.mockResolvedValue({
-      id: '22222222-2222-4222-8222-222222222222',
+      id: '550e8400-e29b-41d4-a716-446655440000',
       name: 'Private API rules',
       slug: 'private-api-rules',
       description: '',
@@ -141,6 +138,7 @@ describe('[UNIT] CreateRulesetUseCase', () => {
 
     await useCase.execute({
       name: 'Private API rules',
+      description: '',
       repoUrl: 'https://github.com/org/repo.git',
       gitToken: 'read-token',
     });
@@ -161,6 +159,7 @@ describe('[UNIT] CreateRulesetUseCase', () => {
     await expect(
       useCase.execute({
         name: 'Private API rules',
+        description: '',
         repoUrl: 'https://github.com/org/repo.git',
         gitToken: 'read-token',
       }),

@@ -1,18 +1,9 @@
-import { spectralPathToJsonPointer, yamlLineForPointer } from '@apiora/oas-diagnostics';
-import type { CheckProblem } from '@apiora/oas-diagnostics';
+import { spectralPathToJsonPointer, createYamlPositionResolver } from '@apiora/oas-diagnostics';
+import type { CheckProblem, YamlPositionResolver } from '@apiora/oas-diagnostics';
 
 import type { OasCheckRuleset, StyleRuleToggle } from './rulesets';
 
-const HTTP_OPS = [
-  'get',
-  'put',
-  'post',
-  'delete',
-  'patch',
-  'options',
-  'head',
-  'trace',
-] as const;
+const HTTP_OPS = ['get', 'put', 'post', 'delete', 'patch', 'options', 'head', 'trace'] as const;
 
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0;
@@ -22,11 +13,11 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 
 const attachRow = (
   problem: CheckProblem,
-  rawYaml: string,
+  resolveLine: YamlPositionResolver,
   pathParts: Array<string | number>,
 ): CheckProblem => {
   const pointer = spectralPathToJsonPointer(pathParts);
-  const line = yamlLineForPointer(rawYaml, pointer);
+  const line = resolveLine(pointer);
   if (line == null) {
     return { ...problem, path: pointer };
   }
@@ -42,7 +33,7 @@ const attachRow = (
 const pushIfEnabled = (
   out: CheckProblem[],
   rule: StyleRuleToggle,
-  rawYaml: string,
+  resolveLine: YamlPositionResolver,
   pathParts: Array<string | number>,
   code: string,
   message: string,
@@ -57,7 +48,7 @@ const pushIfEnabled = (
         code,
         message,
       },
-      rawYaml,
+      resolveLine,
       pathParts,
     ),
   );
@@ -68,6 +59,9 @@ export const runStyleChecks = (
   rawYaml: string,
   ruleset: OasCheckRuleset,
 ): CheckProblem[] => {
+  let positions: YamlPositionResolver | undefined;
+  const resolveLine: YamlPositionResolver = (pointer) =>
+    (positions ??= createYamlPositionResolver(rawYaml))(pointer);
   const out: CheckProblem[] = [];
   const paths = document['paths'];
   if (!isPlainObject(paths)) {
@@ -95,7 +89,7 @@ export const runStyleChecks = (
         pushIfEnabled(
           out,
           ruleset.requireOperationId,
-          rawYaml,
+          resolveLine,
           operationPath,
           'operation-operationId',
           'Operation must have "operationId".',
@@ -106,7 +100,7 @@ export const runStyleChecks = (
         pushIfEnabled(
           out,
           ruleset.requireSummary,
-          rawYaml,
+          resolveLine,
           operationPath,
           'operation-summary',
           'Operation should have "summary".',
@@ -118,7 +112,7 @@ export const runStyleChecks = (
         pushIfEnabled(
           out,
           ruleset.requireTags,
-          rawYaml,
+          resolveLine,
           operationPath,
           'operation-tags',
           'Operation should define at least one tag.',
@@ -131,7 +125,7 @@ export const runStyleChecks = (
         pushIfEnabled(
           out,
           ruleset.require4xx,
-          rawYaml,
+          resolveLine,
           [...operationPath, 'responses'],
           'operation-4xx-response',
           'Operation should define at least one 4xx response.',

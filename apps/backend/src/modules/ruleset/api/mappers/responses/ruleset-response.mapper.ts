@@ -5,6 +5,7 @@ export class RulesetResponseMapper {
   static toResponse(model: RulesetModel): RulesetResponseDto {
     return {
       id: model.id,
+      activeVersionId: model.activeVersionId ?? null,
       name: model.name,
       slug: model.slug,
       description: model.description,

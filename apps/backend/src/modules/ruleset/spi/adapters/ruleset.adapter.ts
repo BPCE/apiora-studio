@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, getTableColumns, sql } from 'drizzle-orm';
 
 import { getDb } from '@infrastructure/database/drizzle.client';
 import { rulesetsTable } from '@infrastructure/database/schema';
@@ -14,10 +14,17 @@ import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
 
 @Injectable()
 export class RulesetAdapter implements RulesetPort {
+  private readonly selection = {
+    ...getTableColumns(rulesetsTable),
+    activeVersionId: sql<
+      string | null
+    >`(SELECT version_id FROM ruleset_active_versions WHERE ruleset_id = ${rulesetsTable.id})`,
+  };
+
   async list(): Promise<RulesetModel[]> {
     const db = getDb();
     const rows = await db
-      .select()
+      .select(this.selection)
       .from(rulesetsTable)
       .orderBy(desc(rulesetsTable.updatedAt));
 
@@ -27,7 +34,7 @@ export class RulesetAdapter implements RulesetPort {
   async findById(id: string): Promise<RulesetModel | null> {
     const db = getDb();
     const [row] = await db
-      .select()
+      .select(this.selection)
       .from(rulesetsTable)
       .where(eq(rulesetsTable.id, id))
       .limit(1);
@@ -38,7 +45,7 @@ export class RulesetAdapter implements RulesetPort {
   async findPlatformDefault(): Promise<RulesetModel | null> {
     const db = getDb();
     const [row] = await db
-      .select()
+      .select(this.selection)
       .from(rulesetsTable)
       .where(eq(rulesetsTable.isPlatformDefault, true))
       .limit(1);
@@ -49,7 +56,7 @@ export class RulesetAdapter implements RulesetPort {
   async findBySlug(slug: string): Promise<RulesetModel | null> {
     const db = getDb();
     const [row] = await db
-      .select()
+      .select(this.selection)
       .from(rulesetsTable)
       .where(eq(rulesetsTable.slug, slug))
       .limit(1);
@@ -62,7 +69,7 @@ export class RulesetAdapter implements RulesetPort {
     const [created] = await db
       .insert(rulesetsTable)
       .values(InsertRulesetEntityMapper.toEntity(model))
-      .returning();
+      .returning(this.selection);
 
     return RulesetDomainMapper.toModel(created);
   }
@@ -76,7 +83,7 @@ export class RulesetAdapter implements RulesetPort {
       .update(rulesetsTable)
       .set(UpdateRulesetEntityMapper.toEntity(model))
       .where(eq(rulesetsTable.id, id))
-      .returning();
+      .returning(this.selection);
 
     return updated ? RulesetDomainMapper.toModel(updated) : null;
   }

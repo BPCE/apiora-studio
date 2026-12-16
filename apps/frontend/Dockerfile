@@ -1,6 +1,6 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-FROM node:24.22.0-alpine3.24@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS base
+FROM node:24.22.1-alpine3.24@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS base
 
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
@@ -53,11 +53,15 @@ RUN pnpm --filter @apiora/oas-diagnostics build \
   && pnpm --filter @apiora/angular-ui build \
   && pnpm --filter @apiora/frontend build
 
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine-slim@sha256:4ac59c85c8c46d9e91eaabd2122cda4923ba380cf11f4138e389f069bcdc77a3 AS runtime
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6 AS runtime
+
+ENV NGINX_VERSION=1.30.7
 
 USER root
 
-RUN apk upgrade --no-cache
+# The base image pins nginx in /etc/apk/world and does not retain its vendor repository.
+RUN apk upgrade --no-cache \
+  && apk add --no-cache --repository https://nginx.org/packages/alpine/v3.24/main nginx=${NGINX_VERSION}-r1
 
 ENV API_UPSTREAM=backend:3000
 ENV DOCS_URL=https://docs.apiora.studio

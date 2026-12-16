@@ -1,0 +1,45 @@
+name: Security reports
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sast:
+    name: Static application security
+    uses: ./.github/workflows/sast.yml
+    with:
+      revision: ${{ github.sha }}
+
+  dast:
+    name: Passive DAST with ZAP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      COMPOSE_FILE: .github/security/compose.dast.yaml
+      COMPOSE_DISABLE_ENV_FILE: "true"
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the runtime images
+        timeout-minutes: 30
+        env:
+          DAST_REPORT_DIR: ${{ runner.temp }}/dast
+        run: docker compose build backend frontend
+
+      - name: Analyze the images with ZAP
+        timeout-minutes: 10
+        uses: ./.github/actions/passive-dast
+        with:
+          revision: ${{ github.sha }}
+          backend-image: apiora-dast-backend:local
+          frontend-image: apiora-dast-frontend:local

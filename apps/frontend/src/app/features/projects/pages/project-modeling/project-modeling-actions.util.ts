@@ -1,6 +1,11 @@
-import { type Signal, type WritableSignal } from '@angular/core';
+import type { Signal, WritableSignal } from '@angular/core';
+
+import type { ToastService } from '@apiora/angular-ui';
+
 import {
   clearModelingSchemaRefsInEndpointSchemasDoc,
+  isLeafModelingModelType,
+  modelingSchemaReferencePaths,
   createEmptyModelingParameter,
   createNewModelingModel,
   normalizeModelingParameter,
@@ -11,12 +16,15 @@ import {
   type ModelingParameter,
 } from '@apiora/studio-spec';
 
+import type { ModelingFieldDetailModalService } from '../../components/modeling-field-detail-modal/modeling-field-detail-modal.service';
 import type { ModelingSchemaRefPickerService } from '../../components/modeling-schema-ref-picker/modeling-schema-ref-picker.service';
 import {
   MODELING_ENDPOINT_SCHEMA_TYPE_MENU_ITEMS,
   MODELING_MODEL_TYPE_MENU_ITEMS,
+  modelingTypeMenuItemsForSpec,
 } from '../../components/modeling-type-menu/modeling-type-menu.data';
 import type { ModelingTypeMenuService } from '../../components/modeling-type-menu/modeling-type-menu.service';
+import { prependModelingModel, type ModelingOrderHost } from './project-modeling-order.util';
 import { nextNumericModelName, nextNumericParameterName } from './project-modeling-display.util';
 import {
   endpointSchemaPatchForMenuType,
@@ -24,9 +32,7 @@ import {
   patchEndpointSchemaDoc,
   selectedEndpointSchemaKey,
 } from './project-modeling-endpoint-schemas.util';
-import {
-  type ModelingExplorerHost,
-} from './project-modeling-explorer.util';
+import { type ModelingExplorerHost } from './project-modeling-explorer.util';
 import {
   applyDeletedModel,
   applyModelDescription,
@@ -37,14 +43,18 @@ import {
   applyRenamedModel,
 } from './project-modeling-models.util';
 
-export type ModelingActionsHost = ModelingExplorerHost & {
-  deleteModelTargetId: WritableSignal<string | null>;
-  deleteModelModalOpen: WritableSignal<boolean>;
-  selectedEndpointSchema: Signal<ModelingEndpointSchemaDoc | null>;
-  endpointSchemaResolvedModel: Signal<ModelingModel | null>;
-  typeMenu: ModelingTypeMenuService;
-  schemaRefPicker: ModelingSchemaRefPickerService;
-};
+export type ModelingActionsHost = ModelingExplorerHost &
+  Pick<ModelingOrderHost, 'specSession' | 'projectId'> & {
+    specVersion: Signal<string>;
+    toast: ToastService;
+    modelExplorerSearchQuery: WritableSignal<string>;
+    deleteModelTargetId: WritableSignal<string | null>;
+    deleteModelModalOpen: WritableSignal<boolean>;
+    selectedEndpointSchema: Signal<ModelingEndpointSchemaDoc | null>;
+    endpointSchemaResolvedModel: Signal<ModelingModel | null>;
+    typeMenu: ModelingTypeMenuService;
+    schemaRefPicker: ModelingSchemaRefPickerService;
+  };
 
 export function addModelingParameter(host: ModelingActionsHost): void {
   const param = createEmptyModelingParameter();
@@ -91,6 +101,7 @@ export function updateModelingParameter(
 export function patchSelectedEndpointSchema(
   host: ModelingActionsHost,
   patch: Partial<ModelingEndpointSchemaDoc>,
+  persist = true,
 ): void {
   const kind = host.editorKind();
   const key = selectedEndpointSchemaKey(
@@ -106,7 +117,7 @@ export function patchSelectedEndpointSchema(
   } else if (kind === 'response') {
     host.modelingResponses.update((doc) => patchEndpointSchemaDoc(doc, key, patch));
   }
-  host.bumpSave();
+  if (persist) host.bumpSave();
 }
 
 export function openEndpointSchemaRefPicker(host: ModelingActionsHost): void {
@@ -125,17 +136,22 @@ export function openEndpointSchemaTypeMenu(host: ModelingActionsHost, event: Mou
   if (!(anchor instanceof HTMLElement)) {
     return;
   }
-  host.typeMenu.open(anchor, MODELING_ENDPOINT_SCHEMA_TYPE_MENU_ITEMS, 'model', (type) => {
-    const patch = endpointSchemaPatchForMenuType(
-      type,
-      host.selectedEndpointSchema()?.fields ?? [],
-    );
-    if (patch === 'open-ref-picker') {
-      openEndpointSchemaRefPicker(host);
-      return;
-    }
-    patchSelectedEndpointSchema(host, patch);
-  });
+  host.typeMenu.open(
+    anchor,
+    modelingTypeMenuItemsForSpec(MODELING_ENDPOINT_SCHEMA_TYPE_MENU_ITEMS, host.specVersion()),
+    'model',
+    (type) => {
+      const patch = endpointSchemaPatchForMenuType(
+        type,
+        host.selectedEndpointSchema()?.fields ?? [],
+      );
+      if (patch === 'open-ref-picker') {
+        openEndpointSchemaRefPicker(host);
+        return;
+      }
+      patchSelectedEndpointSchema(host, patch);
+    },
+  );
 }
 
 export function openEndpointReferencedModel(host: ModelingActionsHost): void {
@@ -146,11 +162,26 @@ export function openEndpointReferencedModel(host: ModelingActionsHost): void {
   host.selectModel(resolved.id);
 }
 
-export function addModelingModel(host: ModelingActionsHost): void {
-  const model = createNewModelingModel(nextNumericModelName(host.models()));
-  host.models.update((list) => [...list, model]);
+export function addModelingModel(
+  host: ModelingActionsHost,
+  orderHost: ModelingOrderHost,
+): ModelingModel | null {
+  const doc = host.specSession.get(host.projectId)?.doc;
+  const schemas = doc?.['swagger'] ? doc['definitions'] : doc?.components?.['schemas'];
+  const names =
+    schemas && typeof schemas === 'object'
+      ? Object.keys(schemas).map((name) => ({ name }))
+      : host.models();
+  const model = createNewModelingModel(nextNumericModelName(names));
+  if (!prependModelingModel(orderHost, model)) {
+    host.toast.show('Cannot create a model. Check the YAML schema collection.', {
+      variant: 'danger',
+    });
+    return null;
+  }
+  host.modelExplorerSearchQuery.set('');
   host.selectModel(model.id);
-  host.bumpSave();
+  return model;
 }
 
 export function requestDeleteModelingModel(host: ModelingActionsHost, id: string): void {
@@ -171,6 +202,37 @@ export function confirmDeleteModelingModel(host: ModelingActionsHost): void {
 
   const deleted = host.models().find((model) => model.id === id);
   const deletedName = deleted?.name.trim() ?? '';
+  const doc = host.specSession.get(host.projectId)?.doc;
+  const nativeSchemas = doc?.['swagger'] ? doc['definitions'] : doc?.components?.['schemas'];
+  const nativeSchema =
+    nativeSchemas && typeof nativeSchemas === 'object'
+      ? (nativeSchemas as Record<string, unknown>)[deletedName]
+      : undefined;
+  if (nativeSchema && /"\$(?:id|anchor|dynamicAnchor)"\s*:/.test(JSON.stringify(nativeSchema))) {
+    host.toast.show(
+      'This model contains schema identifiers or anchors. Delete it and update references explicitly in Code Editor.',
+      { variant: 'danger' },
+    );
+    closeDeleteModelingModelModal(host);
+    return;
+  }
+  if (
+    doc &&
+    deletedName &&
+    modelingSchemaReferencePaths(doc, deletedName).some((path) => {
+      const root = doc['swagger']
+        ? ['definitions', deletedName]
+        : ['components', 'schemas', deletedName];
+      return !root.every((key, index) => path[index] === key);
+    })
+  ) {
+    host.toast.show(
+      'This model is referenced by the contract. Update its references in Code Editor before deleting it.',
+      { variant: 'danger' },
+    );
+    closeDeleteModelingModelModal(host);
+    return;
+  }
   host.models.update((list) => applyDeletedModel(list, id, deletedName));
 
   if (deletedName) {
@@ -195,14 +257,24 @@ export function confirmDeleteModelingModel(host: ModelingActionsHost): void {
   host.bumpSave();
 }
 
-export function updateModelingModelName(
-  host: ModelingActionsHost,
-  id: string,
-  name: string,
-): void {
+export function updateModelingModelName(host: ModelingActionsHost, id: string, name: string): void {
   const current = host.models().find((model) => model.id === id);
   const oldName = current?.name.trim() ?? '';
   const newName = name.trim();
+  const doc = host.specSession.get(host.projectId)?.doc;
+  const schemas = doc?.['swagger'] ? doc['definitions'] : doc?.components?.['schemas'];
+  if (
+    !newName ||
+    (newName !== oldName &&
+      schemas &&
+      typeof schemas === 'object' &&
+      Object.hasOwn(schemas, newName))
+  ) {
+    host.toast.show('Choose a non-empty, unique model name. Use Delete model to remove a model.', {
+      variant: 'danger',
+    });
+    return;
+  }
   host.models.update((list) => applyRenamedModel(list, id, oldName, newName));
 
   if (oldName && newName && oldName !== newName) {
@@ -214,7 +286,10 @@ export function updateModelingModelName(
     );
   }
 
-  host.bumpSave();
+  host.bumpSave({
+    kind: 'model',
+    ...(oldName && oldName !== newName ? { rename: { from: oldName, to: newName } } : {}),
+  });
 }
 
 export function setModelingModelShared(host: ModelingActionsHost, shared: boolean): void {
@@ -257,15 +332,16 @@ export function updateModelingModelDescription(
 }
 
 export function updateSelectedModelingModelFields(
-  host: ModelingActionsHost,
+  host: Pick<ModelingActionsHost, 'models' | 'selectedModelId' | 'bumpSave'>,
   fields: ModelingField[],
+  persist = true,
 ): void {
   const id = host.selectedModelId();
   if (!id) {
     return;
   }
   host.models.update((list) => applyModelFields(list, id, fields));
-  host.bumpSave();
+  if (persist) host.bumpSave();
 }
 
 export function setEndpointSchemaSourceMode(
@@ -278,11 +354,16 @@ export function setEndpointSchemaSourceMode(
 export function updateEndpointSchemaFields(
   host: ModelingActionsHost,
   fields: ModelingField[],
+  persist = true,
 ): void {
-  patchSelectedEndpointSchema(host, {
-    fields: normalizeEndpointSchemaFields(fields),
-    sourceMode: 'inline',
-  });
+  patchSelectedEndpointSchema(
+    host,
+    {
+      fields: normalizeEndpointSchemaFields(fields),
+      sourceMode: 'inline',
+    },
+    persist,
+  );
 }
 
 export function updateEndpointSchemaExemple(host: ModelingActionsHost, exemple: string): void {
@@ -299,7 +380,40 @@ export function openModelingModelTypeMenu(host: ModelingActionsHost, event: Mous
   if (!(anchor instanceof HTMLElement)) {
     return;
   }
-  host.typeMenu.open(anchor, MODELING_MODEL_TYPE_MENU_ITEMS, 'model', (type) =>
-    updateModelingModelType(host, type),
+  host.typeMenu.open(
+    anchor,
+    modelingTypeMenuItemsForSpec(MODELING_MODEL_TYPE_MENU_ITEMS, host.specVersion()),
+    'model',
+    (type) => updateModelingModelType(host, type),
+  );
+}
+
+/** Edit a reusable primitive/reference through the existing anonymous-schema modal. */
+export function openModelingRootDetails(
+  host: Pick<ModelingActionsHost, 'models' | 'selectedModelId' | 'specVersion' | 'bumpSave'>,
+  modal: ModelingFieldDetailModalService,
+): void {
+  const model = host.models().find((candidate) => candidate.id === host.selectedModelId());
+  const field = model?.fields[0];
+  if (!model || !field || !isLeafModelingModelType(model.type)) return;
+  modal.openField(
+    field,
+    (patch) => {
+      const current = host.models().find((candidate) => candidate.id === host.selectedModelId());
+      const target = current?.fields[0];
+      if (
+        !current ||
+        current.id !== model.id ||
+        current.type !== model.type ||
+        !target ||
+        target.id !== field.id ||
+        target.type !== field.type ||
+        target.schemaRef !== field.schemaRef
+      )
+        return;
+      updateSelectedModelingModelFields(host, [{ ...target, ...patch }]);
+    },
+    false,
+    host.specVersion(),
   );
 }

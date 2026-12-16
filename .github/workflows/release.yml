@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      resume_tag:
+        description: Stable tag of an unpublished release draft to resume
+        type: string
+        required: true
 
 permissions: {}
 
@@ -17,8 +23,8 @@ concurrency:
 
 jobs:
   release:
-    name: Release Please
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    name: Prepare release
+    if: ${{ github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
       issues: write
@@ -26,20 +32,75 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
-      version: ${{ steps.release.outputs.version }}
-      release_id: ${{ steps.release.outputs.id }}
-      release_sha: ${{ steps.release.outputs.sha }}
+      release_created: ${{ steps.release.outputs.release_created || steps.resume.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name || steps.resume.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version || steps.resume.outputs.version }}
+      release_id: ${{ steps.release.outputs.id || steps.resume.outputs.id }}
+      release_sha: ${{ steps.release.outputs.sha || steps.resume.outputs.sha }}
+      security_base: ${{ steps.resume.outputs.base || github.event.before }}
+      release_pr_number: ${{ steps.release.outputs.pr && fromJSON(steps.release.outputs.pr).number || '' }}
     steps:
+      - name: Refuse a full rerun of an unfinished release
+        if: ${{ github.event_name == 'push' && github.run_attempt > 1 }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          pending="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            | jq --arg sha "$GITHUB_SHA" '[.[][] | select(.draft and .target_commitish == $sha)] | length')"
+          if [[ "$pending" != "0" ]]; then
+            echo "::error::This commit already has an unfinished release. Rerun only the failed jobs from the original attempt to preserve its image digests and artifacts."
+            echo "Use gh run rerun $GITHUB_RUN_ID --failed, or gh run rerun --job JOB_ID for the failed publication job."
+            exit 1
+          fi
+
       - name: Manage release pull request and draft release
         id: release
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7
+        if: ${{ github.event_name == 'push' }}
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      - name: Resolve an unfinished release for the current version
+        id: resume
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RESUME_TAG: ${{ inputs.resume_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$RESUME_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          version="${RESUME_TAG#v}"
+          repo="repos/$GITHUB_REPOSITORY"
+          main_version="$(gh api -H 'Accept: application/vnd.github.raw+json' "$repo/contents/version.txt?ref=$GITHUB_SHA")"
+          if [[ "$version" != "$main_version" ]]; then
+            echo "::error::Only the current version on main can be resumed."
+            exit 1
+          fi
+
+          draft="$(gh release view "$RESUME_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json databaseId,isDraft,isPrerelease,tagName,targetCommitish,assets)"
+          if ! jq -e --arg tag "$RESUME_TAG" '
+            .tagName == $tag and .isDraft and .isPrerelease == false and (.assets | length == 0)
+          ' <<< "$draft" > /dev/null; then
+            echo "::error::The release must be a stable draft without assets. For partial publication, rerun the failed jobs."
+            exit 1
+          fi
+
+          sha="$(jq -er '.targetCommitish | select(test("^[0-9a-f]{40}$"))' <<< "$draft")"
+          commit="$(gh api "$repo/commits/tags/$RESUME_TAG")"
+          base="$(jq -er '.parents[0].sha' <<< "$commit")"
+          if [[ "$(jq -er '.sha' <<< "$commit")" != "$sha" ]] \
+            || [[ "$(gh api "$repo/compare/$sha...$GITHUB_SHA?per_page=1" --jq '.merge_base_commit.sha')" != "$sha" ]]; then
+            echo "::error::The draft tag must point to its original release commit on main."
+            exit 1
+          fi
+
+          printf 'release_created=true\ntag_name=%s\nversion=%s\nid=%s\nsha=%s\nbase=%s\n' \
+            "$RESUME_TAG" "$version" "$(jq -er '.databaseId' <<< "$draft")" "$sha" "$base" >> "$GITHUB_OUTPUT"
 
       - name: Validate release metadata
         if: ${{ steps.release.outputs.release_created == 'true' }}
@@ -57,37 +118,135 @@ jobs:
             echo "::error::Release Please returned inconsistent release metadata."
             exit 1
           fi
+          if [[ "$RELEASE_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::The release commit differs from this run. Resume the workflow for the exact release commit."
+            exit 1
+          fi
+
+  release-pr-versions:
+    name: Validate generated release PR versions
+    needs: release
+    if: ${{ needs.release.outputs.release_pr_number != '' }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Validate here too: GITHUB_TOKEN-created PR CI may require manual approval.
+      - name: Checkout generated release PR
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/pull/${{ needs.release.outputs.release_pr_number }}/head
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          version: 11.24.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+
+      - name: Check release PR without installing application dependencies
+        run: |
+          node scripts/check-versions.mjs
+          node --test scripts/check-versions.spec.mjs
 
   release-quality:
-    name: Validate release commit
+    name: Validate main commit
     needs:
       - release
-    if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/quality.yml
     with:
-      revision: ${{ needs.release.outputs.release_sha }}
+      revision: ${{ needs.release.outputs.release_sha || github.sha }}
       full: true
 
   application-sboms:
-    name: Inventory release dependencies and check licenses
+    name: Inventory dependencies and check licenses
     needs:
       - release
-    if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/application-sbom.yml
     with:
+      revision: ${{ needs.release.outputs.release_sha || github.sha }}
+
+  security:
+    name: Source and workflow security
+    needs: release
+    permissions:
+      contents: read
+    uses: ./.github/workflows/security.yml
+    with:
+      revision: ${{ needs.release.outputs.release_sha || github.sha }}
+      base: ${{ needs.release.outputs.security_base }}
+
+  sast:
+    name: Analyze release source
+    needs: release
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/sast.yml
+    with:
       revision: ${{ needs.release.outputs.release_sha }}
 
-  publish-images:
-    name: Validate and publish both images
+  quality-gate:
+    name: Quality gate
+    if: ${{ always() }}
     needs:
       - release
       - release-quality
+      - release-pr-versions
       - application-sboms
-    if: ${{ needs.release.outputs.release_created == 'true' }}
+      - security
+      - sast
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify required jobs
+        env:
+          RELEASE_RESULT: ${{ needs.release.result }}
+          QUALITY_RESULT: ${{ needs.release-quality.result }}
+          PR_VERSIONS_RESULT: ${{ needs.release-pr-versions.result }}
+          SBOMS_RESULT: ${{ needs.application-sboms.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          RELEASE_CREATED: ${{ needs.release.outputs.release_created }}
+          SAST_RESULT: ${{ needs.sast.result }}
+        run: |
+          if [[ "$RELEASE_RESULT" != "success" ]] \
+            || [[ "$QUALITY_RESULT" != "success" ]] \
+            || [[ "$SBOMS_RESULT" != "success" ]] \
+            || [[ "$SECURITY_RESULT" != "success" ]]; then
+            echo "::error::Required checks failed: release=$RELEASE_RESULT, quality=$QUALITY_RESULT, sboms=$SBOMS_RESULT, security=$SECURITY_RESULT"
+            exit 1
+          fi
+          if [[ "$PR_VERSIONS_RESULT" != "success" && "$PR_VERSIONS_RESULT" != "skipped" ]]; then
+            echo "::error::Generated release PR version check failed: $PR_VERSIONS_RESULT"
+            exit 1
+          fi
+          if [[ "$RELEASE_CREATED" == "true" && "$SAST_RESULT" != "success" ]]; then
+            echo "::error::Release SAST failed: $SAST_RESULT"
+            exit 1
+          fi
+
+  publish-images:
+    name: Validate and publish application images
+    needs:
+      - release
+      - quality-gate
+    # Override the implicit success() check: an optional ancestor may be skipped.
+    if: >-
+      ${{ !cancelled()
+          && needs.release.outputs.release_created == 'true'
+          && needs.release.result == 'success'
+          && needs.quality-gate.result == 'success'
+      }}
     permissions:
       contents: read
       packages: write
@@ -104,7 +263,13 @@ jobs:
     needs:
       - release
       - publish-images
-    if: ${{ needs.release.outputs.release_created == 'true' }}
+    # Override the implicit success() check: an optional ancestor may be skipped.
+    if: >-
+      ${{ !cancelled()
+          && needs.release.outputs.release_created == 'true'
+          && needs.release.result == 'success'
+          && needs.publish-images.result == 'success'
+      }}
     permissions:
       contents: read
       packages: read
@@ -122,7 +287,13 @@ jobs:
     needs:
       - release
       - publish-images
-    if: ${{ needs.release.outputs.release_created == 'true' }}
+    # Override the implicit success() check: an optional ancestor may be skipped.
+    if: >-
+      ${{ !cancelled()
+          && needs.release.outputs.release_created == 'true'
+          && needs.release.result == 'success'
+          && needs.publish-images.result == 'success'
+      }}
     permissions:
       contents: read
       packages: read
@@ -135,6 +306,54 @@ jobs:
     secrets:
       registry_token: ${{ secrets.GITHUB_TOKEN }}
 
+  publish-linter-sbom:
+    name: Publish linter SBOM
+    needs:
+      - release
+      - publish-images
+    # Override the implicit success() check: an optional ancestor may be skipped.
+    if: >-
+      ${{ !cancelled()
+          && needs.release.outputs.release_created == 'true'
+          && needs.release.result == 'success'
+          && needs.publish-images.result == 'success'
+      }}
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/publish-sbom.yml
+    with:
+      component: linter
+      image: ${{ needs.publish-images.outputs.linter_image }}
+      digest: ${{ needs.publish-images.outputs.linter_digest }}
+      version: ${{ needs.release.outputs.version }}
+    secrets:
+      registry_token: ${{ secrets.GITHUB_TOKEN }}
+
+  publish-docs-sbom:
+    name: Publish docs SBOM
+    needs:
+      - release
+      - publish-images
+    # Override the implicit success() check: an optional ancestor may be skipped.
+    if: >-
+      ${{ !cancelled()
+          && needs.release.outputs.release_created == 'true'
+          && needs.release.result == 'success'
+          && needs.publish-images.result == 'success'
+      }}
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/publish-sbom.yml
+    with:
+      component: docs
+      image: ${{ needs.publish-images.outputs.docs_image }}
+      digest: ${{ needs.publish-images.outputs.docs_digest }}
+      version: ${{ needs.release.outputs.version }}
+    secrets:
+      registry_token: ${{ secrets.GITHUB_TOKEN }}
+
   finalize-release:
     name: Attach SBOMs, tag images and publish release
     needs:
@@ -142,8 +361,21 @@ jobs:
       - publish-images
       - publish-backend-sbom
       - publish-frontend-sbom
+      - publish-linter-sbom
+      - publish-docs-sbom
       - application-sboms
-    if: ${{ needs.release.outputs.release_created == 'true' }}
+    # Override the implicit success() check: an optional ancestor may be skipped.
+    if: >-
+      ${{ !cancelled()
+          && needs.release.outputs.release_created == 'true'
+          && needs.release.result == 'success'
+          && needs.publish-images.result == 'success'
+          && needs.publish-backend-sbom.result == 'success'
+          && needs.publish-frontend-sbom.result == 'success'
+          && needs.publish-linter-sbom.result == 'success'
+          && needs.publish-docs-sbom.result == 'success'
+          && needs.application-sboms.result == 'success'
+      }}
     permissions:
       actions: read
       contents: write
@@ -160,14 +392,21 @@ jobs:
       BACKEND_DIGEST: ${{ needs.publish-images.outputs.backend_digest }}
       FRONTEND_IMAGE: ${{ needs.publish-images.outputs.frontend_image }}
       FRONTEND_DIGEST: ${{ needs.publish-images.outputs.frontend_digest }}
+      LINTER_IMAGE: ${{ needs.publish-images.outputs.linter_image }}
+      LINTER_DIGEST: ${{ needs.publish-images.outputs.linter_digest }}
+      DOCS_IMAGE: ${{ needs.publish-images.outputs.docs_image }}
+      DOCS_DIGEST: ${{ needs.publish-images.outputs.docs_digest }}
+      LINTER_ENGINE_ID: ${{ needs.publish-images.outputs.linter_engine_id }}
       BACKEND_SHA256: ${{ needs.publish-backend-sbom.outputs.sbom_sha256 }}
       FRONTEND_SHA256: ${{ needs.publish-frontend-sbom.outputs.sbom_sha256 }}
+      LINTER_SHA256: ${{ needs.publish-linter-sbom.outputs.sbom_sha256 }}
+      DOCS_SHA256: ${{ needs.publish-docs-sbom.outputs.sbom_sha256 }}
       APPLICATION_MANIFEST_SHA256: ${{ needs.application-sboms.outputs.manifest_sha256 }}
     steps:
       - name: Download immutable SBOM artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ needs.publish-backend-sbom.outputs.artifact_id }},${{ needs.publish-frontend-sbom.outputs.artifact_id }},${{ needs.application-sboms.outputs.artifact_id }}
+          artifact-ids: ${{ needs.publish-backend-sbom.outputs.artifact_id }},${{ needs.publish-frontend-sbom.outputs.artifact_id }},${{ needs.publish-linter-sbom.outputs.artifact_id }},${{ needs.publish-docs-sbom.outputs.artifact_id }},${{ needs.application-sboms.outputs.artifact_id }}
           path: ${{ runner.temp }}/release-assets
           merge-multiple: true
           digest-mismatch: error
@@ -175,6 +414,7 @@ jobs:
       - name: Verify draft release, commit and SBOM checksums
         run: |
           set -euo pipefail
+          [[ "$LINTER_ENGINE_ID" =~ ^spectral-piscina-v1:[0-9a-f]{64}$ ]]
           gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > "$RUNNER_TEMP/release.json"
           jq --exit-status --arg tag "$RELEASE_TAG" \
             '.draft == true and .prerelease == false and .tag_name == $tag' \
@@ -184,9 +424,13 @@ jobs:
           printf '%s  %s\n' \
             "$BACKEND_SHA256" "apiora-studio-backend-$VERSION.spdx.json" \
             "$FRONTEND_SHA256" "apiora-studio-frontend-$VERSION.spdx.json" \
+            "$LINTER_SHA256" "apiora-studio-linter-$VERSION.spdx.json" \
+            "$DOCS_SHA256" "apiora-studio-docs-$VERSION.spdx.json" \
             "$APPLICATION_MANIFEST_SHA256" application-SHA256SUMS \
             | sha256sum --check --strict
           sha256sum --check --strict application-SHA256SUMS
+          test -s apiora-studio-linter-production.spdx.json
+          test -s apiora-studio-docs-production.spdx.json
 
       - name: Attach and verify SBOM release assets
         run: |
@@ -217,10 +461,10 @@ jobs:
           done
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -235,7 +479,8 @@ jobs:
             tags+=("$major")
           fi
 
-          for source in "$BACKEND_IMAGE@$BACKEND_DIGEST" "$FRONTEND_IMAGE@$FRONTEND_DIGEST"; do
+          sources=("$BACKEND_IMAGE@$BACKEND_DIGEST" "$FRONTEND_IMAGE@$FRONTEND_DIGEST" "$LINTER_IMAGE@$LINTER_DIGEST" "$DOCS_IMAGE@$DOCS_DIGEST")
+          for source in "${sources[@]}"; do
             image="${source%@*}"
             digest="${source#*@}"
             for tag in "${tags[@]}"; do
@@ -264,7 +509,7 @@ jobs:
             done
           done
 
-          for source in "$BACKEND_IMAGE@$BACKEND_DIGEST" "$FRONTEND_IMAGE@$FRONTEND_DIGEST"; do
+          for source in "${sources[@]}"; do
             image="${source%@*}"
             digest="${source#*@}"
             tag_args=()
@@ -285,13 +530,22 @@ jobs:
             jq --raw-output '.body // ""' "$RUNNER_TEMP/release.json"
             printf '\n## Container images\n\n'
             printf '| Component | Package | Version |\n| --- | --- | --- |\n'
-            printf '| Backend | [GHCR](%s/%s/pkgs/container/apiora-studio-backend) | `%s:%s` |\n' \
+            printf "| Backend | [GHCR](%s/%s/pkgs/container/apiora-studio-backend) | \`%s:%s\` |\n" \
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$BACKEND_IMAGE" "$VERSION"
-            printf '| Frontend | [GHCR](%s/%s/pkgs/container/apiora-studio-frontend) | `%s:%s` |\n' \
+            printf "| Frontend | [GHCR](%s/%s/pkgs/container/apiora-studio-frontend) | \`%s:%s\` |\n" \
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$FRONTEND_IMAGE" "$VERSION"
+            printf "| Linter | [GHCR](%s/%s/pkgs/container/apiora-studio-linter) | \`%s:%s\` |\n" \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$LINTER_IMAGE" "$VERSION"
+            printf "| Docs | [GHCR](%s/%s/pkgs/container/apiora-studio-docs) | \`%s:%s\` |\n" \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$DOCS_IMAGE" "$VERSION"
             printf '\n### Pull by immutable digest\n\n```sh\n'
-            printf 'docker pull %s@%s\n' "$BACKEND_IMAGE" "$BACKEND_DIGEST" "$FRONTEND_IMAGE" "$FRONTEND_DIGEST"
+            printf 'docker pull %s@%s\n' \
+              "$BACKEND_IMAGE" "$BACKEND_DIGEST" \
+              "$FRONTEND_IMAGE" "$FRONTEND_DIGEST" \
+              "$LINTER_IMAGE" "$LINTER_DIGEST" \
+              "$DOCS_IMAGE" "$DOCS_DIGEST"
             printf '```\n'
+            printf "\nSet \`APIORA_LINTER_ENGINE_ID=%s\` on both the API and the linter.\n" "$LINTER_ENGINE_ID"
           } > "$RUNNER_TEMP/release-notes.md"
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
             --field body=@"$RUNNER_TEMP/release-notes.md" --field draft=false --raw-field make_latest=true \

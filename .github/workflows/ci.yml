@@ -2,9 +2,6 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
 
 permissions: {}
 
@@ -13,8 +10,8 @@ defaults:
     shell: bash
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   quality:
@@ -27,7 +24,6 @@ jobs:
 
   images:
     name: Container images
-    if: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
     uses: ./.github/workflows/container-images.yml
@@ -43,6 +39,23 @@ jobs:
     with:
       revision: ${{ github.sha }}
 
+  security:
+    name: Source and workflow security
+    permissions:
+      contents: read
+    uses: ./.github/workflows/security.yml
+    with:
+      revision: ${{ github.sha }}
+      base: ${{ github.event.pull_request.base.sha }}
+
+  sast:
+    name: Static application security
+    permissions:
+      contents: read
+    uses: ./.github/workflows/sast.yml
+    with:
+      revision: ${{ github.sha }}
+
   quality-gate:
     name: Quality gate
     if: ${{ always() }}
@@ -50,6 +63,8 @@ jobs:
       - quality
       - images
       - application-sboms
+      - security
+      - sast
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -58,11 +73,14 @@ jobs:
           QUALITY_RESULT: ${{ needs.quality.result }}
           IMAGES_RESULT: ${{ needs.images.result }}
           SBOMS_RESULT: ${{ needs.application-sboms.result }}
-          EVENT_NAME: ${{ github.event_name }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          SAST_RESULT: ${{ needs.sast.result }}
         run: |
           if [[ "$QUALITY_RESULT" != "success" ]] \
             || [[ "$SBOMS_RESULT" != "success" ]] \
-            || [[ "$EVENT_NAME" == "pull_request" && "$IMAGES_RESULT" != "success" ]]; then
-            echo "::error::Required checks failed: quality=$QUALITY_RESULT, images=$IMAGES_RESULT, sboms=$SBOMS_RESULT"
+            || [[ "$IMAGES_RESULT" != "success" ]] \
+            || [[ "$SECURITY_RESULT" != "success" ]] \
+            || [[ "$SAST_RESULT" != "success" ]]; then
+            echo "::error::Required checks failed: quality=$QUALITY_RESULT, images=$IMAGES_RESULT, sboms=$SBOMS_RESULT, security=$SECURITY_RESULT, sast=$SAST_RESULT"
             exit 1
           fi

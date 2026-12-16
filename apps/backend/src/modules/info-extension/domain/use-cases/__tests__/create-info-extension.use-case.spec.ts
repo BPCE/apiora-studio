@@ -20,7 +20,7 @@ describe('[UNIT] CreateInfoExtensionUseCase', () => {
   it('persists a new extension when the key is free', async () => {
     const model = { key: 'x-vendor-tag', value: 'billing' };
     const created = {
-      id: '11111111-1111-4111-8111-111111111111',
+      id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
       ...model,
       createdAt: new Date('2026-09-24T10:00:00.000Z'),
       updatedAt: new Date('2026-09-24T10:00:00.000Z'),
@@ -33,7 +33,7 @@ describe('[UNIT] CreateInfoExtensionUseCase', () => {
 
   it('rejects a duplicate key', async () => {
     infoExtensionPort.findByKey.mockResolvedValue({
-      id: '11111111-1111-4111-8111-111111111111',
+      id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
       key: 'x-vendor-tag',
       value: 'billing',
       createdAt: new Date('2026-09-24T10:00:00.000Z'),

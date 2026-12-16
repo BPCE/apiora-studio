@@ -11,6 +11,7 @@ export class PutProjectSpecRequestMapper {
       workspaceId,
       projectId,
       content: dto.content,
+      saveRequestId: dto.saveRequestId,
     };
   }
 }

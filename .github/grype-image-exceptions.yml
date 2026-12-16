@@ -1,0 +1,18 @@
+ignore:
+  - &alpine-openssl
+    vulnerability: CVE-2026-107493
+    reason: Alpine OpenSSL fix pending.
+    namespace: nvd:cpe
+    fix-state: unknown
+    package:
+      name: "(libssl3|libcrypto3)"
+      version: 3.5.9-r1
+      type: apk
+  - <<: *alpine-openssl
+    vulnerability: CVE-2026-107494
+  - <<: *alpine-openssl
+    vulnerability: CVE-2026-121482
+  - <<: *alpine-openssl
+    vulnerability: CVE-2026-124709
+  - <<: *alpine-openssl
+    vulnerability: CVE-2026-84786

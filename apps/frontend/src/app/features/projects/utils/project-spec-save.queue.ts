@@ -8,21 +8,32 @@ import { concatMap, EMPTY, finalize, Observable, Subject } from 'rxjs';
 export function createSerialPersist(
   destroyRef: DestroyRef,
   persist: (yaml: string) => Observable<unknown>,
-): { enqueue: (yaml: string) => void; isBusy: () => boolean } {
+): { enqueue: (yaml: string) => void; isBusy: () => boolean; whenIdle: () => Promise<void> } {
   let pending = 0;
   const requests = new Subject<string>();
+  const idleWaiters = new Set<() => void>();
+  const settle = () => {
+    if (pending) return;
+    for (const resolve of idleWaiters) resolve();
+    idleWaiters.clear();
+  };
+  destroyRef.onDestroy(() => {
+    pending = 0;
+    settle();
+  });
 
   requests
     .pipe(
       concatMap((yaml) => {
-        const content = yaml.trim();
-        if (!content) {
+        if (!yaml.trim()) {
           pending = Math.max(0, pending - 1);
+          settle();
           return EMPTY;
         }
-        return persist(content).pipe(
+        return persist(yaml).pipe(
           finalize(() => {
             pending = Math.max(0, pending - 1);
+            settle();
           }),
         );
       }),
@@ -36,6 +47,8 @@ export function createSerialPersist(
       requests.next(yaml);
     },
     isBusy: () => pending > 0,
+    whenIdle: () =>
+      pending ? new Promise<void>((resolve) => idleWaiters.add(resolve)) : Promise.resolve(),
   };
 }
 

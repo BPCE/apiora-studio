@@ -52,6 +52,11 @@ export const DEFAULT_FOLDER_OPEN: Record<ModelingExplorerFolderKey, boolean> = {
 };
 
 export const MODEL_TYPE_CLASS_MAP: Record<string, string> = {
+  string: 'modeling-root--string',
+  integer: 'modeling-root--integer',
+  number: 'modeling-root--number',
+  boolean: 'modeling-root--boolean',
+  model: 'project-modeling__model-type--model',
   object: 'project-modeling__model-type--object',
   allOf: 'project-modeling__model-type--allof',
   oneOf: 'project-modeling__model-type--oneof',

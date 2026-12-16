@@ -1,5 +1,132 @@
 # Changelog
 
+## [0.35.3](https://github.com/BPCE/apiora-studio/compare/v0.35.2...v0.35.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* **yaml:** preserve contract round trips at the 20,000-line limit ([#232](https://github.com/BPCE/apiora-studio/issues/232)) ([a023f1c](https://github.com/BPCE/apiora-studio/commit/a023f1c9270aa937032b60355251e6c228b8e431))
+
+## [0.35.2](https://github.com/BPCE/apiora-studio/compare/v0.35.1...v0.35.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **security:** persist operation-level requirements and clean up incompatible authentication properties ([#219](https://github.com/BPCE/apiora-studio/issues/219)) ([b4ac17a](https://github.com/BPCE/apiora-studio/commit/b4ac17ae3103b3364b2037c2d5b9daf23d234068))
+
+## [0.35.1](https://github.com/BPCE/apiora-studio/compare/v0.35.0...v0.35.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **yaml:** consolidate parsing and resolve diagnostics from AST ([#209](https://github.com/BPCE/apiora-studio/issues/209)) ([e37f730](https://github.com/BPCE/apiora-studio/commit/e37f730256b6abddf8936b08c233d606b21c4739))
+
+## [0.35.0](https://github.com/BPCE/apiora-studio/compare/v0.34.1...v0.35.0) (2026-12-14)
+
+
+### Features
+
+* **ci:** publish the docs image with releases ([#188](https://github.com/BPCE/apiora-studio/issues/188)) ([0bb3164](https://github.com/BPCE/apiora-studio/commit/0bb31640592975b004a93eb480609fe3babcc3d9))
+
+## [0.34.1](https://github.com/BPCE/apiora-studio/compare/v0.34.0...v0.34.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** resolve Dependabot security alerts ([#186](https://github.com/BPCE/apiora-studio/issues/186)) ([effae7d](https://github.com/BPCE/apiora-studio/commit/effae7dfa671c0ff65e101fe0f9fa1fad7ddedad))
+
+## [0.34.0](https://github.com/BPCE/apiora-studio/compare/v0.33.0...v0.34.0) (2026-12-14)
+
+
+### Features
+
+* **studio:** align versions, sort Modeling lists and package docs ([#184](https://github.com/BPCE/apiora-studio/issues/184)) ([07fdfa0](https://github.com/BPCE/apiora-studio/commit/07fdfa04999c4a75d13280219bf5565334fb4dd6))
+
+## [0.33.0](https://github.com/BPCE/apiora-studio/compare/v0.32.1...v0.33.0) (2026-12-09)
+
+
+### Features
+
+* **studio:** add Paths reordering, schema compatibility and shared lint status ([#182](https://github.com/BPCE/apiora-studio/issues/182)) ([6e484f2](https://github.com/BPCE/apiora-studio/commit/6e484f2d17076fd65d44a0507e55e5a1fe994265))
+
+## [0.32.1](https://github.com/BPCE/apiora-studio/compare/v0.32.0...v0.32.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **modeling:** restore consistent array editing and inline type selection ([#180](https://github.com/BPCE/apiora-studio/issues/180)) ([f1791c8](https://github.com/BPCE/apiora-studio/commit/f1791c8f2e3198b28232713ecfae56c022f60e59))
+
+## [0.32.0](https://github.com/BPCE/apiora-studio/compare/v0.31.0...v0.32.0) (2026-12-07)
+
+
+### Features
+
+* **modeling:** preserve contract integrity and improve editing workflows ([#178](https://github.com/BPCE/apiora-studio/issues/178)) ([83ba0f5](https://github.com/BPCE/apiora-studio/commit/83ba0f548a7b32471b2cbcae4de246a984c339ac))
+
+## [0.31.0](https://github.com/BPCE/apiora-studio/compare/v0.30.0...v0.31.0) (2026-12-04)
+
+
+### Features
+
+* **frontend:** standardize contract export filenames ([#176](https://github.com/BPCE/apiora-studio/issues/176)) ([acac9fb](https://github.com/BPCE/apiora-studio/commit/acac9fbc96255d01510a8764342330d6bea2790b))
+
+## [0.30.0](https://github.com/BPCE/apiora-studio/compare/v0.29.1...v0.30.0) (2026-11-25)
+
+
+### Continuous Integration
+
+* Publish the standalone linter image to GHCR alongside the backend and frontend.
+* **security:** add temporary OpenSSL image exceptions ([#173](https://github.com/BPCE/apiora-studio/issues/173)) ([150fb50](https://github.com/BPCE/apiora-studio/commit/150fb50b749bbda2d97245329270ca12baee03c1))
+
+## [0.29.1](https://github.com/BPCE/apiora-studio/compare/v0.29.0...v0.29.1) (2026-11-19)
+
+
+### Bug Fixes
+
+* **security:** update Node and nginx production runtimes ([#167](https://github.com/BPCE/apiora-studio/issues/167)) ([f800d49](https://github.com/BPCE/apiora-studio/commit/f800d49241d8f2d6e1e086a6e480ec2e88f83aeb))
+
+## [0.29.0](https://github.com/BPCE/apiora-studio/compare/v0.28.1...v0.29.0) (2026-11-17)
+
+
+### Features
+
+* **lint:** page lint diagnostics and cache summary reads ([#161](https://github.com/BPCE/apiora-studio/issues/161)) ([bd75d22](https://github.com/BPCE/apiora-studio/commit/bd75d22db55be4ffc0c6ae2c50292e058c44dfe7))
+
+## [0.28.1](https://github.com/BPCE/apiora-studio/compare/v0.28.0...v0.28.1) (2026-11-13)
+
+
+### Bug Fixes
+
+* **e2e:** restore backend and frontend suites after linter contract ([#156](https://github.com/BPCE/apiora-studio/issues/156)) ([587985f](https://github.com/BPCE/apiora-studio/commit/587985f745a10d7dc540e1c84e3d81bd3851a1d2))
+
+## [0.28.0](https://github.com/BPCE/apiora-studio/compare/v0.27.2...v0.28.0) (2026-11-13)
+
+
+### Features
+
+* **studio:** show linter elapsed time and English run meta ([#154](https://github.com/BPCE/apiora-studio/issues/154)) ([29f081e](https://github.com/BPCE/apiora-studio/commit/29f081ea99e3ef10b84bf13cbb3a19d9f6eb1014))
+
+## [0.27.2](https://github.com/BPCE/apiora-studio/compare/v0.27.1...v0.27.2) (2026-11-13)
+
+
+### Bug Fixes
+
+* **deps:** pin Dependabot alerts to patched releases ([#151](https://github.com/BPCE/apiora-studio/issues/151)) ([14a366d](https://github.com/BPCE/apiora-studio/commit/14a366d9e03f68985e18c8a45f77e7550a1c5272))
+
+## [0.27.1](https://github.com/BPCE/apiora-studio/compare/v0.27.0...v0.27.1) (2026-11-12)
+
+
+### Bug Fixes
+
+* **linter:** align local dev, heartbeats, and pending studio diagnostics ([#147](https://github.com/BPCE/apiora-studio/issues/147)) ([9cb9395](https://github.com/BPCE/apiora-studio/commit/9cb9395ccfee037fc7fa34289828277443b7db4f))
+
+## [0.27.0](https://github.com/BPCE/apiora-studio/compare/v0.26.7...v0.27.0) (2026-11-12)
+
+
+### Features
+
+* **lint:** run Spectral on a durable queue with immutable snapshots ([#145](https://github.com/BPCE/apiora-studio/issues/145)) ([fd27cfe](https://github.com/BPCE/apiora-studio/commit/fd27cfe8d0dd7777633688e65c300e63cf0f14da))
+
 ## [0.26.7](https://github.com/BPCE/apiora-studio/compare/v0.26.6...v0.26.7) (2026-10-16)
 
 

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import type { ProjectLintResponse } from '@apiora/contracts';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -10,6 +12,10 @@ import {
   PETSTORE_YAML,
 } from './fixtures/project';
 import { selectors } from './fixtures/selectors';
+
+const HISTORICAL_PUBLICATION_ID = randomUUID();
+const CURRENT_PUBLICATION_ID = randomUUID();
+const PUBLISHED_AT = '2026-11-01T00:00:00.000Z';
 
 async function waitForInfoLoaded(page: Page): Promise<void> {
   await expect(page.locator(selectors.infoTitle)).toBeVisible({ timeout: 30_000 });
@@ -47,7 +53,9 @@ async function readAceYaml(page: Page): Promise<string> {
     if (!mount) {
       return '';
     }
-    const aceGlobal = (window as unknown as { ace: { edit: (node: Element) => { getValue: () => string } } }).ace;
+    const aceGlobal = (
+      window as unknown as { ace: { edit: (node: Element) => { getValue: () => string } } }
+    ).ace;
     return aceGlobal.edit(mount).getValue();
   });
 }
@@ -56,6 +64,112 @@ test.describe('OpenAPI contract sync', () => {
   test.beforeEach(async ({ page }) => {
     await seedWorkspaceAuth(page);
   });
+
+  for (const retainDiagnostics of [false, true]) {
+    test(`terminal lint failure stops pending UI (historic diagnostics: ${retainDiagnostics})`, async ({
+      page,
+    }, testInfo) => {
+      await installMockedProjectApi(page);
+      let phase: 'historical' | 'running' | 'failed' | 'stale' | 'current' = retainDiagnostics
+        ? 'historical'
+        : 'running';
+      let summaryRequests = 0;
+      const diagnosticPublications: string[] = [];
+      await page.route(`**/v1/projects/${E2E_PROJECT_ID}/lint`, async (route) => {
+        summaryRequests++;
+        const historical = phase === 'historical';
+        const published = historical || phase === 'current';
+        const summary: ProjectLintResponse = {
+          status: phase === 'running' ? 'running' : phase === 'failed' ? 'failed' : 'succeeded',
+          quality: phase === 'running' ? null : phase === 'failed' ? 'failed' : 'complete',
+          lintedAt: published ? PUBLISHED_AT : null,
+          hasErrors: published,
+          summary: { error: published ? 1 : 0, warn: 0, info: 0, hint: 0 },
+          publicationId:
+            phase === 'current'
+              ? CURRENT_PUBLICATION_ID
+              : historical
+                ? HISTORICAL_PUBLICATION_ID
+                : null,
+          requestedJobId: historical ? HISTORICAL_PUBLICATION_ID : CURRENT_PUBLICATION_ID,
+          requestedGeneration: phase === 'historical' ? '1' : phase === 'current' ? '3' : '2',
+          total: published ? 1 : 0,
+          rulesetId: null,
+          stale: !published,
+        };
+        await route.fulfill({ json: summary });
+      });
+      await page.route(`**/v1/projects/${E2E_PROJECT_ID}/lint/diagnostics?**`, async (route) => {
+        const publication = new URL(route.request().url()).searchParams.get('publicationId');
+        diagnosticPublications.push(publication ?? '');
+        expect(['historical', 'current']).toContain(phase);
+        expect(publication).toBe(
+          phase === 'historical' ? HISTORICAL_PUBLICATION_ID : CURRENT_PUBLICATION_ID,
+        );
+        await route.fulfill({
+          json: {
+            publicationId:
+              phase === 'historical' ? HISTORICAL_PUBLICATION_ID : CURRENT_PUBLICATION_ID,
+            items: [
+              {
+                ordinal: 1,
+                code: 'current-complete',
+                severity: 'error',
+                path: '#/info',
+                message:
+                  phase === 'historical'
+                    ? 'Previous complete diagnostic'
+                    : 'Current complete diagnostic',
+              },
+            ],
+            nextCursor: null,
+          },
+        });
+      });
+      await openProjectStep(page, 'info');
+      await waitForInfoLoaded(page);
+      await page.getByRole('button', { name: /Linter/ }).click();
+      const panel = page.locator('app-project-linter-panel');
+      if (retainDiagnostics) {
+        await expect(panel).toContainText('Previous complete diagnostic');
+        phase = 'running';
+        await page.locator(selectors.infoTitle).fill('Analysis rerun');
+      }
+      await expect(panel).toContainText(/running|in progress/i);
+      await expect(panel.locator('apiora-problem-item')).toHaveCount(0);
+      const historicalRequests = retainDiagnostics ? [HISTORICAL_PUBLICATION_ID] : [];
+      expect(diagnosticPublications).toEqual(historicalRequests);
+      phase = 'failed';
+      await expect(panel).toContainText('Analysis failed. Please try again.');
+      await expect(panel.locator('[aria-busy="true"]')).toHaveCount(0);
+      await expect(panel.locator('apiora-problem-item')).toHaveCount(0);
+      const stoppedAt = summaryRequests;
+      await page.waitForTimeout(1000);
+      expect(summaryRequests).toBe(stoppedAt);
+      expect(diagnosticPublications).toEqual(historicalRequests);
+      await page.screenshot({ path: testInfo.outputPath('lint-failed.png'), fullPage: true });
+
+      phase = 'stale';
+      await page.reload();
+      await waitForInfoLoaded(page);
+      await page.getByRole('button', { name: /Linter/ }).click();
+      await expect(panel).toContainText(
+        'This analysis is outdated. No current result is available.',
+      );
+      await expect(panel.locator('apiora-problem-item')).toHaveCount(0);
+      expect(diagnosticPublications).toEqual(historicalRequests);
+
+      phase = 'current';
+      await page.reload();
+      await waitForInfoLoaded(page);
+      await page.getByRole('button', { name: /Linter/ }).click();
+      await expect(panel.locator('apiora-problem-item')).toHaveCount(1);
+      await expect(panel).toContainText('Current complete diagnostic');
+      await expect(panel).not.toContainText('Analysis failed');
+      await expect(panel.locator('[aria-busy="true"]')).toHaveCount(0);
+      expect(diagnosticPublications).toEqual([...historicalRequests, CURRENT_PUBLICATION_ID]);
+    });
+  }
 
   test('A. new project: tab switch keeps empty paths (no Petstore)', async ({ page }) => {
     await installMockedProjectApi(page, MINIMAL_SPEC_YAML);
@@ -68,7 +182,9 @@ test.describe('OpenAPI contract sync', () => {
     await page.locator(selectors.stepNavNeeds).click();
     await expect(page).toHaveURL(new RegExp(`/projects/${E2E_PROJECT_ID}/needs`));
     await expect(page.locator(selectors.needsWhos)).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator(selectors.swaggerRoot)).not.toContainText(/petstore|updatePet|findPetsByStatus/i);
+    await expect(page.locator(selectors.swaggerRoot)).not.toContainText(
+      /petstore|updatePet|findPetsByStatus/i,
+    );
 
     await page.locator(selectors.stepNavInfo).click();
     await waitForInfoLoaded(page);
@@ -247,6 +363,7 @@ x-apiora-needs:
     const downloadPromise = page.waitForEvent('download');
     await page.locator(selectors.exportButton).click();
     const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('rere-v1-oas3.yaml');
     const path = await download.path();
     expect(path).toBeTruthy();
     const content = readFileSync(path!, 'utf8');

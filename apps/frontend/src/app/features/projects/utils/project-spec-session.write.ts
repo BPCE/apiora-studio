@@ -1,7 +1,10 @@
 import {
+  inspectModelingGraph,
+  mergeModelingStudioYaml,
   omitApioraStudioExtensions,
   stripApioraStudioExtensionsFromYaml,
   type OpenApiDocument,
+  type OpenApiSecurityForm,
 } from '@apiora/studio-spec';
 
 import type {
@@ -20,6 +23,7 @@ import {
   isBlankOpenApiYaml,
   tryParseOpenApiPreviewDocument,
 } from './project-spec-session.parse';
+import { patchSecurityYaml } from './project-spec-session.security';
 
 function documentFromExportYaml(yaml: string): OpenApiDocument {
   if (isBlankOpenApiYaml(yaml)) {
@@ -30,7 +34,9 @@ function documentFromExportYaml(yaml: string): OpenApiDocument {
 }
 
 function snapshotSessionDoc(doc: OpenApiDocument): OpenApiDocument {
-  return structuredClone(doc);
+  return inspectModelingGraph(doc).safe
+    ? structuredClone(doc)
+    : createEmptyOpenApiPreviewDocument();
 }
 
 function withPreservedServerOps(
@@ -81,9 +87,31 @@ export function applyCodeEditorYaml(
   const lockedExport = stripApioraStudioExtensionsFromYaml(editorText);
   writeSession(session, projectId, previous, {
     exportYaml: lockedExport,
-    persistedYaml: persistedYaml.trim() || lockedExport || EMPTY_OPENAPI_YAML,
+    persistedYaml: isBlankOpenApiYaml(persistedYaml)
+      ? lockedExport || EMPTY_OPENAPI_YAML
+      : persistedYaml,
     exportLocked: true,
     origin: 'code',
+  });
+}
+
+export function applySecurityFormEdit(
+  session: ProjectSpecSessionService,
+  projectId: string,
+  before: OpenApiSecurityForm,
+  after: OpenApiSecurityForm,
+): void {
+  const previous = session.get(projectId);
+  const source =
+    previous && !isBlankOpenApiYaml(previous.exportYaml)
+      ? mergeModelingStudioYaml(previous.exportYaml, previous.persistedYaml)
+      : EMPTY_OPENAPI_YAML;
+  const persistedYaml = patchSecurityYaml(source, before, after);
+  writeSession(session, projectId, previous, {
+    exportYaml: stripApioraStudioExtensionsFromYaml(persistedYaml),
+    persistedYaml,
+    exportLocked: true,
+    origin: 'form',
   });
 }
 
@@ -96,7 +124,7 @@ export function applyFormExport(
   options?: FormExportMergeOptions,
 ): void {
   const previous = session.get(projectId);
-  const nextPersisted = persistedYaml.trim() || exportYaml;
+  const nextPersisted = isBlankOpenApiYaml(persistedYaml) ? exportYaml : persistedYaml;
   const previousExport = previous?.exportYaml?.trim() ?? '';
 
   if (previous?.exportLocked && !previousExport) {
@@ -152,7 +180,7 @@ export function hydrateSessionFromServer(
   const stripped = stripApioraStudioExtensionsFromYaml(serverContent);
   writeSession(session, projectId, previous, {
     exportYaml: stripped,
-    persistedYaml: serverContent.trim() || EMPTY_OPENAPI_YAML,
+    persistedYaml: isBlankOpenApiYaml(serverContent) ? EMPTY_OPENAPI_YAML : serverContent,
     exportLocked: false,
     origin: 'server',
     lastServerOps: serverOps,
@@ -175,7 +203,9 @@ export function bootstrapSessionAfterPageHydrate(
   if (previous?.exportLocked) {
     writeSession(session, projectId, previous, {
       exportYaml: stripApioraStudioExtensionsFromYaml(previous.exportYaml),
-      persistedYaml: persistedYaml.trim() || previous.persistedYaml || EMPTY_OPENAPI_YAML,
+      persistedYaml: isBlankOpenApiYaml(persistedYaml)
+        ? previous.persistedYaml || EMPTY_OPENAPI_YAML
+        : persistedYaml,
       exportLocked: true,
       origin: previous.origin,
     });
@@ -210,7 +240,7 @@ export function resolveSwaggerDoc(
 ): OpenApiDocument {
   const toDoc = (yaml: string): OpenApiDocument | null => {
     const parsed = tryParseOpenApiPreviewDocument(stripApioraStudioExtensionsFromYaml(yaml));
-    return parsed ? omitApioraStudioExtensions(parsed) : null;
+    return parsed && inspectModelingGraph(parsed).safe ? omitApioraStudioExtensions(parsed) : null;
   };
 
   if (options.codeEditorOpen) {

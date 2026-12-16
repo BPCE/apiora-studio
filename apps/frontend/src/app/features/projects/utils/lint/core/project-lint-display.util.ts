@@ -12,10 +12,14 @@ export type LinterSeveritySortOrder = 'default' | 'high-to-low' | 'low-to-high';
 export const LINTER_SEVERITY_FILTERS: LinterSeverityFilter[] = ['error', 'warn', 'info'];
 
 export const PENDING_PROJECT_LINT_RESPONSE: ProjectLintResponse = {
+  status: 'queued',
   lintedAt: null,
   hasErrors: false,
   summary: { error: 0, warn: 0, info: 0, hint: 0 },
-  diagnostics: [],
+  publicationId: null,
+  requestedJobId: null,
+  requestedGeneration: '0',
+  total: 0,
   rulesetId: null,
 };
 
@@ -36,9 +40,11 @@ export const lintSeverityToProblemSeverity = (severity: LintSeverity): ProblemSe
   if (severity === 'warn') {
     return 'warning';
   }
+
   if (severity === 'hint') {
     return 'info';
   }
+
   return severity;
 };
 
@@ -46,9 +52,11 @@ export const lintSeverityToFilter = (severity: LintSeverity): LinterSeverityFilt
   if (severity === 'warn') {
     return 'warn';
   }
+
   if (severity === 'error') {
     return 'error';
   }
+
   return 'info';
 };
 
@@ -117,3 +125,30 @@ export const sortLintDiagnosticsByDefaultSeverity = (
 
   return sorted;
 };
+
+export function isProjectLintPending(lint: ProjectLintResponse): boolean {
+  return lint.status === 'queued' || lint.status === 'running';
+}
+
+/** Historical publications remain persisted, but only current complete results are visible. */
+export function canDisplayProjectLint(lint: ProjectLintResponse): boolean {
+  return Boolean(
+    lint.publicationId &&
+    lint.lintedAt &&
+    !lint.stale &&
+    (!lint.status || lint.status === 'succeeded') &&
+    (!lint.quality || lint.quality === 'complete'),
+  );
+}
+
+export function projectLintStatusMessage(lint: ProjectLintResponse): string {
+  if (lint.status === 'degraded')
+    return 'Analysis is partial. No complete result is available for this run.';
+
+  if (lint.status === 'failed') return 'Analysis failed. Please try again.';
+
+  if (lint.status === 'superseded' || (lint.stale && lint.status === 'succeeded'))
+    return 'This analysis is outdated. No current result is available.';
+
+  return lint.status === 'running' ? 'Analysis in progress…' : 'Analysis queued…';
+}

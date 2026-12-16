@@ -1,3 +1,7 @@
+@use '../modeling-reorder/modeling-reorder' as reorder;
+
+@include reorder.collection;
+
 :host {
   display: block;
   min-width: 0;

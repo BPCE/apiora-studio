@@ -17,7 +17,7 @@ describe('[UNIT] UpdateGuidelineUseCase', () => {
   });
 
   it('returns the updated guideline', async () => {
-    const id = '11111111-1111-4111-8111-111111111111';
+    const id = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
     const model = { title: 'Pagination', content: 'Use cursors.' };
     const updated = {
       id,
@@ -33,7 +33,7 @@ describe('[UNIT] UpdateGuidelineUseCase', () => {
   });
 
   it('throws when the guideline does not exist', async () => {
-    const id = '11111111-1111-4111-8111-111111111111';
+    const id = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
     const model = { title: 'Pagination', content: 'Use cursors.' };
     guidelinePort.update.calledWith(id, model).mockResolvedValue(null);
 

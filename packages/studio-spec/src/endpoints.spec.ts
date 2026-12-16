@@ -31,6 +31,30 @@ import { createEmptyModelingEndpointSchemasDoc } from './modeling-endpoint-schem
 import { createEmptyModelingField, normalizeModelingField } from './modeling';
 import { createEmptySecurityForm } from './security';
 
+it('derives endpoint order from native paths while preserving stored endpoint identities and details', () => {
+  const customer = createEmptyEndpoint('Customers');
+  customer.path = '/customers';
+  customer.method = 'POST';
+  customer.description = 'Stored customer configuration';
+  const payment = createEmptyEndpoint('Payments');
+  payment.path = '/payments';
+  payment.method = 'GET';
+  payment.operationId = 'listPayments';
+  const yaml = dump({
+    openapi: '3.1.0',
+    info: { title: 'Customer API', version: '1.0.0' },
+    paths: { '/payments': { get: { responses: {} } }, '/customers': { post: { responses: {} } } },
+    [APIORA_ENDPOINTS_EXTENSION_KEY]: serializeEndpointsForExtension({
+      apioraEndpointsVersion: 1,
+      endpoints: [customer, payment],
+    }),
+  });
+  const parsed = parseEndpointsFromOpenApiYaml(yaml);
+  expect(parsed.endpoints.map((endpoint) => endpoint.id)).toEqual([payment.id, customer.id]);
+  expect(parsed.endpoints[0]?.operationId).toBe('listPayments');
+  expect(parsed.endpoints[1]?.description).toBe('Stored customer configuration');
+});
+
 describe('openapi-spec-endpoints', () => {
   it('serializes endpoints extension', () => {
     const endpoint = createEmptyEndpoint('List users');

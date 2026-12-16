@@ -1,6 +1,5 @@
 import { mock, mockReset } from 'jest-mock-extended';
 
-import type { AppConfigPort } from '@shared/ports/app-config.port';
 import type { StoragePort } from '@shared/ports/storage.port';
 import type { MockProxy } from 'jest-mock-extended';
 
@@ -41,7 +40,7 @@ jest.mock('@modules/ruleset/domain/helpers/resolve-ruleset-git-source', () => ({
 import { importRulesetFromGit } from '@modules/ruleset/domain/helpers/import-ruleset-from-source';
 
 const existingRuleset = {
-  id: '11111111-1111-4111-8111-111111111111',
+  id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
   name: 'API rules',
   slug: 'api-rules',
   description: 'Initial description',
@@ -62,20 +61,14 @@ const existingRuleset = {
 describe('[UNIT] UpdateRulesetUseCase', () => {
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
   const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
-  const appConfig: MockProxy<AppConfigPort> = mock<AppConfigPort>();
   let useCase: UpdateRulesetUseCase;
 
   beforeEach(() => {
     mockReset(rulesetPort);
     mockReset(storagePort);
-    mockReset(appConfig);
     mockFinalizeStorage.mockClear();
     mockRollbackStorage.mockClear();
     jest.mocked(importRulesetFromGit).mockClear();
-    Object.defineProperty(appConfig, 'storageRoot', {
-      configurable: true,
-      value: '/var/storage',
-    });
     rulesetPort.findById.mockResolvedValue(existingRuleset);
     rulesetPort.findBySlug.mockResolvedValue(null);
     rulesetPort.update.mockImplementation((_id, input) =>
@@ -87,7 +80,7 @@ describe('[UNIT] UpdateRulesetUseCase', () => {
       }),
     );
     storagePort.readText.mockResolvedValue('extends:\n  - spectral:oas\n');
-    useCase = new UpdateRulesetUseCase(rulesetPort, storagePort, appConfig);
+    useCase = new UpdateRulesetUseCase(rulesetPort, storagePort);
   });
 
   it('rejects updating a builtin ruleset', async () => {

@@ -42,7 +42,7 @@ describe('OasCheckPage', () => {
           },
         ],
         problemsTruncated: false,
-        rulesetId: '11111111-1111-4111-8111-111111111111',
+        rulesetId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
       }),
     );
 
@@ -73,7 +73,7 @@ describe('OasCheckPage', () => {
               of({
                 items: [
                   {
-                    id: '11111111-1111-4111-8111-111111111111',
+                    id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
                     name: 'Business API (default)',
                     slug: 'bpce-business-api',
                     description: '',
@@ -84,7 +84,7 @@ describe('OasCheckPage', () => {
                     updatedAt: '2026-01-01T00:00:00.000Z',
                   },
                   {
-                    id: '33333333-3333-4333-8333-333333333333',
+                    id: '6ba7b810-9dad-41d1-80b4-00c04fd430c8',
                     name: 'Universal',
                     slug: 'bpce-universal',
                     description: '',
@@ -95,7 +95,7 @@ describe('OasCheckPage', () => {
                     updatedAt: '2026-01-01T00:00:00.000Z',
                   },
                   {
-                    id: '44444444-4444-4444-8444-444444444444',
+                    id: '7d444840-9dc0-41d1-b245-5c55b25aa778',
                     name: 'Main',
                     slug: 'bpce-main',
                     description: '',
@@ -106,7 +106,7 @@ describe('OasCheckPage', () => {
                     updatedAt: '2026-01-01T00:00:00.000Z',
                   },
                   {
-                    id: '22222222-2222-4222-8222-222222222222',
+                    id: '550e8400-e29b-41d4-a716-446655440000',
                     name: 'adidas',
                     slug: 'adidas',
                     description: '',
@@ -166,13 +166,13 @@ paths: {}
     fixture.detectChanges();
     expect(check).toHaveBeenCalledTimes(1);
 
-    page.onRulesetChange('22222222-2222-4222-8222-222222222222');
+    page.onRulesetChange('550e8400-e29b-41d4-a716-446655440000');
     fixture.detectChanges();
 
     expect(check).toHaveBeenCalledTimes(2);
     expect(check).toHaveBeenLastCalledWith({
       content: expect.stringContaining('openapi: 3.0.3'),
-      rulesetId: '22222222-2222-4222-8222-222222222222',
+      rulesetId: '550e8400-e29b-41d4-a716-446655440000',
     });
   });
 

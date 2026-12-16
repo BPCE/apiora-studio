@@ -142,35 +142,11 @@
 
       <aside apioraSplitEnd class="project-endpoints__preview-panel" aria-label="OpenAPI preview">
         <div class="project-endpoints__aside-header">
-          <div class="project-endpoints__aside-tabs">
-            <button
-              type="button"
-              class="project-endpoints__aside-tab"
-              [class.project-endpoints__aside-tab--active]="swaggerAsideTab() === 'swagger'"
-              (click)="switchSwaggerAsideTab('swagger')"
-            >
-              Swagger UI
-            </button>
-            <button
-              type="button"
-              class="project-endpoints__aside-tab"
-              [class.project-endpoints__aside-tab--active]="swaggerAsideTab() === 'guidelines'"
-              (click)="switchSwaggerAsideTab('guidelines')"
-            >
-              Guidelines
-            </button>
-            <button
-              type="button"
-              class="project-endpoints__aside-tab"
-              [class.project-endpoints__aside-tab--active]="swaggerAsideTab() === 'linter'"
-              (click)="switchSwaggerAsideTab('linter')"
-            >
-              Linter
-              @if (lintIssueCount() > 0) {
-                <sup class="project-endpoints__linter-badge">({{ lintIssueCount() }})</sup>
-              }
-            </button>
-          </div>
+          <app-project-preview-tabs
+            [projectId]="projectId"
+            [active]="swaggerAsideTab()"
+            (activeChange)="switchSwaggerAsideTab($event)"
+          />
           <div class="project-endpoints__aside-actions">
             <button
               type="button"

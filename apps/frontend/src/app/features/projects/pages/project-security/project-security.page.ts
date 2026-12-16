@@ -19,8 +19,10 @@ import { catchError, EMPTY, of } from 'rxjs';
 import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
+import { contractExportFilename } from '../../../../core/utils/contract-export-filename';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
 import { OpenApiYamlEditorComponent } from '../../components/openapi-yaml-editor/openapi-yaml-editor.component';
+import { ProjectPreviewTabsComponent } from '../../components/project-preview-tabs/project-preview-tabs.component';
 import { ProjectGuidelinesPanelComponent } from '../../components/project-guidelines-panel/project-guidelines-panel.component';
 import { ProjectLinterPanelComponent } from '../../components/project-linter-panel/project-linter-panel.component';
 import { ProjectStepCodeToolbarComponent } from '../../components/project-step-code-toolbar/project-step-code-toolbar.component';
@@ -85,7 +87,7 @@ import { PROJECT_STEP_CODE_CONSOLE_HEIGHT_KEY } from '../../utils/editor/project
 import { scheduleSyncProjectCurrentStep } from '../../utils/project-current-step.util';
 import {
   applyCodeEditorYaml,
-  applyFormExport,
+  applySecurityFormEdit,
   bootstrapSessionAfterPageHydrate,
   createProjectSpecPersistHost,
   mergeInfoWithLatestProjectState,
@@ -131,6 +133,7 @@ import {
     OpenApiYamlEditorComponent,
     ProjectLinterPanelComponent,
     ProjectGuidelinesPanelComponent,
+    ProjectPreviewTabsComponent,
     ProjectStepCodeToolbarComponent,
     SplitPanelComponent,
     SecuritySchemeSettingsComponent,
@@ -179,7 +182,6 @@ export class ProjectSecurityPage implements OnInit {
     applySaved: (saved) => this.applyPersistedSpec(saved),
     lintRefreshToken: this.lintRefreshToken,
   });
-  protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
     fieldId: string;
     severity: LinterSeverityFilter;
@@ -386,6 +388,15 @@ export class ProjectSecurityPage implements OnInit {
     this.schedulePersistFromForm();
   }
 
+  protected setEndpointAuthentication(key: string, inherit: boolean): void {
+    this.patchSecurityForm((form) => {
+      const endpointOverrides = { ...form.endpointOverrides };
+      if (inherit) delete endpointOverrides[key];
+      else endpointOverrides[key] = [];
+      return { ...form, endpointOverrides };
+    });
+  }
+
   protected updateEndpointLine(
     blockKey: string,
     lineIndex: number,
@@ -451,7 +462,7 @@ export class ProjectSecurityPage implements OnInit {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'openapi-spec.yaml';
+    anchor.download = contractExportFilename(yaml, 'yaml');
     anchor.click();
     URL.revokeObjectURL(url);
   }
@@ -573,11 +584,22 @@ export class ProjectSecurityPage implements OnInit {
   }
 
   private patchSecurityForm(updater: (form: OpenApiSecurityForm) => OpenApiSecurityForm): void {
+    if (!this.autoSaveEnabled || this.loading()) return;
+    const previous = this.securityForm();
+    const next = updater(previous);
+    try {
+      applySecurityFormEdit(this.specSession, this.projectId, previous, next);
+    } catch {
+      this.toast.show(
+        'Cannot safely update security. Check for duplicate schemes or shared YAML nodes.',
+        { variant: 'danger' },
+      );
+      return;
+    }
+    this.securityForm.set(next);
     this.allowFormSessionExport = true;
-    this.securityForm.update(updater);
     this.syncSpecExtrasSecurityComponents();
     this.formRevision.update((revision) => revision + 1);
-    this.syncSessionFromForm();
     this.codeEditor?.notifyFormRevision();
   }
 
@@ -645,19 +667,6 @@ export class ProjectSecurityPage implements OnInit {
       this.specPersist.enqueue();
     }
     return true;
-  }
-
-  private syncSessionFromForm(): void {
-    if (!this.autoSaveEnabled || this.loading() || !this.allowFormSessionExport) {
-      return;
-    }
-    applyFormExport(
-      this.specSession,
-      this.projectId,
-      this.buildExportYaml(),
-      this.buildCurrentYaml(),
-      { schemesAuthority: true },
-    );
   }
 
   private applyPersistedSpec(saved: ProjectSpecPersistSaved): void {

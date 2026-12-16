@@ -39,31 +39,31 @@ jobs:
       REPORTS: application-reports
     steps:
       - name: Checkout exact commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.revision }}
           persist-credentials: false
 
       - name: Install pnpm
-        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
         with:
           version: 11.24.0
           run_install: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "24"
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
       - name: Install Syft
-        uses: anchore/sbom-action/download-syft@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           syft-version: v1.50.0
 
       - name: Install Trivy for license checks
-        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: v0.75.0
 
@@ -81,6 +81,8 @@ jobs:
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm --filter @apiora/backend deploy --prod --ignore-scripts "$RUNNER_TEMP/backend-production"
           pnpm --filter @apiora/frontend deploy --prod --ignore-scripts "$RUNNER_TEMP/frontend-production"
+          pnpm --filter @apiora/linter deploy --prod --ignore-scripts "$RUNNER_TEMP/linter-production"
+          pnpm --filter @apiora/docs deploy --prod --ignore-scripts "$RUNNER_TEMP/docs-production"
 
       - name: Inventory backend production dependencies
         id: backend
@@ -94,9 +96,21 @@ jobs:
           syft scan "dir:$RUNNER_TEMP/frontend-production" --config .github/syft-application.yaml --source-name apiora-studio-frontend-production -o "spdx-json@2.3=$REPORTS/apiora-studio-frontend-production.spdx.json"
           trivy sbom --config .github/license-policy.yaml --scanners license --format json --output "$REPORTS/apiora-studio-frontend-production-licenses.json" "$REPORTS/apiora-studio-frontend-production.spdx.json"
 
+      - name: Inventory linter production dependencies
+        id: linter
+        run: |
+          syft scan "dir:$RUNNER_TEMP/linter-production" --config .github/syft-application.yaml --source-name apiora-studio-linter-production -o "spdx-json@2.3=$REPORTS/apiora-studio-linter-production.spdx.json"
+          trivy sbom --config .github/license-policy.yaml --scanners license --format json --output "$REPORTS/apiora-studio-linter-production-licenses.json" "$REPORTS/apiora-studio-linter-production.spdx.json"
+
+      - name: Inventory docs production dependencies
+        id: docs
+        run: |
+          syft scan "dir:$RUNNER_TEMP/docs-production" --config .github/syft-application.yaml --source-name apiora-studio-docs-production -o "spdx-json@2.3=$REPORTS/apiora-studio-docs-production.spdx.json"
+          trivy sbom --config .github/license-policy.yaml --scanners license --format json --output "$REPORTS/apiora-studio-docs-production-licenses.json" "$REPORTS/apiora-studio-docs-production.spdx.json"
+
       - name: Scan backend application dependencies
         if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         env:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
@@ -108,7 +122,7 @@ jobs:
 
       - name: Scan frontend application dependencies
         if: ${{ !cancelled() && steps.frontend.outcome == 'success' }}
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         env:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
@@ -126,17 +140,49 @@ jobs:
         if: ${{ !cancelled() && steps.frontend.outcome == 'success' }}
         run: trivy convert --scanners license --severity UNKNOWN,MEDIUM,HIGH,CRITICAL --exit-code 1 "$REPORTS/apiora-studio-frontend-production-licenses.json"
 
+      - name: Scan linter application dependencies
+        if: ${{ !cancelled() && steps.linter.outcome == 'success' }}
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        env:
+          GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
+        with:
+          sbom: application-reports/apiora-studio-linter-production.spdx.json
+          grype-version: v0.120.1
+          severity-cutoff: high
+          output-format: json
+          output-file: application-reports/apiora-studio-linter-production-vulnerabilities.json
+
+      - name: Check linter production licenses
+        if: ${{ !cancelled() && steps.linter.outcome == 'success' }}
+        run: trivy convert --scanners license --severity UNKNOWN,MEDIUM,HIGH,CRITICAL --exit-code 1 "$REPORTS/apiora-studio-linter-production-licenses.json"
+
+      - name: Scan docs application dependencies
+        if: ${{ !cancelled() && steps.docs.outcome == 'success' }}
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        env:
+          GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
+        with:
+          sbom: application-reports/apiora-studio-docs-production.spdx.json
+          grype-version: v0.120.1
+          severity-cutoff: high
+          output-format: json
+          output-file: application-reports/apiora-studio-docs-production-vulnerabilities.json
+
+      - name: Check docs production licenses
+        if: ${{ !cancelled() && steps.docs.outcome == 'success' }}
+        run: trivy convert --scanners license --severity UNKNOWN,MEDIUM,HIGH,CRITICAL --exit-code 1 "$REPORTS/apiora-studio-docs-production-licenses.json"
+
       - name: Record report checksums
         id: checksums
         working-directory: application-reports
         run: |
-          sha256sum *.json > application-SHA256SUMS
+          sha256sum -- *.json > application-SHA256SUMS
           printf 'manifest_sha256=%s\n' "$(sha256sum application-SHA256SUMS | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
       - name: Retain SBOMs and license reports even when blocked
         id: upload
         if: ${{ always() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: application-sboms-${{ github.run_id }}-${{ github.run_attempt }}
           path: application-reports

@@ -14,6 +14,7 @@ import { Public } from '@infrastructure/security/decorators';
 
 import { resolveAppVersion } from './app-version';
 import { DatabaseHealthIndicator } from './database.health-indicator';
+import { StorageHealthIndicator } from './storage.health-indicator';
 
 export type AppVersionResponse = {
   service: 'backend';
@@ -27,6 +28,7 @@ export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
     private readonly database: DatabaseHealthIndicator,
+    private readonly storage: StorageHealthIndicator,
   ) {}
 
   @Get('live')
@@ -39,11 +41,18 @@ export class HealthController {
 
   @Get('ready')
   @HealthCheck()
-  @ApiOperation({ summary: 'Check that the API can reach PostgreSQL' })
+  @ApiOperation({
+    summary: 'Check required PostgreSQL and S3 storage connectivity',
+  })
   @ApiOkResponse({ description: 'The API is ready to serve traffic' })
-  @ApiServiceUnavailableResponse({ description: 'PostgreSQL is unavailable' })
+  @ApiServiceUnavailableResponse({
+    description: 'A required storage dependency is unavailable',
+  })
   ready(): Promise<HealthCheckResult> {
-    return this.health.check([() => this.database.isHealthy('database')]);
+    return this.health.check([
+      () => this.database.isHealthy('database'),
+      () => this.storage.isHealthy(),
+    ]);
   }
 
   @Get('version')

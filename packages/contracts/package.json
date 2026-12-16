@@ -1,6 +1,6 @@
 {
   "name": "@apiora/contracts",
-  "version": "0.0.1",
+  "version": "0.35.3",
   "private": true,
   "description": "Apiora shared API contracts (Zod schemas + inferred request/response types) shared between backend and frontend",
   "license": "Apache-2.0",
@@ -25,11 +25,11 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "zod": "^4.0.0"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "tsup": "^8.5.0",
     "typescript": "^5.7.3",
-    "zod": "^4.4.3"
+    "zod": "^4.6.6"
   }
 }

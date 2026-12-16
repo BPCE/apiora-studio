@@ -3,11 +3,12 @@
 
 from pathlib import Path
 from typing import Optional
+import argparse
 
 OUT = Path(__file__).resolve().parent / "petstore-large-10k.yaml"
 
 
-def main() -> None:
+def main(output: Path = OUT, groups: int = 300, variants: int = 200) -> None:
     lines: list[str] = []
 
     def w(s: str = "") -> None:
@@ -146,7 +147,7 @@ def main() -> None:
             write_operation(path, tag, method)
 
     # Expand with many generated endpoints to exceed 10k lines
-    for i in range(1, 301):
+    for i in range(1, groups + 1):
         path = f"/pets/batch-{i}/{{itemId}}"
         tag = f"category-{(i % 50) + 1}"
         w(f"  {path}:")
@@ -307,7 +308,7 @@ def main() -> None:
     w("      xml:")
     w("        name: '##default'")
 
-    for i in range(1, 201):
+    for i in range(1, variants + 1):
         w(f"    PetVariant{i}:")
         w("      type: object")
         w("      description: Variant schema for large contract testing")
@@ -356,11 +357,18 @@ def main() -> None:
     w("      - read:pets")
 
     text = "\n".join(lines) + "\n"
-    OUT.write_text(text, encoding="utf-8")
-    print(f"Wrote {OUT}")
+    output.write_text(text, encoding="utf-8")
+    print(f"Wrote {output}")
     print(f"Lines: {text.count(chr(10))}")
-    print(f"Size: {OUT.stat().st_size} bytes")
+    print(f"Size: {output.stat().st_size} bytes")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=OUT)
+    parser.add_argument("--groups", type=int, default=300)
+    parser.add_argument("--variants", type=int, default=200)
+    args = parser.parse_args()
+    if args.groups < 0 or args.variants < 0:
+        parser.error("--groups and --variants must be nonnegative")
+    main(args.output, args.groups, args.variants)

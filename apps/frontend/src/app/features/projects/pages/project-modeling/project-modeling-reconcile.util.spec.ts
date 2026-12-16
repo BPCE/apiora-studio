@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  createEmptyModelingEndpointSchemasDoc,
-} from '@apiora/studio-spec';
+import { createEmptyModelingEndpointSchemasDoc } from '@apiora/studio-spec';
 
 import { reconcileLoadedModelingSchemas } from './project-modeling-reconcile.util';
 
@@ -24,9 +22,10 @@ describe('project-modeling-reconcile.util', () => {
     expect(result.passthroughSchemas).toEqual({});
   });
 
-  it('keeps passthrough schemas that modeling cannot edit', () => {
+  it('edits primitive schemas while keeping scoped schemas safely opaque', () => {
     const result = reconcileLoadedModelingSchemas(
       {
+        ScopedSchema: { $id: 'https://schemas.example.test/customer', type: 'object' },
         BinaryBlob: {
           type: 'string',
           format: 'binary',
@@ -37,6 +36,7 @@ describe('project-modeling-reconcile.util', () => {
       {},
     );
 
-    expect(Object.keys(result.passthroughSchemas)).toContain('BinaryBlob');
+    expect(result.models.find((model) => model.name === 'BinaryBlob')?.type).toBe('string');
+    expect(Object.keys(result.passthroughSchemas)).toEqual(['ScopedSchema']);
   });
 });

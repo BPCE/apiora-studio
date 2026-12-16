@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 import { APIORA_ENDPOINTS_EXTENSION_KEY, createEmptyEndpointsDoc } from './endpoints';
 import { APIORA_NEEDS_EXTENSION_KEY, createEmptyOpenApiNeedsForm } from './needs';
@@ -11,10 +12,18 @@ import {
   parseInfoFromOpenApiYaml,
   parseOpenApiSpecVersion,
   readDocumentTagName,
+  stripApioraStudioExtensionsFromYaml,
 } from './info';
 import { createEmptyOpenApiInfoForm } from './info';
 
 describe('openapi-spec-info.util', () => {
+  it.each(['\n', '\r\n'])('keeps scalar line breaks before Studio metadata (%j)', (eol) => {
+    const contract = ['# note', 'x-description: |+', '  text  ', '', '', ''].join(eol);
+    expect(stripApioraStudioExtensionsFromYaml(contract + 'x-apiora-needs: {}' + eol)).toBe(
+      contract,
+    );
+  });
+
   it('writes the global API tag after servers and before paths', () => {
     const info = createEmptyOpenApiInfoForm();
     info.title = 'Orders with lists';
@@ -287,5 +296,84 @@ paths: {}
     expect(doc[APIORA_NEEDS_EXTENSION_KEY]).toBeUndefined();
     expect(doc['x-global-flag']).toBe(true);
     expect(doc.info['x-vendor-tag']).toBe('billing');
+  });
+});
+
+describe.each(['\n', '\r\n'])('Studio metadata removal with %j', (eol) => {
+  it.each(['"x-public-note"', "'x-public-note'", 'x-public-note'])(
+    'keeps the following %s property',
+    (key) => {
+      const header =
+        ['openapi: 3.1.0', 'info:', '  title: Catalog', "  version: '1.0.0'", 'paths: {}', ''].join(
+          eol,
+        ) + eol;
+      const note = [key + ': |+', '  Must survive', '', ''].join(eol);
+      expect(stripApioraStudioExtensionsFromYaml(header + 'x-apiora-needs: {}' + eol + note)).toBe(
+        header + note,
+      );
+    },
+  );
+  it('keeps comments, anchors, nested metadata and scalar text verbatim', () => {
+    const before = ['public: &base', '  x-apiora-nested: true', '# before', ''].join(eol);
+    const after = ['# public', 'copy: *base', 'note: >+', '  x-apiora-needs: {}', '', ''].join(eol);
+    const metadata = ['"x-apiora-needs":', '  name: *base', "'x-apiora-tags': {}", ''].join(eol);
+    expect(stripApioraStudioExtensionsFromYaml(before + metadata + after)).toBe(before + after);
+  });
+});
+
+it('preserves public flow entries around adjacent private entries', () => {
+  const source =
+    '{"x-apiora-a":1,"title":"Catalog","x-apiora-b":2,"x-apiora-c":3,"paths":{},"x-apiora-d":4}';
+  expect(stripApioraStudioExtensionsFromYaml(source)).toBe('{"title":"Catalog","paths":{}}');
+});
+
+it('preserves the original source if removing metadata would break a public alias', () => {
+  const source = 'x-apiora-needs: &shared { name: Catalog }\npublic: *shared\n';
+  expect(stripApioraStudioExtensionsFromYaml(source)).toBe(source);
+});
+
+describe('Studio metadata key syntax', () => {
+  it('removes the trailing comma when the last private flow entry leaves an empty map', () => {
+    const result = stripApioraStudioExtensionsFromYaml('{? x-apiora-needs : {},}');
+    expect(parse(result)).toEqual({});
+    expect(result).not.toContain(',');
+  });
+
+  it.each([
+    '? x-apiora-needs\n: {}',
+    '!!str x-apiora-needs: {}',
+    '&private x-apiora-needs: {}',
+    '?\r\n  &private !!str "x-apiora-needs"\r\n: {}',
+  ])('removes the complete block entry %j', (entry) => {
+    const source = entry + '\npaths: {}';
+    expect(parse(source)).toEqual({ 'x-apiora-needs': {}, paths: {} });
+    const result = stripApioraStudioExtensionsFromYaml(source);
+    expect(result).toBe('paths: {}');
+    expect(parse(result)).toEqual({ paths: {} });
+  });
+
+  it.each([
+    '{? x-apiora-needs : {}, paths: {}}',
+    '{paths: {}, ? x-apiora-needs : {}}',
+    '{!!str x-apiora-needs: {}, &public paths: {}}',
+    '{&private x-apiora-needs: {}, ? paths : {}}',
+  ])('keeps public flow mapping semantics in %s', (source) => {
+    expect(parse(source)).toEqual({ 'x-apiora-needs': {}, paths: {} });
+    const result = stripApioraStudioExtensionsFromYaml(source);
+    expect(result).not.toContain('x-apiora-');
+    expect(result).not.toContain('&private');
+    expect(result).not.toContain('!!str');
+    expect(parse(result)).toEqual({ paths: {} });
+  });
+
+  it.each([
+    'x-apiora-needs: &shared paths\n*shared : {}',
+    '{x-apiora-needs: &shared paths, *shared : {}}',
+    '&shared x-apiora-needs: {}\npublic: *shared',
+    'x-apiora-needs: &shared paths\npublic:\n  *shared : {}',
+  ])('keeps the original source for a dependent alias in %j', (source) => {
+    const result = stripApioraStudioExtensionsFromYaml(source);
+    expect(result).toBe(source);
+    expect(parse(result)).toEqual(parse(source));
   });
 });

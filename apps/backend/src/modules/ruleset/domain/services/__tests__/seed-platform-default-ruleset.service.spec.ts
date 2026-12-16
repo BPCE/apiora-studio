@@ -1,22 +1,26 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
   PLATFORM_DEFAULT_PRESET,
   PLATFORM_RULESET_ENTRY_FILES,
+  PLATFORM_RULESET_PRESETS,
 } from '@apiora/contracts';
 import { mock, mockReset } from 'jest-mock-extended';
 
 import type { AppConfigPort } from '@shared/ports/app-config.port';
 import type { RulesetCachePort } from '@shared/ports/ruleset-cache.port';
 import type { StoragePort } from '@shared/ports/storage.port';
+import type { StorageInitializationLockPort } from '@shared/ports/storage-initialization-lock.port';
 import type { MockProxy } from 'jest-mock-extended';
 
 import { SeedPlatformDefaultRulesetService } from '@modules/ruleset/domain/services/seed-platform-default-ruleset.service';
 
 import type { RulesetModel } from '@modules/ruleset/domain/models/ruleset.model';
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
+import type { RulesetVersionPort } from '../../ports/ruleset-version.port';
+import type { RulesetCatalogueService } from '../ruleset-catalogue.service';
 
 describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
   const rulesetPort: MockProxy<RulesetPort> = mock<RulesetPort>();
@@ -24,31 +28,34 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
   const appConfig: MockProxy<AppConfigPort> = mock<AppConfigPort>();
   const rulesetCache: MockProxy<RulesetCachePort> = mock<RulesetCachePort>();
 
-  let storageRoot: string;
+  const versions = mock<RulesetVersionPort>();
+  const catalogue = mock<RulesetCatalogueService>({ versions });
   let cacheDir: string;
   let service: SeedPlatformDefaultRulesetService;
 
   const legacy: RulesetModel = {
-    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    id: 'b1888c84-d104-4515-8689-9099f69eebbc',
     name: 'Apiora platform default',
     slug: 'apiora-platform-default',
     description: 'Legacy single platform default',
     source: 'builtin',
     isPlatformDefault: true,
     storageKey:
-      'catalog/rulesets-global/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/ruleset.yaml',
+      'catalog/rulesets-global/b1888c84-d104-4515-8689-9099f69eebbc/ruleset.yaml',
     git: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   };
 
   beforeEach(async () => {
+    mockReset(versions);
+    mockReset(catalogue);
+    versions.activeForRuleset.mockResolvedValue(null);
     mockReset(rulesetPort);
     mockReset(storagePort);
     mockReset(appConfig);
     mockReset(rulesetCache);
 
-    storageRoot = await mkdtemp(join(tmpdir(), 'apiora-seed-storage-'));
     cacheDir = await mkdtemp(join(tmpdir(), 'apiora-seed-cache-'));
     await mkdir(join(cacheDir, 'rulesets'), { recursive: true });
     for (const entryFile of PLATFORM_RULESET_ENTRY_FILES) {
@@ -60,22 +67,24 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
       value: undefined,
       configurable: true,
     });
-    Object.defineProperty(appConfig, 'storageRoot', {
-      value: storageRoot,
-      configurable: true,
-    });
-    Object.defineProperty(appConfig, 'rulesetCacheDir', {
-      value: cacheDir,
-      configurable: true,
-    });
-    rulesetCache.ensureReady.mockResolvedValue(undefined);
+    rulesetCache.getOverlayPath.mockReturnValue(
+      join(cacheDir, 'apiora-default-ruleset.yaml'),
+    );
+    const lock = mock<StorageInitializationLockPort>();
+    lock.withLock.mockImplementation((_key, work) => work());
 
     service = new SeedPlatformDefaultRulesetService(
       rulesetPort,
       storagePort,
       appConfig,
       rulesetCache,
+      catalogue,
+      lock,
     );
+  });
+
+  afterEach(async () => {
+    await rm(cacheDir, { recursive: true, force: true });
   });
 
   it('migrates apiora-platform-default instead of inserting a second platform default', async () => {
@@ -121,5 +130,48 @@ describe('[UNIT] SeedPlatformDefaultRulesetService', () => {
     expect(
       rulesetPort.insert.mock.calls.map(([model]) => model.slug).sort(),
     ).toEqual(['bpce-main', 'bpce-universal']);
+  });
+
+  it('does not restore preset default flags after an administrative promotion', async () => {
+    rulesetPort.findBySlug.mockImplementation((slug) => {
+      const preset = PLATFORM_RULESET_PRESETS.find(
+        (preset) => preset.slug === slug,
+      );
+      return Promise.resolve(
+        preset
+          ? {
+              ...legacy,
+              name: preset.name,
+              description: preset.description,
+              slug: preset.slug,
+              isPlatformDefault: preset.slug === 'bpce-universal',
+            }
+          : null,
+      );
+    });
+    await service.onModuleInit();
+    expect(
+      rulesetPort.update.mock.calls.every(
+        ([, patch]) => patch.isPlatformDefault === undefined,
+      ),
+    ).toBe(true);
+    expect(rulesetPort.insert.mock.calls).toHaveLength(0);
+  });
+
+  it('does not touch files or initialize versions that are already active', async () => {
+    rulesetPort.findBySlug.mockResolvedValue(legacy);
+    versions.activeForRuleset.mockResolvedValue({ id: 'active' } as never);
+    await service.onModuleInit();
+    expect(catalogue.initializeFromStorage.mock.calls).toHaveLength(0);
+    expect(rulesetCache.ensureReady.mock.calls).toHaveLength(0);
+    expect(rulesetPort.insert.mock.calls).toHaveLength(0);
+  });
+
+  it('fails startup explicitly when immutable initialization fails', async () => {
+    rulesetPort.findBySlug.mockResolvedValue(legacy);
+    catalogue.initializeFromStorage.mockRejectedValueOnce(
+      new Error('S3 unavailable'),
+    );
+    await expect(service.onModuleInit()).rejects.toThrow('S3 unavailable');
   });
 });

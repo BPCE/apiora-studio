@@ -1,12 +1,19 @@
+import { randomUUID } from 'node:crypto';
+
 import type { ProjectLintResponse } from '@apiora/contracts';
 
 import { formatWorkspaceLintSummary } from './format-workspace-lint-summary.util';
+
+const PUBLISHED_LINT_JOB_ID = randomUUID();
 
 const lint = (partial: Partial<ProjectLintResponse>): ProjectLintResponse => ({
   lintedAt: '2026-01-01T00:00:00.000Z',
   hasErrors: false,
   summary: { error: 0, warn: 0, info: 0, hint: 0 },
-  diagnostics: [],
+  publicationId: PUBLISHED_LINT_JOB_ID,
+  requestedJobId: null,
+  requestedGeneration: '1',
+  total: 0,
   rulesetId: null,
   ...partial,
 });

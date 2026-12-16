@@ -35,7 +35,19 @@ describe('[UNIT] ProjectAdapter - project persistence', () => {
       returning: projectReturning,
     });
     const insert = jest.fn().mockReturnValue({ values: projectValues });
-    (getDb as jest.Mock).mockReturnValue({ insert });
+    const tx = {
+      insert,
+      execute: jest.fn().mockResolvedValue(undefined),
+      select: jest.fn().mockReturnValue({
+        from: jest.fn().mockReturnValue({
+          where: jest.fn().mockResolvedValue([{ id: null }]),
+        }),
+      }),
+    };
+    (getDb as jest.Mock).mockReturnValue({
+      transaction: (callback: (transaction: unknown) => Promise<unknown>) =>
+        callback(tx),
+    });
 
     const result = await adapter.create(project);
 
@@ -68,7 +80,19 @@ describe('[UNIT] ProjectAdapter - project persistence', () => {
       returning: projectReturning,
     });
     const insert = jest.fn().mockReturnValue({ values: projectValues });
-    (getDb as jest.Mock).mockReturnValue({ insert });
+    const tx = {
+      insert,
+      execute: jest.fn().mockResolvedValue(undefined),
+      select: jest.fn().mockReturnValue({
+        from: jest.fn().mockReturnValue({
+          where: jest.fn().mockResolvedValue([{ id: null }]),
+        }),
+      }),
+    };
+    (getDb as jest.Mock).mockReturnValue({
+      transaction: (callback: (transaction: unknown) => Promise<unknown>) =>
+        callback(tx),
+    });
 
     await expect(adapter.create(project)).rejects.toBeInstanceOf(
       ProjectSlugAlreadyExistsError,

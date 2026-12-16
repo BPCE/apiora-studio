@@ -1,4 +1,6 @@
-import { dump, load } from 'js-yaml';
+import { CORE_SCHEMA, dump, load } from 'js-yaml';
+import { parseDocument } from 'yaml';
+import { stripStudioSourceRanges } from './studio-yaml-source';
 import { detectSpecIdentity, type SpecIdentity } from '@apiora/oas-parser';
 
 import {
@@ -513,43 +515,7 @@ export function stripApioraStudioExtensionsFromYaml(yaml: string): string {
     return text;
   }
 
-  const lines = text.split('\n');
-  const kept: string[] = [];
-  let index = 0;
-  while (index < lines.length) {
-    const line = lines[index] ?? '';
-    if (/^x-apiora-[A-Za-z0-9_-]+:(\s|$)/.test(line)) {
-      index += 1;
-      while (index < lines.length) {
-        const next = lines[index] ?? '';
-        if (next.trim() === '' || next.trimStart().startsWith('#')) {
-          let peekIndex = index;
-          while (peekIndex < lines.length) {
-            const candidate = lines[peekIndex] ?? '';
-            if (candidate.trim() !== '' && !candidate.trimStart().startsWith('#')) {
-              break;
-            }
-            peekIndex += 1;
-          }
-          const peek = lines[peekIndex] ?? '';
-          if (/^[A-Za-z0-9_-]+:/.test(peek)) {
-            break;
-          }
-          index += 1;
-          continue;
-        }
-        if (/^[A-Za-z0-9_-]+:/.test(next)) {
-          break;
-        }
-        index += 1;
-      }
-      continue;
-    }
-    kept.push(line);
-    index += 1;
-  }
-
-  return kept.join('\n').replace(/\n{3,}/g, '\n\n');
+  return stripStudioSourceRanges(text, parseDocument(text, { keepSourceTokens: true }));
 }
 
 function parseYamlDocument(content: string): Record<string, unknown> | null {
@@ -688,7 +654,7 @@ function readString(value: unknown): string {
 }
 
 function loadYaml(content: string): unknown {
-  return load(content);
+  return load(content, { schema: CORE_SCHEMA });
 }
 
 function dumpYaml(document: OpenApiDocument): string {

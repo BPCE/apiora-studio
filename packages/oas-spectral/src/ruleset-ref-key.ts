@@ -5,5 +5,7 @@ export const rulesetRefKey = (ref: RulesetRef): string => {
     return `builtin:${ref.id}`;
   }
 
+  if (ref.kind === 'bundle') return `bundle:${ref.hash}`;
+
   return `file:${ref.path}`;
 };

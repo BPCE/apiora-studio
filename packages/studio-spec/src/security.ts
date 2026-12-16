@@ -1,5 +1,6 @@
 import { load } from 'js-yaml';
 
+import { convertSecuritySchemesToSwagger2 } from './adapters/swagger2-security';
 import { canonicalizeSpecDocument } from './spec-adapter';
 import { buildOpenApiPathsFromRows, OPENAPI_HTTP_METHODS, type OpenApiPathRowForm } from './paths';
 
@@ -28,12 +29,12 @@ export interface SecuritySchemeForm {
 export interface GlobalSecurityRequirementForm {
   scheme: string;
   scopes: string[];
+  /** Entries in the same requirement object are ANDed. Separate objects are alternatives. */
+  andGroup?: number;
+  anonymous?: boolean;
 }
 
-export interface EndpointSecurityLineForm {
-  scheme: string;
-  scopes: string[];
-}
+export type EndpointSecurityLineForm = GlobalSecurityRequirementForm;
 
 export interface OpenApiSecurityForm {
   schemes: SecuritySchemeForm[];
@@ -113,29 +114,17 @@ export function parseSecurityFromOpenApiYaml(content: string): OpenApiSecurityFo
     }
   }
 
-  const globalRequirements: GlobalSecurityRequirementForm[] = [];
-  const securityRaw = canonical?.document['security'];
-  if (Array.isArray(securityRaw)) {
-    for (const entry of securityRaw) {
-      const req = parseSecurityRequirementEntry(entry);
-      if (req) {
-        globalRequirements.push(req);
-      }
-    }
-  }
-
-  const endpointOverrides = parseEndpointOverridesFromPaths(
-    canonical?.document['paths'],
-    globalRequirements,
-  );
+  const globalRequirements = parseRequirements(canonical?.document['security']);
+  const endpointOverrides = parseEndpointOverridesFromPaths(canonical?.document['paths']);
 
   return { schemes, globalRequirements, endpointOverrides };
 }
 
 export function buildSecuritySchemesComponent(
   schemes: SecuritySchemeForm[],
+  format: 'openapi' | 'swagger2' = 'openapi',
 ): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
+  const result: Record<string, unknown> = Object.create(null);
 
   for (const scheme of schemes) {
     const name = scheme.name.trim();
@@ -197,7 +186,7 @@ export function buildSecuritySchemesComponent(
     }
   }
 
-  return result;
+  return format === 'swagger2' ? convertSecuritySchemesToSwagger2(result) : result;
 }
 
 export function buildGlobalSecurityArray(
@@ -205,12 +194,24 @@ export function buildGlobalSecurityArray(
 ): Record<string, string[]>[] {
   const out: Record<string, string[]>[] = [];
 
+  const groups = new Map<number, number>();
   for (const req of requirements) {
-    const scheme = req.scheme.trim();
-    if (!scheme) {
+    if (req.anonymous) {
+      out.push({});
       continue;
     }
-    out.push({ [scheme]: [...req.scopes] });
+    const scheme = req.scheme.trim();
+    if (!scheme) continue;
+    const group = req.andGroup === undefined ? undefined : groups.get(req.andGroup);
+    if (group !== undefined) {
+      if (Object.hasOwn(out[group] ?? {}, scheme))
+        throw new Error('Duplicate scheme in a security requirement');
+      out[group] = { ...out[group], [scheme]: [...req.scopes] };
+    } else {
+      const entry = { [scheme]: [...req.scopes] };
+      out.push(entry);
+      if (req.andGroup !== undefined) groups.set(req.andGroup, out.length - 1);
+    }
   }
 
   return out;
@@ -219,6 +220,7 @@ export function buildGlobalSecurityArray(
 export function applySecurityToPaths(
   paths: Record<string, unknown>,
   endpointOverrides: Record<string, EndpointSecurityLineForm[]>,
+  mode: 'overlay' | 'replace' = 'overlay',
 ): Record<string, unknown> {
   const result = { ...paths };
 
@@ -227,30 +229,21 @@ export function applySecurityToPaths(
       continue;
     }
 
-    const item = pathItem as Record<string, unknown>;
+    const item: Record<string, unknown> = { ...pathItem };
     for (const method of OPENAPI_HTTP_METHODS) {
       const methodKey = method.toLowerCase();
-      const operation = item[methodKey];
-      if (!operation || typeof operation !== 'object' || Array.isArray(operation)) {
-        continue;
-      }
-
-      const key = endpointSecurityKey(method, path);
-      const lines = endpointOverrides[key];
-      if (!lines?.length) {
-        continue;
-      }
-
-      const security = lines
-        .filter((line) => line.scheme.trim())
-        .map((line) => ({
-          [line.scheme.trim()]: [...line.scopes],
-        }));
-
-      if (security.length > 0) {
-        (operation as Record<string, unknown>)['security'] = security;
+      const operation = (pathItem as Record<string, unknown>)[methodKey];
+      if (!operation || typeof operation !== 'object' || Array.isArray(operation)) continue;
+      const lines = endpointOverrides[endpointSecurityKey(method, path)];
+      if (lines !== undefined) {
+        item[methodKey] = { ...operation, security: buildGlobalSecurityArray(lines) };
+      } else if (mode === 'replace' && 'security' in operation) {
+        const inherited = { ...operation };
+        Reflect.deleteProperty(inherited, 'security');
+        item[methodKey] = inherited;
       }
     }
+    result[path] = item;
   }
 
   return result;
@@ -330,82 +323,41 @@ function parseSchemeForm(name: string, schema: unknown): SecuritySchemeForm | nu
   return null;
 }
 
-function parseSecurityRequirementEntry(entry: unknown): GlobalSecurityRequirementForm | null {
-  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
-    return null;
-  }
-
-  const keys = Object.keys(entry as Record<string, unknown>);
-  if (keys.length !== 1) {
-    return null;
-  }
-
-  const scheme = keys[0];
-  if (!scheme) {
-    return null;
-  }
-  const scopesRaw = (entry as Record<string, unknown>)[scheme];
-  const scopes = Array.isArray(scopesRaw) ? scopesRaw.map((value) => String(value)) : [];
-
-  return { scheme, scopes };
+function parseRequirements(value: unknown): GlobalSecurityRequirementForm[] {
+  const lines: GlobalSecurityRequirementForm[] = [];
+  if (!Array.isArray(value)) return lines;
+  value.forEach((entry, index) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+    const pairs = Object.entries(entry);
+    if (!pairs.length) lines.push({ scheme: '', scopes: [], anonymous: true });
+    for (const [scheme, scopes] of pairs) {
+      lines.push({
+        scheme,
+        scopes: Array.isArray(scopes) ? scopes.map(String) : [],
+        ...(pairs.length > 1 ? { andGroup: index } : {}),
+      });
+    }
+  });
+  return lines;
 }
 
 function parseEndpointOverridesFromPaths(
   pathsRaw: unknown,
-  globalRequirements: GlobalSecurityRequirementForm[],
 ): Record<string, EndpointSecurityLineForm[]> {
   const overrides: Record<string, EndpointSecurityLineForm[]> = {};
-
-  if (!pathsRaw || typeof pathsRaw !== 'object' || Array.isArray(pathsRaw)) {
-    return overrides;
-  }
-
-  const globalSerialized = JSON.stringify(
-    globalRequirements.map((req) => ({
-      scheme: req.scheme,
-      scopes: req.scopes,
-    })),
-  );
-
-  for (const [path, pathItem] of Object.entries(pathsRaw as Record<string, unknown>)) {
-    if (!pathItem || typeof pathItem !== 'object' || Array.isArray(pathItem)) {
-      continue;
-    }
-
+  if (!pathsRaw || typeof pathsRaw !== 'object' || Array.isArray(pathsRaw)) return overrides;
+  for (const [path, pathItem] of Object.entries(pathsRaw)) {
+    if (!pathItem || typeof pathItem !== 'object' || Array.isArray(pathItem)) continue;
     const item = pathItem as Record<string, unknown>;
     for (const method of OPENAPI_HTTP_METHODS) {
       const operation = item[method.toLowerCase()];
-      if (!operation || typeof operation !== 'object' || Array.isArray(operation)) {
-        continue;
+      if (!operation || typeof operation !== 'object' || Array.isArray(operation)) continue;
+      const security = (operation as Record<string, unknown>)['security'];
+      if (Array.isArray(security)) {
+        overrides[endpointSecurityKey(method, path)] = parseRequirements(security);
       }
-
-      const op = operation as Record<string, unknown>;
-      const securityRaw = op['security'];
-      if (!Array.isArray(securityRaw) || securityRaw.length === 0) {
-        continue;
-      }
-
-      const lines: EndpointSecurityLineForm[] = [];
-      for (const entry of securityRaw) {
-        const req = parseSecurityRequirementEntry(entry);
-        if (req) {
-          lines.push({ scheme: req.scheme, scopes: req.scopes });
-        }
-      }
-
-      if (lines.length === 0) {
-        continue;
-      }
-
-      const serialized = JSON.stringify(lines);
-      if (serialized === globalSerialized) {
-        continue;
-      }
-
-      overrides[endpointSecurityKey(method, path)] = lines;
     }
   }
-
   return overrides;
 }
 

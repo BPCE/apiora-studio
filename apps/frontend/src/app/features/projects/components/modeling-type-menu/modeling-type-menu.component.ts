@@ -35,7 +35,9 @@ export class ModelingTypeMenuComponent {
 
       afterNextRender(
         () => {
-          this.menu.fitToMenuElement(this.menuPanel()?.nativeElement ?? null);
+          const panel = this.menuPanel()?.nativeElement;
+          this.menu.fitToMenuElement(panel ?? null);
+          panel?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
         },
         { injector: this.injector },
       );
@@ -56,7 +58,35 @@ export class ModelingTypeMenuComponent {
 
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
-    this.menu.close();
+    this.menu.close(true);
+  }
+
+  protected onMenuKeydown(event: KeyboardEvent): void {
+    const buttons = Array.from(
+      this.menuPanel()?.nativeElement.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ??
+        [],
+    );
+    if (!buttons.length) return;
+    const current = buttons.findIndex((button) => button === document.activeElement);
+    let next: number;
+    switch (event.key) {
+      case 'ArrowDown':
+        next = (current + 1) % buttons.length;
+        break;
+      case 'ArrowUp':
+        next = (current - 1 + buttons.length) % buttons.length;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = buttons.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    buttons[next]?.focus();
   }
 
   protected select(type: string): void {

@@ -9,10 +9,12 @@ export const RULESET_DESCRIPTION_MAX = 2_000;
 export const RULESET_CONTENT_MAX_CHARS = 2_000_000;
 
 export const RULESET_SOURCES = ['builtin', 'uploaded'] as const;
+
 export type RulesetSource = (typeof RULESET_SOURCES)[number];
 
 export const RulesetSchema = z.object({
   id: uuidField(),
+  activeVersionId: uuidField().nullable().optional(),
   name: z.string().meta({ example: 'Business API (default)' }),
   slug: z.string().meta({ example: 'bpce-business-api' }),
   description: z.string().meta({ example: 'BPCE Business API release.' }),
@@ -36,3 +38,13 @@ export const RulesetDetailSchema = RulesetSchema.extend({
 });
 
 export type RulesetDetail = z.infer<typeof RulesetDetailSchema>;
+
+/** Public version metadata: object-storage credentials/locations remain server-side. */
+export const RulesetVersionSchema = z.object({
+  id: uuidField(),
+  rulesetId: uuidField(),
+  bundleHash: z.string().regex(/^[a-f0-9]{64}$/),
+  commitSha: z.string().nullable(),
+});
+
+export type RulesetVersion = z.infer<typeof RulesetVersionSchema>;

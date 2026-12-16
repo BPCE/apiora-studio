@@ -18,6 +18,7 @@ import { catchError, EMPTY, of } from 'rxjs';
 import type { Project, ProjectLintDiagnosticResponse } from '@apiora/contracts';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
+import { contractExportFilename } from '../../../../core/utils/contract-export-filename';
 import { ConfirmDialogComponent } from '../../../../shared/confirm-dialog/confirm-dialog.component';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
 import {
@@ -26,6 +27,7 @@ import {
 } from '../../components/endpoint-detail/endpoint-detail.component';
 import { EndpointsListComponent } from '../../components/endpoints-list/endpoints-list.component';
 import { OpenApiYamlEditorComponent } from '../../components/openapi-yaml-editor/openapi-yaml-editor.component';
+import { ProjectPreviewTabsComponent } from '../../components/project-preview-tabs/project-preview-tabs.component';
 import { ProjectGuidelinesPanelComponent } from '../../components/project-guidelines-panel/project-guidelines-panel.component';
 import { ProjectLinterPanelComponent } from '../../components/project-linter-panel/project-linter-panel.component';
 import { ProjectStepCodeToolbarComponent } from '../../components/project-step-code-toolbar/project-step-code-toolbar.component';
@@ -124,6 +126,7 @@ const LIST_SPLIT_CSS_VAR = '--endpoints-list-width';
     OpenApiYamlEditorComponent,
     ProjectLinterPanelComponent,
     ProjectGuidelinesPanelComponent,
+    ProjectPreviewTabsComponent,
     ProjectStepCodeToolbarComponent,
     SplitPanelComponent,
     EndpointsListComponent,
@@ -173,7 +176,6 @@ export class ProjectEndpointsPage implements OnInit {
     applySaved: (saved) => this.applyPersistedSpec(saved),
     lintRefreshToken: this.lintRefreshToken,
   });
-  protected readonly lintIssueCount = this.lintBadge.issueCount;
   protected readonly lintHighlight = signal<{
     fieldId: string;
     severity: LinterSeverityFilter;
@@ -493,7 +495,7 @@ export class ProjectEndpointsPage implements OnInit {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'openapi-spec.yaml';
+    anchor.download = contractExportFilename(yaml, 'yaml');
     anchor.click();
     URL.revokeObjectURL(url);
   }

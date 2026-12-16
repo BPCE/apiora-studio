@@ -11,6 +11,9 @@ export const PROJECT_PORT: InjectionToken = Symbol('PROJECT_PORT');
 export const PROJECT_LINT_PORT: InjectionToken = Symbol('PROJECT_LINT_PORT');
 
 /** Shared technical ports (implemented in infrastructure) */
+export const STORAGE_INITIALIZATION_LOCK_PORT: InjectionToken = Symbol(
+  'STORAGE_INITIALIZATION_LOCK_PORT',
+);
 export const STORAGE_PORT: InjectionToken = Symbol('STORAGE_PORT');
 export const SPECTRAL_RUNNER_PORT: InjectionToken = Symbol(
   'SPECTRAL_RUNNER_PORT',
@@ -24,3 +27,11 @@ export const RULESET_CACHE_PORT: InjectionToken = Symbol('RULESET_CACHE_PORT');
 export const ACTIVE_RULESET_USAGE_PORT: InjectionToken = Symbol(
   'ACTIVE_RULESET_USAGE_PORT',
 );
+
+export const SPEC_SNAPSHOT_PORT = Symbol('SpecSnapshotPort');
+export const SPEC_REVISION_PORT = Symbol('SpecRevisionPort');
+
+export const RULESET_VERSION_PORT = Symbol('RULESET_VERSION_PORT');
+export const RULESET_BUNDLE_PORT = Symbol('RULESET_BUNDLE_PORT');
+
+export const CHECK_JOB_PORT: InjectionToken = Symbol('CHECK_JOB_PORT');

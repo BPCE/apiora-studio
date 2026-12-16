@@ -1,6 +1,14 @@
+import {
+  canDisplayProjectLint,
+  projectLintStatusMessage,
+} from '../../../projects/utils/lint/core/project-lint-display.util';
 import type { ProjectLintResponse } from '@apiora/contracts';
 
 export const formatWorkspaceLintSummary = (lint: ProjectLintResponse | null): string => {
+  if (lint?.status && !canDisplayProjectLint(lint) && lint.status !== 'idle') {
+    return projectLintStatusMessage(lint);
+  }
+
   if (!lint?.lintedAt) {
     return 'Not linted yet';
   }

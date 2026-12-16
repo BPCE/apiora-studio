@@ -22,15 +22,14 @@ body:json {
   }
 }
 
-tests {
-  test("status is 200", function() {
-    expect(res.getStatus()).to.equal(200);
-  });
+script:post-response {
+  bru.setVar("checkJobId", res.getBody().jobId);
+}
 
-  test("returns problems summary", function() {
-    const data = res.getBody();
-    expect(data).to.have.property("ok");
-    expect(data).to.have.property("summary");
-    expect(data).to.have.property("problems");
+tests {
+  test("returns an asynchronous ticket", function() {
+    expect(res.getStatus()).to.equal(202);
+    expect(res.getBody()).to.have.property("jobId");
+    expect(res.getBody()).to.have.property("status");
   });
 }

@@ -12,6 +12,8 @@ import {
   type OpenApiSpecExtras,
 } from '@apiora/studio-spec';
 
+import { tryParseOpenApiPreviewDocument } from '../../utils/project-spec-session.parse';
+
 export function extractOpenApiComponentSchemas(
   components: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -20,6 +22,21 @@ export function extractOpenApiComponentSchemas(
     !Array.isArray(components['schemas'])
     ? (components['schemas'] as Record<string, unknown>)
     : {};
+}
+
+/** Hydrate editable Swagger schemas from native definitions, not the Swagger UI OAS3 projection. */
+export function extractNativeModelingSchemas(
+  content: string,
+  components: Record<string, unknown>,
+  version: string,
+): Record<string, unknown> {
+  if (version === '2.0') {
+    const definitions = tryParseOpenApiPreviewDocument(content)?.['definitions'];
+    if (definitions && typeof definitions === 'object' && !Array.isArray(definitions))
+      return definitions as Record<string, unknown>;
+    return {};
+  }
+  return extractOpenApiComponentSchemas(components);
 }
 
 export function buildModelingSpecExtras(input: {

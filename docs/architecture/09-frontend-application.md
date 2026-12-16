@@ -173,7 +173,7 @@ export const environment = {
 
 HTTP client: `${environment.apiOrigin}${environment.apiPrefix}/projects`.
 
-Backend must allow the frontend origin in CORS (for example `http://localhost:4200` in dev, `https://app.example.com` in prod). See [Security and Deployment](./07-security-and-deployment.md) and [security and operations](../../apps/backend/docs/06-security-and-operations.md).
+Backend must allow the frontend origin in CORS (for example `http://localhost:4200` in dev, `https://app.example.com` in prod). See [Security and Deployment](./07-security-and-deployment.md) and [security and operations](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/docs/06-security-and-operations.md).
 
 ## Angular version alignment
 

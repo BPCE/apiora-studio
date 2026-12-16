@@ -11,6 +11,7 @@ import {
   loginAsWorkspace,
 } from '../../support/auth-e2e';
 import { createE2EApp } from '../../support/create-e2e-app';
+import { putProjectSpec } from '../../support/spec-save-e2e';
 import { TestDatabaseManager } from '../../support/test-database-manager';
 
 const UPDATED_SPEC = `openapi: 3.0.3
@@ -61,11 +62,13 @@ describe('[E2E] PUT /v1/projects/:id/spec - save project spec', () => {
         })
         .expect(201);
 
-      const putResponse = await request(app.getHttpServer())
-        .put(`/v1/projects/${createResponse.body.id}/spec`)
-        .set('Authorization', `Bearer ${workspaceToken}`)
-        .send({ content: UPDATED_SPEC })
-        .expect(200);
+      const putResponse = await putProjectSpec(
+        app,
+        workspaceToken,
+        createResponse.body.id,
+        UPDATED_SPEC,
+      );
+      expect(putResponse.status).toBe(200);
 
       expect(putResponse.body.format).toBe('yaml');
       expect(putResponse.body.content).toContain('title: Payments API');

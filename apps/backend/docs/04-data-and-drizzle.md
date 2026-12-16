@@ -159,3 +159,40 @@ Workspace-scoped data must always be accessed through the authenticated workspac
 Do not trust a workspace id from a URL or request body unless it is checked against the JWT context or the route is admin-only.
 
 Future workspace routes should prefer deriving the current workspace from `@WorkspaceId()` when possible.
+
+## Linter v2 foundations (not connected to the scheduler yet)
+
+Migration `0011_lint_job_foundations` adds `project_spec_revisions`, `ruleset_versions`,
+`lint_jobs`, `projects.spec_revision` and requested/published identities in
+`project_lint_state`. Historical diagnostics stay untouched; generation/revision 0
+means legacy data without a v2 identity. Input hashes are SHA-256 hex values. Database
+triggers reject updates to revision/version identities. Apply **migrations**, not
+`db:push`, to install these triggers. The backend remains the sole migration owner.
+
+`LintJobAdapter` implements the pure `LintJobPort`, takes an explicit Drizzle database
+and has no NestJS/global environment dependency. `request` atomically deduplicates
+`(projectId, requestId)`, checks the current persisted revision and increments the
+generation. Reusing an identity with different inputs is rejected. `claim` uses
+`FOR UPDATE SKIP LOCKED`, an engine filter and a fresh attempt token. `renew` and
+`publish` require a live token, checked against the PostgreSQL clock. `recoverExpired`
+requeues bounded attempts or marks obsolete/exhausted work terminal. Publication
+locks project → lint state → job and commits result/state together, preserving the
+last published diagnostics while another request is pending. No Spectral work runs
+inside these transactions. The future use case must authorize workspace access.
+
+Run isolated PostgreSQL integration tests (Docker required):
+
+```sh
+pnpm --filter @apiora/backend test:integration --runInBand
+```
+
+These tests start and stop their own Testcontainer, apply the actual migration
+history and never read `DATABASE_URL` / `E2E_DATABASE_URL`. They also upgrade existing
+lint data and test concurrency, fencing, rollback and retry exhaustion.
+
+Deferred until needed: shared workspace packages (the schema/adapter are already
+Nest-independent), save/CAS and snapshot persistence, ruleset import/promotion,
+S3 object bindings, shadow/publication epochs, partial/degraded engine results,
+explicit error retries/backoff and retention. Before enabling v2 for a project,
+wire Nest use cases and fence legacy writes during cutover; the old scheduler and
+its publication path remain unchanged in this lot. No v2 producer is enabled yet.

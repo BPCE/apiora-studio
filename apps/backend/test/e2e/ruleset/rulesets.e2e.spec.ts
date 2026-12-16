@@ -194,11 +194,13 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
     const syncResponse = await request(app.getHttpServer())
       .post(`/v1/admin/rulesets/${rulesetId}/sync`)
       .set('Authorization', `Bearer ${adminToken}`)
+      .send({})
       .expect(200);
 
-    expect(syncResponse.body.git.commitSha).toBeTruthy();
-    expect(syncResponse.body.git.commitSha).not.toBe(initialSha);
-    expect(syncResponse.body.content).toContain('operation-operationId: error');
+    expect(syncResponse.body.commitSha).toBeTruthy();
+    expect(syncResponse.body.commitSha).not.toBe(initialSha);
+    expect(syncResponse.body.bundleHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(syncResponse.body.rulesetId).toBe(rulesetId);
   });
 
   it('rejects deleting a ruleset still selected by a project', async () => {
@@ -214,6 +216,17 @@ describe('[E2E] rulesets catalogue CRUD and workspace list', () => {
       .expect(201);
 
     const rulesetId = createResponse.body.id as string;
+
+    const candidate = await request(app.getHttpServer())
+      .post(`/v1/admin/rulesets/${rulesetId}/sync`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({})
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`/v1/admin/rulesets/${rulesetId}/promotions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ versionId: candidate.body.id })
+      .expect(201);
 
     const projectResponse = await request(app.getHttpServer())
       .post('/v1/projects')

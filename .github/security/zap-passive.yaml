@@ -1,0 +1,43 @@
+env:
+  contexts:
+    - name: Apiora Studio
+      urls:
+        - http://frontend:8080
+  parameters:
+    failOnError: true
+    failOnWarning: true
+    continueOnFailure: false
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      scanOnlyInScope: true
+  - type: requestor
+    requests:
+      - name: Frontend document
+        url: http://frontend:8080/
+        responseCode: 200
+      - name: Frontend runtime configuration
+        url: http://frontend:8080/config.json
+        responseCode: 200
+      - name: Backend API description
+        url: http://frontend:8080/v1/docs-json
+        responseCode: 200
+      - name: Authenticated workspace list (admin)
+        url: http://frontend:8080/v1/workspaces
+        responseCode: 200
+  - type: passiveScan-wait
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/reports
+      reportFile: zap.html
+      reportTitle: Apiora Studio passive DAST
+      reportDescription: Passive analysis of selected HTTP requests to the frontend and the backend, including the authenticated admin workspace list.
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/reports
+      reportFile: zap.json
+      reportTitle: Apiora Studio passive DAST
+      reportDescription: Passive analysis of selected HTTP requests to the frontend and the backend, including the authenticated admin workspace list.

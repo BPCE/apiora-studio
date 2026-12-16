@@ -9,6 +9,7 @@ export class ImportProjectRequestMapper {
   ): ImportProjectModel {
     return {
       workspaceId,
+      saveRequestId: dto.saveRequestId,
       content: dto.content,
       title: dto.title,
       projectId: dto.projectId,

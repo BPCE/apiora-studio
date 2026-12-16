@@ -1,6 +1,8 @@
 export {
   checkOpenApi,
   validateProjectSpecYaml,
+  parseProjectSpecYaml,
+  type ParseProjectSpecYamlResult,
   type CheckLevel,
   type CheckOpenApiOptions,
   type CheckOpenApiResult,
@@ -17,6 +19,7 @@ export {
 export { buildInitialOpenApiSpecYaml } from './build-initial-spec';
 export {
   parseOpenApiInfoFieldsFromYaml,
+  parseOpenApiInfoFields,
   type OpenApiInfoFields,
 } from './parse-info-fields';
 export { updateOpenApiInfoTitleInYaml } from './update-info-title';

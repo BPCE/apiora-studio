@@ -4,7 +4,7 @@ import type { ProjectSpecModel } from '@modules/project/domain/models/project-sp
 export class ProjectSpecResponseMapper {
   static toResponse(spec: ProjectSpecModel): ProjectSpecResponseDto {
     return {
-      format: spec.format,
+      ...spec,
       content: spec.content,
     };
   }

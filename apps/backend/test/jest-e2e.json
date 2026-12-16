@@ -9,8 +9,16 @@
   "setupFilesAfterEnv": ["<rootDir>/support/load-e2e-env.ts"],
   "testRegex": ".e2e(-spec|\\.spec).ts$",
   "transform": {
-    "^.+\\.(t|j)s$": "ts-jest"
+    "^.+\\.(t|j)s$": [
+      "ts-jest",
+      {
+        "tsconfig": {
+          "allowJs": true
+        }
+      }
+    ]
   },
+  "transformIgnorePatterns": ["node_modules/(?!(\\.pnpm/|@faker-js/faker/))"],
   "moduleNameMapper": {
     "^@app/(.*)$": "<rootDir>/../src/$1",
     "^@modules/(.*)$": "<rootDir>/../src/modules/$1",

@@ -15,7 +15,7 @@
 
 ## Secrets
 
-- Environment variables for **JWT secret** and **APIORA_STORAGE_ROOT**.
+- Environment variables for **JWT secret** and **S3 connection settings**.
 - **V1**: single admin via `ADMIN_EMAIL` + `ADMIN_PASSWORD_HASH` in `.env.secrets` (hash with `pnpm admin:hash-password`); never commit plaintext passwords.
 - Never commit `.env` or `.env.secrets`; provide `.env.example` and `.env.secrets.example` without production secrets.
 

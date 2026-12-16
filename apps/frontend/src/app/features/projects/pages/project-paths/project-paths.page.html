@@ -1,4 +1,8 @@
-<app-workspace-shell class="project-editor-shell" [workspaceLabel]="workspaceLabel()" [interactionLocked]="loading()">
+<app-workspace-shell
+  class="project-editor-shell"
+  [workspaceLabel]="workspaceLabel()"
+  [interactionLocked]="loading()"
+>
   <app-project-step-nav apioraProjectStepNav [projectId]="projectId" activeStep="paths" />
 
   <app-busy-progress-overlay
@@ -76,63 +80,83 @@
             <div class="project-paths__table-wrap">
               <div #pathsTableScroll class="project-paths__table-scroll">
                 <table class="project-paths__table">
-                <thead>
-                  <tr>
-                    <th>Action</th>
-                    <th class="project-paths__method-col">HTTP method</th>
-                    <th>Path</th>
-                    <th class="project-paths__table-action-col" aria-hidden="true"></th>
-                  </tr>
-                </thead>
-                <tbody formArrayName="endpoints">
-                  @for (row of endpointGroups(); track row; let rowIndex = $index) {
-                    <tr [formGroupName]="rowIndex">
-                      <td>
-                        <input
-                          type="text"
-                          class="apiora-input project-paths__table-input"
-                          [id]="'paths-row-' + rowIndex + '-action'"
-                          [ngClass]="lintControlClass('paths-row-' + rowIndex + '-action')"
-                          formControlName="action"
-                          placeholder="e.g. Get validated risk analysis"
-                        />
-                      </td>
-                      <td>
-                        <select
-                          class="apiora-select project-paths__table-input"
-                          [id]="'paths-row-' + rowIndex + '-method'"
-                          [ngClass]="lintControlClass('paths-row-' + rowIndex + '-method')"
-                          formControlName="method"
-                        >
-                          @for (method of httpMethods; track method) {
-                            <option [value]="method">{{ method }}</option>
-                          }
-                        </select>
-                      </td>
-                      <td>
-                        <input
-                          type="text"
-                          class="apiora-input project-paths__table-input"
-                          [id]="'paths-row-' + rowIndex + '-path'"
-                          [ngClass]="lintControlClass('paths-row-' + rowIndex + '-path')"
-                          formControlName="path"
-                          placeholder="e.g. /thirdparty/{id}/analysis"
-                          (blur)="normalizePathRow(rowIndex)"
-                        />
-                      </td>
-                      <td class="project-paths__table-action-col">
-                        <button
-                          type="button"
-                          class="apiora-btn apiora-btn-ghost-icon project-paths__remove-btn"
-                          (click)="removePathRow(rowIndex)"
-                          aria-label="Remove path row"
-                        >
-                          ✕
-                        </button>
-                      </td>
+                  <thead>
+                    <tr>
+                      <th class="project-paths__reorder-col" aria-label="Reorder paths"></th>
+                      <th>Action</th>
+                      <th class="project-paths__method-col">HTTP method</th>
+                      <th>Path</th>
+                      <th class="project-paths__table-action-col" aria-hidden="true"></th>
                     </tr>
-                  }
-                </tbody>
+                  </thead>
+                  <tbody
+                    formArrayName="endpoints"
+                    [appModelingReorder]="pathRowKeys()"
+                    (reordered)="reorderPaths($event)"
+                  >
+                    @for (row of endpointGroups(); track row; let rowIndex = $index) {
+                      <tr
+                        [formGroupName]="rowIndex"
+                        cdkDrag
+                        [cdkDragData]="pathRowKey(row)"
+                        [cdkDragDisabled]="!pathRowKey(row)"
+                      >
+                        <td class="project-paths__reorder-col">
+                          <button
+                            type="button"
+                            [appModelingReorderHandle]="pathRowKey(row)"
+                            [disabled]="!pathRowKey(row)"
+                            [attr.title]="'Drag to reorder; Alt+ArrowUp / Alt+ArrowDown. Different paths move as a group.'"
+                          >
+                            <i class="ph ph-dots-six-vertical" aria-hidden="true"></i>
+                          </button>
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            class="apiora-input project-paths__table-input"
+                            [id]="'paths-row-' + rowIndex + '-action'"
+                            [ngClass]="lintControlClass('paths-row-' + rowIndex + '-action')"
+                            formControlName="action"
+                            placeholder="e.g. Get validated risk analysis"
+                          />
+                        </td>
+                        <td>
+                          <select
+                            class="apiora-select project-paths__table-input"
+                            [id]="'paths-row-' + rowIndex + '-method'"
+                            [ngClass]="lintControlClass('paths-row-' + rowIndex + '-method')"
+                            formControlName="method"
+                          >
+                            @for (method of httpMethods; track method) {
+                              <option [value]="method">{{ method }}</option>
+                            }
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            class="apiora-input project-paths__table-input"
+                            [id]="'paths-row-' + rowIndex + '-path'"
+                            [ngClass]="lintControlClass('paths-row-' + rowIndex + '-path')"
+                            formControlName="path"
+                            placeholder="e.g. /thirdparty/{id}/analysis"
+                            (blur)="normalizePathRow(rowIndex)"
+                          />
+                        </td>
+                        <td class="project-paths__table-action-col">
+                          <button
+                            type="button"
+                            class="apiora-btn apiora-btn-ghost-icon project-paths__remove-btn"
+                            (click)="removePathRow(rowIndex)"
+                            aria-label="Remove path row"
+                          >
+                            ✕
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
                 </table>
               </div>
 
@@ -163,35 +187,11 @@
 
       <aside apioraSplitEnd class="project-paths__preview-panel" aria-label="OpenAPI preview">
         <div class="project-paths__aside-header">
-          <div class="project-paths__aside-tabs">
-            <button
-              type="button"
-              class="project-paths__aside-tab"
-              [class.project-paths__aside-tab--active]="swaggerAsideTab() === 'swagger'"
-              (click)="switchSwaggerAsideTab('swagger')"
-            >
-              Swagger UI
-            </button>
-            <button
-              type="button"
-              class="project-paths__aside-tab"
-              [class.project-paths__aside-tab--active]="swaggerAsideTab() === 'guidelines'"
-              (click)="switchSwaggerAsideTab('guidelines')"
-            >
-              Guidelines
-            </button>
-            <button
-              type="button"
-              class="project-paths__aside-tab"
-              [class.project-paths__aside-tab--active]="swaggerAsideTab() === 'linter'"
-              (click)="switchSwaggerAsideTab('linter')"
-            >
-              Linter
-              @if (lintIssueCount() > 0) {
-                <sup class="project-paths__linter-badge">({{ lintIssueCount() }})</sup>
-              }
-            </button>
-          </div>
+          <app-project-preview-tabs
+            [projectId]="projectId"
+            [active]="swaggerAsideTab()"
+            (activeChange)="switchSwaggerAsideTab($event)"
+          />
           <div class="project-paths__aside-actions">
             <button
               type="button"
@@ -205,10 +205,7 @@
         </div>
 
         @if (swaggerAsideTab() === 'swagger') {
-          <app-swagger-preview
-            class="project-paths__swagger"
-            [spec]="previewSpec()"
-          />
+          <app-swagger-preview class="project-paths__swagger" [spec]="previewSpec()" />
         }
         @if (swaggerAsideTab() === 'guidelines') {
           <div class="project-paths__aside-panel project-paths__guidelines-panel">

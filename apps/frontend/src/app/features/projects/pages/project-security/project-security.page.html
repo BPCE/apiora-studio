@@ -162,12 +162,23 @@
                     @for (req of globalRequirements(); track $index) {
                       <tr>
                         <td>
+                          @if ($index > 0) {
+                            <span>{{
+                              req.andGroup !== undefined &&
+                              req.andGroup === globalRequirements()[$index - 1].andGroup
+                                ? 'AND'
+                                : 'OR'
+                            }}</span>
+                          }
                           <select
+                            [disabled]="req.anonymous === true"
                             class="apiora-select apiora-input-sm project-security__table-input"
                             [ngModel]="req.scheme"
                             (ngModelChange)="updateGlobalRequirement($index, { scheme: $event })"
                           >
-                            @if (schemeNameOptions().length === 0) {
+                            @if (req.anonymous) {
+                              <option value="">Anonymous access</option>
+                            } @else if (schemeNameOptions().length === 0) {
                               <option value="">No scheme</option>
                             }
                             @for (name of schemeNameOptions(); track name) {
@@ -246,71 +257,110 @@
                       <span
                         class="project-security__endpoint-method"
                         [class]="methodClass(block.method)"
-                      >{{ block.method }}</span>
+                        >{{ block.method }}</span
+                      >
                       <span class="project-security__endpoint-path">{{ block.path }}</span>
                     </h3>
                     <div class="project-security__endpoint-body">
-                    <div class="project-security__endpoint-lines">
-                      @for (line of block.lines; track $index) {
-                        <div class="project-security__endpoint-line">
-                          <select
-                            class="apiora-select apiora-input-sm project-security__table-input"
-                            [ngModel]="line.scheme"
-                            (ngModelChange)="
-                              updateEndpointLine(block.key, $index, { scheme: $event })
-                            "
-                          >
-                            @if (schemeNameOptions().length === 0) {
-                              <option value="">No scheme</option>
-                            }
-                            @for (name of schemeNameOptions(); track name) {
-                              <option [value]="name">{{ name }}</option>
-                            }
-                          </select>
-                          <div class="project-security__endpoint-scopes">
-                            @if (hasOAuthScopes(line.scheme)) {
-                              <select
-                                class="apiora-select apiora-input-sm project-security__scopes-select"
-                                multiple
-                                (change)="onEndpointScopesChange(block.key, $index, $event)"
-                              >
-                                @for (scope of scopesForScheme(line.scheme); track scope) {
-                                  <option [value]="scope" [selected]="line.scopes.includes(scope)">
-                                    {{ scope }}
-                                  </option>
-                                }
-                              </select>
-                            } @else {
-                              <p class="project-security__no-scopes">
-                                No scopes for this scheme type.
-                              </p>
-                            }
+                      <div class="project-security__endpoint-lines">
+                        @for (line of block.lines; track $index) {
+                          @if ($index > 0) {
+                            <span>{{
+                              line.andGroup !== undefined &&
+                              line.andGroup === block.lines[$index - 1].andGroup
+                                ? 'AND'
+                                : 'OR'
+                            }}</span>
+                          }
+                          <div class="project-security__endpoint-line">
+                            <select
+                              [disabled]="line.anonymous === true"
+                              class="apiora-select apiora-input-sm project-security__table-input"
+                              [ngModel]="line.scheme"
+                              (ngModelChange)="
+                                updateEndpointLine(block.key, $index, { scheme: $event })
+                              "
+                            >
+                              @if (line.anonymous) {
+                                <option value="">Anonymous access</option>
+                              } @else if (schemeNameOptions().length === 0) {
+                                <option value="">No scheme</option>
+                              }
+                              @for (name of schemeNameOptions(); track name) {
+                                <option [value]="name">{{ name }}</option>
+                              }
+                            </select>
+                            <div class="project-security__endpoint-scopes">
+                              @if (hasOAuthScopes(line.scheme)) {
+                                <select
+                                  class="apiora-select apiora-input-sm project-security__scopes-select"
+                                  multiple
+                                  (change)="onEndpointScopesChange(block.key, $index, $event)"
+                                >
+                                  @for (scope of scopesForScheme(line.scheme); track scope) {
+                                    <option
+                                      [value]="scope"
+                                      [selected]="line.scopes.includes(scope)"
+                                    >
+                                      {{ scope }}
+                                    </option>
+                                  }
+                                </select>
+                              } @else {
+                                <p class="project-security__no-scopes">
+                                  No scopes for this scheme type.
+                                </p>
+                              }
+                            </div>
+                            <button
+                              type="button"
+                              class="apiora-btn apiora-btn-ghost-icon project-security__remove-btn"
+                              (click)="removeEndpointSecurityLine(block.key, $index)"
+                              aria-label="Remove security line"
+                            >
+                              ✕
+                            </button>
                           </div>
+                        }
+                      </div>
+                      <div class="project-security__card-actions">
+                        <button
+                          type="button"
+                          class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                          (click)="addEndpointSecurityLine(block.key)"
+                          [disabled]="schemeNameOptions().length === 0"
+                        >
+                          <i class="ph ph-plus" aria-hidden="true"></i>
+                          <span>Add security line</span>
+                        </button>
+                        @if (block.inherits || block.lines.length) {
                           <button
                             type="button"
-                            class="apiora-btn apiora-btn-ghost-icon project-security__remove-btn"
-                            (click)="removeEndpointSecurityLine(block.key, $index)"
-                            aria-label="Remove security line"
+                            class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                            (click)="setEndpointAuthentication(block.key, false)"
                           >
-                            ✕
+                            Disable authentication
                           </button>
-                        </div>
-                      }
-                    </div>
-                    <div class="project-security__card-actions">
-                      <button
-                        type="button"
-                        class="apiora-btn apiora-btn-secondary apiora-btn-xs"
-                        (click)="addEndpointSecurityLine(block.key)"
-                        [disabled]="schemeNameOptions().length === 0"
-                      >
-                        <i class="ph ph-plus" aria-hidden="true"></i>
-                        <span>Add security line</span>
-                      </button>
-                    </div>
-                    <p class="project-security__hint project-security__hint--tight">
-                      No line means this endpoint uses global security.
-                    </p>
+                        }
+                        @if (!block.inherits) {
+                          <button
+                            type="button"
+                            class="apiora-btn apiora-btn-secondary apiora-btn-xs"
+                            (click)="setEndpointAuthentication(block.key, true)"
+                          >
+                            Use global security
+                          </button>
+                        }
+                      </div>
+                      <p class="project-security__hint project-security__hint--tight">
+                        @if (block.inherits) {
+                          Inherits global security.
+                        } @else if (!block.lines.length) {
+                          Authentication disabled for this operation.
+                        } @else {
+                          Overrides global security for this operation.
+                        }
+                      </p>
                     </div>
                   </div>
                 }
@@ -332,35 +382,11 @@
 
       <aside apioraSplitEnd class="project-security__preview-panel" aria-label="OpenAPI preview">
         <div class="project-security__aside-header">
-          <div class="project-security__aside-tabs">
-            <button
-              type="button"
-              class="project-security__aside-tab"
-              [class.project-security__aside-tab--active]="swaggerAsideTab() === 'swagger'"
-              (click)="switchSwaggerAsideTab('swagger')"
-            >
-              Swagger UI
-            </button>
-            <button
-              type="button"
-              class="project-security__aside-tab"
-              [class.project-security__aside-tab--active]="swaggerAsideTab() === 'guidelines'"
-              (click)="switchSwaggerAsideTab('guidelines')"
-            >
-              Guidelines
-            </button>
-            <button
-              type="button"
-              class="project-security__aside-tab"
-              [class.project-security__aside-tab--active]="swaggerAsideTab() === 'linter'"
-              (click)="switchSwaggerAsideTab('linter')"
-            >
-              Linter
-              @if (lintIssueCount() > 0) {
-                <sup class="project-security__linter-badge">({{ lintIssueCount() }})</sup>
-              }
-            </button>
-          </div>
+          <app-project-preview-tabs
+            [projectId]="projectId"
+            [active]="swaggerAsideTab()"
+            (activeChange)="switchSwaggerAsideTab($event)"
+          />
           <div class="project-security__aside-actions">
             <button
               type="button"

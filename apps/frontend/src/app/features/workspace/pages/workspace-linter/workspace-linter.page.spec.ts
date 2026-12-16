@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -19,9 +21,14 @@ type LinterPageApi = {
   openProjectLinter(row: { project: Project; lint: ProjectLintResponse | null }): void;
 };
 
+const PROJECT_ID = randomUUID();
+const WORKSPACE_ID = randomUUID();
+const PUBLISHED_LINT_JOB_ID = randomUUID();
+const RULESET_ID = randomUUID();
+
 const sampleProject: Project = {
-  id: 'p1',
-  workspaceId: 'w1',
+  id: PROJECT_ID,
+  workspaceId: WORKSPACE_ID,
   title: 'Payments API',
   slug: 'payments-api',
   description: '',
@@ -39,12 +46,15 @@ const sampleLint: ProjectLintResponse = {
   lintedAt: '2026-08-25T10:00:00.000Z',
   hasErrors: true,
   summary: { error: 2, warn: 1, info: 0, hint: 0 },
-  diagnostics: [],
+  publicationId: PUBLISHED_LINT_JOB_ID,
+  requestedJobId: null,
+  requestedGeneration: '1',
+  total: 0,
   rulesetId: null,
 };
 
 const sampleRuleset: Ruleset = {
-  id: 'r1',
+  id: RULESET_ID,
   name: 'Business API (default)',
   slug: 'bpce-business-api',
   description: '',
@@ -118,7 +128,7 @@ describe('WorkspaceLinterPage', () => {
     page = fixture.componentInstance as unknown as LinterPageApi;
     fixture.detectChanges();
 
-    expect(getLint).toHaveBeenCalledWith('p1');
+    expect(getLint).toHaveBeenCalledWith(PROJECT_ID);
     expect(listWorkspace).toHaveBeenCalled();
     expect(page.rows()[0]?.project.title).toBe('Payments API');
     expect(fixture.nativeElement.textContent).toContain('Ruleset');
@@ -132,7 +142,7 @@ describe('WorkspaceLinterPage', () => {
 
   it('opens the project linter tab', () => {
     page.openProjectLinter({ project: sampleProject, lint: sampleLint });
-    expect(openProjectLinter).toHaveBeenCalledWith('p1', 'info');
+    expect(openProjectLinter).toHaveBeenCalledWith(PROJECT_ID, 'info');
   });
 
   it('shows a load failure empty state', () => {

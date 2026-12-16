@@ -1,7 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import {
   mkdir,
   mkdtemp,
-  readFile,
   rm,
   symlink,
   truncate,
@@ -10,61 +10,58 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { mock, mockClear } from 'jest-mock-extended';
+
+import type { StoragePort } from '@shared/ports/storage.port';
+
 import {
   importRulesetBundleFromCloneRoot,
   MAX_RULESET_REPOSITORY_BYTES,
   resolveRulesetEntryPathInClone,
 } from '@modules/ruleset/domain/helpers/import-ruleset-from-source';
 
+const RULESET_ID = randomUUID();
+
 describe('[UNIT] importRulesetBundleFromCloneRoot', () => {
+  const storage = mock<StoragePort>();
+  beforeEach(() => mockClear(storage));
   it('copies the full clone tree so relative extends resolve', async () => {
-    const storageRoot = await mkdtemp(
-      join(tmpdir(), 'apiora-ruleset-storage-'),
-    );
     const cloneRoot = resolve(
       __dirname,
       '../../../../../../test/support/fixtures/ruleset-bundle',
     );
 
-    try {
-      const imported = await importRulesetBundleFromCloneRoot(
-        {
-          rulesetId: 'bundle-test',
-          storageRoot,
-          git: {
-            repoUrl: 'https://example.com/rulesets.git',
-            ref: 'main',
-            entryPath: 'rulesets/parent-ruleset.yaml',
-          },
+    const imported = await importRulesetBundleFromCloneRoot(
+      {
+        rulesetId: RULESET_ID,
+        storage,
+        git: {
+          repoUrl: 'https://example.com/rulesets.git',
+          ref: 'main',
+          entryPath: 'rulesets/parent-ruleset.yaml',
         },
+      },
+      cloneRoot,
+      'abc123',
+      new Date('2026-08-31T10:00:00.000Z'),
+    );
+
+    expect(imported.storageKey).toMatch(
+      /\/sources\/[^/]+\/rulesets\/parent-ruleset.yaml$/,
+    );
+    expect(imported.content).toContain('sample-rule');
+    expect(imported.git.commitSha).toBe('abc123');
+    expect(imported.git.entryPath).toBe('rulesets/parent-ruleset.yaml');
+
+    expect(storage.writeDirectory.mock.calls).toEqual([
+      [
+        imported.storageKey.slice(0, -'/rulesets/parent-ruleset.yaml'.length),
         cloneRoot,
-        'abc123',
-        new Date('2026-08-31T10:00:00.000Z'),
-      );
-
-      expect(imported.storageKey).toBe(
-        'catalog/rulesets-global/bundle-test/rulesets/parent-ruleset.yaml',
-      );
-      expect(imported.content).toContain('sample-rule');
-      expect(imported.git.commitSha).toBe('abc123');
-      expect(imported.git.entryPath).toBe('rulesets/parent-ruleset.yaml');
-
-      const childPath = join(
-        storageRoot,
-        'catalog/rulesets-global/bundle-test/rulesets/child-ruleset.yaml',
-      );
-      await expect(readFile(childPath, 'utf8')).resolves.toContain(
-        'spectral:oas',
-      );
-    } finally {
-      await rm(storageRoot, { recursive: true, force: true });
-    }
+      ],
+    ]);
   });
 
   it('auto-detects a Spectral entry outside rulesets/', async () => {
-    const storageRoot = await mkdtemp(
-      join(tmpdir(), 'apiora-ruleset-storage-'),
-    );
     const cloneRoot = await mkdtemp(join(tmpdir(), 'apiora-ruleset-clone-'));
 
     try {
@@ -77,8 +74,8 @@ describe('[UNIT] importRulesetBundleFromCloneRoot', () => {
 
       const imported = await importRulesetBundleFromCloneRoot(
         {
-          rulesetId: 'auto-detect',
-          storageRoot,
+          rulesetId: RULESET_ID,
+          storage,
           git: {
             repoUrl: 'https://example.com/openapi.git',
             ref: 'main',
@@ -90,68 +87,16 @@ describe('[UNIT] importRulesetBundleFromCloneRoot', () => {
       );
 
       expect(imported.git.entryPath).toBe('spectral/ruleset.yml');
-      expect(imported.storageKey).toBe(
-        'catalog/rulesets-global/auto-detect/spectral/ruleset.yml',
+      expect(imported.storageKey).toMatch(
+        /\/sources\/[^/]+\/spectral\/ruleset.yml$/,
       );
       expect(imported.content).toContain('spectral:oas');
     } finally {
-      await rm(storageRoot, { recursive: true, force: true });
-      await rm(cloneRoot, { recursive: true, force: true });
-    }
-  });
-
-  it('restores the previous catalogue when the storage update is rolled back', async () => {
-    const storageRoot = await mkdtemp(
-      join(tmpdir(), 'apiora-ruleset-storage-'),
-    );
-    const cloneRoot = await mkdtemp(join(tmpdir(), 'apiora-ruleset-clone-'));
-    const catalogRoot = join(
-      storageRoot,
-      'catalog/rulesets-global/rollback-test',
-    );
-
-    try {
-      await mkdir(catalogRoot, { recursive: true });
-      await writeFile(join(catalogRoot, 'old-ruleset.yml'), 'rules: {}\n');
-      await writeFile(
-        join(cloneRoot, '.spectral.yml'),
-        'extends: spectral:oas\n',
-      );
-
-      const imported = await importRulesetBundleFromCloneRoot(
-        {
-          rulesetId: 'rollback-test',
-          storageRoot,
-          git: {
-            repoUrl: 'https://example.com/rulesets.git',
-            ref: 'main',
-          },
-        },
-        cloneRoot,
-        'abc123',
-        new Date('2026-09-07T10:00:00.000Z'),
-      );
-
-      await expect(
-        readFile(join(catalogRoot, '.spectral.yml'), 'utf8'),
-      ).resolves.toContain('spectral:oas');
-      await imported.rollbackStorage();
-      await expect(
-        readFile(join(catalogRoot, 'old-ruleset.yml'), 'utf8'),
-      ).resolves.toContain('rules:');
-      await expect(
-        readFile(join(catalogRoot, '.spectral.yml'), 'utf8'),
-      ).rejects.toThrow();
-    } finally {
-      await rm(storageRoot, { recursive: true, force: true });
       await rm(cloneRoot, { recursive: true, force: true });
     }
   });
 
   it('rejects symbolic links and oversized repositories before copying', async () => {
-    const storageRoot = await mkdtemp(
-      join(tmpdir(), 'apiora-ruleset-storage-'),
-    );
     const cloneRoot = await mkdtemp(join(tmpdir(), 'apiora-ruleset-clone-'));
 
     try {
@@ -161,8 +106,8 @@ describe('[UNIT] importRulesetBundleFromCloneRoot', () => {
       await expect(
         importRulesetBundleFromCloneRoot(
           {
-            rulesetId: 'symlink-test',
-            storageRoot,
+            rulesetId: RULESET_ID,
+            storage,
             git: {
               repoUrl: 'https://example.com/rulesets.git',
               ref: 'main',
@@ -184,8 +129,8 @@ describe('[UNIT] importRulesetBundleFromCloneRoot', () => {
       await expect(
         importRulesetBundleFromCloneRoot(
           {
-            rulesetId: 'size-test',
-            storageRoot,
+            rulesetId: RULESET_ID,
+            storage,
             git: {
               repoUrl: 'https://example.com/rulesets.git',
               ref: 'main',
@@ -196,8 +141,8 @@ describe('[UNIT] importRulesetBundleFromCloneRoot', () => {
           new Date('2026-09-07T10:00:00.000Z'),
         ),
       ).rejects.toThrow('50 MB size limit');
+      expect(storage.writeDirectory.mock.calls).toHaveLength(0);
     } finally {
-      await rm(storageRoot, { recursive: true, force: true });
       await rm(cloneRoot, { recursive: true, force: true });
     }
   });

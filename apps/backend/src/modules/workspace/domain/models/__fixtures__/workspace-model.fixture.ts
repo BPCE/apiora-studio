@@ -1,4 +1,4 @@
-import faker from 'faker';
+import { faker } from '@faker-js/faker';
 
 import { slugify } from '@common/utils/slugify.util';
 
@@ -7,11 +7,11 @@ import type { WorkspaceModel } from '@modules/workspace/domain/models/workspace.
 export const buildWorkspaceModel = (
   overrides: Partial<WorkspaceModel> = {},
 ): WorkspaceModel => ({
-  id: faker.datatype.uuid(),
-  name: faker.company.companyName(),
-  slug: slugify(faker.company.companyName()),
+  id: faker.string.uuid(),
+  name: faker.company.name(),
+  slug: slugify(faker.company.name()),
   email: faker.internet.email().toLowerCase(),
-  passwordHash: faker.random.alphaNumeric(60),
+  passwordHash: faker.string.alphanumeric(60),
   status: 'active',
   createdAt: faker.date.past(),
   updatedAt: faker.date.recent(),

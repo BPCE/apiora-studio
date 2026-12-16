@@ -44,8 +44,10 @@ async function bootstrap() {
   app.enableCors({
     origin: configurationService.corsOrigins,
     credentials: true,
+    exposedHeaders: ['ETag'],
   });
 
   await app.listen(configurationService.port);
 }
+
 void bootstrap();

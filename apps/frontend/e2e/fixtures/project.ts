@@ -1,9 +1,13 @@
-import type { Page, Route } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const E2E_PROJECT_ID = '11111111-1111-4111-8111-111111111111';
-export const E2E_WORKSPACE_ID = '22222222-2222-4222-8222-222222222222';
+import type { Page, Route } from '@playwright/test';
+
+export const E2E_PROJECT_ID = randomUUID();
+export const E2E_WORKSPACE_ID = randomUUID();
+export const E2E_PUBLICATION_ID = randomUUID();
+export const E2E_REQUESTED_JOB_ID = randomUUID();
 
 export const MINIMAL_SPEC_YAML = `openapi: 3.0.3
 info:
@@ -47,7 +51,10 @@ function emptyLint() {
     lintedAt: new Date().toISOString(),
     hasErrors: false,
     summary: { error: 0, warn: 0, info: 0, hint: 0 },
-    diagnostics: [],
+    publicationId: E2E_PUBLICATION_ID,
+    requestedJobId: E2E_REQUESTED_JOB_ID,
+    requestedGeneration: '1',
+    total: 0,
     rulesetId: null,
   };
 }
@@ -66,6 +73,7 @@ async function json(route: Route, status: number, body: unknown): Promise<void> 
 export async function installMockedProjectApi(
   page: Page,
   initialSpec = MINIMAL_SPEC_YAML,
+  projectId = E2E_PROJECT_ID,
 ): Promise<MockedProjectApi> {
   let specContent = initialSpec;
 
@@ -74,24 +82,28 @@ export async function installMockedProjectApi(
     const method = request.method();
     const url = new URL(request.url());
     const path = url.pathname;
-
-    if (method === 'GET' && path === `/v1/projects/${E2E_PROJECT_ID}`) {
-      await json(route, 200, projectPayload());
+    if (path.startsWith('/v1/projects/') && !path.startsWith(`/v1/projects/${projectId}`)) {
+      await route.fallback();
       return;
     }
 
-    if (method === 'PATCH' && path === `/v1/projects/${E2E_PROJECT_ID}`) {
+    if (method === 'GET' && path === `/v1/projects/${projectId}`) {
+      await json(route, 200, projectPayload({ id: projectId }));
+      return;
+    }
+
+    if (method === 'PATCH' && path === `/v1/projects/${projectId}`) {
       const body = request.postDataJSON() as Record<string, unknown>;
-      await json(route, 200, projectPayload(body));
+      await json(route, 200, projectPayload({ id: projectId, ...body }));
       return;
     }
 
-    if (method === 'GET' && path === `/v1/projects/${E2E_PROJECT_ID}/spec`) {
+    if (method === 'GET' && path === `/v1/projects/${projectId}/spec`) {
       await json(route, 200, { format: 'yaml', content: specContent });
       return;
     }
 
-    if (method === 'PUT' && path === `/v1/projects/${E2E_PROJECT_ID}/spec`) {
+    if (method === 'PUT' && path === `/v1/projects/${projectId}/spec`) {
       const body = request.postDataJSON() as { content?: string };
       if (typeof body.content === 'string' && body.content.trim()) {
         specContent = body.content;
@@ -100,14 +112,14 @@ export async function installMockedProjectApi(
       return;
     }
 
-    if (method === 'GET' && path === `/v1/projects/${E2E_PROJECT_ID}/lint`) {
+    if (method === 'GET' && path === `/v1/projects/${projectId}/lint`) {
       await json(route, 200, emptyLint());
       return;
     }
 
     if (method === 'GET' && path === '/v1/projects') {
       await json(route, 200, {
-        items: [projectPayload()],
+        items: [projectPayload({ id: projectId })],
         page: 1,
         limit: 100,
         hasNext: false,

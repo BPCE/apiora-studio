@@ -8,6 +8,7 @@ import { getDb } from '@infrastructure/database/drizzle.client';
 
 import { DatabaseHealthIndicator } from './database.health-indicator';
 import { HealthController } from './health.controller';
+import { StorageHealthIndicator } from './storage.health-indicator';
 
 jest.mock('@infrastructure/database/drizzle.client', () => ({
   getDb: jest.fn(),
@@ -21,7 +22,17 @@ describe('[UNIT] HealthController', () => {
     moduleRef = await Test.createTestingModule({
       imports: [TerminusModule.forRoot({ logger: false })],
       controllers: [HealthController],
-      providers: [DatabaseHealthIndicator],
+      providers: [
+        DatabaseHealthIndicator,
+        {
+          provide: StorageHealthIndicator,
+          useValue: {
+            isHealthy: jest
+              .fn()
+              .mockResolvedValue({ storage: { status: 'up' } }),
+          },
+        },
+      ],
     }).compile();
     controller = moduleRef.get(HealthController);
   });
@@ -50,9 +61,9 @@ describe('[UNIT] HealthController', () => {
 
     await expect(controller.ready()).resolves.toEqual({
       status: 'ok',
-      info: { database: { status: 'up' } },
+      info: { database: { status: 'up' }, storage: { status: 'up' } },
       error: {},
-      details: { database: { status: 'up' } },
+      details: { database: { status: 'up' }, storage: { status: 'up' } },
     });
     expect(execute).toHaveBeenCalledTimes(1);
   });

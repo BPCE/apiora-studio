@@ -82,7 +82,7 @@ describe('project-modeling-detail-modal.util', () => {
     ).toBeNull();
   });
 
-  it('reconciles orphan model refs inside inline endpoint schemas', () => {
+  it('preserves orphan model refs inside inline endpoint schemas', () => {
     const field = normalizeModelingField({
       ...createEmptyModelingField(),
       id: 'field-1',
@@ -100,8 +100,8 @@ describe('project-modeling-detail-modal.util', () => {
     const nextField = reconciled.schemas['GET:/users']?.fields?.[0];
 
     expect(nextField).toMatchObject({
-      type: 'string',
-      schemaRef: undefined,
+      type: 'model',
+      schemaRef: '#/components/schemas/Missing',
     });
   });
 });

@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import { modelingUnsavedChangesGuard } from './guards/modeling-unsaved-changes.guard';
 import { authGuard } from '../../core/auth/guards/auth.guard';
 import { workspaceImportInProgressGuard } from '../workspace/guards/workspace-import-in-progress.guard';
 
@@ -26,12 +27,14 @@ export const projectsRoutes: Routes = [
   {
     path: ':projectId/paths',
     canActivate: [authGuard],
+    canDeactivate: [modelingUnsavedChangesGuard],
     loadComponent: () =>
       import('./pages/project-paths/project-paths.page').then((m) => m.ProjectPathsPage),
   },
   {
     path: ':projectId/modeling',
     canActivate: [authGuard],
+    canDeactivate: [modelingUnsavedChangesGuard],
     loadComponent: () =>
       import('./pages/project-modeling/project-modeling.page').then((m) => m.ProjectModelingPage),
   },

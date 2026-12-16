@@ -4,6 +4,7 @@ import { checkOpenApi } from '@apiora/oas-parser';
 
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { readWorkspaceLabel } from '../../../../core/auth/utils/jwt-workspace';
+import { contractExportFilename } from '../../../../core/utils/contract-export-filename';
 import { SwaggerPreviewComponent } from '../../../projects/components/swagger-preview/swagger-preview.component';
 import {
   OpenApiImportModalComponent,
@@ -78,6 +79,6 @@ export class OasEditPage {
       return;
     }
 
-    downloadTextFile(text, 'openapi.yaml', 'text/yaml;charset=utf-8');
+    downloadTextFile(text, contractExportFilename(text, 'yaml'), 'text/yaml;charset=utf-8');
   }
 }

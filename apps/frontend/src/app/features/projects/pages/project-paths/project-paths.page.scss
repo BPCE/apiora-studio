@@ -1,3 +1,7 @@
+@use '../../components/modeling-reorder/modeling-reorder' as reorder;
+
+@include reorder.collection;
+
 :host {
   display: flex;
   flex: 1;
@@ -358,56 +362,10 @@
   background: rgb(232 121 249);
 }
 
-.project-paths__aside-tabs {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem;
-}
-
-.project-paths__aside-tab {
-  display: inline-flex;
-  min-width: 6.5rem;
-  min-height: 2.25rem;
-  align-items: center;
-  justify-content: center;
-  padding: 0.5rem 0.5rem;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0.375rem 0.375rem 0 0;
-  background: transparent;
-  font-size: 0.75rem;
-  color: var(--apiora-color-text-muted);
-  cursor: pointer;
-}
-
-.project-paths__aside-tab--active {
-  background: rgb(192 38 211);
-  font-weight: 600;
-  color: #fff;
-}
-
-:host-context(.dark) .project-paths__aside-tab--active {
-  background: rgb(217 70 239);
-}
-
-.project-paths__linter-badge {
-  margin-left: 0.125rem;
-  font-size: 0.5625rem;
-  font-weight: 600;
-  color: rgb(220 38 38);
-}
-
-:host-context(.dark) .project-paths__linter-badge {
-  color: rgb(248 113 113);
-}
-
-.project-paths__aside-tab--active .project-paths__linter-badge {
-  color: rgb(254 202 202);
-}
-
-.project-paths__aside-actions {
+:host-context(.dark)
+  :host-context(.dark)
+  .project-paths__aside-tab--active
+  .project-paths__aside-actions {
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -626,4 +584,8 @@
 .project-paths__method-col {
   width: 7.5rem;
   min-width: 7rem;
+}
+
+.project-paths__reorder-col {
+  width: 1.5rem;
 }

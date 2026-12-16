@@ -23,3 +23,11 @@ export {
   attachYamlPositions,
   checkProblemsToWorkbenchSeverity,
 } from './attach-positions';
+export {
+  compareDiagnostics,
+  compareLintAnalyses,
+  type LintAnalysisEvidence,
+} from './compare-lint-analyses';
+
+export { createYamlPositionResolver, type YamlPositionResolver } from './yaml-position-resolver';
+export { jsonPointerToSegments } from './json-pointer-to-segments';

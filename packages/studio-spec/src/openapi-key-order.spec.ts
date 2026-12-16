@@ -116,3 +116,22 @@ describe('orderOpenApiDocumentKeys', () => {
     expect(prepared['swagger']).toBe('2.0');
   });
 });
+
+it('does not prune schema annotations or business payloads named deprecated', () => {
+  const schemas = {
+    Envelope: {
+      type: 'object',
+      deprecated: false,
+      properties: { deprecated: { type: 'boolean' } },
+      example: { deprecated: false },
+      default: { deprecated: false },
+      'x-owner': { deprecated: false },
+    },
+  };
+  const result = prepareOpenApiDocumentForDump({
+    openapi: '3.1.0',
+    paths: {},
+    components: { schemas },
+  });
+  expect(result['components']).toEqual({ schemas });
+});

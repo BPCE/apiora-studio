@@ -1,8 +1,12 @@
-import { detectSpecIdentity, specIdentityFromVersion, type SpecIdentity } from '@apiora/oas-parser';
+import { detectSpecIdentity, specIdentityFromVersion } from '@apiora/oas-parser';
+
+import type { SpecIdentity } from '@apiora/oas-parser';
 
 import { oas3FromCanonical, oas3ToCanonical } from './adapters/oas3-adapter';
 import { swagger2FromCanonical, swagger2ToCanonical } from './adapters/swagger2-adapter';
 import { isSpecRecord } from './spec-record';
+
+import type { CanonicalizeResult } from './adapters/oas3-adapter';
 
 export type { SpecIdentity } from '@apiora/oas-parser';
 export {
@@ -16,7 +20,7 @@ export {
 export type { CanonicalizeResult } from './adapters/oas3-adapter';
 
 export interface SpecAdapter {
-  toCanonical(doc: Record<string, unknown>): import('./adapters/oas3-adapter').CanonicalizeResult;
+  toCanonical(doc: Record<string, unknown>): CanonicalizeResult;
   fromCanonical(
     document: Record<string, unknown>,
     identity: SpecIdentity,
@@ -40,7 +44,7 @@ export function getSpecAdapter(identity: SpecIdentity): SpecAdapter {
 
 export function canonicalizeSpecDocument(
   doc: Record<string, unknown> | null | undefined,
-): import('./adapters/oas3-adapter').CanonicalizeResult | null {
+): CanonicalizeResult | null {
   if (!isSpecRecord(doc)) {
     return null;
   }
