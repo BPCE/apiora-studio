@@ -83,7 +83,8 @@ export function fetchProjectWorkspaceBundle$(
         .pipe(map((spec: ProjectSpecResponse) => ({ project, specContent: spec.content })));
     }),
     map(({ project, specContent }) => {
-      const hydrateContent = inspectModelingYaml(specContent).safe
+      const sourceSafe = inspectModelingYaml(specContent).safe;
+      const hydrateContent = sourceSafe
         ? resolveHydrateContent(projectId, specContent, specSession)
         : specContent;
       const fingerprintBefore = buildProjectSessionFingerprint(specSession, projectId);
@@ -94,7 +95,7 @@ export function fetchProjectWorkspaceBundle$(
         existing.hydrateContent === hydrateContent;
       const snapshots = canReuseSnapshots
         ? existing.snapshots
-        : inspectModelingYaml(hydrateContent).safe
+        : (hydrateContent === specContent ? sourceSafe : inspectModelingYaml(hydrateContent).safe)
           ? loadSpecSnapshotsFromYaml(hydrateContent)
           : createEmptyProjectSpecSnapshots();
 

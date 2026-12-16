@@ -41,6 +41,8 @@ At 20,000 lines, observed cold blocking 651 vs 82 ms, DOM after Swagger 10,429 v
 
 ### Confirmed boundary regression risk
 
+> **P0 follow-up.** The measurements below describe the original build. The shared counter now treats a final LF or CRLF as the terminator of the last line. Each additional terminator counts an empty line. All characters still count toward the 500,000-unit limit. The current `boundary` scenario imports the unchanged download into a second isolated workspace, verifies HTTP 201 and compares the stored text byte for byte. Separate workspaces avoid duplicate project identities.
+
 `edge` and `edge2` use the actual modal and downloaded file. Both selected a 20,000-line 3.1 YAML file, opened OAS Edit, read back identical content, navigated from Info to Modeling, changed a property twice, awaited the first PUT before the second edit with no intermediate wait for lint, then reopened successfully. Each saw the next revision advance by one, three succeeded jobs, matching Piscina and Spectral counts, and a final non-stale summary. PostgreSQL verified published generation and job equal requested generation and job, and published spec revision equals the project's current revision. This exercises close updates. It does not force overlapping writers or out-of-order completion.
 
 Both saved texts contained 20,000 lines. Each downloaded YAML was **exactly the saved text plus a terminal LF**, with equivalent CORE values. Counting LF + 1 yields 20,001. Reselecting the download displayed the size error and disabled import. Direct admission of the same download returned HTTP 400 twice. No property loss observed, but a user cannot round-trip this valid export.

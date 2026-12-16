@@ -23,7 +23,7 @@ export function normalizeOpenApiImportToYaml(content: string): NormalizeOpenApiI
 
   let parsed: unknown;
   try {
-    parsed = load(trimmed);
+    parsed = load(withoutBom);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return { ok: false, error: `Invalid OpenAPI document: ${message}` };

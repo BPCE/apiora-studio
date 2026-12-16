@@ -552,7 +552,7 @@ describe('shared coalesced Modeling persistence', () => {
     expect(harness.saveSpec).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(COALESCING.quietMs);
     expect(harness.saveSpec).toHaveBeenCalledTimes(1);
-    expect(harness.saveSpec.mock.calls[0]?.[1]).toBe(changedYaml('Customer 99').trim());
+    expect(harness.saveSpec.mock.calls[0]?.[1]).toBe(changedYaml('Customer 99'));
     harness.destroy();
   });
 
@@ -570,7 +570,7 @@ describe('shared coalesced Modeling persistence', () => {
       await vi.advanceTimersByTimeAsync(100);
     }
     expect(harness.saveSpec).toHaveBeenCalledTimes(2);
-    expect(harness.saveSpec.mock.calls[1]?.[1]).toBe(changedYaml('Continuous 49').trim());
+    expect(harness.saveSpec.mock.calls[1]?.[1]).toBe(changedYaml('Continuous 49'));
     harness.destroy();
   });
 
@@ -629,7 +629,7 @@ describe('shared coalesced Modeling persistence', () => {
     gate.next();
     gate.complete();
     expect(harness.saveSpec).toHaveBeenCalledTimes(2);
-    expect(harness.saveSpec.mock.calls[1]?.[1]).toBe(MINIMAL_YAML.trim());
+    expect(harness.saveSpec.mock.calls[1]?.[1]).toBe(MINIMAL_YAML);
     expect(harness.applySaved).toHaveBeenCalledTimes(1);
     expect(harness.session.get(PROJECT_ID)?.exportYaml).toBe(MINIMAL_YAML);
     harness.destroy();
@@ -671,7 +671,7 @@ describe('shared coalesced Modeling persistence', () => {
     expect(await harness.host.canLeave()).toBe(false);
     expect(confirm).toHaveBeenCalledOnce();
     expect(harness.session.get(PROJECT_ID)?.exportYaml).toBe(changed);
-    expect(harness.session.getAcknowledgedYaml(PROJECT_ID)).toBe(MINIMAL_YAML.trim());
+    expect(harness.session.getAcknowledgedYaml(PROJECT_ID)).toBe(MINIMAL_YAML);
     confirm.mockRestore();
     harness.destroy();
   });
@@ -691,7 +691,7 @@ describe('shared coalesced Modeling persistence', () => {
     second.host.markHydrated();
     await vi.advanceTimersByTimeAsync(COALESCING.quietMs);
     expect(second.saveSpec).toHaveBeenCalledTimes(1);
-    expect(second.saveSpec.mock.calls[0]?.[1]).toBe(changed.trim());
+    expect(second.saveSpec.mock.calls[0]?.[1]).toBe(changed);
     second.destroy();
   });
 });

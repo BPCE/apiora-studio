@@ -25,13 +25,12 @@ export function createSerialPersist(
   requests
     .pipe(
       concatMap((yaml) => {
-        const content = yaml.trim();
-        if (!content) {
+        if (!yaml.trim()) {
           pending = Math.max(0, pending - 1);
           settle();
           return EMPTY;
         }
-        return persist(content).pipe(
+        return persist(yaml).pipe(
           finalize(() => {
             pending = Math.max(0, pending - 1);
             settle();
