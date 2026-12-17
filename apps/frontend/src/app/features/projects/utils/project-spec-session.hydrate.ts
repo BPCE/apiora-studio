@@ -48,8 +48,9 @@ export function mergeOpenApiWithStudioExtensions(
   const block = dumpYaml(metadata, { lineWidth: -1, noRefs: true })
     .replace(/^(?=.)/gm, indent)
     .replaceAll('\n', newline);
+  // Trailing comments lie outside the root node range. Keep public line numbers intact.
   const offset =
-    exportYaml.endsWith('\n') && root.range[2] === exportYaml.length
+    exportYaml.endsWith('\n') && !/^\.\.\.(?:\s|$)/m.test(exportYaml)
       ? exportYaml.length
       : root.range[0] - indent.length;
   return exportYaml.slice(0, offset) + block + exportYaml.slice(offset);

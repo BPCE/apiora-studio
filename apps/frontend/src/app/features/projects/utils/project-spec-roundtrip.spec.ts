@@ -121,6 +121,13 @@ it.each([499_999, 500_000, 500_001])(
 );
 
 describe('editor persistence with private Studio metadata', () => {
+  it('keeps diagnostics aligned when comments follow the last public property', () => {
+    const source = '# first\n' + HEADER + '\n# last\n';
+    const session = new ProjectSpecSessionService();
+    applyCodeEditorYaml(session, PROJECT_ID, source, HEADER + '\nx-apiora-needs: {whos: Teams}\n');
+    expect(resolveSessionPersistYaml(session, PROJECT_ID, '').startsWith(source)).toBe(true);
+  });
+
   it.each([
     HEADER + '\n# comment\nx-note: |+\n  final  ',
     HEADER + '\nx-note: >+\n  final  \n\n',
