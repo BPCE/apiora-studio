@@ -58,7 +58,7 @@
     "docs:preview": "pnpm --filter @apiora/docs preview",
     "prepare": "husky",
     "test:dependencies": "node --test scripts/pacote-tar-compat.spec.mjs scripts/docs-search-compat.spec.mjs",
-    "test:release": "node --test scripts/release-job-conditions.spec.mjs"
+    "test:release": "node --test scripts/release-job-conditions.spec.mjs scripts/release-guards.spec.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.3",
