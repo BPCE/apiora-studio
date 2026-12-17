@@ -51,7 +51,7 @@ overrides:
   minimatch@9: 11.0.13
   minimatch@10: 11.0.13
   minimatch@11: 11.0.13
-  pacote@21: 21.5.1
+  pacote@21: 21.5.3
   piscina@5: 5.3.2
   postcss@8: 8.5.28
   postcss-selector-parser@6: 6.1.6
@@ -84,7 +84,7 @@ overrides:
 patchedDependencies:
   '@easyops-cn/docusaurus-search-local@0.52.3': d73677278bc48c5f09093f1988ac9a0bf4aee9c1e0aeb12a7c7225e8284700c9
   khroma@2.1.0: 5fd7af5f1d2ed51a0f8bacb06298488036ee556a7885f75c7ed8e9e9aa14d9a7
-  pacote@21.5.1: e030bdddc1816dd1e0f7338c9cfcf8028ce8fd41543618e54140924c7f3c1770
+  pacote@21.5.3: e030bdddc1816dd1e0f7338c9cfcf8028ce8fd41543618e54140924c7f3c1770
   require-like@0.1.2: 0db3ee93aa763d8fdeab0ddfe50aad0b7335ceb0ead3bd530fdd8304f0e3e2fc
 
 importers:
@@ -10147,8 +10147,8 @@ packages:
   package-manager-detector@1.6.0:
     resolution: {integrity: sha512-61A5ThoTiDG/C8s8UMZwSorAGwMJ0ERVGj2OjoW5pAalsNOg15+iQiPzrLJ4jhZ1HJzmC2PIHT2oEiH3R5fzNA==}
 
-  pacote@21.5.1:
-    resolution: {integrity: sha512-KvcJ9iy3crysCsgqc4+PknH/w6jkrp8JN36mpZBPwNaDRwTfMZD37YzRazNstiZUOhuF5pno9f78n9mEJBavwg==}
+  pacote@21.5.3:
+    resolution: {integrity: sha512-XAHnxRzERPW/Y3sLaCgfUVdfP5Di1K0wiUWsDaK4reodu20Kl0pVZcw8Mdd2LaLsUpot6YLVOEgmIqMEL9Tjog==}
     engines: {node: ^20.17.0 || >=22.9.0}
     hasBin: true
 
@@ -13435,7 +13435,7 @@ snapshots:
       jsonc-parser: 3.3.1
       listr2: 9.0.5
       npm-package-arg: 13.0.2
-      pacote: 21.5.1(patch_hash=e030bdddc1816dd1e0f7338c9cfcf8028ce8fd41543618e54140924c7f3c1770)(supports-color@10.2.2)
+      pacote: 21.5.3(patch_hash=e030bdddc1816dd1e0f7338c9cfcf8028ce8fd41543618e54140924c7f3c1770)(supports-color@10.2.2)
       parse5-html-rewriting-stream: 8.0.0
       semver: 7.7.4
       yargs: 18.2.0
@@ -25025,7 +25025,7 @@ snapshots:
 
   package-manager-detector@1.6.0: {}
 
-  pacote@21.5.1(patch_hash=e030bdddc1816dd1e0f7338c9cfcf8028ce8fd41543618e54140924c7f3c1770)(supports-color@10.2.2):
+  pacote@21.5.3(patch_hash=e030bdddc1816dd1e0f7338c9cfcf8028ce8fd41543618e54140924c7f3c1770)(supports-color@10.2.2):
     dependencies:
       '@gar/promise-retry': 1.0.3
       '@npmcli/git': 7.0.2
