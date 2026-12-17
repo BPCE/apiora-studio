@@ -553,6 +553,16 @@ x-folded: >+
     await code(page);
     await panel(page);
     await cursor(page, indirect, 10, 0);
+    await page.evaluate(() => {
+      const editor = window.ace.edit(document.querySelector(".ace_editor"));
+      editor.navigateFileStart();
+      editor.insert("# first\n");
+      editor.insert("# second\n");
+    });
+    await cursor(page, indirect, 12, 0);
+    await expect
+      .poll(async () => (await json("/projects/" + linkedId + "/spec")).content)
+      .toContain("# second");
   });
   await scenario("pending save", async (page) => {
     const editedId = await importProject(source.replace("Gate ", "Pending "));
