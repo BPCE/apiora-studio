@@ -264,6 +264,7 @@ export class ProjectInfoPage implements OnInit {
     });
 
     this.lintFocus = new ProjectStepLintFocusBridge({
+      yamlEditorRef: this.yamlEditorRef,
       getProjectId: () => this.projectId,
       step: 'info',
       route: this.route,

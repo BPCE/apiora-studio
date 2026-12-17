@@ -502,6 +502,7 @@ export class ProjectModelingPage implements OnInit {
       scheduleFormYamlSync: () => this.codeEditor.scheduleYamlSyncFromForm(),
     });
     this.lintFocus = new ProjectStepLintFocusBridge({
+      yamlEditorRef: this.yamlEditorRef,
       getProjectId: () => this.projectId,
       step: 'modeling',
       route: this.route,
@@ -723,9 +724,7 @@ export class ProjectModelingPage implements OnInit {
   }
 
   private mountExplorerResizer(): void {
-    if (this.explorerResizerTeardown) {
-      return;
-    }
+    if (this.explorerResizerTeardown) return;
     const layout = this.studioLayoutRef()?.nativeElement;
     const splitter = this.explorerSplitterRef()?.nativeElement;
     if (!layout || !splitter) {

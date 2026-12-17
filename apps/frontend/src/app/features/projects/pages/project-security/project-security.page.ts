@@ -284,6 +284,7 @@ export class ProjectSecurityPage implements OnInit {
     });
 
     this.lintFocus = new ProjectStepLintFocusBridge({
+      yamlEditorRef: this.yamlEditorRef,
       getProjectId: () => this.projectId,
       step: 'security',
       route: this.route,

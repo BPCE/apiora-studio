@@ -17,6 +17,9 @@ export type ProjectStepLintFocusCallback = (
 ) => void;
 
 export interface ProjectStepLintFocusBridgeOptions {
+  yamlEditorRef?: () =>
+    | { focusDiagnostic(diagnostic: ProjectLintDiagnosticResponse): void }
+    | undefined;
   getProjectId: () => string;
   step: ProjectStep;
   route: ActivatedRoute;
@@ -33,6 +36,12 @@ export class ProjectStepLintFocusBridge {
 
   onDiagnosticActivate(diagnostic: ProjectLintDiagnosticResponse): void {
     this.options.swaggerAsideTab.set('linter');
+    const editor = this.options.yamlEditorRef?.();
+    if (editor) {
+      this.options.lintNavigation.setAsideDiagnosticHighlight(diagnostic);
+      editor.focusDiagnostic(diagnostic);
+      return;
+    }
     this.options.lintNavigation.activate(
       this.options.getProjectId(),
       this.options.step,
