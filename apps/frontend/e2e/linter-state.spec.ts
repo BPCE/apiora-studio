@@ -129,3 +129,91 @@ test('shows only current diagnostics while switching rulesets and reaching termi
     ).toBeVisible();
   }
 });
+
+test('jumps to operation diagnostics inside the open Code Editor', async ({ page }) => {
+  await seedWorkspaceAuth(page);
+  const api = await installMockedProjectApi(page);
+  const source = `openapi: 3.0.3
+info: { title: Catalog, version: '1.0' }
+paths:
+  /pet/{petId}:
+    get:
+      responses:
+        '200': { description: OK }
+${'# padding\n'.repeat(10000)}`;
+  api.setSpecContent(source);
+  const result: ProjectLintResponse = {
+    status: 'succeeded',
+    quality: 'complete',
+    stale: false,
+    lintedAt: '2026-11-12T00:00:00Z',
+    hasErrors: true,
+    summary: { error: 2, warn: 0, info: 0, hint: 0 },
+    rulesetId: UNIVERSAL_RULESET_ID,
+    publicationId: CURRENT_PUBLICATION_ID,
+    requestedJobId: null,
+    requestedGeneration: '1',
+    total: 2,
+  };
+  await page.route(`**/v1/projects/${E2E_PROJECT_ID}/lint`, (route) =>
+    route.fulfill({ json: result }),
+  );
+  await page.route(`**/v1/projects/${E2E_PROJECT_ID}/lint/diagnostics*`, (route) =>
+    route.fulfill({
+      json: {
+        publicationId: result.publicationId,
+        nextCursor: null,
+        items: [
+          {
+            ordinal: 1,
+            code: 'security-operation-defined',
+            severity: 'error',
+            path: '#/paths/~1pet~1{petId}/get',
+            message: 'Missing operation security',
+            line: 5,
+            column: 5,
+          },
+          {
+            ordinal: 2,
+            code: 'operation-description',
+            severity: 'error',
+            path: '#/paths/~1pet~1{petId}/get/description',
+            message: 'Missing operation description',
+          },
+        ],
+      },
+    }),
+  );
+  await openProjectStep(page, 'info');
+  await page.getByRole('button', { name: 'Code Editor', exact: true }).click();
+  const editor = page.locator('.ace_editor');
+  await expect(editor).toBeVisible();
+  await page.getByRole('button', { name: /Linter/ }).click();
+  const cursor = (moveToEnd = false) =>
+    editor.evaluate((mount, moveToEnd) => {
+      const ace = (
+        window as unknown as {
+          ace: {
+            edit(element: Element): {
+              navigateFileEnd(): void;
+              getCursorPosition(): { row: number; column: number };
+              isRowVisible(row: number): boolean;
+            };
+          };
+        }
+      ).ace.edit(mount);
+      if (moveToEnd) ace.navigateFileEnd();
+      const { row, column } = ace.getCursorPosition();
+      return { row, column, visible: ace.isRowVisible(row) };
+    }, moveToEnd);
+
+  for (const [message, column] of [
+    ['Missing operation security', 4],
+    ['Missing operation description', 0],
+  ] as const) {
+    expect((await cursor(true)).row).toBeGreaterThanOrEqual(10000);
+    await page.getByText(message, { exact: true }).click();
+    await expect.poll(() => cursor()).toEqual({ row: 4, column, visible: true });
+    await expect(page).toHaveURL(/\/info$/);
+  }
+});

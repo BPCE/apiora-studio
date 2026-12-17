@@ -11,6 +11,8 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 
+import type { ProjectLintDiagnosticResponse } from '@apiora/contracts';
+import { createYamlPositionResolver, type YamlPositionResolver } from '@apiora/oas-diagnostics';
 import { ensureAceEditorLoaded } from '../../utils/editor/ace-editor.loader';
 import { checkOpenApiForEditor } from '@apiora/studio-spec';
 import {
@@ -43,6 +45,7 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
   private readonly consoleCountRef = viewChild.required<ElementRef<HTMLElement>>('consoleCount');
 
   private workbench: YamlEditorWorkbench | null = null;
+  private resolveLine?: YamlPositionResolver;
   private syncingExternalYaml = false;
   private initStarted = false;
 
@@ -128,7 +131,27 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
     this.syncingExternalYaml = false;
   }
 
+  focusDiagnostic(diagnostic: ProjectLintDiagnosticResponse): void {
+    const editor = this.workbench?.getEditor();
+    if (!editor) return;
+
+    let line = diagnostic.line;
+    let column = Math.max(0, (diagnostic.column ?? 1) - 1);
+    if (!line) {
+      this.resolveLine ??= createYamlPositionResolver(editor.getValue());
+      const row = this.resolveLine(diagnostic.path);
+      if (row == null && diagnostic.path !== '#') return;
+      line = (row ?? 0) + 1;
+      column = 0;
+    }
+
+    editor.focus();
+    editor.gotoLine(line, column, false);
+    editor.scrollToLine(line - 1, true, false, () => undefined);
+  }
+
   private validateAndShowProblems(text: string): void {
+    this.resolveLine = undefined;
     if (!this.workbench) {
       return;
     }
