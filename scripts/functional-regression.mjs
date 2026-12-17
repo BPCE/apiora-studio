@@ -282,6 +282,7 @@ ${"# padding\n".repeat(150)}`;
       assert.equal(job.bundle_hash, historical[slug]);
       assert.equal(job.engine_id, state.engineId);
       assert.equal(String(job.spec_revision), String(first.specRevision));
+      assert.equal(current.specRevision, String(job.spec_revision));
       assert.equal(job.ruleset_version_id, rule.activeVersionId);
       publications.push(current.publicationId);
       counts.push(current.total);
@@ -414,9 +415,10 @@ x-folded: >+
       if (lines > 20000) assert.equal(response.status, 400);
       else {
         assert.equal(response.status, 201);
-        const saved = await json(
-          "/projects/" + (await response.json()).id + "/spec",
-        );
+        const projectId = (await response.json()).id;
+        // Drain admission fixtures before later scenarios measure publication identity.
+        await settled(projectId);
+        const saved = await json("/projects/" + projectId + "/spec");
         assert.equal(digest(saved.content), digest(yaml));
       }
     }
@@ -583,6 +585,7 @@ x-folded: >+
           $ref: '#/components/schemas/Link'`,
     );
     const linkedId = await importProject(linked);
+    await settled(linkedId);
     const items = await diagnosticsFor(linkedId, await published(linkedId));
     const indirect = items.find(
       (d) => !d.line && d.path.endsWith("/owner/properties/name"),
@@ -695,6 +698,70 @@ x-folded: >+
         staleRow +
         " after source moved to row 11",
     );
+  });
+  await scenario("local path references", async (page) => {
+    const linked = source
+      .replace("Gate ", "Pointers ")
+      .replace(
+        "paths: {}",
+        `paths:
+  /accounts:
+    get: {responses: {'200': {description: OK}}}
+  /secondary: {$ref: '#/paths/~1accounts'} # keep
+x-note: '#/paths/~1accounts'`,
+      )
+      .replace(
+        "  schemas:",
+        "  links:\n    customer: {operationRef: '#/paths/~1accounts/get'}\n  schemas:",
+      );
+    const project = await importProject(linked);
+    const spec = "/projects/" + project + "/spec";
+    const original = await json(spec);
+    await page.goto(projects + "/" + project + "/paths");
+    const field = page.locator('[formcontrolname="path"]').first();
+    await expect(field).toHaveValue("/accounts");
+    await field.fill("/customers");
+    await field.press("Tab");
+    const expected = linked
+      .replace("/accounts:", '"/customers":')
+      .replace("'#/paths/~1accounts'", '"#/paths/~1customers"')
+      .replace("'#/paths/~1accounts/get'", '"#/paths/~1customers/get"');
+    await expect.poll(async () => (await json(spec)).content).toBe(expected);
+    assert.equal(
+      Number((await json(spec)).specRevision),
+      Number(original.specRevision) + 1,
+    );
+    await page.reload();
+    await code(page);
+    assert.equal(await download(page), expected);
+
+    const protectedSource = linked
+      .replace("Pointers ", "Shared ")
+      .replace(
+        "  /secondary: {$ref: '#/paths/~1accounts'} # keep",
+        "  /secondary: &shared {$ref: '#/paths/~1accounts'}\n  /alias: *shared",
+      );
+    const protectedId = await importProject(protectedSource);
+    const protectedSpec = "/projects/" + protectedId + "/spec";
+    const before = await json(protectedSpec);
+    const writes = [];
+    page.on("request", (request) => {
+      if (request.method() === "PUT" && request.url().endsWith(protectedSpec))
+        writes.push(request.method());
+    });
+    await page.goto(projects + "/" + protectedId + "/paths");
+    await expect(field).toHaveValue("/accounts");
+    await field.fill("/customers");
+    await field.press("Tab");
+    await expect(field).toHaveValue("/accounts");
+    await code(page);
+    assert.equal(await download(page), protectedSource);
+    await page.getByText("Needs", { exact: true }).first().click();
+    await expect(page).toHaveURL(/\/needs$/);
+    const after = await json(protectedSpec);
+    assert.equal(after.etag, before.etag);
+    assert.equal(after.content, protectedSource);
+    assert.deepEqual(writes, []);
   });
   assert.deepEqual(failures, []);
 }
