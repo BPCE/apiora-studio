@@ -119,3 +119,21 @@ it.each([499_999, 500_000, 500_001])(
     }
   },
 );
+
+describe('editor persistence with private Studio metadata', () => {
+  it.each([
+    HEADER + '\n# comment\nx-note: |+\n  final  ',
+    HEADER + '\nx-note: >+\n  final  \n\n',
+    HEADER.replaceAll('\n', '\r\n') + '\r\n# retain\r\n',
+    '---\n' + HEADER + '\n...\n',
+    '{openapi: 3.1.0, info: {title: Demo, version: 1.0.0}, paths: {}}',
+  ])('restores the original bytes after a fresh session for %s', (source) => {
+    const session = new ProjectSpecSessionService();
+    applyCodeEditorYaml(session, PROJECT_ID, source, HEADER + '\nx-apiora-needs: {whos: Teams}\n');
+    const saved = resolveSessionPersistYaml(session, PROJECT_ID, '');
+    expect(parse(saved)).toEqual({ ...parse(source), 'x-apiora-needs': { whos: 'Teams' } });
+    const reopened = new ProjectSpecSessionService();
+    hydrateSessionFromServer(reopened, PROJECT_ID, saved);
+    expect(resolveEditorYaml(reopened, PROJECT_ID, '')).toBe(source);
+  });
+});
