@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 
+import type { ProjectSpecResponse } from '@apiora/contracts';
 import type { ModelingYamlDocument, OpenApiDocument } from '@apiora/studio-spec';
 
 export type ProjectSpecOrigin = 'form' | 'code' | 'server';
@@ -34,12 +35,26 @@ export class ProjectSpecSessionService {
   private readonly entries = new Map<string, ProjectSpecSessionEntry>();
   /** Bumped on every set/clear — cheap cache key (avoids comparing multi-MB YAML). */
   private revision = 0;
+  // Only GET/PUT responses carry a server revision. Hydrated form snapshots do not.
+  private readonly serverSpecs = new Map<string, ProjectSpecResponse>();
   private readonly acknowledgedYaml = new Map<string, string>();
 
   private readonly modelingDocuments = new Map<
     string,
     { entry: ProjectSpecSessionEntry; document: ModelingYamlDocument }
   >();
+
+  rememberServerSpec(projectId: string, spec: ProjectSpecResponse): void {
+    if (spec.format !== 'yaml' || !spec.specRevision) return;
+    const previous = this.serverSpecs.get(projectId)?.specRevision;
+    if (!previous || BigInt(spec.specRevision) >= BigInt(previous))
+      this.serverSpecs.set(projectId, spec);
+  }
+
+  sourceForRevision(projectId: string, revision: string | undefined): string | undefined {
+    const spec = this.serverSpecs.get(projectId);
+    return spec && revision && spec.specRevision === revision ? spec.content : undefined;
+  }
 
   getAcknowledgedYaml(projectId: string): string | undefined {
     return this.acknowledgedYaml.get(projectId);
@@ -105,11 +120,13 @@ export class ProjectSpecSessionService {
     this.revision += 1;
     if (projectId) {
       this.entries.delete(projectId);
+      this.serverSpecs.delete(projectId);
       this.acknowledgedYaml.delete(projectId);
       this.modelingDocuments.delete(projectId);
       return;
     }
     this.entries.clear();
+    this.serverSpecs.clear();
     this.acknowledgedYaml.clear();
     this.modelingDocuments.clear();
   }

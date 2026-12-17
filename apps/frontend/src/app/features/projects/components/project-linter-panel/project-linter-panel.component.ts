@@ -57,7 +57,7 @@ const LINT_ISSUES_BATCH_SIZE = 20;
 })
 export class ProjectLinterPanelComponent {
   private readonly specSession = inject(ProjectSpecSessionService);
-  private publishedSource?: string;
+  private lastSeenProjectId?: string;
   private readonly projectsService = inject(ProjectsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly lintNavigation = inject(ProjectLintNavigationService);
@@ -176,7 +176,8 @@ export class ProjectLinterPanelComponent {
       this.lastSeenRefreshToken = refreshToken;
 
       // Remount with a leftover refreshToken must fetch, not invent a "save" wait.
-      if (previousToken < 0) {
+      if (this.lastSeenProjectId !== projectId) {
+        this.lastSeenProjectId = projectId;
         this.fetchLint(projectId);
         return;
       }
@@ -309,7 +310,12 @@ export class ProjectLinterPanelComponent {
   }
 
   protected onDiagnosticActivate(diagnostic: ProjectLintDiagnosticResponse): void {
-    this.diagnosticActivate.emit({ diagnostic, publishedSource: this.publishedSource });
+    if (this.lastSeenProjectId !== this.projectId() || !this.hasCurrentResult()) return;
+    const publishedSource = this.specSession.sourceForRevision(
+      this.projectId(),
+      this.lint()?.specRevision,
+    );
+    this.diagnosticActivate.emit({ diagnostic, publishedSource });
   }
 
   /** Ruleset switch invalidates prior Spectral results — clear UI until the new run lands. */
@@ -516,10 +522,6 @@ export class ProjectLinterPanelComponent {
 
     const previousPublication = this.lint()?.publicationId;
     const wasCurrent = this.hasCurrentResult();
-    // A later save must not rebind the previous publication to the new draft.
-    if (response.publicationId !== previousPublication && canDisplayProjectLint(response)) {
-      this.publishedSource = this.specSession.getAcknowledgedYaml(this.projectId());
-    }
     this.lint.set(response);
     if (
       !canDisplayProjectLint(response) ||

@@ -117,6 +117,7 @@ describe('Scoped, immutable lint reads (isolated PostgreSQL)', () => {
       status: 'succeeded',
       quality: 'complete',
       publicationId,
+      specRevision: '1',
       total: 5,
       summary: buildLintSummary(diagnostics),
     });

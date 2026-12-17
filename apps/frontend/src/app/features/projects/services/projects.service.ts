@@ -20,6 +20,7 @@ import type {
   ProjectSpecResponse,
   UpdateProjectRequest,
 } from '@apiora/contracts';
+import { ProjectSpecSessionService } from './project-spec-session.service';
 import { API_BASE_URL } from '../../../core/config/api-url';
 import {
   isProjectIdentityConflictError,
@@ -28,6 +29,7 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class ProjectsService {
+  private readonly session = inject(ProjectSpecSessionService);
   private readonly http = inject(HttpClient);
   private readonly specWrites = new Map<
     string,
@@ -71,6 +73,7 @@ export class ProjectsService {
       map((res) => ProjectSpecResponseSchema.parse(res)),
       tap((spec) => {
         this.specWrites.set(projectId, { etag: spec.etag });
+        this.session.rememberServerSpec(projectId, spec);
       }),
     );
   }
@@ -110,7 +113,9 @@ export class ProjectsService {
           }),
           map((res) => ProjectSpecResponseSchema.parse(res)),
           tap((spec) => {
+            if (state && this.specWrites.get(projectId) !== state) return;
             this.specWrites.set(projectId, { etag: spec.etag });
+            this.session.rememberServerSpec(projectId, spec);
           }),
           catchError((error: unknown) => {
             const httpError = error as { status?: number };
