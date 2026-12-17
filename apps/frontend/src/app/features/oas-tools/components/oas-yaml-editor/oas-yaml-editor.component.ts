@@ -13,7 +13,10 @@ import {
 } from '@angular/core';
 
 import { LARGE_OPENAPI_IMPORT_CHARS } from '../../../projects/utils/openapi-import-size.util';
-import { ensureAceEditorLoaded, ACE_EDITOR_BASE_PATH } from '../../../projects/utils/editor/ace-editor.loader';
+import {
+  ensureAceEditorLoaded,
+  ACE_EDITOR_BASE_PATH,
+} from '../../../projects/utils/editor/ace-editor.loader';
 
 type AceEditorInstance = {
   setValue: (text: string, cursorPos: number) => void;
@@ -22,12 +25,7 @@ type AceEditorInstance = {
   resize: () => void;
   focus: () => void;
   gotoLine: (line: number, col: number, animate: boolean) => void;
-  scrollToLine: (
-    line: number,
-    center: boolean,
-    animate: boolean,
-    callback: () => void,
-  ) => void;
+  scrollToLine: (line: number, center: boolean, animate: boolean, callback: () => void) => void;
   setOptions: (options: Record<string, unknown>) => void;
   setTheme: (theme: string) => void;
   renderer: { setPadding: (n: number) => void };
@@ -112,6 +110,13 @@ export class OasYamlEditorComponent implements AfterViewInit, OnDestroy {
     this.editor = null;
   }
 
+  flushPendingChange(): void {
+    if (this.changeTimer == null || !this.editor || this.muteEvents) return;
+    clearTimeout(this.changeTimer);
+    this.changeTimer = null;
+    this.yamlChange.emit(this.editor.getValue());
+  }
+
   focusLocation(line?: number, column?: number): void {
     if (!this.editor || line == null || line < 1) {
       return;
@@ -163,13 +168,7 @@ export class OasYamlEditorComponent implements AfterViewInit, OnDestroy {
         if (this.changeTimer != null) {
           clearTimeout(this.changeTimer);
         }
-        this.changeTimer = setTimeout(() => {
-          this.changeTimer = null;
-          if (!this.editor || this.muteEvents) {
-            return;
-          }
-          this.yamlChange.emit(this.editor.getValue());
-        }, YAML_CHANGE_DEBOUNCE_MS);
+        this.changeTimer = setTimeout(() => this.flushPendingChange(), YAML_CHANGE_DEBOUNCE_MS);
       });
 
       this.themeObserver = new MutationObserver(() => this.applyTheme());

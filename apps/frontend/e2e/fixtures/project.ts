@@ -76,6 +76,7 @@ export async function installMockedProjectApi(
   projectId = E2E_PROJECT_ID,
 ): Promise<MockedProjectApi> {
   let specContent = initialSpec;
+  let revision = 1;
 
   await page.route('**/v1/**', async (route) => {
     const request = route.request();
@@ -99,7 +100,11 @@ export async function installMockedProjectApi(
     }
 
     if (method === 'GET' && path === `/v1/projects/${projectId}/spec`) {
-      await json(route, 200, { format: 'yaml', content: specContent });
+      await json(route, 200, {
+        format: 'yaml',
+        content: specContent,
+        specRevision: String(revision),
+      });
       return;
     }
 
@@ -107,8 +112,13 @@ export async function installMockedProjectApi(
       const body = request.postDataJSON() as { content?: string };
       if (typeof body.content === 'string' && body.content.trim()) {
         specContent = body.content;
+        revision++;
       }
-      await json(route, 200, { format: 'yaml', content: specContent });
+      await json(route, 200, {
+        format: 'yaml',
+        content: specContent,
+        specRevision: String(revision),
+      });
       return;
     }
 

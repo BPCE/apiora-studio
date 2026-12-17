@@ -36,6 +36,7 @@ import {
 import {
   ModelingYamlDocument,
   mergeModelingStudioYaml,
+  renameApiPath,
   reorderApiPaths,
   updateApiPathSummaries,
 } from '@apiora/studio-spec';
@@ -102,6 +103,7 @@ import {
   createProjectSpecPersistHost,
   mergeInfoWithLatestProjectState,
   pickStudioExtensionSnapshots,
+  resolveSessionPersistYaml,
   resolveEditorYaml,
   resolveSwaggerDoc,
   type ProjectSpecPersistSaved,
@@ -228,6 +230,7 @@ export class ProjectPathsPage implements OnInit {
     return readWorkspaceLabel(token);
   });
 
+  private readonly pathNames = new WeakMap<FormGroup, string>();
   protected readonly pathsForm = this.fb.nonNullable.group({
     endpoints: this.fb.nonNullable.array<FormGroup>([]),
   });
@@ -261,6 +264,7 @@ export class ProjectPathsPage implements OnInit {
     });
 
     this.lintFocus = new ProjectStepLintFocusBridge({
+      yamlEditorRef: this.yamlEditorRef,
       getProjectId: () => this.projectId,
       step: 'paths',
       route: this.route,
@@ -357,15 +361,15 @@ export class ProjectPathsPage implements OnInit {
 
   private pushPathRow(row?: OpenApiPathRowForm, emitEvent = true): void {
     const source = row ?? createEmptyPathRow();
-    this.endpoints.push(
-      this.fb.nonNullable.group({
-        action: [source.action],
-        method: [source.method],
-        path: [normalizeOpenApiPath(source.path)],
-        tag: [source.tag ?? ''],
-      }),
-      { emitEvent },
-    );
+    const path = normalizeOpenApiPath(source.path);
+    const group = this.fb.nonNullable.group({
+      action: [source.action],
+      method: [source.method],
+      path: this.fb.nonNullable.control(path, { updateOn: 'blur' }),
+      tag: [source.tag ?? ''],
+    });
+    this.pathNames.set(group, path);
+    this.endpoints.push(group, { emitEvent });
   }
 
   private scrollLastPathRowIntoView(): void {
@@ -665,6 +669,43 @@ export class ProjectPathsPage implements OnInit {
     }
     const entry = this.specSession.get(this.projectId);
     const rows = this.readPathRows();
+    for (const [index, group] of this.endpointGroups().entries()) {
+      const from = this.pathNames.get(group);
+      const to = rows[index].path;
+      if (from === to) continue;
+      if (!from || !entry || !Object.hasOwn(entry.doc.paths, from)) {
+        this.pathNames.set(group, to);
+        continue;
+      }
+
+      // Each method has a row, but they share one Path Item and its parameters.
+      const source = resolveSessionPersistYaml(this.specSession, this.projectId, entry.exportYaml);
+      const result = renameApiPath(entry.doc, source, from, to);
+      if (!result) {
+        group.get('path')?.setValue(from, { emitEvent: false });
+        this.toast.show('Cannot rename this path. Check for conflicts or shared YAML anchors.', {
+          variant: 'warning',
+        });
+        return;
+      }
+      const { yamlDocument, ...updated } = result;
+      if (
+        !this.specSession.commitModelingDocument(
+          this.projectId,
+          entry,
+          { ...entry, ...updated, origin: 'form', exportLocked: true },
+          yamlDocument,
+        )
+      )
+        return;
+      for (const peer of this.endpointGroups()) {
+        if (this.pathNames.get(peer) !== from) continue;
+        this.pathNames.set(peer, to);
+        peer.get('path')?.setValue(to, { emitEvent: false });
+      }
+      this.specExtras.update((extras) => ({ ...extras, paths: result.doc.paths }));
+      return;
+    }
     const nativeRows = entry ? resolvePathRowsFromOpenApiPaths(entry.doc.paths, null) : [];
     if (
       entry &&

@@ -23,6 +23,8 @@ import type {
 import { concatMap, from, interval, takeWhile, timer } from 'rxjs';
 import type { Subscription } from 'rxjs';
 
+import type { DiagnosticActivation } from '../../utils/lint/bridge/project-step-lint-focus.bridge';
+import { ProjectSpecSessionService } from '../../services/project-spec-session.service';
 import { ProjectLintBadgeService } from '../../services/project-lint-badge.service';
 import { ProjectLintNavigationService } from '../../services/project-lint-navigation.service';
 import { ProjectsService } from '../../services/projects.service';
@@ -54,6 +56,8 @@ const LINT_ISSUES_BATCH_SIZE = 20;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProjectLinterPanelComponent {
+  private readonly specSession = inject(ProjectSpecSessionService);
+  private lastSeenProjectId?: string;
   private readonly projectsService = inject(ProjectsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly lintNavigation = inject(ProjectLintNavigationService);
@@ -68,7 +72,7 @@ export class ProjectLinterPanelComponent {
   readonly refreshToken = input(0);
 
   readonly issueCountChange = output<number>();
-  readonly diagnosticActivate = output<ProjectLintDiagnosticResponse>();
+  readonly diagnosticActivate = output<DiagnosticActivation>();
   readonly activeRulesetIdChange = output<string | null>();
 
   protected readonly lint = signal<ProjectLintResponse | null>(null);
@@ -172,7 +176,8 @@ export class ProjectLinterPanelComponent {
       this.lastSeenRefreshToken = refreshToken;
 
       // Remount with a leftover refreshToken must fetch, not invent a "save" wait.
-      if (previousToken < 0) {
+      if (this.lastSeenProjectId !== projectId) {
+        this.lastSeenProjectId = projectId;
         this.fetchLint(projectId);
         return;
       }
@@ -305,7 +310,12 @@ export class ProjectLinterPanelComponent {
   }
 
   protected onDiagnosticActivate(diagnostic: ProjectLintDiagnosticResponse): void {
-    this.diagnosticActivate.emit(diagnostic);
+    if (this.lastSeenProjectId !== this.projectId() || !this.hasCurrentResult()) return;
+    const publishedSource = this.specSession.sourceForRevision(
+      this.projectId(),
+      this.lint()?.specRevision,
+    );
+    this.diagnosticActivate.emit({ diagnostic, publishedSource });
   }
 
   /** Ruleset switch invalidates prior Spectral results — clear UI until the new run lands. */

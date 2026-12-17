@@ -10,10 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ButtonComponent } from '@apiora/angular-ui';
-import {
-  isOasCheckContentTooLarge,
-  OAS_CHECK_CONTENT_TOO_LARGE_MESSAGE,
-} from '@apiora/contracts';
+import { isOasCheckContentTooLarge, OAS_CHECK_CONTENT_TOO_LARGE_MESSAGE } from '@apiora/contracts';
 import type { CheckProblem } from '@apiora/oas-diagnostics';
 
 import { AuthService } from '../../../../core/auth/services/auth.service';
@@ -112,6 +109,7 @@ export class OasCheckPage {
   }
 
   protected check(): void {
+    this.editor()?.flushPendingChange();
     const content = this.yaml();
     if (!content.trim()) {
       this.activeSeverityFilter.set(null);

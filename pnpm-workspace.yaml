@@ -40,7 +40,7 @@ overrides:
   '@easyops-cn/docusaurus-search-local@0.52.3>lunr-languages': '-'
   '@babel/core@7': 7.29.19
   # 1.19.x stays inside GHSA-rmxm-3fg6-px4f. The SDK accepts ^2.0.5.
-  '@hono/node-server@1': 2.1.11
+  '@hono/node-server@1': 2.1.12
   '@modelcontextprotocol/sdk': 1.32.2
   '@sigstore/core@3': 3.2.1
   '@vitest/mocker@4': 4.1.12
@@ -88,10 +88,10 @@ overrides:
   'minimatch@9': 11.0.13
   'minimatch@10': 11.0.13
   'minimatch@11': 11.0.13
-  'pacote@21': 21.5.1
+  'pacote@21': 21.5.3
   'piscina@5': 5.3.2
-  'postcss@8': 8.5.28
-  'postcss-selector-parser@6': 6.1.5
+  'postcss@8': 8.5.35
+  'postcss-selector-parser@6': 6.1.6
   'postcss-selector-parser@7': 7.1.6
   'protobufjs@7': 7.6.6
   'qs@6': 6.16.1
@@ -127,7 +127,7 @@ allowUnusedPatches: true
 patchedDependencies:
   '@easyops-cn/docusaurus-search-local@0.52.3': patches/@easyops-cn__docusaurus-search-local@0.52.3.patch
   khroma@2.1.0: patches/khroma@2.1.0.patch
-  pacote@21.5.1: patches/pacote@21.5.1.patch
+  pacote@21.5.3: patches/pacote@21.5.3.patch
   require-like@0.1.2: patches/require-like@0.1.2.patch
 
 minimumReleaseAgeExclude:

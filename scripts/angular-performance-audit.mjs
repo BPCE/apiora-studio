@@ -19,6 +19,7 @@ const [statePath, build, mode, output, ...parameters] = process.argv.slice(2);
 assert(
   output &&
     [
+      "gate",
       "cycle",
       "limits",
       "boundary",
@@ -48,10 +49,11 @@ const { chromium, expect } = frontend("@playwright/test");
 const { load, CORE_SCHEMA } = frontend("js-yaml");
 const db = new (backend("pg").Pool)({ connectionString: state.databaseUrl });
 const root = resolve(build, "browser");
-const origin = "http://127.0.0.1:4200";
+const port = mode === "gate" ? 4216 : 4200;
+const origin = "http://127.0.0.1:" + port;
 const assets = new Map();
 const server = createServer((req, res) => {
-  if (req.headers.host !== "127.0.0.1:4200") {
+  if (req.headers.host !== "127.0.0.1:" + port) {
     res.writeHead(403).end();
     return;
   }
@@ -111,7 +113,7 @@ const server = createServer((req, res) => {
   });
   res.end(data);
 });
-await new Promise((r) => server.listen(4200, "127.0.0.1", r));
+await new Promise((r) => server.listen(port, "127.0.0.1", r));
 const browser = await chromium.launch({
   args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"],
 });
@@ -1164,11 +1166,15 @@ async function memory(project, s, label) {
 
 // The same local registration path as scripts/k6/run-local.mts. Only the test catalogue is written.
 const ruleName = "Audit Business offline";
-async function provision() {
+async function provision(
+  name = ruleName,
+  slug = "audit-local-business",
+  bundle,
+) {
   assert.match(state.bucket, /^modeling-review-[a-f0-9]{32}$/);
   if (
     (await json("/rulesets")).items.some(
-      (x) => x.name === ruleName && x.activeVersionId,
+      (x) => x.name === name && x.activeVersionId,
     )
   )
     return;
@@ -1195,10 +1201,12 @@ async function provision() {
   });
   try {
     const { prepareRulesetBundle } = backend("@apiora/oas-spectral");
-    const prepared = await prepareRulesetBundle(
-      resolve(base, "../../packages/oas-spectral"),
-      "fixtures/business-bpce/ruleset.yaml",
-    );
+    const prepared =
+      bundle ??
+      (await prepareRulesetBundle(
+        resolve(base, "../../packages/oas-spectral"),
+        "fixtures/business-bpce/ruleset.yaml",
+      ));
     const { S3RulesetBundleAdapter } = backend(
       base + "/dist/src/infrastructure/storage/s3-ruleset-bundle.adapter.js",
     );
@@ -1209,8 +1217,8 @@ async function provision() {
     const reference = await adapter.put(prepared.bytes, prepared.hash);
     const id = randomUUID();
     await db.query(
-      "INSERT INTO rulesets(id,name,slug,source,is_platform_default,storage_key) VALUES ($1,$2,'audit-local-business','builtin',false,'unused-benchmark-source')",
-      [id, ruleName],
+      "INSERT INTO rulesets(id,name,slug,source,is_platform_default,storage_key) VALUES ($1,$2,$3,'builtin',false,'unused-benchmark-source')",
+      [id, name, slug],
     );
     const versions = new RulesetVersionAdapter(
       backend("drizzle-orm/node-postgres").drizzle(db),
@@ -1491,7 +1499,26 @@ async function boundary(label) {
 }
 
 try {
-  if (mode === "cycle") {
+  if (mode === "gate") {
+    const { runGate } = await import("./functional-regression.mjs");
+    await runGate({
+      origin,
+      session,
+      expect,
+      json,
+      api,
+      published,
+      download,
+      checkpoint,
+      provision,
+      digest,
+      state,
+      db,
+      bundles: parameters[0],
+      parse: frontend("yaml").parse,
+    });
+    assert.equal(results.errors + results.blocked, 0);
+  } else if (mode === "cycle") {
     for (const param of parameters) {
       const [n, version = "3.0.3", shape = "models"] = param.split(":");
       const row = { lines: Number(n), version, shape };

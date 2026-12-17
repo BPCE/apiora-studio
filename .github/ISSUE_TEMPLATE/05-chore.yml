@@ -1,0 +1,34 @@
+
+name: Chore
+description: Describe maintenance or internal improvements.
+type: "Chore"
+
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why is this work necessary?
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What needs to be changed?
+    validations:
+      required: true
+
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: Define the expected technical outcomes.
+      placeholder: |
+        - [ ] Expected outcome #1
+        - [ ] Expected outcome #2
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Optional constraints, impacts, or references.

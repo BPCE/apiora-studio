@@ -1,0 +1,39 @@
+
+name: Spike
+description: Investigate an uncertainty and document findings.
+type: "Spike"
+
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question to answer
+      description: What uncertainty needs to be resolved?
+    validations:
+      required: true
+
+  - type: input
+    id: timebox
+    attributes:
+      label: Timebox
+      description: Set an initial investigation limit, adjustable if needed.
+      placeholder: "e.g. 4 hours"
+
+  - type: textarea
+    id: approaches
+    attributes:
+      label: Approaches to explore
+      description: Optional options or directions to investigate.
+
+  - type: textarea
+    id: expected-outcome
+    attributes:
+      label: Expected outcome
+      description: What should this investigation produce?
+
+  - type: textarea
+    id: findings
+    attributes:
+      label: Findings
+      description: Document conclusions, trade-offs, and remaining uncertainties.
+      placeholder: To be completed after the investigation.

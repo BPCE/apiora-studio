@@ -17,6 +17,7 @@ export * from './needs';
 export * from './paths';
 export * from './paths-order';
 export * from './paths-summary';
+export * from './paths-rename';
 export * from './security';
 export * from './snapshots';
 export * from './yaml';

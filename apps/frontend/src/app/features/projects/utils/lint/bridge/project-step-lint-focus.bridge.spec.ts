@@ -26,10 +26,15 @@ describe('ProjectStepLintFocusBridge', () => {
       focusLint,
     });
 
-    bridge.onDiagnosticActivate(diagnostic);
+    bridge.onDiagnosticActivate({ diagnostic, publishedSource: undefined });
 
     expect(swaggerAsideTab()).toBe('linter');
-    expect(activate).toHaveBeenCalledWith('project-1', 'modeling', diagnostic, expect.any(Function));
+    expect(activate).toHaveBeenCalledWith(
+      'project-1',
+      'modeling',
+      diagnostic,
+      expect.any(Function),
+    );
 
     const sameStepFocus = activate.mock.calls[0]?.[3] as (
       fieldId: string,

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS node-runtime
+FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS node-runtime
 
 FROM node-runtime AS base
 
@@ -71,7 +71,7 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 
 # The Alpine Node source build on ARM64 lacks the runtime LICENSE file.
 FROM scratch AS node-notices
-ADD --checksum=sha256:5888dbb9a1d2b18f2c3e6c5f6af1b39de658372b402a0577b002777f14c62ace https://raw.githubusercontent.com/nodejs/node/v24.22.3/LICENSE /LICENSE
+ADD --checksum=sha256:0d3371e921ea91519c5fb046f169eb2fb3ac3a9cee53d06a7e87604425dc491b https://raw.githubusercontent.com/nodejs/node/v24.24.0/LICENSE /LICENSE
 
 FROM alpine-runtime AS linter-runtime
 ENV NODE_ENV=production

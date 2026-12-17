@@ -11,8 +11,11 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 
+import { parseDocument } from 'yaml';
+import type { ProjectLintDiagnosticResponse } from '@apiora/contracts';
+import { createYamlPositionResolver, type YamlPositionResolver } from '@apiora/oas-diagnostics';
 import { ensureAceEditorLoaded } from '../../utils/editor/ace-editor.loader';
-import { checkOpenApiForEditor } from '@apiora/studio-spec';
+import { checkOpenApiForEditor, stripApioraStudioExtensionsFromYaml } from '@apiora/studio-spec';
 import {
   YAML_CODE_FONT_SIZE_DEFAULT,
   YAML_CODE_FONT_SIZE_STORAGE_KEY,
@@ -43,6 +46,7 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
   private readonly consoleCountRef = viewChild.required<ElementRef<HTMLElement>>('consoleCount');
 
   private workbench: YamlEditorWorkbench | null = null;
+  private resolveLine?: YamlPositionResolver;
   private syncingExternalYaml = false;
   private initStarted = false;
 
@@ -128,7 +132,40 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
     this.syncingExternalYaml = false;
   }
 
+  focusDiagnostic(
+    diagnostic: ProjectLintDiagnosticResponse,
+    publishedSource: string | undefined,
+  ): void {
+    const editor = this.workbench?.getEditor();
+    if (!editor) return;
+
+    const source = editor.getValue();
+    const current =
+      publishedSource === source ||
+      (publishedSource?.startsWith(source) &&
+        stripApioraStudioExtensionsFromYaml(publishedSource) === source);
+    let line = current ? diagnostic.line : undefined;
+    let column = Math.max(0, (diagnostic.column ?? 1) - 1);
+    if (!line) {
+      if (!current && diagnostic.path === '#') return;
+      if (!this.resolveLine) {
+        const document = parseDocument(source);
+        if (document.errors.length) return;
+        this.resolveLine = createYamlPositionResolver(source, document);
+      }
+      const row = this.resolveLine(diagnostic.path);
+      if (row == null && diagnostic.path !== '#') return;
+      line = (row ?? 0) + 1;
+      column = 0;
+    }
+
+    editor.focus();
+    editor.gotoLine(line, column, false);
+    editor.scrollToLine(line - 1, true, false, () => undefined);
+  }
+
   private validateAndShowProblems(text: string): void {
+    this.resolveLine = undefined;
     if (!this.workbench) {
       return;
     }

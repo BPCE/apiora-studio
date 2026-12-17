@@ -54,6 +54,7 @@ export const ProjectLintResponseSchema = z.object({
   hasErrors: z.boolean().meta({ example: true }),
   summary: ProjectLintSummaryResponseSchema,
   publicationId: uuidField().nullable(),
+  specRevision: z.string().regex(/^\d+$/).optional(),
   requestedJobId: uuidField().nullable(),
   requestedGeneration: z.string().regex(/^\d+$/),
   total: countField(0),
