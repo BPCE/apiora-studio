@@ -1,6 +1,6 @@
 {
   "name": "@apiora/contracts",
-  "version": "0.35.4",
+  "version": "0.35.5",
   "private": true,
   "description": "Apiora shared API contracts (Zod schemas + inferred request/response types) shared between backend and frontend",
   "license": "Apache-2.0",

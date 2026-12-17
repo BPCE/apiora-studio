@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.5](https://github.com/BPCE/apiora-studio/compare/v0.35.4...v0.35.5) (2026-12-17)
+
+
+### Bug Fixes
+
+* **studio:** preserve contract integrity and diagnostic navigation across edits ([#252](https://github.com/BPCE/apiora-studio/issues/252)) ([b6cdc60](https://github.com/BPCE/apiora-studio/commit/b6cdc60efd0711ddb4e115e81b70ef4c80a349fd))
+
 ## [0.35.4](https://github.com/BPCE/apiora-studio/compare/v0.35.3...v0.35.4) (2026-12-17)
 
 
