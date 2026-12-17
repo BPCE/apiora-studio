@@ -14,6 +14,7 @@ import type {
 import { of, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ProjectSpecSessionService } from '../../services/project-spec-session.service';
 import { RulesetsApiService } from '../../../../core/rulesets/rulesets-api.service';
 import { ProjectLintBadgeService } from '../../services/project-lint-badge.service';
 import { ProjectLintNavigationService } from '../../services/project-lint-navigation.service';
@@ -151,6 +152,56 @@ describe('ProjectLinterPanelComponent current results', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
     vi.useRealTimers();
+  });
+
+  it('does not attach a delayed publication to a more recent acknowledgement', () => {
+    const s = setup();
+    const session = TestBed.inject(ProjectSpecSessionService);
+    const activation = vi.fn();
+    s.fixture.componentInstance.diagnosticActivate.subscribe(activation);
+    session.acknowledgeYaml(s.fixture.componentInstance.projectId(), 'info: { title: Later }');
+    s.respond(0, complete);
+    s.element.querySelector<HTMLButtonElement>('apiora-problem-item button')?.click();
+    expect(activation).toHaveBeenCalledWith({
+      diagnostic: expect.objectContaining(diagnostic),
+      publishedSource: undefined,
+    });
+  });
+
+  it('binds a remounted panel only to its own project and published revision', () => {
+    const s = setup();
+    const session = TestBed.inject(ProjectSpecSessionService);
+    const id = s.fixture.componentInstance.projectId();
+    const other = randomUUID();
+    const original = 'info: { title: Original }';
+    const newer = 'info: { title: Newer }';
+    session.rememberServerSpec(id, { format: 'yaml', specRevision: '1', content: original });
+    session.rememberServerSpec(other, { format: 'yaml', specRevision: '1', content: newer });
+    session.acknowledgeYaml(id, newer);
+    s.respond(0, { ...complete, specRevision: '1' });
+    s.fixture.destroy();
+    const panel = TestBed.createComponent(ProjectLinterPanelComponent);
+    const activated = vi.fn();
+    panel.componentInstance.diagnosticActivate.subscribe(activated);
+    const click = () => {
+      panel.detectChanges();
+      panel.debugElement.query(By.css('apiora-problem-item button')).nativeElement.click();
+    };
+    panel.componentRef.setInput('projectId', id);
+    panel.detectChanges();
+    s.requests[1].next({ ...complete, specRevision: '1' });
+    click();
+    expect(activated.mock.lastCall?.[0].publishedSource).toBe(original);
+    session.rememberServerSpec(id, { format: 'yaml', specRevision: '2', content: newer });
+    click();
+    expect(activated.mock.lastCall?.[0].publishedSource).toBeUndefined();
+    panel.componentRef.setInput('projectId', other);
+    panel.detectChanges();
+    s.requests[1].next({ ...complete, specRevision: '2' });
+    expect(panel.debugElement.query(By.css('apiora-problem-item'))).toBeNull();
+    s.requests[2].next({ ...complete, specRevision: '1' });
+    click();
+    expect(activated.mock.lastCall?.[0].publishedSource).toBe(newer);
   });
 
   it('hides historical diagnostics and counts throughout queued → running → succeeded', async () => {

@@ -153,6 +153,7 @@ ${'# padding\n'.repeat(10000)}`;
     publicationId: CURRENT_PUBLICATION_ID,
     requestedJobId: null,
     requestedGeneration: '1',
+    specRevision: '1',
     total: 2,
   };
   await page.route(`**/v1/projects/${E2E_PROJECT_ID}/lint`, (route) =>
@@ -216,4 +217,28 @@ ${'# padding\n'.repeat(10000)}`;
     await expect.poll(() => cursor()).toEqual({ row: 4, column, visible: true });
     await expect(page).toHaveURL(/\/info$/);
   }
+
+  const replaceDraft = (text: string) =>
+    editor.evaluate((mount, draft) => {
+      const ace = (
+        window as unknown as {
+          ace: { edit(element: Element): { setValue(value: string, position: number): void } };
+        }
+      ).ace.edit(mount);
+      ace.setValue(draft, -1);
+    }, text);
+  const issue = page.getByText('Missing operation security', { exact: true });
+  await replaceDraft(source + 'invalid: [');
+  const before = await cursor(true);
+  await issue.click();
+  expect(await cursor()).toEqual(before);
+  await replaceDraft(
+    source
+      .replace('    get:', '      get:')
+      .replace('      responses:', '        responses:')
+      .replace("        '200':", "          '200':"),
+  );
+  await cursor(true);
+  await issue.click();
+  await expect.poll(() => cursor()).toEqual({ row: 4, column: 0, visible: true });
 });

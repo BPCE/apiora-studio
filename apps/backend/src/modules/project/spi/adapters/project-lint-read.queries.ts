@@ -82,6 +82,7 @@ export async function readLintSummary(
     quality: row.quality ?? null,
     stale: !row.current,
     publicationId: row.current ? row.published_job_id : null,
+    specRevision: row.current ? String(row.spec_revision) : undefined,
     requestedJobId: row.requested_job_id ?? null,
     requestedGeneration: row.requested_generation,
     lintedAt: row.current

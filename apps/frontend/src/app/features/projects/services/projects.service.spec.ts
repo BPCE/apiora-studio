@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 
 import type { ListProjectsResponse, Project } from '@apiora/contracts';
 import { API_BASE_URL } from '../../../core/config/api-url';
+import { ProjectSpecSessionService } from './project-spec-session.service';
 import { ProjectsService } from './projects.service';
 
 const sampleProject: Project = {
@@ -115,6 +116,31 @@ describe('ProjectsService', () => {
       .expectOne((req) => req.url === specUrl)
       .flush({ format: 'yaml', content: 'old', specRevision: '0', etag: etag(0) });
   };
+
+  it('does not rebind delayed lint results during overlapping saves', () => {
+    const session = TestBed.inject(ProjectSpecSessionService);
+    const id = sampleProject.id;
+    hydrateSpec();
+    service.saveSpec(id, 'first').subscribe();
+    const first = httpMock.expectOne(specUrl);
+    service.saveSpec(id, 'second').subscribe();
+    const replay = httpMock.expectOne(specUrl);
+    expect(replay.request.body.saveRequestId).toBe(first.request.body.saveRequestId);
+    const saved = { format: 'yaml', content: 'first', specRevision: '1', etag: etag(1) };
+    replay.flush(saved);
+    const second = httpMock.expectOne(specUrl);
+    expect(session.sourceForRevision(id, '1')).toBe('first');
+    second.flush({ ...saved, content: 'second', specRevision: '2', etag: etag(2) });
+    first.flush(saved);
+    expect(session.sourceForRevision(id, '1')).toBeUndefined();
+    expect(session.sourceForRevision(id, '2')).toBe('second');
+    service.saveSpec(id, 'third').subscribe();
+    const third = httpMock.expectOne(specUrl);
+    expect(third.request.headers.get('If-Match')).toBe(etag(2));
+    third.flush({ ...saved, content: 'third', specRevision: '3', etag: etag(3) });
+    session.clear(id);
+    expect(session.sourceForRevision(id, '3')).toBeUndefined();
+  });
 
   it('takes the acknowledged revision when sending the next queued save', () => {
     hydrateSpec();

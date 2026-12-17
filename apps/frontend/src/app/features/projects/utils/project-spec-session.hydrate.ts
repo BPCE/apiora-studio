@@ -1,13 +1,13 @@
-import { stripApioraStudioExtensionsFromYaml, type OpenApiDocument } from '@apiora/studio-spec';
+import { stripApioraStudioExtensionsFromYaml } from '@apiora/studio-spec';
 
 import { dump as dumpYaml } from 'js-yaml';
+import { isMap, parseDocument } from 'yaml';
 
 import type { ProjectSpecSessionService } from '../services/project-spec-session.service';
 import {
   countOpenApiPathOperations,
   EMPTY_OPENAPI_YAML,
   isBlankOpenApiYaml,
-  stableJson,
   tryParseOpenApiPreviewDocument,
 } from './project-spec-session.parse';
 
@@ -25,22 +25,35 @@ export function mergeOpenApiWithStudioExtensions(
   if (!exportDoc || !persistedDoc) {
     return exportYaml;
   }
-  let changed = false;
-  const merged: OpenApiDocument = { ...exportDoc };
-  for (const [key, value] of Object.entries(persistedDoc)) {
-    if (!key.startsWith('x-apiora-')) {
-      continue;
-    }
-    if (stableJson(merged[key]) === stableJson(value)) {
-      continue;
-    }
-    merged[key] = value;
-    changed = true;
+  const metadata = Object.fromEntries(
+    Object.entries(persistedDoc).filter(
+      ([key]) => key.startsWith('x-apiora-') && !Object.hasOwn(exportDoc, key),
+    ),
+  );
+  if (!Object.keys(metadata).length) return exportYaml;
+
+  // Serialize only the private payload. Never add a newline to a final block scalar.
+  const root = parseDocument(exportYaml).contents;
+  if (!isMap(root) || !root.range) return exportYaml;
+  if (root.flow) {
+    const start = root.range[0] + 1;
+    const fields = JSON.stringify(metadata).slice(1, -1);
+    return (
+      exportYaml.slice(0, start) + fields + (root.items.length ? ',' : '') + exportYaml.slice(start)
+    );
   }
-  if (!changed) {
-    return exportYaml;
-  }
-  return dumpYaml(merged, { lineWidth: -1, noRefs: true });
+  const newline = exportYaml.includes('\r\n') ? '\r\n' : '\n';
+  const start = exportYaml.lastIndexOf('\n', root.range[0] - 1) + 1;
+  const indent = exportYaml.slice(start, root.range[0]).match(/^ */)?.[0] ?? '';
+  const block = dumpYaml(metadata, { lineWidth: -1, noRefs: true })
+    .replace(/^(?=.)/gm, indent)
+    .replaceAll('\n', newline);
+  // Trailing comments lie outside the root node range. Keep public line numbers intact.
+  const offset =
+    exportYaml.endsWith('\n') && !/^\.\.\.(?:\s|$)/m.test(exportYaml)
+      ? exportYaml.length
+      : root.range[0] - indent.length;
+  return exportYaml.slice(0, offset) + block + exportYaml.slice(offset);
 }
 
 /** Hydrate forms from server + session (includes x-apiora-* for Needs etc.). */
