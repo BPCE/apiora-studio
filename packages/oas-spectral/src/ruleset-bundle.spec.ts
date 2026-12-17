@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
@@ -93,6 +94,45 @@ describe('immutable ruleset bundles', () => {
       (await prepareRulesetBundle(other, 'ruleset.yaml', ['resource.txt']))
         .hash,
     ).not.toBe(first.hash);
+  });
+
+  it('recompiles verified sources across runtime upgrades without changing the stored bundle', async () => {
+    const root = await fixture();
+    const prepared = await prepareRulesetBundle(root, 'ruleset.yaml');
+    const bundle = JSON.parse(prepared.bytes.toString());
+    bundle.manifest.runtime['@stoplight/spectral-runtime'] = '1.1.5';
+    const bytes = Buffer.from(JSON.stringify(bundle));
+    const hash = createHash('sha256')
+      .update(JSON.stringify(bundle.manifest))
+      .digest('hex');
+    await rm(root, { recursive: true });
+    const spectral = new Spectral();
+    spectral.setRuleset(await loadRulesetBundle(bytes, hash));
+    expect(await spectral.run({ paths: {} })).toEqual([]);
+    expect(bytes.toString()).toBe(JSON.stringify(bundle));
+    await expect(loadRulesetBundle(bytes, prepared.hash)).rejects.toThrow(
+      'hash mismatch',
+    );
+    bundle.files['functions/check.mjs'] =
+      Buffer.from('changed').toString('base64');
+    await expect(
+      loadRulesetBundle(Buffer.from(JSON.stringify(bundle)), hash),
+    ).rejects.toThrow('Corrupt');
+  });
+
+  it('rejects missing builtin provenance even for a matching manifest hash', async () => {
+    const prepared = await prepareRulesetBundle(
+      await fixture(),
+      'ruleset.yaml',
+    );
+    const bundle = JSON.parse(prepared.bytes.toString());
+    delete bundle.manifest.runtime['@stoplight/spectral-core'];
+    const hash = createHash('sha256')
+      .update(JSON.stringify(bundle.manifest))
+      .digest('hex');
+    await expect(
+      loadRulesetBundle(Buffer.from(JSON.stringify(bundle)), hash),
+    ).rejects.toThrow('Invalid Spectral runtime manifest');
   });
 
   it('fails explicitly on missing/corrupt files before evaluation', async () => {

@@ -282,8 +282,17 @@ export async function loadRulesetBundle(
     throw new Error('Ruleset bundle manifest/hash mismatch');
   }
 
-  if (JSON.stringify(manifest.runtime) !== JSON.stringify(runtime())) {
-    throw new Error('Ruleset bundle requires a different Spectral engine');
+  // Format 1 stores sources, not compiled code. The producer versions are hashed
+  // provenance. Recompile with the worker's fingerprinted builtins after verification.
+  const producer = manifest.runtime;
+  if (
+    !producer ||
+    Object.keys(producer).length !== builtinNames.length ||
+    builtinNames.some(
+      (name) => typeof producer[name] !== 'string' || !producer[name]?.trim(),
+    )
+  ) {
+    throw new Error('Invalid Spectral runtime manifest');
   }
 
   checkPath(manifest.entry);

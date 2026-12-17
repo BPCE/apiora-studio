@@ -160,10 +160,12 @@ never overwrite a path already used for a given hash.
 Only local static module imports and engine-provided Spectral builtins are
 accepted. Remote imports/extends, arbitrary packages, dynamic imports, `require`
 and symlinks are rejected explicitly. Additional packages must be vendored as
-local ESM before preparation; no CDN fallback is available. Runtime versions must
-match the manifest. Spectral builtins and their own dependencies belong to the
-pinned engine image/lockfile, not to this source bundle. Version checks do not
-replace pinning that image by digest.
+local ESM before preparation; no CDN fallback is available. Format-1 runtime versions record which engine prepared the sources. A worker
+verifies the manifest, builtin names and file checksums, then compiles those
+sources with its own pinned Spectral dependencies. Updating their versions
+requires no bundle promotion. Incompatible rules still fail compilation.
+The worker fingerprint includes the installed versions and isolates cached
+results across deployments. Pin the engine image by digest.
 
 These functions execute approved internal JavaScript; they are not a sandbox.
 Blocking resolution does not prove that arbitrary JavaScript cannot perform I/O
