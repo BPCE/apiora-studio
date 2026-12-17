@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.4](https://github.com/BPCE/apiora-studio/compare/v0.35.3...v0.35.4) (2026-12-17)
+
+
+### Bug Fixes
+
+* **linter:** support Spectral upgrades and restore YAML diagnostic navigation ([#245](https://github.com/BPCE/apiora-studio/issues/245)) ([745b8ae](https://github.com/BPCE/apiora-studio/commit/745b8ae41662f5b7ab02965f0ed60758ecc78925))
+
 ## [0.35.3](https://github.com/BPCE/apiora-studio/compare/v0.35.2...v0.35.3) (2026-12-16)
 
 
