@@ -1,6 +1,6 @@
 {
   "name": "@apiora/frontend",
-  "version": "0.35.4",
+  "version": "0.30.0",
   "private": true,
   "description": "Apiora platform Angular application",
   "scripts": {

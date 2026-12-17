@@ -1,6 +1,6 @@
 {
   "name": "@apiora/lint-storage",
-  "version": "0.35.4",
+  "version": "0.30.0",
   "private": true,
   "description": "Immutable S3 reads and writes for Apiora lint snapshots and ruleset bundles",
   "license": "Apache-2.0",
