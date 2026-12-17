@@ -1,0 +1,36 @@
+
+name: Epic
+description: Group related work toward a larger outcome.
+labels: ["epic"]
+
+body:
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: What outcome should this Epic achieve, and why does it matter?
+      placeholder: Describe the expected outcome.
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Define the main capabilities and boundaries of this Epic.
+      placeholder: Describe what is included and excluded, when relevant.
+
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: Define the outcomes required to complete this Epic.
+      placeholder: |
+        - [ ] Expected outcome #1
+        - [ ] Expected outcome #2
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Optional constraints, dependencies, or references.

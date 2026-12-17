@@ -1,0 +1,46 @@
+
+name: Bug
+description: Report an unexpected or incorrect behavior.
+type: "Bug"
+
+body:
+  - type: textarea
+    id: current-behavior
+    attributes:
+      label: Current behavior
+      description: What is happening?
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected behavior
+      description: What should happen instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: How can the issue be reproduced?
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Environment / Evidence
+      description: Optional environment details, logs, or screenshots.
+
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: Define the expected correction and relevant regression checks.
+      placeholder: |
+        - [ ] Expected behavior is restored.
+        - [ ] Relevant regressions are checked.

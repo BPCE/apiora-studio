@@ -1,0 +1,28 @@
+
+name: Task
+description: Describe a specific, actionable piece of work.
+type: "Task"
+
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What needs to be done?
+    validations:
+      required: true
+
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: Define the expected deliverables or outcomes.
+      placeholder: |
+        - [ ] Expected deliverable #1
+        - [ ] Expected deliverable #2
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Optional resources, constraints, or references.

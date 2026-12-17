@@ -1,0 +1,34 @@
+
+name: Feature
+description: Describe a capability or implementation deliverable.
+type: "Feature"
+
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why is this feature needed?
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What will be implemented?
+    validations:
+      required: true
+
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: Define clear, verifiable acceptance criteria.
+      placeholder: |
+        - [ ] Expected behavior #1
+        - [ ] Expected behavior #2
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Optional constraints, dependencies, or references.

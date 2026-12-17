@@ -1,0 +1,36 @@
+
+name: User Story
+description: Describe a user need and its expected outcome.
+type: "User Story"
+
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Provide relevant background, motivations, and constraints.
+      placeholder: Explain the problem, its context, and why it matters.
+
+  - type: textarea
+    id: user-story
+    attributes:
+      label: User Story
+      description: Focus on the user outcome, not the implementation.
+      placeholder: "As a [role], I want [capability], so that [benefit]."
+    validations:
+      required: true
+
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: Define clear, verifiable acceptance criteria.
+      placeholder: |
+        - [ ] Expected behavior #1
+        - [ ] Expected behavior #2
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Optional constraints, dependencies, or references.
