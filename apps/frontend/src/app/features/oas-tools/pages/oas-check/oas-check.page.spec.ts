@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { ToastService } from '@apiora/angular-ui';
 import { of, throwError } from 'rxjs';
@@ -9,6 +10,7 @@ import { AuthService } from '../../../../core/auth/services/auth.service';
 import { OasCheckApiService } from '../../../../core/oas-check/oas-check-api.service';
 import { RulesetsApiService } from '../../../../core/rulesets/rulesets-api.service';
 import { ProjectsService } from '../../../projects/services/projects.service';
+import { OasYamlEditorComponent } from '../../components/oas-yaml-editor/oas-yaml-editor.component';
 import { OasCheckPage } from './oas-check.page';
 
 type CheckPageApi = {
@@ -132,6 +134,26 @@ describe('OasCheckPage', () => {
     fixture.detectChanges();
   });
 
+  it('checks only the latest pending edit, including invalid and cleared inputs', () => {
+    const editor: OasYamlEditorComponent = fixture.debugElement.query(
+      By.directive(OasYamlEditorComponent),
+    ).componentInstance;
+    let pending = 'paths: [';
+    vi.spyOn(editor, 'flushPendingChange').mockImplementation(() =>
+      editor.yamlChange.emit(pending),
+    );
+    page.check();
+    expect(check).toHaveBeenLastCalledWith(expect.objectContaining({ content: pending }));
+    pending = 'openapi: 3.1.0\npaths: {}';
+    page.check();
+    page.check();
+    expect(check).toHaveBeenLastCalledWith(expect.objectContaining({ content: pending }));
+    pending = '';
+    page.check();
+    expect(check).toHaveBeenCalledTimes(3);
+    expect(page.result()?.problems[0]?.code).toBe('empty-spec');
+  });
+
   it('loads catalogue rulesets and runs Spectral check via the API', () => {
     page.yaml.set(`openapi: 3.0.3
 info:
@@ -147,9 +169,9 @@ paths: {}
       rulesetId: null,
     });
     expect(page.result()?.ok).toBe(false);
-    expect(page.result()?.problems.some((problem) => problem.code === 'operation-operationId')).toBe(
-      true,
-    );
+    expect(
+      page.result()?.problems.some((problem) => problem.code === 'operation-operationId'),
+    ).toBe(true);
 
     page.clear();
     expect(page.result()).toBeNull();
