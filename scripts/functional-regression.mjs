@@ -486,7 +486,9 @@ x-folded: >+
       .toContain("Gate reviewers");
     await page.goto(projects + "/" + id + "/paths");
     await button(page, "Add path").click();
-    const last = page.locator("tbody tr").last();
+    // Wait for Angular to render the added row before binding a locator to it.
+    await expect(page.locator("tbody tr")).toHaveCount(2);
+    const last = page.locator("tbody tr").nth(1);
     await last.locator('[formcontrolname="action"]').fill("List accounts");
     const route = last.locator('[formcontrolname="path"]');
     await route.fill("/accounts");
@@ -499,6 +501,43 @@ x-folded: >+
     await expect
       .poll(async () => Object.keys(parse((await read()).content).paths))
       .toEqual(["/customers"]);
+    assert.equal(
+      parse((await read()).content).paths["/customers"].get.summary,
+      "List accounts",
+    );
+
+    const rich = source.replace("Gate ", "Rename ").replace(
+      "paths: {}",
+      `paths:
+  /accounts: # keep
+    parameters: [{name: id, in: query, schema: {type: string}}]
+    x-owner: Accounts
+    get: {description: Details, responses: {'200': {description: OK}}, security: []}
+    post: {responses: {'201': {description: Created}}, security: [{token: []}]}
+    head: {responses: {'204': {description: Empty}}}
+  /occupied: {get: {responses: {}}}`,
+    );
+    const richId = await importProject(rich);
+    const spec = "/projects/" + richId + "/spec";
+    const original = await json(spec);
+    await page.goto(projects + "/" + richId + "/paths");
+    const field = page.locator('[formcontrolname="path"]').first();
+    await expect(field).toHaveValue("/accounts");
+    await field.fill("/occupied");
+    await field.press("Tab");
+    await expect(field).toHaveValue("/accounts");
+    assert.equal((await json(spec)).etag, original.etag);
+    await field.fill("/customers");
+    await field.press("Tab");
+    await expect(page.locator('[formcontrolname="path"]').nth(1)).toHaveValue(
+      "/customers",
+    );
+    const expected = rich.replace("/accounts:", '"/customers":');
+    await expect.poll(async () => (await json(spec)).content).toBe(expected);
+    await page.reload();
+    await expect(field).toHaveValue("/customers");
+    await code(page);
+    assert.equal(await download(page), expected);
   });
   await scenario("endpoint lifecycle", async (page) => {
     const endpointId = await importProject(
