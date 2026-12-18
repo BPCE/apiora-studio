@@ -216,3 +216,35 @@ V8 counts per opening / edit through publication were 13 / 10 → 7 / 3 js-yaml 
 Each build issued 64 spec PUTs, 64 edit jobs and 64 edit runs. Total API requests were 1,566 → 1,571, including variable polling. Total jobs including imports were 223 → 223, Piscina runs 211 → 209. After 12 same-session navigation/edit cycles and idle GC both retained 24.5 MiB. Sampled highs can miss peaks. These runs cannot establish long-term memory stability.
 
 Cold 1,000-line timings were bimodal. The first 15 pairs gave 255 → 357 ms. A separate check alternating fresh Chromium processes against one published project gave 344 → 343 ms across 24 pairs with exact exports and no writes. The expanded fresh-stack series above still has 18 → 21 samples over 300 ms. No small-contract speedup is claimed. Large synchronous tasks remain.
+
+## P1.2 Swagger preview — 18 December 2026
+
+Compared production builds of `e9a50e7` and the local candidate on the same machine with Chromium, isolated NestJS, PostgreSQL, S3 and Piscina. Use the existing environment setup and separate production output directories. With a fresh workspace for each batch, run the following for each lines/version pair in the table. Repeat with the build arguments reversed and four repetitions. Use distinct output files.
+
+```sh
+node scripts/angular-performance-audit.mjs "$state" "$base" swagger "$out" "$lines" "$version" 9 "$candidate"
+node scripts/angular-performance-audit.mjs "$state" "$candidate" memory "$memoryOut" sw 10000 tabs
+```
+
+The six project pages create the preview only on the active Swagger tab. The session projects form state or the last valid editor document through `resolveSwaggerDoc`. The component waits for the lazy bundle and compares order-sensitive JSON before updating Swagger in place or remounting changed operation groups. The original 400 ms typing delay also applied to the first render. Only this first wait was removed. Subsequent edits retain the debounce. Tag comparison now uses the current document and the previous layout, avoiding two whole-document parses. Destruction cancels scheduled restoration and invalidates late callbacks.
+
+A separate instrumented baseline sample measured synchronous projection / serialization / Swagger mount in ms for increasing sizes, respectively 0.4/0/12.4, 1.6/0.4/27.3, 3.3/0.9/34.9 and 3.8/0.9/33.6. At 20k the two edits spent 3.5/1.4 ms comparing tags, 23.5/15.3 ms cloning the overlay and 7.8/4.6 ms dispatching the update. These timings exclude asynchronous React, layout and paint. The end-to-end measurements below include that work and Angular, without attributing all blocking to Swagger.
+
+Cold uses a new browser context, warm reopens the project in that context. Each observation waits for the expected operation, enabled control, no freeze overlay and paint. The two Ace edits must each save exactly once and match readback after Studio metadata removal. Each warm page showed two DOM mounts, two overlay updates and one host removal including a Linter round trip. These are DOM proxies, not proof of disposal. Component tests independently check bundle calls and cancellation.
+
+13 pairs per fixture (9 + 4, alternating build order). An extra batch interrupted by laptop sleep during a baseline editor click was excluded and repeated in full. Values are median ± median absolute deviation. Timing cells show elapsed / blocking ms (sum above 50 ms per long task). First operation is measured from host creation. DOM counts are host descendants. Heap in MiB is the largest of four stage samples and then post-GC while open, not continuous peak allocation.
+
+| Lines / OAS   | Build | Cold             | Warm             | Edit             | Restore           | First operation | DOM    | Peak sample | Retained |
+| ------------- | ----- | ---------------- | ---------------- | ---------------- | ----------------- | --------------- | ------ | ----------- | -------- |
+| 1000 / 2.0    | base  | 817.9±5.7/106±1  | 601.6±6.5/22±1   | 902.3±8.8/22±1   | 901.4±4.9/20±2    | 599.5±4.8       | 501±0  | 46.8±2.6    | 18.8±0   |
+| 1000 / 2.0    | opt   | 407.3±2.7/107±2  | 214.8±0.5/21±1   | 904±1.1/22±1     | 895±4.4/19±2      | 182.5±1.5       | 501±0  | 32.2±1.4    | 18.8±0   |
+| 3000 / 3.0.3  | base  | 942.3±11.1/212±2 | 747.9±0.6/128±1  | 1008±2.4/100±1   | 1003±6.6/96±2     | 609.2±1.8       | 1320±0 | 66.6±3.3    | 23.1±0   |
+| 3000 / 3.0.3  | opt   | 524.1±1.6/210±1  | 333.8±13.8/128±1 | 1008.2±5/101±1   | 999.1±9.3/97±1    | 184.9±1.2       | 1320±0 | 76.3±0.3    | 23.1±0   |
+| 10000 / 3.1.0 | base  | 1603.3±8.2/781±7 | 1397.8±0.6/667±4 | 1559.7±4.9/593±3 | 1566.7±10.2/593±6 | 626.8±2.3       | 5095±0 | 208.5±2.7   | 71.4±0   |
+| 10000 / 3.1.0 | opt   | 1173.4±12/779±5  | 1014.8±0.8/669±3 | 1560.8±6.4/598±2 | 1541.5±14.2/570±9 | 204.2±1.9       | 5095±0 | 219.1±6.3   | 71.4±0   |
+| 20000 / 3.1.0 | base  | 1712±11.6/878±4  | 1514.3±0.3/766±1 | 1683.5±6.2/695±3 | 1677.7±7.5/681±6  | 627.6±1.7       | 5601±0 | 133.6±0.5   | 81.4±0.1 |
+| 20000 / 3.1.0 | opt   | 1293.6±5.9/880±3 | 1098.4±1.2/765±2 | 1686.7±2.2/695±4 | 1669.2±15.3/684±4 | 208.2±1.6       | 5601±0 | 134±0.6     | 81.4±0.1 |
+
+Cold preview improved by 411–430 ms. No consistent reduction in blocking, edit latency or peak heap was demonstrated. Neither the edit debounce nor long browser tasks have been removed.
+
+During 12 open/edit/leave cycles across four 10k projects with tab switches, both builds ended at 73.8 MiB after GC and eight seconds idle. The last three cycles stayed within 73.7–73.8 MiB. Final page counters were 20,180 → 20,052 nodes and 2,208 → 2,196 listeners. Both snapshots still contained two detached Swagger hosts. Candidate retaining paths included the React Redux context through a container and through a bound configuration accessor retaining the DOM node. No progressive growth was demonstrated. Complete instance disposal remains unverified. No private unmount API was used.

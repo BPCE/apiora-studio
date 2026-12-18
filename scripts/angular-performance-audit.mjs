@@ -22,6 +22,7 @@ assert(
     [
       "gate",
       "cycle",
+      "swagger",
       "limits",
       "boundary",
       "business",
@@ -49,7 +50,7 @@ const backend = createRequire(
 const { chromium, expect } = frontend("@playwright/test");
 const { load, CORE_SCHEMA } = frontend("js-yaml");
 const db = new (backend("pg").Pool)({ connectionString: state.databaseUrl });
-const root = resolve(build, "browser");
+let root = resolve(build, "browser");
 const port = mode === "gate" ? 4216 : 4200;
 const origin = "http://127.0.0.1:" + port;
 const assets = new Map();
@@ -1185,7 +1186,7 @@ async function memory(project, s, label) {
   for (let i = 1; i < 4; i++)
     projects.push(
       await admission(
-        fixture(1000, "3.1.0").replace(
+        fixture(Number(parameters[1] ?? 1000), "3.1.0").replace(
           "title: Catalog",
           "title: Project " + label + i,
         ),
@@ -1224,6 +1225,12 @@ async function memory(project, s, label) {
       await page.locator("a.apiora-step-nav-link:has-text('Modeling')").click();
     await page.locator(model).first().waitFor();
     await ready(page);
+    if (parameters[2] === "tabs") {
+      await button(page, "Linter").click();
+      await page.locator("app-swagger-preview").waitFor({ state: "detached" });
+      await button(page, "Swagger UI").click();
+      await ready(page);
+    }
     await page
       .locator(model)
       .filter({ hasText: /^\s*Customer\s*$/ })
@@ -1580,8 +1587,157 @@ async function boundary(label) {
   }
 }
 
+async function swaggerBench() {
+  const [linesArg, version, repetitions] = parameters;
+  const lines = Number(linesArg),
+    count = Number(repetitions);
+  assert(Number.isInteger(count) && count > 0);
+  const source = fixture(lines, version)
+    .replace(
+      "      responses:",
+      "      summary: Original operation\n      responses:",
+    )
+    .replace(/\n# catalog notes/, "");
+  const row = { lines, version };
+  const project = await admission(source, row);
+  assert(checkImport(row));
+  const { id } = project;
+  checkpoint(row);
+  const variants = parameters[3] ? [build, parameters[3]] : [build];
+  for (let i = 0; i < count; i++)
+    for (const variant of i % 2 ? [...variants].reverse() : variants) {
+      root = resolve(variant, "browser");
+      assets.clear();
+      const s = await session();
+      const { page, context, cdp } = s;
+      const host = page.locator(".swagger-preview__host");
+      const usable = async (text) => {
+        await page.waitForFunction(
+          (expected) =>
+            document
+              .querySelector(
+                ".swagger-preview__host .opblock-summary-description",
+              )
+              ?.textContent?.trim() === expected &&
+            !document.querySelector(".swagger-preview__freeze.is-active"),
+          text,
+        );
+        await page
+          .locator(".swagger-preview__freeze.is-active")
+          .waitFor({ state: "detached" });
+        await expect(host.locator(".opblock-summary-control")).toBeEnabled();
+      };
+      await page.addInitScript(() => {
+        const marks = (window.swaggerMarks = {
+          mounts: 0,
+          updates: 0,
+          destructions: 0,
+          readyAt: 0,
+          createdAt: 0,
+        });
+        new MutationObserver((records) => {
+          for (const record of records) {
+            if (
+              record.target.classList?.contains("swagger-preview__host") &&
+              record.addedNodes.length
+            )
+              marks.mounts++;
+            if (
+              record.target.classList?.contains("swagger-preview__freeze") &&
+              record.addedNodes.length
+            )
+              marks.updates++;
+            for (const node of record.removedNodes)
+              if (node.nodeName === "APP-SWAGGER-PREVIEW") marks.destructions++;
+          }
+          if (!marks.createdAt && document.querySelector("app-swagger-preview"))
+            marks.createdAt = performance.now();
+          if (
+            !marks.readyAt &&
+            document.querySelector(
+              ".swagger-preview__host .opblock-summary-control",
+            )
+          )
+            marks.readyAt = performance.now();
+        }).observe(document, { subtree: true, childList: true });
+      });
+      const stats = async () =>
+        page.evaluate(() => ({
+          marks: window.swaggerMarks,
+          dom: document
+            .querySelector(".swagger-preview__host")
+            ?.getElementsByTagName("*").length,
+        }));
+      try {
+        const data = { sample: i, lines, version, variant: basename(variant) };
+        for (const phase of ["cold", "warm"]) {
+          data[phase] = await measure(s, async () => {
+            await open(page, id);
+            await usable("Original operation");
+          });
+          data[phase].preview = await stats();
+        }
+        await button(page, "Code Editor").click();
+        const ace = page.locator(".ace_editor").first();
+        await ace.waitFor();
+        const original = await ace.evaluate((e) =>
+          window.ace.edit(e).getValue(),
+        );
+        assert.equal(original, source);
+        for (const [phase, text] of [
+          ["edit", "Edited operation"],
+          ["restore", "Original operation"],
+        ]) {
+          const yaml = original.replace("Original operation", text);
+          const saved = page.waitForResponse(
+            (r) => r.request().method() === "PUT" && r.url().endsWith("/spec"),
+          );
+          saved.catch(() => {});
+          data[phase] = await measure(s, async () => {
+            await ace.evaluate(
+              (e, value) => window.ace.edit(e).setValue(value, -1),
+              yaml,
+            );
+            await usable(text);
+          });
+          const reply = await saved;
+          assert.equal(reply.status(), 200);
+          const persisted = (await json("/projects/" + id + "/spec")).content;
+          assert.equal(persisted, reply.request().postDataJSON().content);
+          assert.equal(
+            frontend("@apiora/studio-spec").stripApioraStudioExtensionsFromYaml(
+              persisted,
+            ),
+            yaml,
+          );
+          data[phase].preview = await stats();
+        }
+        await button(page, "Linter").click();
+        await host.waitFor({ state: "detached" });
+        await button(page, "Swagger UI").click();
+        await usable("Original operation");
+        await paint(page);
+        data.final = await stats();
+        assert.equal(data.final.marks.mounts, 2);
+        assert.equal(data.final.marks.updates, 2);
+        assert.equal(data.final.marks.destructions, 1);
+        data.puts = s.traffic.filter(
+          (r) => r.method === "PUT" && r.path.endsWith("/spec"),
+        ).length;
+        assert.equal(data.puts, 2);
+        await cdp.send("HeapProfiler.collectGarbage");
+        data.retained = (await metric(cdp)).JSHeapUsedSize;
+        data.counters = await cdp.send("Memory.getDOMCounters");
+        checkpoint(data);
+      } finally {
+        await context.close();
+      }
+    }
+  assert.equal(results.rows.length, count * variants.length + 1);
+}
 try {
-  if (mode === "gate") {
+  if (mode === "swagger") await swaggerBench();
+  else if (mode === "gate") {
     const { runGate } = await import("./functional-regression.mjs");
     await runGate({
       origin,
