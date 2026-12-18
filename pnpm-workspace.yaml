@@ -111,7 +111,7 @@ overrides:
   # Docusaurus 3.10 still requests tinypool 1.x, which has no patched release.
   tinypool: 2.1.2
   'undici@6': 6.29.2
-  'undici@7': 7.30.2
+  'undici@7': 7.30.5
   'vite@7': 7.3.8
   'vitest@4': 4.1.11
   websocket-driver: 0.8.3
