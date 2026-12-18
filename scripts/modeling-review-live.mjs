@@ -163,10 +163,10 @@ async function runScenario(
   );
   await settled(project.id);
   const context = await browser.newContext();
-  await context.addInitScript(
-    (token) => sessionStorage.setItem("apiora.workspace.token", token),
-    state.token,
-  );
+  await context.addInitScript((token) => {
+    if (location.href === "about:blank") return;
+    sessionStorage.setItem("apiora.workspace.token", token);
+  }, state.token);
   const requests = [];
   const responses = [];
   const errors = [];

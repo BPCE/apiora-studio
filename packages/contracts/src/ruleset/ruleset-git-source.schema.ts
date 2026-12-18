@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 export const RULESET_ENTRY_PATH_MAX = 500;
 export const RULESET_REF_MAX = 200;

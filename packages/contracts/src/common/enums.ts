@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 export const PROJECT_TYPES = ['rest', 'asyncapi', 'arazzo'] as const;
 export const projectType = z.enum(PROJECT_TYPES);

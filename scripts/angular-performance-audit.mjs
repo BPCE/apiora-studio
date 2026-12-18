@@ -12,6 +12,7 @@ import {
 import { createServer, request } from "node:http";
 import { createRequire, SourceMap } from "node:module";
 import { resolve, extname, basename } from "node:path";
+import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { gzipSync } from "node:zlib";
 import { performance } from "node:perf_hooks";
@@ -23,6 +24,7 @@ assert(
       "gate",
       "cycle",
       "swagger",
+      "bundle",
       "limits",
       "boundary",
       "business",
@@ -270,6 +272,7 @@ async function session(workspaceToken = state.token) {
     proxy: { server: "http://127.0.0.1:9", bypass: "127.0.0.1" },
   });
   await context.addInitScript((token) => {
+    if (location.href === "about:blank") return;
     sessionStorage.setItem("apiora.workspace.token", token);
     const runs = (window.audit = {
       long: [],
@@ -1587,6 +1590,155 @@ async function boundary(label) {
   }
 }
 
+async function measureStartup(session, action) {
+  const { cdp } = session;
+  let evaluation = 0;
+  const collect = ({ value }) => {
+    for (const event of value) {
+      if (
+        event.name === "EvaluateScript" ||
+        event.name === "v8.evaluateModule"
+      ) {
+        evaluation += event.dur ?? 0;
+      }
+    }
+  };
+  cdp.on("Tracing.dataCollected", collect);
+  await cdp.send("Tracing.start", { categories: "devtools.timeline" });
+  try {
+    const data = await measure(session, action);
+    const complete = once(cdp, "Tracing.tracingComplete");
+    await cdp.send("Tracing.end");
+    await complete;
+    assert(evaluation > 0, "Missing Chromium script evaluation events");
+    data.evaluation = round(evaluation / 1000);
+    data.transfer = await transferred(session.page);
+    return data;
+  } finally {
+    cdp.off("Tracing.dataCollected", collect);
+  }
+}
+
+async function bundleBench() {
+  const [linesArg, version, repetitions, candidate] = parameters;
+  const lines = Number(linesArg);
+  const count = Number(repetitions);
+  assert(Number.isInteger(count) && count > 0);
+  const source = fixture(lines, version);
+  const row = { lines, version };
+  const { id } = await admission(source, row);
+  assert(checkImport(row));
+  checkpoint(row);
+  const variants = candidate ? [build, candidate] : [build];
+  for (let i = 0; i < count; i++) {
+    for (const variant of i % 2 ? [...variants].reverse() : variants) {
+      root = resolve(variant, "browser");
+      assets.clear();
+      const s = await session();
+      const { page, context } = s;
+      const data = { sample: i, lines, version, variant: basename(variant) };
+      try {
+        await page.addInitScript((modelSelector) => {
+          performance.setResourceTimingBufferSize(1000);
+          if (!location.pathname.endsWith("/modeling")) return;
+          const marks = (window.bundleMarks = {});
+          const afterPaint = (key, start = 0) =>
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => {
+                marks[key] = performance.now() - start;
+              }),
+            );
+          new MutationObserver((_, observer) => {
+            const operation = document.querySelector(
+              ".swagger-preview__host .opblock-summary-control",
+            );
+            if (
+              !operation ||
+              operation.disabled ||
+              !document.querySelector(modelSelector)
+            )
+              return;
+            marks.ready = performance.now();
+            afterPaint("projectPaint");
+            observer.disconnect();
+          }).observe(document, { childList: true, subtree: true });
+          document.addEventListener(
+            "click",
+            () => {
+              const start = performance.now();
+              new MutationObserver((_, observer) => {
+                if (!document.querySelector(".ace_text-layer .ace_line"))
+                  return;
+                afterPaint("acePaint", start);
+                observer.disconnect();
+              }).observe(document, { childList: true, subtree: true });
+            },
+            { once: true, capture: true },
+          );
+        }, model);
+        for (const phase of ["cold", "warm"]) {
+          data[phase] = await measureStartup(s, async () => {
+            await page.goto(origin + "/workspace/projects", {
+              waitUntil: "domcontentloaded",
+            });
+            await page
+              .locator(".projects-list__card")
+              .filter({ hasText: "Catalog " + version + " models " + lines })
+              .first()
+              .waitFor();
+          });
+        }
+        for (const phase of ["first", "repeat"]) {
+          const preview = page
+            .locator(".swagger-preview__host .opblock-summary-control")
+            .first();
+          data[phase] = await measure(s, async () => {
+            await open(page, id);
+            await expect(preview).toBeVisible();
+            await expect(preview).toBeEnabled();
+          });
+          const project = data[phase];
+          project.transfer = await transferred(page);
+          project.ace = await measure(s, async () => {
+            await button(page, "Code Editor").click();
+            await page.locator(".ace_editor").first().waitFor();
+            await page.waitForFunction(
+              () =>
+                window.ace
+                  .edit(document.querySelector(".ace_editor"))
+                  .session.getMode().$id === "ace/mode/yaml",
+            );
+          });
+          assert.equal(
+            await page
+              .locator(".ace_editor")
+              .first()
+              .evaluate((e) => window.ace.edit(e).getValue()),
+            source,
+          );
+          project.ace.transfer = (await transferred(page)) - project.transfer;
+          await page.waitForFunction(() => window.bundleMarks.acePaint > 0);
+          const marks = await page.evaluate(() => window.bundleMarks);
+          assert(marks.projectPaint >= marks.ready && marks.ready > 0);
+          Object.assign(project, marks);
+        }
+        checkpoint(data);
+      } finally {
+        await context.close();
+      }
+    }
+  }
+  assert.equal(results.rows.length, count * variants.length + 1);
+}
+
+function transferred(page) {
+  return page.evaluate(() =>
+    ["navigation", "resource"]
+      .flatMap((type) => performance.getEntriesByType(type))
+      .reduce((sum, entry) => sum + entry.transferSize, 0),
+  );
+}
+
 async function swaggerBench() {
   const [linesArg, version, repetitions] = parameters;
   const lines = Number(linesArg),
@@ -1736,7 +1888,8 @@ async function swaggerBench() {
   assert.equal(results.rows.length, count * variants.length + 1);
 }
 try {
-  if (mode === "swagger") await swaggerBench();
+  if (mode === "bundle") await bundleBench();
+  else if (mode === "swagger") await swaggerBench();
   else if (mode === "gate") {
     const { runGate } = await import("./functional-regression.mjs");
     await runGate({

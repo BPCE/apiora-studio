@@ -22,6 +22,7 @@ export async function seedWorkspaceAuth(page: Page): Promise<void> {
   const token = buildFakeWorkspaceToken();
   await page.addInitScript(
     ({ key, value }) => {
+      if (location.href === 'about:blank') return;
       sessionStorage.setItem(key, value);
     },
     { key: AUTH_TOKEN_STORAGE_KEY, value: token },

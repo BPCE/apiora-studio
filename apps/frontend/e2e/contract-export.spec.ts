@@ -40,6 +40,11 @@ for (const identity of ['openapi: 3.0.3', 'swagger: "2.0"']) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await seedWorkspaceAuth(page);
+    await installMockedProjectApi(page, MINIMAL_SPEC_YAML);
+    await page.route('**/v1/health/version', (route) =>
+      route.fulfill({ json: { version: 'dev' } }),
+    );
+    await page.route('**/v1/guidelines', (route) => route.fulfill({ json: { items: [] } }));
     await page.addInitScript((yaml) => {
       localStorage.setItem('Apiora-oas-edit-draft-v1', yaml);
     }, content);

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { paginated } from '../common/pagination';
 import { WorkspaceSchema } from './workspace.schema';

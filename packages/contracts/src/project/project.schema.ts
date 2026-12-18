@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { projectStep, projectType, specFamily } from '../common/enums';
 import { dateTimeField, uuidField } from '../common/openapi';

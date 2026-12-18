@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { countField, dateTimeField, uuidField } from "../common/openapi";
 

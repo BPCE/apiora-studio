@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 export const AuthResponseSchema = z.object({
   token: z.string().meta({

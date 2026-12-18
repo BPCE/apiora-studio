@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 /**
  * UUID field that keeps Zod validation but emits a clean OpenAPI schema
