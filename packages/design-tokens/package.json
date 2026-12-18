@@ -1,6 +1,6 @@
 {
   "name": "@apiora/design-tokens",
-  "version": "0.35.6",
+  "version": "0.35.7",
   "private": true,
   "description": "Apiora design tokens (CSS variables, JSON, TypeScript)",
   "license": "Apache-2.0",

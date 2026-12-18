@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.7](https://github.com/BPCE/apiora-studio/compare/v0.35.6...v0.35.7) (2026-12-18)
+
+
+### Performance Improvements
+
+* **studio:** speed up initial Swagger rendering and guard preview teardown ([#269](https://github.com/BPCE/apiora-studio/issues/269)) ([ca31bd8](https://github.com/BPCE/apiora-studio/commit/ca31bd88fbd264e79aefadf31a53ee82c49a24af))
+
 ## [0.35.6](https://github.com/BPCE/apiora-studio/compare/v0.35.5...v0.35.6) (2026-12-18)
 
 
