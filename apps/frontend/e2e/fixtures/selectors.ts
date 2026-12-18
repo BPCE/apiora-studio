@@ -7,7 +7,8 @@ export const selectors = {
   codeTab: 'button:has-text("Code Editor")',
   formTab: 'button:has-text("API Info")',
   exportButton: 'button:has-text("Export")',
-  swaggerRoot: '.swagger-ui',
+  swaggerRoot:
+    '.swagger-preview:not(:has(.swagger-preview__freeze.is-active)) .swagger-preview__host .swagger-ui',
   aceEditor: '.ace_editor',
   aceTextInput: '.ace_text-input',
   stepNavNeeds: 'a.apiora-step-nav-link:has-text("Needs")',

@@ -4,6 +4,7 @@ import {
   Component,
   effect,
   ElementRef,
+  OnDestroy,
   input,
   signal,
   viewChild,
@@ -37,7 +38,7 @@ const FREEZE_HOLD_MS = 80;
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SwaggerPreviewComponent implements AfterViewInit {
+export class SwaggerPreviewComponent implements AfterViewInit, OnDestroy {
   readonly spec = input.required<OpenApiDocument>();
 
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
@@ -48,6 +49,9 @@ export class SwaggerPreviewComponent implements AfterViewInit {
   private readonly bundleReady = signal(false);
   protected readonly loading = signal(true);
   private lastRenderedJson = '';
+  private lastTagLayout = '';
+  private destroyed = false;
+  private restoreFrame: number | null = null;
   private scrollRestoreTimers: ReturnType<typeof setTimeout>[] = [];
   private freezeReleaseTimer: ReturnType<typeof setTimeout> | null = null;
   private renderGeneration = 0;
@@ -59,9 +63,12 @@ export class SwaggerPreviewComponent implements AfterViewInit {
         return;
       }
 
-      const timeout = setTimeout(() => {
-        void this.render(spec);
-      }, PREVIEW_DEBOUNCE_MS);
+      const timeout = setTimeout(
+        () => {
+          this.render(spec);
+        },
+        this.lastRenderedJson ? PREVIEW_DEBOUNCE_MS : 0,
+      );
 
       onCleanup(() => {
         clearTimeout(timeout);
@@ -73,13 +80,22 @@ export class SwaggerPreviewComponent implements AfterViewInit {
     void this.bootstrap();
   }
 
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.renderGeneration++;
+    this.clearScrollRestoreTimers();
+    if (this.freezeReleaseTimer !== null) clearTimeout(this.freezeReleaseTimer);
+    this.swaggerUi = null;
+  }
+
   private async bootstrap(): Promise<void> {
     const module = await import('swagger-ui-dist/swagger-ui-bundle.js');
+    if (this.destroyed) return;
     this.swaggerBundle = module.default as SwaggerUiBundle;
     this.bundleReady.set(true);
   }
 
-  private async render(spec: OpenApiDocument): Promise<void> {
+  private render(spec: OpenApiDocument): void {
     if (!this.swaggerBundle) {
       return;
     }
@@ -89,9 +105,9 @@ export class SwaggerPreviewComponent implements AfterViewInit {
       this.loading.set(false);
       return;
     }
-    const remountForTags =
-      this.lastRenderedJson.length > 0 &&
-      operationTagLayout(this.lastRenderedJson) !== operationTagLayout(json);
+    const layout = operationTagLayout(spec, json);
+    const remountForTags = !!this.lastRenderedJson && this.lastTagLayout !== layout;
+    this.lastTagLayout = layout;
     this.lastRenderedJson = json;
 
     const host = this.host().nativeElement;
@@ -125,7 +141,7 @@ export class SwaggerPreviewComponent implements AfterViewInit {
         return true;
       }
       if (typeof actions.updateSpec === 'function') {
-        actions.updateSpec(JSON.stringify(spec));
+        actions.updateSpec(this.lastRenderedJson);
         return true;
       }
     } catch {
@@ -206,6 +222,7 @@ export class SwaggerPreviewComponent implements AfterViewInit {
     scrollLeft: number,
     generation: number,
   ): void {
+    if (generation !== this.renderGeneration) return;
     this.clearScrollRestoreTimers();
 
     const restore = () => {
@@ -216,9 +233,10 @@ export class SwaggerPreviewComponent implements AfterViewInit {
       host.scrollLeft = scrollLeft;
     };
 
-    requestAnimationFrame(() => {
+    this.restoreFrame = requestAnimationFrame(() => {
       restore();
-      requestAnimationFrame(() => {
+      this.restoreFrame = requestAnimationFrame(() => {
+        this.restoreFrame = null;
         restore();
         this.hideFreeze(generation);
       });
@@ -237,6 +255,8 @@ export class SwaggerPreviewComponent implements AfterViewInit {
   }
 
   private clearScrollRestoreTimers(): void {
+    if (this.restoreFrame !== null) cancelAnimationFrame(this.restoreFrame);
+    this.restoreFrame = null;
     for (const timer of this.scrollRestoreTimers) {
       clearTimeout(timer);
     }
@@ -246,12 +266,8 @@ export class SwaggerPreviewComponent implements AfterViewInit {
 
 const HTTP_METHODS = new Set(['get', 'put', 'post', 'delete', 'patch', 'head', 'options', 'trace']);
 
-function operationTagLayout(specJson: string): string {
+function operationTagLayout(spec: OpenApiDocument, specJson: string): string {
   try {
-    const spec = JSON.parse(specJson) as {
-      tags?: Array<{ name?: string }>;
-      paths?: Record<string, Record<string, { tags?: unknown } | undefined>>;
-    };
     const root = (spec.tags ?? []).map((tag) => String(tag.name ?? '')).join(',');
     const ops: string[] = [];
     for (const [path, item] of Object.entries(spec.paths ?? {})) {
@@ -259,7 +275,11 @@ function operationTagLayout(specJson: string): string {
         continue;
       }
       for (const [method, operation] of Object.entries(item)) {
-        if (!HTTP_METHODS.has(method.toLowerCase()) || !operation || typeof operation !== 'object') {
+        if (
+          !HTTP_METHODS.has(method.toLowerCase()) ||
+          !operation ||
+          typeof operation !== 'object'
+        ) {
           continue;
         }
         const tags = Array.isArray(operation.tags) ? operation.tags.map(String).join(',') : '';
