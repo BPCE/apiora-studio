@@ -1,4 +1,5 @@
 // Opt-in local profiling only. See docs/validation/angular-performance-audit.md.
+import { checkImport, checkCycles } from "./angular-cycle-checks.mjs";
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
 import {
@@ -429,6 +430,8 @@ async function trace(id) {
   );
   return {
     jobs: jobs.length,
+    superseded: jobs.filter((job) => job.status === "superseded").length,
+    succeeded: jobs.filter((job) => job.status === "succeeded").length,
     piscina: runs.length,
     spectralMs: phases.map((x) => round(x.end - x.start)),
   };
@@ -438,8 +441,23 @@ function stage(row, name) {
 }
 async function cycle(source, row) {
   const project = await admission(source, row);
-  if (!project) return;
-  const { id, saved, lint } = project;
+  if (!checkImport(row)) return;
+  const { id, saved } = project;
+  // Import may enqueue a separate ruleset promotion. Isolate jobs caused by the edit.
+  await expect
+    .poll(
+      async () =>
+        (
+          await db.query(
+            "SELECT count(*)::int AS pending FROM ruleset_promotions WHERE target_project_id=$1 AND completed_at IS NULL",
+            [id],
+          )
+        ).rows[0].pending,
+      { timeout: 90000 },
+    )
+    .toBe(0);
+  const lint = await published(id);
+  const initial = await trace(id);
   const s = await session(),
     { page, context } = s;
   try {
@@ -473,9 +491,10 @@ async function cycle(source, row) {
     const reply = await put;
     row.saveMs = round(performance.now() - t);
     row.saveStatus = reply.status();
-    assert(reply.ok());
+    assert.equal(reply.status(), 200);
     const persisted = await json("/projects/" + id + "/spec");
     assert.notEqual(saved.etag, persisted.etag);
+    assert.equal(persisted.content, reply.request().postDataJSON().content);
     stage(row, "publication");
     const latest = await published(id, lint.publicationId);
     row.saveToPublishedMs = round(performance.now() - t);
@@ -487,6 +506,7 @@ async function cycle(source, row) {
           lint.publicationId,
       )
     ).status;
+    assert.equal(row.stalePage, 409);
     row.latestDiagnostics = latest.total;
     const expected = load(source, { schema: CORE_SCHEMA });
     const schemas = expected.definitions ?? expected.components.schemas;
@@ -499,6 +519,7 @@ async function cycle(source, row) {
       assert.deepEqual(actual[key], expected[key]);
     stage(row, "export");
     const exported = await download(page);
+    assert.equal(exported, persisted.content);
     assert.deepEqual(load(exported, { schema: CORE_SCHEMA }), expected);
     stage(row, "reopen");
     await open(page, id);
@@ -508,14 +529,18 @@ async function cycle(source, row) {
       .first()
       .click();
     await page.locator('input.field-row__name[title="displayName"]').waitFor();
-    assert.deepEqual(
-      load(await download(page), { schema: CORE_SCHEMA }),
-      expected,
-    );
+    assert.equal(await download(page), exported);
     row.specPuts = s.traffic.filter(
       (c) => c.method === "PUT" && c.path.endsWith("/spec"),
     ).length;
     Object.assign(row, await trace(id));
+    row.editJobs = row.jobs - initial.jobs;
+    row.editRuns = row.piscina - initial.piscina;
+    assert.equal(row.editJobs, 1);
+    assert.equal(row.editRuns, 1);
+    assert.equal(row.succeeded, initial.succeeded + 1);
+    assert.equal(row.jobs, row.succeeded + row.superseded);
+    assert.equal(row.specPuts, 1);
     row.full = true;
     delete row.at;
   } finally {
@@ -629,11 +654,13 @@ async function limits() {
         .waitFor();
       row.enabled = await button(page, "Open in OAS Edit").isEnabled();
       await admission(source, row);
+      assert.equal(row.status, units > 500000 ? 400 : 201);
       checkpoint(row);
     }
     for (const units of [20001, 30000, 50000, 100000]) {
       const row = { phase: "admission", lines: units };
       await admission(fixture(units, "3.0.3", "sparse"), row);
+      assert.equal(row.status, 400);
       checkpoint(row);
     }
   } finally {
@@ -1517,6 +1544,9 @@ try {
       bundles: parameters[0],
       parse: frontend("yaml").parse,
     });
+    assert.equal(results.rows.length, 20);
+    assert.equal(new Set(results.rows.map((row) => row.phase)).size, 20);
+    assert(results.rows.every((row) => row.status === "passed"));
     assert.equal(results.errors + results.blocked, 0);
   } else if (mode === "cycle") {
     for (const param of parameters) {
@@ -1531,7 +1561,9 @@ try {
       }
       checkpoint(row);
     }
+    checkCycles(results, parameters);
   } else await special();
+  assert.equal(results.errors + results.blocked, 0);
 } finally {
   await browser.close();
   await db.end();
