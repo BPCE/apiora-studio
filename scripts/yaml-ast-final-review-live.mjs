@@ -220,10 +220,10 @@ try {
     }
     return route.continue();
   });
-  await context.addInitScript(
-    (token) => sessionStorage.setItem("apiora.workspace.token", token),
-    state.token,
-  );
+  await context.addInitScript((token) => {
+    if (location.href === "about:blank") return;
+    sessionStorage.setItem("apiora.workspace.token", token);
+  }, state.token);
   const page = await context.newPage();
   await page.goto(`${frontend}/workspace/projects/${project.id}/modeling`);
   await page.locator(".modeling-explorer__model-name").first().waitFor();

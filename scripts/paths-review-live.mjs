@@ -137,10 +137,10 @@ try {
     await settled(project.id);
     const context = await browser.newContext();
     try {
-      await context.addInitScript(
-        (token) => sessionStorage.setItem("apiora.workspace.token", token),
-        state.token,
-      );
+      await context.addInitScript((token) => {
+        if (location.href === "about:blank") return;
+        sessionStorage.setItem("apiora.workspace.token", token);
+      }, state.token);
       await context.route("http://localhost:3000/**", async (route) => {
         const url = new URL(route.request().url());
         const response = await route.fetch({

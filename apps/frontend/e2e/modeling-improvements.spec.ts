@@ -305,10 +305,9 @@ test('benchmark large-contract drops and record save and preview counts', async 
     });
     expect(saves).toBe(1);
     page.off('request', onRequest);
+    // Leave the active project before removing its mocked API routes.
+    await page.goto('about:blank');
     await page.unrouteAll({ behavior: 'wait' });
-    // Fresh document and session for the next measurement.
-    await page.goto('/workspace');
-    await page.reload();
   }
   await testInfo.attach('modeling-drop-benchmark.json', {
     body: JSON.stringify(measurements, null, 2),

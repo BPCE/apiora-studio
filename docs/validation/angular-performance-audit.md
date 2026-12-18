@@ -248,3 +248,66 @@ Cold uses a new browser context, warm reopens the project in that context. Each 
 Cold preview improved by 411–430 ms. No consistent reduction in blocking, edit latency or peak heap was demonstrated. Neither the edit debounce nor long browser tasks have been removed.
 
 During 12 open/edit/leave cycles across four 10k projects with tab switches, both builds ended at 73.8 MiB after GC and eight seconds idle. The last three cycles stayed within 73.7–73.8 MiB. Final page counters were 20,180 → 20,052 nodes and 2,208 → 2,196 listeners. Both snapshots still contained two detached Swagger hosts. Candidate retaining paths included the React Redux context through a container and through a bound configuration accessor retaining the DOM node. No progressive growth was demonstrated. Complete instance disposal remains unverified. No private unmount API was used.
+
+## Angular bundle optimization — 18 December 2026
+
+Compared production output from `520d759` (0.35.7, including #269) with the local candidate on the same host. Angular 21.2.27, Chromium 140.0.7339.186. Keep the 900,000-byte warning and 1,200,000-byte hard budget. The new baseline had **3,365 bytes** left, down from 3,907 in the original audit.
+
+| Resource    |           Raw bytes |        gzip bytes |      Brotli bytes |
+| ----------- | ------------------: | ----------------: | ----------------: |
+| Initial JS  |   843,079 → 480,755 | 210,149 → 143,866 | 180,498 → 127,473 |
+| Initial CSS |   353,556 → 353,556 |   55,492 → 55,492 |   39,529 → 39,529 |
+| Total       | 1,196,635 → 834,311 | 265,641 → 199,358 | 220,027 → 167,002 |
+
+Headroom is now **365,689 bytes** (65,689 below warning). Follow static `import-statement` edges from main in Angular's `stats.json` and include the global styles file. Sum emitted file lengths, then compress each separately with Node zlib gzip level 9 and default Brotli. Excludes media, HTML and copied assets. Both builds contain 10 initial JS files and 158 lazy JS files totaling 6,345,108 lazy bytes. No identical input path contributed bytes to multiple JS outputs. This check cannot see inside prebundled vendors.
+
+### Cause and scope
+
+- Both root HTTP interceptors import auth services which use shared response schemas. The contracts barrel emitted `import { z } from 'zod'`. The Angular build kept 454,401 bytes of Zod, including 263,831 bytes of locale code. Using `import * as z from 'zod'` consistently in the 34 schema modules lets the bundler follow the individual exports. The generated namespace now contributes 93,120 bytes, including only English (2,688 bytes). A disposable build changing just the compiled import reproduced the reduction. Both ESM and CommonJS retained 108 exports. A local comparison of 58 schemas on nine sample values across both formats matched in 1,044 checks.
+- Other large initial chunks include Angular core/common (190,314 bytes), routing/platform (~90 kB) and forms/UI (~78 kB). Landing, workspace and admin remain route-lazy. Swagger JS (1,410,236 attributed bytes), YAML (97,891) and js-yaml (43,941) remain lazy. Ace loads from local `/ace/` assets on activation with its existing YAML/JSON modes.
+- Swagger styles (177,232 attributed bytes) and both Phosphor styles (138,998) remain global. The workspace logo alone is 1,608,568 bytes outside the Angular budget. No CSS sequencing, branding, validation, authentication or lazy-loading boundary changed. No new runtime requests or dependencies are required.
+
+### Browser protocol
+
+Keep separate Angular outputs for each revision after building workspace packages and writing the frontend version. Use the existing isolated environment instructions above. For each fixture run the following, then repeat in a fresh environment with build arguments reversed and a separate output file.
+
+```sh
+pnpm --filter @apiora/frontend exec ng build --configuration production --stats-json --output-path "$build"
+node scripts/angular-performance-audit.mjs "$state" "$base" bundle "$out" "$lines" "$version" 9 "$candidate"
+```
+
+Alternate order within each batch. Each pair uses the same admitted project. Cold opens the authenticated projects list in a new browser context, warm reloads it. Then open the Modeling deep link twice, waiting for a model and an enabled visible Swagger operation, and open Ace in YAML mode each time, checking exact source. Browser transfer sizes include completed resources and navigation, API responses and browser-estimated headers. The local server gzips eligible assets above 1 KiB. These are loopback results, not BPCE network predictions.
+
+Final two isolated batches only. Each size used 18 pairs (9 per order), giving 72 paired startups. Versions in increasing size order were 2.0, 3.0.3, 3.1.0 and 3.1.0. Excluded exploratory batches used earlier instrumentation or overlapped functional tests. An early trace missed Chromium's `v8.evaluateModule` events. The runner now rejects missing evaluation data. Values are median ± median absolute deviation.
+
+| Build | List | Elapsed ms | Evaluation ms | Script ms | Blocking ms | Transfer bytes |
+| ----- | ---- | ---------: | ------------: | --------: | ----------: | -------------: |
+| base  | cold |  165.5±5.3 |      12.4±0.3 |  25.9±0.7 |         0±0 |  2182631.5±406 |
+| base  | warm |   68.7±0.5 |       7.5±0.2 |  11.2±0.3 |         0±0 |        22684±0 |
+| opt   | cold | 159.8±10.4 |      11.1±0.3 |  24.5±0.7 |         0±0 |  2115917.5±406 |
+| opt   | warm |   68.6±0.7 |       6.2±0.2 |    10±0.3 |         0±0 |        22684±0 |
+
+Evaluation sums CDP script and module evaluation durations. Script is the broader CDP ScriptDuration delta. Blocking sums time above 50 ms per observed long task. The next table gives milliseconds for the whole Playwright project step, first enabled Swagger operation in the DOM with model present, two animation frames later, whole Ace step, and click to two frames after Ace text appeared. Frame marks are rendering proxies. Playwright elapsed times include actionability and polling.
+
+| Lines | Build | Open   |     Project |    Swagger | Project frames |       Ace | Ace frames | Project blocking | Ace blocking |
+| ----: | ----- | ------ | ----------: | ---------: | -------------: | --------: | ---------: | ---------------: | -----------: |
+|  1000 | base  | first  |   573.3±1.5 |  325.8±8.5 |        339.7±2 | 146.9±0.7 |   80.9±3.8 |        107.5±5.5 |          0±0 |
+|  1000 | base  | repeat |    246±15.8 |  149.8±3.9 |      161.8±0.4 |  98.3±0.4 |   49.5±0.2 |           16±1.5 |          0±0 |
+|  1000 | opt   | first  |   573.1±8.1 |  324.2±8.8 |      339.4±7.9 | 146.6±0.9 |   78.6±2.8 |          107±6.5 |          0±0 |
+|  1000 | opt   | repeat |   245.6±0.9 |  149.5±3.1 |        162±0.4 |  98.3±0.4 |   49.6±0.3 |             15±1 |          0±0 |
+|  3000 | base  | first  |   673.1±1.3 | 436.4±10.4 |     454.9±15.4 |  189.4±23 |  104.1±4.3 |        202.5±6.5 |          0±0 |
+|  3000 | base  | repeat |   368.1±8.6 |  270.4±3.6 |      283.1±4.1 | 115.5±0.6 |   66.3±0.4 |            111±2 |          0±0 |
+|  3000 | opt   | first  |   672.7±1.5 |    428.1±9 |        439.1±2 | 165.6±2.6 |  100.2±3.2 |          199±4.5 |          0±0 |
+|  3000 | opt   | repeat |   369.1±8.6 |    271.3±3 |      282.2±5.9 | 115.2±0.4 |   66.4±0.3 |        112.5±1.5 |          0±0 |
+| 10000 | base  | first  |  1089.7±0.7 |  802.7±7.8 |     836.7±12.3 | 331.6±1.3 |  178.6±2.8 |            734±7 |         31±1 |
+| 10000 | base  | repeat |  925.8±15.8 |  645.7±7.3 |      668.3±7.6 | 298.2±0.5 |  142.7±1.3 |            618±6 |         28±1 |
+| 10000 | opt   | first  | 1085.8±13.5 | 799.1±14.3 |     850.8±42.9 | 330.9±1.8 |  179.8±2.4 |         728.5±12 |         30±1 |
+| 10000 | opt   | repeat |     925.8±1 |  649.1±5.8 |      673.5±4.8 | 298.3±0.4 |  143.7±2.2 |        618.5±4.5 |         28±1 |
+| 20000 | base  | first  | 1164.6±17.8 | 859.2±12.9 |   1031.3±123.6 | 365.2±0.4 |  191.7±2.4 |         804±11.5 |       44±2.5 |
+| 20000 | base  | repeat |  1008.3±6.4 |    717±7.1 |      744.8±9.9 | 316.1±1.2 |  161.3±1.7 |          697.5±5 |         36±1 |
+| 20000 | opt   | first  | 1172.2±16.1 | 858.4±10.1 |     898.7±27.4 | 365.3±0.4 |    192±1.6 |         812±13.5 |         45±1 |
+| 20000 | opt   | repeat | 1007.9±15.3 |  713.3±6.5 |     740.7±11.1 | 316.1±1.1 |    162.5±1 |        696.5±7.5 |         36±1 |
+
+First project transfer increased by 10 bytes at every size (659,133, 702,489, 847,886 and 1,021,704 bytes before). Reopening transferred 23,284 bytes. Ace transferred 124,435 bytes initially and zero on repeat. All transfer MADs for these stages were zero.
+
+**Decision.** Keep the import change for a 362,324-byte reduction and 66,714 fewer transferred bytes on cold list startup. Wall-clock startup differences are within the observed variation. No consistent work shift to first use was measured. A preliminary 50 ms difference on small cached opens did not recur in the final pairs. Large project frame marks were bimodal, particularly at 20k. Do not infer a rendering speedup from them. Large synchronous tasks, the 23.16 kB Modeling component style warning and existing CommonJS warnings remain. See [functional checks](functional-regression.md#angular-bundle-validation--18-december-2026).

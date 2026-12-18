@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { GUIDELINE_TITLE_MAX } from './guideline.schema';
 

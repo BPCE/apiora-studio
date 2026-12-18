@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 import { dateTimeField, uuidField } from '../common/openapi';
 import { RulesetGitSyncSchema } from './ruleset-git-source.schema';
