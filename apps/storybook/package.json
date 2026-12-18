@@ -1,6 +1,6 @@
 {
   "name": "@apiora/storybook",
-  "version": "0.35.7",
+  "version": "0.35.8",
   "private": true,
   "description": "Apiora design system catalog (Storybook)",
   "scripts": {
