@@ -80,3 +80,9 @@ The new gate passed 14 of 19 scenarios, with zero browser exceptions or blocked 
 Workspace tests 1,341, backend integration 96, API E2E 70, worker integration 38. Builds, typechecks and lint passed with four existing frontend lint warnings. Playwright passed 89 supplementary tests on port 4215 and all 9 live tests on port 4200. Live Modeling passed 26/26, Paths 9/9 and YAML 1/1 including 304 reuse with zero new jobs.
 
 The first live Security attempt used port 4215, which lacked the API CORS response header. The first YAML review timed out before assertions while project promotions took up to 74 seconds. Confirmed zero pending promotions before rerunning. No timeout or assertion was relaxed. This evidence covers the requested base and local stack only. Recheck CI against current main before merge.
+
+## P1 local verification — 18 December 2026
+
+Run `node --test scripts/angular-cycle-checks.spec.mjs` before the campaign. All 12 runner tests passed. A duplicate import returned 409 and the runner exited nonzero. Use fresh environments for repeated cycles. A successful process must cover every requested case, including explicit 400 rejections over the limit. The gate requires 20 distinct passing scenarios.
+
+On the working tree above `28b17b2`, all 20 real scenarios passed, including six-step navigation, pending saves, path references and all three pinned historical bundles. The 20,000-line export matched storage and reimported with 201. All 13 admission probes matched the existing limits. No page errors or blocked requests were recorded by the audit modes. Unit tests 1,354, backend integration 96, E2E 70, worker 38, Playwright 89 mocked and 9 live, Modeling 26, Paths 9 and YAML 1 passed. The YAML review observed 304 reuse with zero new jobs. See the [paired results and profiling limitation](angular-performance-audit.md#p1-projection-reuse--18-december-2026).

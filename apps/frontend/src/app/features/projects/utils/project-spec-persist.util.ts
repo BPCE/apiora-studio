@@ -1,5 +1,5 @@
 import {
-  loadSpecSnapshotsFromYaml,
+  loadProjectSpecState,
   parseInfoFromOpenApiYaml,
   type OpenApiInfoForm,
   type OpenApiProjectSpecSnapshots,
@@ -56,19 +56,12 @@ export interface ServerSpecState {
 }
 
 export function parseServerSpecState(content: string): ServerSpecState {
-  return {
-    info: parseInfoFromOpenApiYaml(content),
-    snapshots: loadSpecSnapshotsFromYaml(content),
-  };
+  return loadProjectSpecState(content);
 }
 
 export type StudioExtensionSnapshots = Pick<
   OpenApiProjectSpecSnapshots,
-  | 'needs'
-  | 'endpoints'
-  | 'modelingRequestBodies'
-  | 'modelingResponses'
-  | 'modelingParameters'
+  'needs' | 'endpoints' | 'modelingRequestBodies' | 'modelingResponses' | 'modelingParameters'
 >;
 
 export function pickStudioExtensionSnapshots(

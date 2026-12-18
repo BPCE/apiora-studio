@@ -188,3 +188,31 @@ node scripts/angular-performance-summary.mjs "$A" "$A/baseline.json"
 Run as a Bash script so EXIT cleanup executes. Keep private state and temporary traces out of Git and dispose of the temporary directories securely after stopping. The run names select the final successful samples. Exploratory iterations are excluded. Earlier trials can affect workspace list size and cache warmth. Use a fresh isolated database for comparisons. The generator rejects failed matrix runs, unexpected admissions, incorrect counts, foreign requests and page errors. Inspect the boundary rows separately to detect changes to the reproduced failure. Only the compact baseline belongs in the report.
 
 Verification on this base included two production builds, frontend TypeScript, 609 frontend tests, frontend lint with four existing accessibility warnings (parameter editor line 28, schema reference picker lines 3 and 75) and script syntax checks. No application, dependency, infrastructure or build budget edits.
+
+## P1 projection reuse — 18 December 2026
+
+Compared `7e104df` with the local P1 candidate using the same hardened runner, Apple M4 Pro, Node 24.15.0, Chromium 140.0.7339.186, real isolated services and Angular production builds with source maps. Follow the [functional setup](functional-regression.md), add `--source-map` to both builds and alternate their order by pair. Run `cycle 1000:2.0 3000:3.0.3 10000:3.1.0 20000:3.1.0` on a fresh stack for each build. Use nine pairs, six additional pairs for the first two fixtures and sixteen more for the first. Verify identical source hashes, diagnostic totals and complete cycles before comparing. Run separate passes with `APIORA_YAML_PROFILE=1` for V8 coverage and `memory P1 1000` for repeated navigation.
+
+Median ± median absolute deviation, baseline → candidate, milliseconds. Hydration spans the spec resource response end through the first visible model and two animation frames. It includes rendering. Blocking sums long-task time above 50 ms.
+
+| Lines / pairs | Cold            | Warm             | Hydration       | Cold blocking | Warm blocking |
+| ------------- | --------------- | ---------------- | --------------- | ------------- | ------------- |
+| 1,000 / 31    | 355±24 → 362±20 | 226±13 → 197±22  | 249±12 → 253±12 | 100±9 → 99±12 | 19±1 → 17±1   |
+| 3,000 / 15    | 460±8 → 454±9   | 292±13 → 279±2   | 375±8 → 369±9   | 206±6 → 202±6 | 114±1 → 111±2 |
+| 10,000 / 9    | 841±6 → 820±6   | 663±16 → 646±0.3 | 754±3 → 736±5   | 567±5 → 544±4 | 448±4 → 434±5 |
+| 20,000 / 9    | 911±11 → 891±14 | 729±17 → 701±12  | 818±9 → 805±12  | 633±7 → 623±3 | 519±5 → 499±4 |
+
+| Lines  | Edit to PUT response and paint | Main-thread work after response through paint | Sampled JS heap high / retained after GC (MiB) |
+| ------ | ------------------------------ | --------------------------------------------- | ---------------------------------------------- |
+| 1,000  | 734±1 → 734±2                  | 15.4±1.3 → 14.1±1.1                           | 30.0 / 15.3 → 28.1 / 15.3                      |
+| 3,000  | 766±2 → 768±1                  | 20.6±2.0 → 17.5±1.0                           | 64.8 / 17.5 → 59.1 / 17.5                      |
+| 10,000 | 916±12 → 917±3                 | 42.6±1.1 → 28.5±0.8                           | 164.3 / 25.6 → 115.6 / 25.3                    |
+| 20,000 | 1009±15 → 976±2                | 49.7±1.6 → 30.8±3.5                           | 187.5 / 27.4 → 165.6 / 27.6                    |
+
+Each snapshot previously parsed the same text independently for graph safety, identity, extras, Needs, Endpoints, bodies, responses and parameters. Save acknowledgement also read Info. The candidate uses one CORE and one DEFAULT document per operation, preserving merge keys and date handling. Canonical projections and private endpoint payloads retain independent mutable values. Structural validation and the revision-bound AST remain separate.
+
+V8 counts per opening / edit through publication were 13 / 10 → 7 / 3 js-yaml loads for Swagger 2 and 12 / 9 → 6 / 2 for OpenAPI 3. Both builds had 2 / 1 yaml parseDocument calls and 2 / 1 full serializations (two dumps on open and one Document.toString on edit). Source-map positions are dependency-specific. One instrumented run failed the job accounting assertion at 20,000 lines. The third job's status was not recorded. A separate complete profile after waiting for import jobs to settle recorded one superseded import job and one successful edit. Failed profiles are excluded from timing.
+
+Each build issued 64 spec PUTs, 64 edit jobs and 64 edit runs. Total API requests were 1,566 → 1,571, including variable polling. Total jobs including imports were 223 → 223, Piscina runs 211 → 209. After 12 same-session navigation/edit cycles and idle GC both retained 24.5 MiB. Sampled highs can miss peaks. These runs cannot establish long-term memory stability.
+
+Cold 1,000-line timings were bimodal. The first 15 pairs gave 255 → 357 ms. A separate check alternating fresh Chromium processes against one published project gave 344 → 343 ms across 24 pairs with exact exports and no writes. The expanded fresh-stack series above still has 18 → 21 samples over 300 ms. No small-contract speedup is claimed. Large synchronous tasks remain.

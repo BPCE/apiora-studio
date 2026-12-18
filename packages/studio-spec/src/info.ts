@@ -1,5 +1,6 @@
-import { CORE_SCHEMA, dump, load } from 'js-yaml';
+import { dump } from 'js-yaml';
 import { parseDocument } from 'yaml';
+import { readSpecDocument } from './spec-yaml';
 import { stripStudioSourceRanges } from './studio-yaml-source';
 import { detectSpecIdentity, type SpecIdentity } from '@apiora/oas-parser';
 
@@ -184,13 +185,17 @@ export function parseOpenApiSpecVersion(content: string): string {
 }
 
 export function parseOpenApiSpecIdentity(content: string): SpecIdentity {
-  const doc = parseYamlDocument(content);
+  const doc = readSpecDocument(content, 'core');
   return detectSpecIdentity(doc);
 }
 
 export function parseInfoFromOpenApiYaml(content: string): OpenApiInfoForm {
+  return parseInfoFromDocument(readSpecDocument(content, 'core'));
+}
+
+export function parseInfoFromDocument(doc: Record<string, unknown> | null): OpenApiInfoForm {
   const base = createEmptyOpenApiInfoForm();
-  const doc = parseYamlDocument(content);
+
   if (!doc) {
     return base;
   }
@@ -258,7 +263,12 @@ export function parseInfoFromOpenApiYaml(content: string): OpenApiInfoForm {
 }
 
 export function parseOpenApiSpecExtras(content: string): OpenApiSpecExtras {
-  const doc = parseYamlDocument(content);
+  return parseOpenApiSpecExtrasFromDocument(readSpecDocument(content, 'core'));
+}
+
+export function parseOpenApiSpecExtrasFromDocument(
+  doc: Record<string, unknown> | null,
+): OpenApiSpecExtras {
   if (!doc) {
     return { paths: {}, components: createEmptyOpenApiComponents() };
   }
@@ -518,18 +528,6 @@ export function stripApioraStudioExtensionsFromYaml(yaml: string): string {
   return stripStudioSourceRanges(text, parseDocument(text, { keepSourceTokens: true }));
 }
 
-function parseYamlDocument(content: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = loadYaml(content);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return null;
-    }
-    return parsed as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-
 function parseServerEntry(entry: unknown): OpenApiServerForm | null {
   if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
     return null;
@@ -651,10 +649,6 @@ function parseTagEntry(entry: unknown): { name: string; description?: string } |
 
 function readString(value: unknown): string {
   return value == null ? '' : String(value).trim();
-}
-
-function loadYaml(content: string): unknown {
-  return load(content, { schema: CORE_SCHEMA });
 }
 
 function dumpYaml(document: OpenApiDocument): string {
