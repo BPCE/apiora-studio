@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.6](https://github.com/BPCE/apiora-studio/compare/v0.35.5...v0.35.6) (2026-12-18)
+
+
+### Performance Improvements
+
+* **studio:** reuse schema-specific YAML projections during hydration and saves ([#263](https://github.com/BPCE/apiora-studio/issues/263)) ([7e6f34b](https://github.com/BPCE/apiora-studio/commit/7e6f34b97df964b83ff42e83bc102f11bbb5a1aa))
+
 ## [0.35.5](https://github.com/BPCE/apiora-studio/compare/v0.35.4...v0.35.5) (2026-12-17)
 
 
