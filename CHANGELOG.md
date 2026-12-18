@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.8](https://github.com/BPCE/apiora-studio/compare/v0.35.7...v0.35.8) (2026-12-18)
+
+
+### Performance Improvements
+
+* **studio:** reduce the initial Angular bundle by tree-shaking Zod ([#273](https://github.com/BPCE/apiora-studio/issues/273)) ([f948279](https://github.com/BPCE/apiora-studio/commit/f948279c0ea4969beb3c9dd811d770947658e9aa))
+
 ## [0.35.7](https://github.com/BPCE/apiora-studio/compare/v0.35.6...v0.35.7) (2026-12-18)
 
 
