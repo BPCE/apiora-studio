@@ -1,4 +1,4 @@
-import { load } from 'js-yaml';
+import { readSpecDocument } from './spec-yaml';
 
 import { collectPathTemplateParamNamesFromPaths } from './paths';
 
@@ -96,7 +96,12 @@ export function normalizeModelingParameter(param: ModelingParameter): ModelingPa
 }
 
 export function parseModelingParametersFromOpenApiYaml(content: string): ModelingParametersDoc {
-  const doc = parseYamlDocument(content);
+  return parseModelingParametersFromDocument(readSpecDocument(content, 'default'));
+}
+
+export function parseModelingParametersFromDocument(
+  doc: Record<string, unknown> | null,
+): ModelingParametersDoc {
   if (!doc || !(APIORA_MODELING_PARAMETERS_KEY in doc)) {
     return createEmptyModelingParametersDoc();
   }
@@ -188,16 +193,4 @@ function parseModelingParametersPayload(raw: unknown): ModelingParametersDoc {
     apioraModelingParametersVersion: APIORA_MODELING_PARAMETERS_VERSION,
     parameters: parameters.filter((param) => param.id),
   };
-}
-
-function parseYamlDocument(content: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = load(content);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return null;
-    }
-    return parsed as Record<string, unknown>;
-  } catch {
-    return null;
-  }
 }

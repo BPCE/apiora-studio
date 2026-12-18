@@ -1,4 +1,4 @@
-import { load } from 'js-yaml';
+import { readSpecDocument } from './spec-yaml';
 
 import { canonicalizeSpecDocument } from './spec-adapter';
 import type { OpenApiInfoForm } from './info';
@@ -33,7 +33,12 @@ import {
 } from './endpoints-types';
 
 export function parseEndpointsFromOpenApiYaml(content: string): OpenApiEndpointsDoc {
-  const doc = parseYamlDocument(content);
+  return parseEndpointsFromDocument(readSpecDocument(content, 'default'));
+}
+
+export function parseEndpointsFromDocument(
+  doc: Record<string, unknown> | null,
+): OpenApiEndpointsDoc {
   if (!doc) {
     return createEmptyEndpointsDoc();
   }
@@ -592,18 +597,6 @@ function syncEndpointIdCounterFromList(endpoints: ApiEndpointForm[]): void {
     }
   }
   resetEndpointIdCounter(max);
-}
-
-function parseYamlDocument(content: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = load(content);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return null;
-    }
-    return parsed as Record<string, unknown>;
-  } catch {
-    return null;
-  }
 }
 
 function readString(value: unknown): string {

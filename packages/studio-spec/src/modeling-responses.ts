@@ -1,4 +1,5 @@
-import { CORE_SCHEMA, load } from 'js-yaml';
+import { cloneSpecValue } from './spec-record';
+import { readSpecDocument } from './spec-yaml';
 
 import { canonicalizeSpecDocument } from './spec-adapter';
 import {
@@ -19,13 +20,18 @@ export {
 } from './modeling-endpoint-schemas';
 
 export function parseModelingResponsesFromOpenApiYaml(content: string): ModelingEndpointSchemasDoc {
-  const doc = parseYamlDocument(content);
+  return parseModelingResponsesFromDocument(readSpecDocument(content, 'core'));
+}
+
+export function parseModelingResponsesFromDocument(
+  doc: Record<string, unknown> | null,
+): ModelingEndpointSchemasDoc {
   if (!doc) {
     return parseModelingEndpointSchemasPayload(null);
   }
   const fromExtension =
     APIORA_MODELING_RESPONSES_KEY in doc
-      ? parseModelingEndpointSchemasPayload(doc[APIORA_MODELING_RESPONSES_KEY])
+      ? parseModelingEndpointSchemasPayload(cloneSpecValue(doc[APIORA_MODELING_RESPONSES_KEY]))
       : parseModelingEndpointSchemasPayload(null);
   const canonical = canonicalizeSpecDocument(doc);
   return hydrateModelingEndpointSchemasFromOpenApiPaths(
@@ -40,16 +46,4 @@ export function serializeModelingResponsesForExtension(
   doc: ModelingEndpointSchemasDoc,
 ): Record<string, unknown> {
   return serializeModelingEndpointSchemasForExtension(doc);
-}
-
-function parseYamlDocument(content: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = load(content, { schema: CORE_SCHEMA });
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return null;
-    }
-    return parsed as Record<string, unknown>;
-  } catch {
-    return null;
-  }
 }

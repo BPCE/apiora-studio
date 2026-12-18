@@ -1,9 +1,13 @@
+import { detectSpecIdentity } from '@apiora/oas-parser';
 import { CORE_SCHEMA, load } from 'js-yaml';
+
+import { readSpecDocument } from './spec-yaml';
+import { isSpecRecord } from './spec-record';
 import { assertSafeModelingGraph, MODELING_UNSAFE_MESSAGE } from './modeling-graph-safety';
 import {
   APIORA_ENDPOINTS_VERSION,
   type OpenApiEndpointsDoc,
-  parseEndpointsFromOpenApiYaml,
+  parseEndpointsFromDocument,
   reconcileEndpointsWithPathRows,
 } from './endpoints';
 import {
@@ -14,27 +18,26 @@ import {
   type ModelingStudioSnapshots,
   type OpenApiInfoForm,
   type OpenApiSpecExtras,
-  parseInfoFromOpenApiYaml,
-  parseOpenApiSpecExtras,
-  parseOpenApiSpecIdentity,
+  parseInfoFromDocument,
+  parseOpenApiSpecExtrasFromDocument,
 } from './info';
 import {
   createEmptyModelingParametersDoc,
   ensureModelingParametersFromPathTemplates,
-  parseModelingParametersFromOpenApiYaml,
+  parseModelingParametersFromDocument,
   type ModelingParametersDoc,
 } from './modeling-parameters';
 import {
   createEmptyModelingEndpointSchemasDoc as createEmptyRequestBodiesDoc,
-  parseModelingRequestBodiesFromOpenApiYaml,
+  parseModelingRequestBodiesFromDocument,
   type ModelingEndpointSchemasDoc as ModelingRequestBodiesDoc,
 } from './modeling-request-bodies';
 import {
   createEmptyModelingEndpointSchemasDoc as createEmptyResponsesDoc,
-  parseModelingResponsesFromOpenApiYaml,
+  parseModelingResponsesFromDocument,
   type ModelingEndpointSchemasDoc as ModelingResponsesDoc,
 } from './modeling-responses';
-import { type OpenApiNeedsForm, parseNeedsFromOpenApiYaml } from './needs';
+import { type OpenApiNeedsForm, parseNeedsFromDocument } from './needs';
 import {
   ensureOpenApiPathParametersFromTemplates,
   parsePathsFromOpenApiPathsObject,
@@ -128,7 +131,7 @@ export function modelingSnapshotsFromProjectSnapshots(
   };
 }
 
-export function loadSpecSnapshotsFromYaml(content: string): OpenApiProjectSpecSnapshots {
+function readSnapshotSource(content: string) {
   let raw: unknown;
   try {
     raw = load(content, { schema: CORE_SCHEMA });
@@ -136,16 +139,33 @@ export function loadSpecSnapshotsFromYaml(content: string): OpenApiProjectSpecSn
     if (error instanceof RangeError) throw new Error(MODELING_UNSAFE_MESSAGE);
   }
   assertSafeModelingGraph(raw);
-  const specIdentity = parseOpenApiSpecIdentity(content);
+  // CORE keeps dates as strings. Legacy extension readers also resolve merge keys.
+  return { core: isSpecRecord(raw) ? raw : null, defaults: readSpecDocument(content, 'default') };
+}
+
+export function loadSpecSnapshotsFromYaml(content: string): OpenApiProjectSpecSnapshots {
+  return projectSnapshots(readSnapshotSource(content));
+}
+
+export function loadProjectSpecState(content: string) {
+  const source = readSnapshotSource(content);
+  return { info: parseInfoFromDocument(source.core), snapshots: projectSnapshots(source) };
+}
+
+function projectSnapshots({
+  core,
+  defaults,
+}: ReturnType<typeof readSnapshotSource>): OpenApiProjectSpecSnapshots {
+  const specIdentity = detectSpecIdentity(core);
   return completeProjectSpecSnapshots({
     specVersion: specIdentity.version,
     specIdentity,
-    specExtras: parseOpenApiSpecExtras(content),
-    needs: parseNeedsFromOpenApiYaml(content),
-    endpoints: parseEndpointsFromOpenApiYaml(content),
-    modelingRequestBodies: parseModelingRequestBodiesFromOpenApiYaml(content),
-    modelingResponses: parseModelingResponsesFromOpenApiYaml(content),
-    modelingParameters: parseModelingParametersFromOpenApiYaml(content),
+    specExtras: parseOpenApiSpecExtrasFromDocument(core),
+    needs: parseNeedsFromDocument(defaults),
+    endpoints: parseEndpointsFromDocument(defaults),
+    modelingRequestBodies: parseModelingRequestBodiesFromDocument(core),
+    modelingResponses: parseModelingResponsesFromDocument(core),
+    modelingParameters: parseModelingParametersFromDocument(defaults),
   });
 }
 
@@ -231,14 +251,16 @@ export function applyExportYamlToSpecState(
     return { ok: false };
   }
 
-  const specIdentity = parseOpenApiSpecIdentity(trimmed);
+  // Structural validation uses yaml, not js-yaml CORE resolution.
+  const core = readSpecDocument(trimmed, 'core');
+  const specIdentity = detectSpecIdentity(core);
   return {
     ok: true,
-    info: parseInfoFromOpenApiYaml(trimmed),
+    info: parseInfoFromDocument(core),
     snapshots: completeProjectSpecSnapshots({
       specVersion: specIdentity.version,
       specIdentity,
-      specExtras: parseOpenApiSpecExtras(trimmed),
+      specExtras: parseOpenApiSpecExtrasFromDocument(core),
       needs: studioSnapshots.needs,
       endpoints: studioSnapshots.endpoints,
       modelingRequestBodies: studioSnapshots.modelingRequestBodies,

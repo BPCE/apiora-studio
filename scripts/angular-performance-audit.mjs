@@ -353,6 +353,10 @@ async function measure(s, action) {
   const view = await page.evaluate(() => ({
     ...window.audit,
     dom: document.getElementsByTagName("*").length,
+    specEnd: performance
+      .getEntriesByType("resource")
+      .find((r) => new URL(r.name).pathname.endsWith("/spec"))?.responseEnd,
+    now: performance.now(),
   }));
   const calls = traffic.slice(index);
   const delta = (k) => round((next[k] - prev[k]) * 1000);
@@ -362,6 +366,9 @@ async function measure(s, action) {
     script: delta("ScriptDuration"),
     layout: delta("LayoutDuration"),
     style: delta("RecalcStyleDuration"),
+    heap: next.JSHeapUsedSize,
+    hydrationMs:
+      index === 0 && view.specEnd ? round(view.now - view.specEnd) : undefined,
     dom: view.dom,
     long: view.long.length,
     max: Math.max(0, ...view.long),
@@ -430,6 +437,7 @@ async function trace(id) {
   );
   return {
     jobs: jobs.length,
+    jobStatuses: jobs.map((job) => job.status),
     superseded: jobs.filter((job) => job.status === "superseded").length,
     succeeded: jobs.filter((job) => job.status === "succeeded").length,
     piscina: runs.length,
@@ -456,16 +464,44 @@ async function cycle(source, row) {
       { timeout: 90000 },
     )
     .toBe(0);
+  await expect
+    .poll(
+      async () =>
+        (
+          await db.query(
+            "SELECT count(*)::int AS pending FROM lint_jobs WHERE project_id=$1 AND status IN ('queued','running')",
+            [id],
+          )
+        ).rows[0].pending,
+      { timeout: 90000 },
+    )
+    .toBe(0);
   const lint = await published(id);
   const initial = await trace(id);
+  row.importStatuses = initial.jobStatuses;
+  assert.equal(initial.jobs, initial.succeeded + initial.superseded);
   const s = await session(),
     { page, context } = s;
   try {
+    const { cdp } = s;
+    const profileYaml = process.env.APIORA_YAML_PROFILE === "1";
+    if (profileYaml) {
+      await cdp.send("Profiler.enable");
+      await cdp.send("Profiler.startPreciseCoverage", {
+        callCount: true,
+        detailed: false,
+      });
+    }
+    const sample = async (name) => {
+      if (profileYaml)
+        row[name] = calls(await cdp.send("Profiler.takePreciseCoverage"));
+    };
     stage(row, "cold");
     row.cold = await measure(s, () => open(page, id));
     stage(row, "preview");
     row.preview = await measure(s, () => ready(page));
     row.models = await page.locator(model).count();
+    await sample("openCalls");
     stage(row, "warm");
     row.warm = await measure(s, () => open(page, id));
     await ready(page);
@@ -480,6 +516,7 @@ async function cycle(source, row) {
       { timeout: 30000 },
     );
     put.catch(() => {});
+    await sample("warmCalls");
     stage(row, "edit");
     const t = performance.now();
     row.edit = await measure(s, async () => {
@@ -488,7 +525,17 @@ async function cycle(source, row) {
       await page.keyboard.press("Tab");
     });
     stage(row, "save");
+    const preAck = await metric(cdp);
     const reply = await put;
+    const atReply = await metric(cdp);
+    await paint(page);
+    const afterAck = await metric(cdp);
+    row.ackTaskMs = round(
+      (afterAck.TaskDuration - atReply.TaskDuration) * 1000,
+    );
+    row.saveTaskMs = round(
+      (afterAck.TaskDuration - preAck.TaskDuration) * 1000,
+    );
     row.saveMs = round(performance.now() - t);
     row.saveStatus = reply.status();
     assert.equal(reply.status(), 200);
@@ -497,6 +544,7 @@ async function cycle(source, row) {
     assert.equal(persisted.content, reply.request().postDataJSON().content);
     stage(row, "publication");
     const latest = await published(id, lint.publicationId);
+    await sample("editAndSaveCalls");
     row.saveToPublishedMs = round(performance.now() - t);
     row.stalePage = (
       await api(
@@ -530,6 +578,13 @@ async function cycle(source, row) {
       .click();
     await page.locator('input.field-row__name[title="displayName"]').waitFor();
     assert.equal(await download(page), exported);
+    row.apiRequests = s.traffic.filter((c) => c.path.startsWith("/v1/")).length;
+    row.maxSampledHeap = Math.max(
+      ...[row.cold, row.warm, row.preview, row.edit].map((m) => m.heap),
+      afterAck.JSHeapUsedSize,
+    );
+    await cdp.send("HeapProfiler.collectGarbage");
+    row.retainedHeap = (await metric(cdp)).JSHeapUsedSize;
     row.specPuts = s.traffic.filter(
       (c) => c.method === "PUT" && c.path.endsWith("/spec"),
     ).length;
@@ -940,7 +995,7 @@ function calls(coverage) {
       )
         continue;
       if (
-        !/^(?:_debug_node-chunk.mjs:(?:12283|5670)|Document.js:(?:280|320)|public-api.js:43|js-yaml.mjs:(?:2281|2916)|modeling-graph-safety.ts:14|snapshots.ts:131|swagger-preview.component.ts:(?:82|139|116))$/.test(
+        !/^(?:_debug_node-chunk.mjs:(?:12283|5670)|Document.js:(?:280|320)|public-api.js:43|js-yaml.mjs:(?:2301|2936)|modeling-graph-safety.ts:14|snapshots.ts:131|swagger-preview.component.ts:(?:82|139|116))$/.test(
           hit.label,
         ) &&
         fn.functionName !== "template"

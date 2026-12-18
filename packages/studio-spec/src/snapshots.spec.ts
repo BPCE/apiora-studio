@@ -7,6 +7,7 @@ import {
   applyExportYamlToSpecState,
   buildProjectExportYaml,
   loadSpecSnapshotsFromYaml,
+  loadProjectSpecState,
 } from './snapshots';
 
 describe('openapi-project-spec-snapshots', () => {
@@ -160,4 +161,73 @@ x-apiora-modeling-parameters:
     ]);
     expect(snapshots.modelingParameters.parameters).toEqual([]);
   });
+});
+
+describe('schema-specific snapshot projections', () => {
+  const content = [
+    'openapi: 3.1.0',
+    'info: { title: Catalog, version: 2026-01-02 }',
+    'paths: {}',
+    'components:',
+    '  schemas:',
+    '    Sample: &sample',
+    '      type: string',
+    '      enum: [2026-01-02, null, false, 42, "42"]',
+    '    Copy: *sample',
+    'x-defaults: &defaults',
+    '  whos: Customers',
+    '  whosUsers: true',
+    'x-apiora-needs:',
+    '  <<: *defaults',
+  ].join('\n');
+
+  it('keeps CORE date strings and scalar types while resolving DEFAULT merge keys', () => {
+    const { info, snapshots } = loadProjectSpecState(content);
+    expect(info.version).toBe('2026-01-02');
+    expect(snapshots.specExtras.components['schemas']).toMatchObject({
+      Sample: { enum: ['2026-01-02', null, false, 42, '42'] },
+    });
+    expect(snapshots.needs).toMatchObject({ whos: 'Customers', whosUsers: true });
+    expect(info).toEqual(parseInfoFromOpenApiYaml(content));
+    expect(snapshots).toEqual(loadSpecSnapshotsFromYaml(content));
+  });
+
+  it('isolates mutable projections and follows exact source changes', () => {
+    const first = loadProjectSpecState(content);
+    first.snapshots.specExtras.components['schemas'] = {};
+    first.info.title = 'Changed';
+    const second = loadProjectSpecState(content);
+    expect(second.info.title).toBe('Catalog');
+    expect(second.snapshots.specExtras.components['schemas']).toHaveProperty('Copy');
+    expect(
+      loadProjectSpecState(content.replace('Customers', 'Partners')).snapshots.needs?.whos,
+    ).toBe('Partners');
+  });
+
+  it('does not turn a CORE-only failure into a DEFAULT failure', () => {
+    const tagged = 'x-apiora-needs: { whos: !!timestamp 2026-01-02 }';
+    const snapshots = loadSpecSnapshotsFromYaml(tagged);
+    expect(snapshots.needs?.whos).toContain('2026');
+    expect(snapshots.specExtras.paths).toEqual({});
+  });
+});
+
+it('isolates nested extras shared by aliases across request and response projections', () => {
+  const snapshots = loadSpecSnapshotsFromYaml(
+    [
+      'openapi: 3.1.0',
+      'paths: {}',
+      'x-apiora-modeling-request-bodies: &payload',
+      '  schemas:',
+      '    post:/orders:',
+      '      schemaExtras: { example: { id: 7 } }',
+      'x-apiora-modeling-responses: *payload',
+    ].join('\n'),
+  );
+  const request =
+    snapshots.modelingRequestBodies.schemas['post:/orders']?.schemaExtras?.['example'];
+  const response = snapshots.modelingResponses.schemas['post:/orders']?.schemaExtras?.['example'];
+  expect(request).toEqual({ id: 7 });
+  expect(response).toEqual(request);
+  expect(response).not.toBe(request);
 });

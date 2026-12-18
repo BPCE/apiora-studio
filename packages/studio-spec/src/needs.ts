@@ -1,4 +1,4 @@
-import { load } from 'js-yaml';
+import { readSpecDocument } from './spec-yaml';
 
 export const APIORA_NEEDS_EXTENSION_KEY = 'x-apiora-needs';
 export const APIORA_NEEDS_VERSION = 1;
@@ -42,7 +42,10 @@ export function createEmptyOpenApiNeedsForm(): OpenApiNeedsForm {
 }
 
 export function parseNeedsFromOpenApiYaml(content: string): OpenApiNeedsForm {
-  const doc = parseYamlDocument(content);
+  return parseNeedsFromDocument(readSpecDocument(content, 'default'));
+}
+
+export function parseNeedsFromDocument(doc: Record<string, unknown> | null): OpenApiNeedsForm {
   if (!doc) {
     return createEmptyOpenApiNeedsForm();
   }
@@ -154,18 +157,6 @@ function parseNeedRow(entry: unknown): OpenApiNeedRowForm | null {
     outputs: readString(record['outputs']),
     goal: readString(record['goal']),
   };
-}
-
-function parseYamlDocument(content: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = load(content);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return null;
-    }
-    return parsed as Record<string, unknown>;
-  } catch {
-    return null;
-  }
 }
 
 function readString(value: unknown): string {
