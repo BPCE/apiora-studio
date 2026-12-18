@@ -1,6 +1,6 @@
 # Phase 6 — Piscina as the sole engine
 
-Local validation on 5 November 2026. Branch `feat/linter-v2`. No commit, push or OpenShift deployment. Previous phases were already present in the repository: this report covers only this batch.
+Local validation on 5 November 2026. Branch `feat/linter-v2`. No commit, push or cluster deployment. Previous phases were already present in the repository: this report covers only this batch.
 
 ## Verified environment
 
@@ -92,7 +92,7 @@ The HTTP test uses real save/read controllers, use cases and ports, PostgreSQL, 
 - Projectless check: HTTP 202, idempotency, other workspace rejected, no project created, complete result, project state unchanged, expiry and purge verified.
 - Inaccessible filesystem conversion isolated, durable retry intent, recovery by a new service instance and a single primary job per converted project.
 - No real business contract added: evidence concerns the authorized BPCE corpus, not production observation or load measurement.
-- No new linter Compose image/service or OpenShift deployment in this phase: the compiled consumer starts separately; image delivery/sizing remains phase 7.
+- No new linter Compose image/service or cluster deployment in this phase: the compiled consumer starts separately; image delivery/sizing remains phase 7.
 - No silent conversion of jobs for another Piscina build: only the old legacy identity is transitioned automatically. Future build updates require a coordinated decision for incompatible requests.
 - S3/PG non-atomicity for one-off checks: a crash after upload and before insert may leave a `checks/` orphan, without an invalid job. Configure a dedicated prefix lifecycle rule longer than 24 h, e.g. two days, before durable use. This batch does not install it on SeaweedFS. No generic GC or project snapshot/bundle purge.
 - Schemas/migrations remain in the backend process. No production option can reactivate a historical Spectral runner. `nest build` cleans its output directory first; absence of runner, scheduler, execution use case and `test/support/legacy` helpers in the distribution was verified; historical types/models may remain.

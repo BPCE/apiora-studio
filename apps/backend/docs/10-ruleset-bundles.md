@@ -122,5 +122,5 @@ pnpm --filter @apiora/backend test:integration --runInBand
 ```
 
 Integration tests use their own PostgreSQL/S3 containers without migrating the
-development database. Real Scality BPCE is not required; the same AWS SDK
-configuration is used for Scality, SeaweedFS and LocalStack.
+development database. The same AWS SDK configuration supports SeaweedFS,
+LocalStack and other S3-compatible stores.

@@ -68,7 +68,7 @@ The same commit port persists a consistent CRDT document snapshot after merging 
 
 ## 4. Target PostgreSQL schema
 
-Indicative names become contracts in phase 1. Dates use `timestamptz`, SHA-256 hashes use hexadecimal, identifiers use UUIDs and counters use bigint. S3 references include key, hash, size and a nullable `versionId`, depending on Scality configuration. The S3 ETag is not an application hash.
+Indicative names become contracts in phase 1. Dates use `timestamptz`, SHA-256 hashes use hexadecimal, identifiers use UUIDs and counters use bigint. S3 references include key, hash, size and a nullable `versionId`, depending on bucket versioning. The S3 ETag is not an application hash.
 
 | Table / extension        | Essential columns and constraints                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -129,7 +129,7 @@ GET lint exposes current fields plus `status`, `requestedGeneration`, `published
 sequenceDiagram
   participant F as Angular
   participant B as Backend
-  participant S as Scality S3
+  participant S as S3-compatible object storage
   participant D as PostgreSQL
   participant L as Linter
   participant P as Piscina / Spectral
@@ -204,7 +204,7 @@ Piscina remains a local computation mechanism; PostgreSQL is the queue. One CPU 
 
 The parent handles I/O, heartbeats and backpressure. Deadlines interrupt tasks for real; test cancellation semantics of the pinned Piscina version and replace workers if necessary. No Spectral fallback on the backend or parent thread when a worker is missing. Validate worker entry point and protocol at startup; readiness fails for an inconsistent distribution. SIGTERM: stop claims, maintain leases during the grace period, complete or cancel tasks, and allow unfinished work to be recovered; no infinite await.
 
-Separate frontend/backend/linter deployments. Images built from sources and lockfile, arbitrary OpenShift UID compatibility, read-only rootfs, bounded and writable tmp/emptyDir, internal CAs, injected secrets, no Git on linter startup. Total connection pool = sum across replicas and services, with migration/operations headroom. Linter SQL permissions: read required identities and perform authorized queue/result/state operations, no catalogue administration or project metadata changes. Linter S3 permissions are read-only; separate GC has deletion rights.
+Separate frontend/backend/linter deployments. Images built from sources and lockfile, support for arbitrary user IDs, read-only rootfs, bounded and writable tmp/emptyDir, internal CAs, injected secrets, no Git on linter startup. Total connection pool = sum across replicas and services, with migration/operations headroom. Linter SQL permissions: read required identities and perform authorized queue/result/state operations, no catalogue administration or project metadata changes. Linter S3 permissions are read-only; separate GC has deletion rights.
 
 JSON logs correlated by job/project/revision/bundle/engine/attempt, without YAML, tokens or signed URLs. Metrics: queued depth and age, running jobs, preparation/computation/publication durations, lease recovery, retries, technical errors, supersessions, cache hits/misses/evictions, RSS and CPU time. No project ID metric label. Export compatible with Prometheus/internal collection; configurable tracing without mandatory SaaS. Readiness = valid protocol/build and ability to consume; liveness = live parent loop, without systematic restarts on S3 outages. HPA based on age/depth and resources after measurement, subject to PostgreSQL connection limits.
 
@@ -226,4 +226,4 @@ JSON logs correlated by job/project/revision/bundle/engine/attempt, without YAML
 | A13     | Verified worker availability, no implicit fallback        | Missing worker, missing internal dependency                       |
 | H01–H03 | Hermetic inputs, purity corpus, runtime manifest          | No incident attribution without evidence                          |
 
-Trade-offs: uploading first adds save latency and recoverable orphans; promotion fanout is asynchronous but freshness is immediately verifiable; duplicate computations are possible while publication remains protected; offline analysis requires preparing external resources; multi-client PUT conflicts need explicit resolution until Yjs; module caches require recycling even with an LRU. Retention, quotas, SLOs and BPCE collection connectivity will be quantified through measurement and configuration without changing these invariants.
+Trade-offs: uploading first adds save latency and recoverable orphans; promotion fanout is asynchronous but freshness is immediately verifiable; duplicate computations are possible while publication remains protected; offline analysis requires preparing external resources; multi-client PUT conflicts need explicit resolution until Yjs; module caches require recycling even with an LRU. Retention, quotas, SLOs and connectivity to the telemetry collector will be quantified through measurement and configuration without changing these invariants.

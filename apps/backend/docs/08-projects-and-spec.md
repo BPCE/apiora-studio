@@ -206,7 +206,7 @@ project_lint_state            # Drizzle schema
 `SpecSnapshotPort` exposes only `put(projectId, yaml)` and `read(reference)`.
 `S3SpecSnapshotAdapter` accepts an SDK v3 `S3Client` and an existing bucket;
 its caller owns client configuration and lifecycle. No Nest provider or autosave
-wiring is enabled yet. Configure the Scality endpoint, region, credentials,
+wiring is enabled yet. Configure the S3-compatible storage endpoint, region, credentials,
 path-style addressing as required, bounded SDK retries and request timeouts at
 composition time. The integration tests show a complete local configuration.
 
@@ -249,9 +249,9 @@ Production bucket policy must prevent arbitrary overwrites/deletes of referenced
 objects and lifecycle expiry of live snapshots; this adapter protects its own
 writes, not administrative S3 clients. Versioning protects exact reads against
 replacement but not deletion of the referenced version. Before deployment,
-verify conditional PUT semantics against the target Scality release; there is
+verify conditional PUT semantics against the target object store version; there is
 no unsafe HEAD-then-PUT fallback. LocalStack tests validate the S3 protocol
-contract locally, not a BPCE deployment. External `$ref` resource capture and
+contract locally, not a live deployment. External `$ref` resource capture and
 logical document URIs remain for subsequent phase-2 work.
 
 Run from the repository root (Docker required, isolated containers only):
@@ -268,7 +268,7 @@ pnpm --filter @apiora/backend exec tsc --noEmit -p tsconfig.build.json
 > do not configure a per-project storage switch.
 
 The snapshot adapter is now composed by Nest from `APIORA_S3_*`; the same SDK
-client configuration targets SeaweedFS or Scality. An empty `APIORA_S3_PROJECT_IDS`
+client configuration targets SeaweedFS or another S3-compatible store. An empty `APIORA_S3_PROJECT_IDS`
 keeps legacy projects unchanged. Select project UUIDs only with a registered, immutable
 `APIORA_LINT_RULESET_VERSION_ID` matching the project's selected/default ruleset.
 This batch does not register fictitious bundle hashes or implement bundle promotion.

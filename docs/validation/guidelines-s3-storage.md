@@ -27,7 +27,7 @@ The audited runtime references are the configuration, local adapter, ruleset cac
 seeder, importer, catalogue service and project/ruleset/workspace port consumers.
 The two file-path utility files have no production call sites. Legacy test-only
 lint adapters retain filesystem fixtures; they are not deployed worker code.
-There are no Kubernetes, Helm or BPCE OpenShift manifests in this repository.
+There are no Kubernetes manifests or Helm charts in this repository.
 The previous Compose setup mounted `apiora_data:/data`. Compose now runs the
 backend with a read-only root and writable temporary storage. PostgreSQL and
 SeaweedFS keep their existing data volumes.
@@ -41,8 +41,8 @@ did not replace `STORAGE_PORT`, its local source imports or its Git cache.
 
 `STORAGE_PORT` resolves directly to the existing S3 adapter. The API shares one
 injected S3 client across mutable objects, immutable snapshots and published
-bundles. SeaweedFS supplies the service in Compose. OpenShift uses its configured
-Scality endpoint, bucket and credentials. PostgreSQL retains its existing data.
+bundles. SeaweedFS supplies the service in Compose. For other deployments, configure the
+S3 endpoint, bucket and credentials. PostgreSQL retains its existing data.
 
 An explicit `APIORA_RULESET_PATH` remains a read-only input for a self-contained
 ruleset, including the offline test fixture. It is published through S3 and
@@ -149,10 +149,10 @@ conflicts require investigation; a clean exit alone is not permission to delete
 any volume. Back up PostgreSQL and S3 as well. This is not a default-Guidelines
 migration and it does not migrate or republish immutable versions.
 
-## OpenShift rollout and PVC decommissioning
+## Kubernetes rollout and PVC decommissioning
 
-The BPCE deployment configuration is maintained outside this repository. Apply
-these changes there after reviewing the inventory:
+For deployments that use a persistent volume claim (PVC), apply
+these changes after reviewing the inventory:
 
 1. Preserve existing PostgreSQL and S3 secrets/configuration and all immutable
    snapshot/bundle objects. Confirm the application principal has bucket access,
@@ -165,10 +165,10 @@ these changes there after reviewing the inventory:
 3. Provide writable ephemeral `/tmp` (for example an `emptyDir` with a reviewed
    512 MiB limit) and sufficient container memory for bounded source archives,
    clones and bundle preparation. Root filesystem can remain read-only. No
-   persistent Git checkout is required. Keep corporate Git/Scality CA settings.
+   persistent Git checkout is required. Retain any required CA certificates for Git and S3.
 4. Test cold bootstrap, warm restart with Git blocked, multiple API replicas,
    candidate sync/promotion and a contract save/lint/read using the deployed worker.
-   Verify readiness during Scality outage and restoration.
+   Verify readiness during an object storage outage and after recovery.
 5. Observe the rollout without the application data mount. Preserve the detached
    PVC and backups until explicit operational approval authorizes deletion.
 
@@ -201,9 +201,9 @@ failure is reproduced by making the fixture repository unavailable; this checks
 the Git acquisition boundary without relying on a public service. Authorization
 and transport faults additionally use focused adapter/bootstrap tests.
 
-Scality itself and BPCE OpenShift are not available locally. Bucket permissions,
+Local tests do not cover the target deployment environment. Bucket permissions,
 TLS/proxy behavior, whole-object consistency, request size limits, timeout policy,
-resource limits and deployment manifest changes must be validated there. No
+resource limits and deployment manifest changes must be validated in that environment. No
 AWS-specific service, new conditional-write protocol, queue, job mechanism or
 compiled-ruleset cache is introduced by this change. Existing immutable-object
 conditional writes keep their previous behavior.
@@ -384,6 +384,6 @@ dependencies up. The API and worker containers had read-only roots and no
 persistent mounts. Restarting the API with Git HTTPS disabled preserved the three
 published version IDs, hashes and object keys.
 
-Before an OpenShift rollout, inventory the existing PVC and copy any
-nonreproducible legacy objects where required. Scality and OpenShift behavior still
-requires validation at BPCE. The production PVC remains available for rollback.
+Before a Kubernetes rollout, inventory the existing PVC and copy any
+nonreproducible legacy objects where required. Validate storage and rollout behavior
+in the target environment. Retain the PVC for rollback until deletion is approved.

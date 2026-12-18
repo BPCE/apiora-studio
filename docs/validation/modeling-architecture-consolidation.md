@@ -678,16 +678,16 @@ cyclic refusal without save, shared anchors/read-only aliases, referenced-model
 removal refusal, inline request edits, opaque payloads, rename followed by another
 edit, inverse/no-op saving, navigation flush, 412 preservation, project switching,
 reorder, export/download and reload. These are local mocked-API scenarios, not a
-new replay against a live BPCE backend, PostgreSQL, S3 or durable worker. Existing
+new replay against a live backend, PostgreSQL, S3 or durable worker. Existing
 backend/linter unit and Spectral reference tests pass; no production dataset or
-BPCE environment was available for certification. Real lint-cache hit/miss and
+deployed environment was available for certification. Real lint-cache hit/miss and
 cross-service network traffic were not newly measured by this YAML-focused review.
 
 Residual risks are explicit: cold sparse positioning is slower, large synchronous
 browser tasks remain, snapshot hydration still parses eight times with mixed
 schemas, empirical tails/memory samples are limited, and custom/production
 contracts beyond the test corpus are unverified. Validate the sparse-fallback rate
-and worker latency on representative sanitized BPCE workloads before treating
+and worker latency on representative sanitized workloads before treating
 these package microbenchmarks as a production capacity estimate. A later source-map
 reuse/off-thread investigation must preserve diagnostic parity and require no new
 network opening.
@@ -823,10 +823,10 @@ checks also pass. No significant worker throughput improvement or degradation is
 inferred from these small timing differences: enrichment remains disabled there.
 At 50,000 lines the wide-schema stress fixture produces 119,990 Business diagnostics
 and approaches/exceeds the existing 30,000 ms task default on main already. It is
-not certified to fit the default 256 MiB worker heap or a BPCE pod's CPU/memory quota.
+not certified to fit the default 256 MiB worker heap or the target pod's CPU/memory quota.
 That is an existing workload/resource boundary, not a sparse-fallback regression.
 Do not treat this stress point as a guaranteed production SLA or change limits to
-make it pass. Representative BPCE input sizes and configured budgets still need
+make it pass. Representative input sizes and configured budgets still need
 capacity sign-off in the target environment.
 
 The first screening run also attempted optional full enrichment of every Business
@@ -930,7 +930,7 @@ SPECTRAL_REVIEW_MICRO_ONLY=1 SPECTRAL_REVIEW_OUTPUT=/tmp/spectral-fallbacks.json
   built worker image/runtime. During overlap, old workers drain old-engine requests;
   new workers claim new-engine requests. Without a matching worker, jobs wait rather
   than being processed under the wrong identity. The review does not certify a
-  particular BPCE deployment's rollout automation. A future stored-result semantic
+  particular deployment's rollout automation. A future stored-result semantic
   change would need a targeted reanalysis policy; no global invalidation is justified
   for the present worker path.
 
@@ -973,7 +973,7 @@ Observed browser HTTP origins were `127.0.0.1:4200` and logical `localhost:3000`
 the latter was forwarded to the isolated real API at `127.0.0.1:3107`. API/worker used
 local PostgreSQL and S3. Non-loopback browser requests were blocked, and no denied
 non-loopback Node connection was recorded. This is an application-level controlled
-egress test, not a packet capture or a certification of BPCE production routing.
+egress test, not a packet capture or a certification of production routing.
 There are no new production network destinations, remote imports, worker endpoints
 or frontend-to-storage/database connections in this diff.
 

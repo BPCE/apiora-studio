@@ -190,7 +190,7 @@ uses a writable temporary mount for Git and ruleset preparation.
 
 Set `APIORA_S3_ENDPOINT`, `APIORA_S3_BUCKET`, `APIORA_S3_REGION` and
 `APIORA_S3_FORCE_PATH_STYLE` in `.env`; credentials belong in `.env.secrets`
-(local values: `test` / `test`). For Scality, supply the BPCE endpoint, bucket,
+(local values: `test` / `test`). For S3-compatible storage, supply the endpoint, bucket,
 region and credentials; the Nest adapter is identical. Compose uses
 `APIORA_S3_DOCKER_ENDPOINT` if its in-network endpoint needs overriding.
 

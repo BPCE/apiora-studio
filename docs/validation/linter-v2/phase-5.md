@@ -43,7 +43,7 @@ The report is bounded to the first 25 selected pairs: an empty selection or one 
 
 The legacy identifier remains the existing contract `spectral-legacy-v1`, not a build fingerprint; pairs come from the actually executed job and its immutable inputs, while v2 has its exact identity. Local comparison demonstrates parity for the six cases, not all catalogue specifications or arbitrary legacy builds. External document `$ref` remains an explicit v2 limit: a technical execution failure must not be interpreted as either a business difference or parity.
 
-Before progressive activation: Git review, cohort and observation duration definition for real projects, review of all differences and not-comparable/degraded results. No real Scality BPCE test, OpenShift load, switch, v2 publication epoch or dashboard added. No v2 publication, commit or push.
+Before progressive activation: Git review, cohort and observation duration definition for real projects, review of all differences and not-comparable/degraded results. No production storage test, cluster load test, switch, v2 publication epoch or dashboard added. No v2 publication, commit or push.
 
 ## Files in this batch
 

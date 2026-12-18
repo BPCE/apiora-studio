@@ -165,15 +165,15 @@ Tests: pause v1, save v2, reject v1 publication; ruleset change without save; tw
 
 Acceptance: editor and diagnostics navigation retain functional behaviour, explicit freshness, no loss of historical diagnostics. Rollback: new epoch and legacy request through the protected bridge, never reactivation of the old unrestricted upsert. Immutable storage and CAS remain.
 
-## Phase 7 — OpenShift, load and deferred retirement
+## Phase 7 — Kubernetes, load and deferred retirement
 
-Dependency: approved phase 6. Deliver separate images and OpenShift manifests (new `deploy/openshift/` unless internal conventions prevail), development Compose and S3 tests, single migration Job, probes, requests/limits, emptyDir, RBAC/NetworkPolicy/secrets, metrics and graceful shutdown. Measure the corpus and representative loads before setting threads/HPA/quotas/SLOs.
+Dependency: approved phase 6. Deliver separate images and Kubernetes manifests, development Compose and S3 tests, single migration Job, probes, requests/limits, emptyDir, RBAC/NetworkPolicy/secrets, metrics and graceful shutdown. Measure the corpus and representative loads before setting threads/HPA/quotas/SLOs.
 
 Files: frontend/backend/linter Dockerfiles as needed for UID support, `compose.yaml`, `.github/workflows/{ci,publish-image}.yml`, `scripts/k6/lint-load.js`, manifests and operations documentation. Preserve current ports; no HTTP linter trigger service.
 
 Tests: arbitrary UID/read-only rootfs, multiple consumers, rolling update with two engines, protocol compatibility, kill before/after claim/publication, DB/S3 outage, backlog/drain, connection limits, bounded disk/cache, large-contract and diagnostic load, GC invariants with tombstones and upload retries. Restore objects/database consistently in a recovery exercise.
 
-Acceptance: metrics and alerts usable in BPCE infrastructure, SLOs and budgets based on documented measurements, no shared local volume as the source of truth. Remove memory scheduler and legacy bridge only after an approved rollback window; destructive migrations and historical purging are outside this initial delivery. GC disabled until its protections are validated. Reversal: compatible previous image and controlled epoch; never a partial table restore that erases accepted revisions.
+Acceptance: metrics and alerts usable in the target environment, SLOs and budgets based on documented measurements, no shared local volume as the source of truth. Remove memory scheduler and legacy bridge only after an approved rollback window; destructive migrations and historical purging are outside this initial delivery. GC disabled until its protections are validated. Reversal: compatible previous image and controlled epoch; never a partial table restore that erases accepted revisions.
 
 ## Overall exit matrix
 
@@ -187,6 +187,6 @@ Acceptance: metrics and alerts usable in BPCE infrastructure, SLOs and budgets b
 | Fresh publication                  | Phase 1        | Phase 6 API/UI interleavings         |
 | Promotion and relint               | Phase 3        | Phase 5/7 fanout/recovery            |
 | Historical diagnostics retained    | Phase 1        | Phase 6 migration and rollback       |
-| Bounded resources and operations   | Phase 4        | Phase 7 load/OpenShift               |
+| Bounded resources and operations   | Phase 4        | Phase 7 load/Kubernetes               |
 
 No cell means a test has run. Each phase review replaces predictions with actual results and remaining limits.

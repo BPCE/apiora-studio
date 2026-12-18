@@ -119,7 +119,7 @@ BENCHMARK_DOCKER=true DATASET=mixed VUS=20 ALLOW_20_VUS=true DURATION=2m pnpm k6
 For repeatability, additionally set `EXPECTED_ENGINE_ID` and `EXPECTED_BUNDLE_HASH`
 from the approved `run.json`. A mismatching build or bundle aborts preparation.
 The 5-VU smoke validates functionality, not sustained capacity. A Docker Desktop
-result does not establish BPCE/OpenShift production capacity. Large 82k/100k
+result does not establish production capacity. Large 82k/100k
 contracts, a burst scenario and 50 VUs are outside this mixed-workload stage.
 
 The runner generates one fresh database password per run and supplies it to both
@@ -217,7 +217,7 @@ second: RSS and ps CPU percentage, not Spectral-specific CPU. On macOS this is a
 decaying average over up to one minute (`man ps`), not the full process lifetime.
 Read historical fields `cpuLifetimePercent` and `maxSampledCpuLifetimePercent`
 with this qualification. Linter RSS includes threads. Host processes are not under
-the old Docker 2 CPU/2 GiB limits: no OpenShift extrapolation.
+the old Docker 2 CPU/2 GiB limits: no extrapolation to production.
 
 ## Prepared stages — run only after validation
 

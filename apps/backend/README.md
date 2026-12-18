@@ -53,7 +53,7 @@ the API and its lint worker through `pnpm docker:up`.
 
 Before moving an existing installation off its application volume, inventory and
 back up the historical data. See the [storage engineering report](../../docs/validation/guidelines-s3-storage.md)
-for the optional user-data copy, OpenShift rollout and rollback procedure.
+for the optional user-data copy, Kubernetes rollout and rollback procedure.
 
 To inspect a spec: call `GET /v1/projects/:projectId/spec?format=yaml` (JSON `{ format, content }`). For a raw YAML body, send `Accept: text/yaml` (Bruno: `get-project-spec-raw`).
 
