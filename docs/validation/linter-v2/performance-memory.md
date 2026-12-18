@@ -146,7 +146,7 @@ Provisional sizing to validate under cgroups, not an applied configuration:
 with a CPU budget around 2 cores to test. Observed linter peak near 1.55 GiB justifies
 headroom above 768 MiB. The pod also includes native overhead and possible sidecars.
 More workers require measurements, not heap × threads. CPU cost and end-to-end
-budget still need qualification under OpenShift limits; functional success for this
+budget still need qualification under the target resource limits; functional success for this
 single contract does not certify a general 100k-line SLO.
 
 ## Commands and validation

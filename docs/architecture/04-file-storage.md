@@ -2,7 +2,7 @@
 
 S3 is the backend's persistent object store. The API and worker share a bucket and
 connection settings. Local development uses the SeaweedFS service in Docker Compose.
-BPCE uses the configured Scality endpoint. PostgreSQL retains project and ruleset
+Other deployments use the configured S3-compatible endpoint. PostgreSQL retains project and ruleset
 metadata, revision pointers, lint state and documentary Guidelines.
 
 | Content | S3 key |
@@ -22,4 +22,4 @@ temporary directories. It releases those files after bootstrap or the operation.
 Readiness checks PostgreSQL and the configured bucket.
 
 See the [storage engineering report](../validation/guidelines-s3-storage.md) for
-source bootstrap, historical data preservation and OpenShift rollout.
+source bootstrap, historical data preservation and Kubernetes rollout.

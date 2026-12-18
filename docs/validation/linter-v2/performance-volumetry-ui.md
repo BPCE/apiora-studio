@@ -116,7 +116,7 @@ publishable files.
 
 HTTP measurement below is a Node fetch directly to NestJS, consuming the full body.
 Content-Length equals measured size, Content-Encoding absent: no HTTP compression
-observed. This does not evaluate a BPCE ingress configuration. Browser timings
+observed. This does not evaluate the target ingress configuration. Browser timings
 include the Playwright interceptor and do not simulate a production network.
 
 | One-off measurement                                |  82,234 lines | 100,046 lines |
