@@ -83,6 +83,7 @@ overrides:
 
 patchedDependencies:
   '@easyops-cn/docusaurus-search-local@0.52.3': d73677278bc48c5f09093f1988ac9a0bf4aee9c1e0aeb12a7c7225e8284700c9
+  detect-port@2.1.0: 436baa285eef925437814fe820c44829863a34e02bba0ac076bf79409b36f289
   khroma@2.1.0: 5fd7af5f1d2ed51a0f8bacb06298488036ee556a7885f75c7ed8e9e9aa14d9a7
   pacote@21.5.3: e030bdddc1816dd1e0f7338c9cfcf8028ce8fd41543618e54140924c7f3c1770
   require-like@0.1.2: 0db3ee93aa763d8fdeab0ddfe50aad0b7335ceb0ead3bd530fdd8304f0e3e2fc
@@ -15356,7 +15357,7 @@ snapshots:
       combine-promises: 1.2.0
       commander: 5.1.0
       core-js: 3.49.0
-      detect-port: 2.1.0
+      detect-port: 2.1.0(patch_hash=436baa285eef925437814fe820c44829863a34e02bba0ac076bf79409b36f289)
       escape-html: 1.0.3
       eta: 2.2.0
       eval: 0.1.8
@@ -21748,7 +21749,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  detect-port@2.1.0:
+  detect-port@2.1.0(patch_hash=436baa285eef925437814fe820c44829863a34e02bba0ac076bf79409b36f289):
     dependencies:
       address: 2.0.3
 

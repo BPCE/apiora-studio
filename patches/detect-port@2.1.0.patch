@@ -1,0 +1,9 @@
+diff --git a/dist/package.json b/dist/package.json
+--- a/dist/package.json
++++ b/dist/package.json
+@@ -1,4 +1,5 @@
+ {
+   "name": "detect-port",
++  "license": "MIT",
+   "version": "2.1.0"
+ }

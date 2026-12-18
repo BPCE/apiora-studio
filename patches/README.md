@@ -1,5 +1,10 @@
 # Dependency patches
 
+## detect-port 2.1.0
+
+The patch copies the MIT license identifier from the upstream package manifest
+into its nested `dist/package.json` so license scans identify both manifests.
+
 ## khroma 2.1.0
 
 The existing patch adds the missing MIT license metadata used by license checks.
