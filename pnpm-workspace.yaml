@@ -116,7 +116,7 @@ overrides:
   'vitest@4': 4.1.11
   websocket-driver: 0.8.3
   'webpack-dev-middleware': 7.4.6
-  'webpack-dev-server@5': 5.2.6
+  'webpack-dev-server@5': 5.2.7
   'ws@7': 7.5.14
   'ws@8': 8.23.0
   'zod@4': 4.6.7
