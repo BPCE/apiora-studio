@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.35.9](https://github.com/BPCE/apiora-studio/compare/v0.35.8...v0.35.9) (2026-12-21)
+
+
+### Bug Fixes
+
+* **contracts:** enforce admission and recover oversized drafts ([#285](https://github.com/BPCE/apiora-studio/issues/285)) ([c285495](https://github.com/BPCE/apiora-studio/commit/c2854950e5140102ee713301aef08117684f66f3))
+* **projects:** make imports atomic and bound promotion recovery ([#284](https://github.com/BPCE/apiora-studio/issues/284)) ([0921fc6](https://github.com/BPCE/apiora-studio/commit/0921fc6a68bb3b033936cf80c266949234f25a82))
+
 ## [0.35.8](https://github.com/BPCE/apiora-studio/compare/v0.35.7...v0.35.8) (2026-12-18)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "@apiora/angular-ui",
-  "version": "0.35.8",
+  "version": "0.35.9",
   "private": true,
   "description": "Apiora Angular UI kit (standalone, signals)",
   "sideEffects": false,
