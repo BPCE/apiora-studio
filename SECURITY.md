@@ -33,7 +33,6 @@ On every push to `main`, the Release workflow runs full quality checks, applicat
 
 [Workflow YAML](./.github/workflows/release.yml) · [Editable draw.io source](./.github/workflows_diagrams/release_workflow_diagram.drawio)
 
-<!-- Edit the linked draw.io sources and export the corresponding PNGs at 200% zoom with a 12 px border and a white background. -->
 
 ### Software bills of materials (SBOMs)
 
