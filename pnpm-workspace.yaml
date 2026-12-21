@@ -87,7 +87,7 @@ overrides:
   # 9.x and 10.x stay inside GHSA-g3hv-75wg-m249. 3.x and 5.x are outside the range.
   'minimatch@9': 11.0.18
   'minimatch@10': 11.0.13
-  'minimatch@11': 11.0.13
+  'minimatch@11': 11.0.18
   'pacote@21': 21.5.3
   'piscina@5': 5.3.2
   'postcss@8': 8.5.35
