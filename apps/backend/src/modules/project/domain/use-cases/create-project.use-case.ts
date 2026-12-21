@@ -15,6 +15,7 @@ import { ensureProjectIdentityAvailable } from '@modules/project/domain/helpers/
 import { ProjectSpecRevisionService as SnapshotProducer } from '@modules/project/domain/services/project-spec-revision.service';
 
 import { ProjectValidationError } from '../errors/project.error';
+import { ensureSpecSize } from '../helpers/ensure-spec-size';
 
 import type { ProjectType, SpecFamily } from '@common/consts/project.const';
 import type { CreateProjectModel } from '../models/create-project.model';
@@ -58,6 +59,7 @@ export class CreateProjectUseCase {
       specVersion: model.specVersion,
       documentVersion,
     });
+    ensureSpecSize(specYaml);
     return this.snapshotProducer.createWithSnapshot(project, specYaml);
   }
 

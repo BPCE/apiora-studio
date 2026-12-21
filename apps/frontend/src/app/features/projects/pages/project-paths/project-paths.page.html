@@ -176,6 +176,7 @@
 
         @if (activeTab() === 'code' || codeEditor.codeFullscreen()) {
           <app-openapi-yaml-editor
+            [projectId]="projectId"
             class="project-paths__code-panel"
             ariaLabel="Paths YAML editor"
             [consoleStorageKey]="codeConsoleStorageKey"

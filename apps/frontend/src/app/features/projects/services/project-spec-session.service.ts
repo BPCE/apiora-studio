@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-import type { ProjectSpecResponse } from '@apiora/contracts';
+import { isOpenApiStudioContentTooLarge, type ProjectSpecResponse } from '@apiora/contracts';
 import type { ModelingYamlDocument, OpenApiDocument } from '@apiora/studio-spec';
 
 export type ProjectSpecOrigin = 'form' | 'code' | 'server';
@@ -43,6 +43,32 @@ export class ProjectSpecSessionService {
     string,
     { entry: ProjectSpecSessionEntry; document: ModelingYamlDocument }
   >();
+
+  private readonly oversizedDrafts = new Map<string, string>();
+
+  savedSource(projectId: string): string | undefined {
+    return this.serverSpecs.get(projectId)?.content;
+  }
+
+  hasOversizedDraft(projectId: string): boolean {
+    if (this.recoveryDraft(projectId)) return true;
+    const entry = this.get(projectId);
+    return (
+      !!entry &&
+      entry.origin !== 'server' &&
+      entry.persistedYaml !== this.getAcknowledgedYaml(projectId) &&
+      isOpenApiStudioContentTooLarge(entry.persistedYaml)
+    );
+  }
+
+  recoveryDraft(projectId: string): string | undefined {
+    return this.oversizedDrafts.get(projectId);
+  }
+
+  setRecoveryDraft(projectId: string, text: string | undefined): void {
+    if (text === undefined) this.oversizedDrafts.delete(projectId);
+    else this.oversizedDrafts.set(projectId, text);
+  }
 
   rememberServerSpec(projectId: string, spec: ProjectSpecResponse): void {
     if (spec.format !== 'yaml' || !spec.specRevision) return;
@@ -120,12 +146,14 @@ export class ProjectSpecSessionService {
     this.revision += 1;
     if (projectId) {
       this.entries.delete(projectId);
+      this.oversizedDrafts.delete(projectId);
       this.serverSpecs.delete(projectId);
       this.acknowledgedYaml.delete(projectId);
       this.modelingDocuments.delete(projectId);
       return;
     }
     this.entries.clear();
+    this.oversizedDrafts.clear();
     this.serverSpecs.clear();
     this.acknowledgedYaml.clear();
     this.modelingDocuments.clear();

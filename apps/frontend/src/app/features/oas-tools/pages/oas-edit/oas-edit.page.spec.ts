@@ -82,6 +82,21 @@ describe('OasEditPage', () => {
     }
   });
 
+  it.each([19_999, 20_000, 20_001])(
+    'keeps pasted text at %i lines and resumes preview after reduction',
+    (lines) => {
+      const base = 'openapi: 3.1.0\ninfo: { title: Recovery, version: "1" }\npaths: {}\n';
+      for (const units of [499_999, 500_000, 500_001]) {
+        const content = (base + '# comment\n'.repeat(lines - 4) + '#').padEnd(units, 'x');
+        page.onYamlChange(content);
+        expect(page.yaml()).toBe(content);
+        expect(!!page.preview().parseError).toBe(lines > 20_000 || units > 500_000);
+      }
+      page.onYamlChange(base);
+      expect(page.preview().parseError).toBeNull();
+    },
+  );
+
   it('refuses to export invalid YAML', () => {
     page.onYamlChange('openapi: [unclosed');
     page.exportYaml();

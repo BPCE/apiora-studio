@@ -3,6 +3,8 @@ import {
   CheckOasRequestSchema,
   countOpenApiContentLines,
   ImportProjectRequestSchema,
+  PutProjectSpecRequestSchema,
+  ProjectSpecResponseSchema,
   isOasCheckContentTooLarge,
   isOpenApiStudioContentTooLarge,
 } from '@apiora/contracts';
@@ -28,6 +30,11 @@ function checkAdmission(content: string, lines: number): void {
   expect(isOpenApiStudioContentTooLarge(content)).toBe(!allowed);
   expect(isOasCheckContentTooLarge(content)).toBe(!allowed);
   expect(ImportProjectRequestSchema.safeParse({ content }).success).toBe(allowed);
+  expect(ImportProjectRequestSchema.safeParse({ content, projectId: PROJECT_ID }).success).toBe(
+    allowed,
+  );
+  expect(PutProjectSpecRequestSchema.safeParse({ content }).success).toBe(allowed);
+  expect(ProjectSpecResponseSchema.parse({ format: 'yaml', content }).content).toBe(content);
   expect(CheckOasRequestSchema.safeParse({ content }).success).toBe(allowed);
 }
 
@@ -143,4 +150,20 @@ describe('editor persistence with private Studio metadata', () => {
     hydrateSessionFromServer(reopened, PROJECT_ID, saved);
     expect(resolveEditorYaml(reopened, PROJECT_ID, '')).toBe(source);
   });
+});
+
+describe.each([19_999, 20_000, 20_001])('combined limits at %i lines', (lines) => {
+  it.each([499_999, 500_000, 500_001])(
+    'checks %i UTF-16 units including the BOM and final CRLF',
+    (size) => {
+      const source =
+        '\uFEFF' +
+        HEADER.replaceAll('\n', '\r\n') +
+        '\r\nx-node: &node { $ref: "#/x-node" }\r\nx-copy: *node' +
+        '\r\n# 🚀'.repeat(lines - 5);
+      const content = source.padEnd(size - 2, '界') + '\r\n';
+      expect(content.length).toBe(size);
+      checkAdmission(content, lines);
+    },
+  );
 });

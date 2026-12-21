@@ -1,6 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
+  isOpenApiStudioContentTooLarge,
+  OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
   ListProjectsResponseSchema,
   ProjectLintResponseSchema,
   ProjectLintDiagnosticsResponseSchema,
@@ -80,6 +82,9 @@ export class ProjectsService {
 
   saveSpec(projectId: string, content: string): Observable<ProjectSpecResponse> {
     return defer(() => {
+      if (isOpenApiStudioContentTooLarge(content)) {
+        return throwError(() => new Error(OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE));
+      }
       const state = this.specWrites.get(projectId);
 
       if (state?.conflict) return throwError(() => ({ status: 412 }));
@@ -120,6 +125,8 @@ export class ProjectsService {
           catchError((error: unknown) => {
             const httpError = error as { status?: number };
 
+            if (state && state.pending === pending && httpError?.status === 400)
+              state.pending = undefined;
             if (state && httpError?.status === 412) state.conflict = true;
 
             // These explicit refusals did not commit. Keep uncertain network failures replayable.

@@ -62,3 +62,36 @@ for (const identity of ['openapi: 3.0.3', 'swagger: "2.0"']) {
     expect(errors).toEqual([]);
   });
 }
+
+test('exports an oversized clipboard draft and resumes preview after a smaller paste', async ({
+  page,
+}) => {
+  await seedWorkspaceAuth(page);
+  await installMockedProjectApi(page);
+  await page.route('**/v1/guidelines', (route) => route.fulfill({ json: { items: [] } }));
+  await page.goto('/workspace/oas/edit');
+  const input = page.locator('.ace_text-input');
+  const paste = async (text: string) => {
+    await input.focus();
+    await input.press('ControlOrMeta+a');
+    await input.evaluate((element, source) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', source);
+      element.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+      );
+    }, text);
+  };
+  const draft = MINIMAL_SPEC_YAML + '# 🚀\n'.repeat(20_000);
+  await paste(draft);
+  const warning = page.getByText(/too large for Apiora/);
+  await expect(warning).toBeVisible();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  expect(readFileSync(await (await pending).path(), 'utf8')).toBe(draft);
+  await paste(MINIMAL_SPEC_YAML);
+  await expect(warning).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('Apiora-oas-edit-draft-v1')))
+    .toBe(MINIMAL_SPEC_YAML);
+});

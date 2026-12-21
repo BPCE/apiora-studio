@@ -14,6 +14,9 @@ export const updateOpenApiInfoTitleInYaml = (
     record.info && typeof record.info === 'object'
       ? (record.info as Record<string, unknown>)
       : {};
+  // Replacement with the same title must preserve comments, aliases and scalar spelling.
+  if (info.title === title) return yamlContent;
+
   info.title = title;
   record.info = info;
 

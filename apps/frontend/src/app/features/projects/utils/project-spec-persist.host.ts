@@ -30,6 +30,12 @@ export const PROJECT_SPEC_AUTO_SAVE_DEBOUNCE_MS = 600;
 
 export type ProjectSpecPersistSaved = PersistProjectStepSpecResult;
 
+export function confirmOversizedDraftExit(): boolean {
+  return window.confirm(
+    'This oversized draft cannot be saved. Stay and choose Download unsaved draft in Code Editor before leaving or reloading. Leave anyway?',
+  );
+}
+
 export function createProjectSpecPersistHost(options: {
   destroyRef: DestroyRef;
   specSession: ProjectSpecSessionService;
@@ -149,6 +155,9 @@ export function createProjectSpecPersistHost(options: {
     } finally {
       if (deadline !== undefined) clearTimeout(deadline);
     }
+    if (options.specSession.hasOversizedDraft(options.getProjectId())) {
+      return confirmOversizedDraftExit();
+    }
     if (!persistQueue.isBusy() && sessionYaml() === lastPersistedYaml) return true;
     return window.confirm(
       'Your latest changes are not saved. Leave this page? The draft remains in this browser session; closing or reloading the browser may lose it.',
@@ -174,6 +183,7 @@ export function createProjectSpecPersistHost(options: {
     },
     bindUnloadGuard: () => {
       bindProjectSpecUnloadGuard(options.destroyRef, () => {
+        if (options.specSession.hasOversizedDraft(options.getProjectId())) return true;
         if (persistQueue.isBusy() || scheduler?.isPending()) {
           return true;
         }

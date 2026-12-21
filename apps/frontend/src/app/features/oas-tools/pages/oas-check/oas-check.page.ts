@@ -25,6 +25,8 @@ import { ProjectRulesetPickerComponent } from '../../../projects/components/proj
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
 import { OasCheckResultsComponent } from '../../components/oas-check-results/oas-check-results.component';
 import { OasToolLayoutComponent } from '../../components/oas-tool-layout/oas-tool-layout.component';
+import { downloadTextFile } from '../../utils/download-text-file.util';
+import { bindProjectSpecUnloadGuard } from '../../../projects/utils/project-spec-save.queue';
 import { OasYamlEditorComponent } from '../../components/oas-yaml-editor/oas-yaml-editor.component';
 import { LARGE_OPENAPI_IMPORT_CHARS } from '../../../projects/utils/openapi-import-size.util';
 import {
@@ -67,6 +69,10 @@ export class OasCheckPage {
   private readonly editor = viewChild(OasYamlEditorComponent);
 
   protected readonly yaml = signal('');
+
+  protected readonly sizeError = computed(() =>
+    isOasCheckContentTooLarge(this.yaml()) ? OAS_CHECK_CONTENT_TOO_LARGE_MESSAGE : null,
+  );
   protected readonly result = signal<OasCheckPageResult | null>(null);
   protected readonly importOpen = signal(false);
   protected readonly checking = signal(false);
@@ -97,6 +103,20 @@ export class OasCheckPage {
     return enrichCheckProblemsWithYamlLines(result.problems, this.yaml());
   });
 
+  constructor() {
+    bindProjectSpecUnloadGuard(this.destroyRef, () => this.hasOversizedDraft());
+  }
+
+  hasOversizedDraft(): boolean {
+    this.editor()?.flushPendingChange();
+    return !!this.sizeError();
+  }
+
+  protected exportDraft(): void {
+    this.editor()?.flushPendingChange();
+    downloadTextFile(this.yaml(), 'draft.yaml', 'text/yaml;charset=utf-8');
+  }
+
   protected onRulesetLoadFailed(failed: boolean): void {
     this.rulesetsLoadFailed.set(failed);
   }
@@ -108,9 +128,20 @@ export class OasCheckPage {
     }
   }
 
+  protected onYamlChange(text: string): void {
+    this.yaml.set(text);
+    this.result.set(null);
+    this.checkError.set(null);
+  }
+
   protected check(): void {
     this.editor()?.flushPendingChange();
     const content = this.yaml();
+    if (this.sizeError()) {
+      this.activeSeverityFilter.set(null);
+      this.result.set(null);
+      return;
+    }
     if (!content.trim()) {
       this.activeSeverityFilter.set(null);
       this.result.set({
@@ -130,14 +161,6 @@ export class OasCheckPage {
       return;
     }
 
-    if (isOasCheckContentTooLarge(content)) {
-      this.checking.set(false);
-      this.activeSeverityFilter.set(null);
-      this.result.set(null);
-      this.checkError.set(OAS_CHECK_CONTENT_TOO_LARGE_MESSAGE);
-      return;
-    }
-
     const rulesetId = this.selectedRulesetId();
 
     this.checking.set(true);
@@ -151,6 +174,7 @@ export class OasCheckPage {
       .subscribe({
         next: (response) => {
           this.checking.set(false);
+          if (this.yaml() !== content) return;
           this.result.set({
             ok: response.ok,
             problems: response.problems,
@@ -161,6 +185,7 @@ export class OasCheckPage {
         },
         error: (error: unknown) => {
           this.checking.set(false);
+          if (this.yaml() !== content) return;
           this.result.set(null);
           this.checkError.set(resolveOasCheckErrorMessage(error));
         },

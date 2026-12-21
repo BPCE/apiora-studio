@@ -6,6 +6,7 @@ import {
   ProjectNotFoundError,
   ProjectValidationError,
 } from '../errors/project.error';
+import { ensureSpecSize } from '../helpers/ensure-spec-size';
 import { prepareProjectSpecMetadata } from '../helpers/project-metadata-from-spec';
 import { ProjectSpecRevisionService } from '../services/project-spec-revision.service';
 
@@ -30,6 +31,7 @@ export class SaveProjectSpecUseCase {
       throw new ProjectNotFoundError(model.projectId);
     }
 
+    ensureSpecSize(model.content);
     const validation = parseProjectSpecYaml(model.content);
 
     if (!validation.valid) {

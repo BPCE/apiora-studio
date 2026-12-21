@@ -23,6 +23,7 @@ export const PETSTORE_YAML = readFileSync(
 
 export type MockedProjectApi = {
   getSpecContent: () => string;
+  getSpecRevision: () => number;
   setSpecContent: (content: string) => void;
 };
 
@@ -142,6 +143,7 @@ export async function installMockedProjectApi(
 
   return {
     getSpecContent: () => specContent,
+    getSpecRevision: () => revision,
     setSpecContent: (content: string) => {
       specContent = content;
     },

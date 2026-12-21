@@ -134,6 +134,19 @@ describe('OasCheckPage', () => {
     fixture.detectChanges();
   });
 
+  it.each([19_999, 20_000, 20_001])('submits only compliant drafts at %i lines', (lines) => {
+    for (const units of [499_999, 500_000, 500_001]) {
+      const content = ('# comment\n'.repeat(lines - 1) + '#').padEnd(units, 'x');
+      page.yaml.set(content);
+      check.mockClear();
+      page.check();
+      expect(check).toHaveBeenCalledTimes(lines > 20_000 || units > 500_000 ? 0 : 1);
+    }
+    page.yaml.set('openapi: 3.1.0');
+    page.check();
+    expect(check).toHaveBeenCalledOnce();
+  });
+
   it('checks only the latest pending edit, including invalid and cleared inputs', () => {
     const editor: OasYamlEditorComponent = fixture.debugElement.query(
       By.directive(OasYamlEditorComponent),

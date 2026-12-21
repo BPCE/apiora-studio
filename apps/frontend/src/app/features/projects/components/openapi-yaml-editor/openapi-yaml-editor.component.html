@@ -1,3 +1,17 @@
+@if (oversized() || oversizedSource() || downloadableDraft()) {
+  <div role="alert">
+    @if (oversized()) {
+      {{ sizeMessage }} Changes cannot be saved.
+    }
+    @if (oversizedSource(); as source) {
+      <button type="button" (click)="download(source, 'original.yaml')">Download original</button>
+    }
+    @if (downloadableDraft(); as text) {
+      Download the full draft before leaving or reloading to avoid losing changes.
+      <button type="button" (click)="download(text, 'draft.yaml')">Download unsaved draft</button>
+    }
+  </div>
+}
 <div #container class="openapi-yaml-editor">
   <div class="openapi-yaml-editor__inner">
     <div class="openapi-yaml-editor__editor-wrap">
