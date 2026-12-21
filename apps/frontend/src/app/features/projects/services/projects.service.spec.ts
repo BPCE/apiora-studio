@@ -170,6 +170,25 @@ describe('ProjectsService', () => {
     retried.flush({ format: 'yaml', content: 'first', etag: etag(1), specRevision: '1' });
   });
 
+  it('retains the revision through local overflow and an explicit HTTP 400', () => {
+    hydrateSpec();
+    const id = sampleProject.id;
+    let failures = 0;
+    service.saveSpec(id, '#'.repeat(500_001)).subscribe({ error: () => failures++ });
+    httpMock.expectNone(specUrl);
+    service.saveSpec(id, 'invalid').subscribe({ error: () => failures++ });
+    const refused = httpMock.expectOne(specUrl);
+    refused.flush({}, { status: 400, statusText: 'Bad Request' });
+    expect(failures).toBe(2);
+
+    service.saveSpec(id, 'corrected').subscribe();
+    const next = httpMock.expectOne(specUrl);
+    expect(next.request.headers.get('If-Match')).toBe(etag(0));
+    expect(next.request.body.content).toBe('corrected');
+    expect(next.request.body.saveRequestId).not.toBe(refused.request.body.saveRequestId);
+    next.flush({ format: 'yaml', content: 'corrected', specRevision: '1', etag: etag(1) });
+  });
+
   it('suspends persistence after 412 without fetching or replacing the draft', () => {
     hydrateSpec();
     let failures = 0;

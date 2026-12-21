@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { parse, stringify } from 'yaml';
 
+import { countOpenApiContentLines, isOpenApiStudioContentTooLarge } from '@apiora/contracts';
+import { readRejectedDraft, setAceYaml } from './fixtures/code-editor';
 import { seedWorkspaceAuth } from './fixtures/auth';
 import { E2E_PROJECT_ID, installMockedProjectApi, openProjectStep } from './fixtures/project';
 import { selectors } from './fixtures/selectors';
@@ -231,6 +233,8 @@ test('benchmark large-contract drops and record save and preview counts', async 
   const measurements: Record<string, number>[] = [];
   for (const targetLines of [1000, 3000, 10000, 20000, 50000]) {
     const count = Math.ceil((targetLines - 7) / 5);
+    const legacy = targetLines === 50_000;
+    const comment = targetLines === 20_000 ? ' # ' + 'x'.repeat(35) : '';
     const source = [
       'openapi: 3.0.3',
       'info: { title: rere, version: 1.0.0 }',
@@ -240,10 +244,13 @@ test('benchmark large-contract drops and record save and preview counts', async 
       ...Array.from(
         { length: count },
         (_, index) =>
-          `    Model${index}:\n      type: object\n      properties:\n        id:\n          type: string`,
+          `    Model${index}:\n      type: object\n      properties:\n        id:\n          type: string${comment}`,
       ),
       '',
     ].join('\n');
+    expect(countOpenApiContentLines(source)).toBe(targetLines);
+    expect(isOpenApiStudioContentTooLarge(source)).toBe(legacy);
+    if (targetLines === 20_000) expect(source.length).toBeGreaterThan(498_000);
     const api = await installMockedProjectApi(page, source);
     let saves = 0;
     const onRequest = (request: { method(): string; url(): string }) => {
@@ -282,7 +289,11 @@ test('benchmark large-contract drops and record save and preview counts', async 
       .nth(1)
       .getByRole('button', { name: /^Reorder/ })
       .press('Alt+ArrowUp');
-    await expect.poll(() => schemaOrder(api.getSpecContent())[0]).toBe('Model1');
+    if (legacy) {
+      await expect(rows.first()).toContainText('Model1');
+    } else {
+      await expect.poll(() => schemaOrder(api.getSpecContent())[0]).toBe('Model1');
+    }
     await expect
       .poll(() =>
         page.evaluate(
@@ -298,12 +309,26 @@ test('benchmark large-contract drops and record save and preview counts', async 
           .modelingProbe,
     );
     measurements.push({
-      lines: source.split('\n').length,
+      lines: countOpenApiContentLines(source),
+      units: source.length,
       saves,
       swaggerRenders: probe.swaggerRenders,
       handlerMs: probe.handlerMs,
     });
+    if (legacy) {
+      const draft = await readRejectedDraft(page, api, source);
+      expect(saves).toBe(0);
+      expect(schemaOrder(draft)).toEqual(['Model1', 'Model0', ...schemaOrder(source).slice(2)]);
+      // Leave space for private Studio metadata merged on a Code Editor save.
+      const reduced = draft.slice(0, draft.indexOf('    Model3979:'));
+      expect(countOpenApiContentLines(reduced)).toBe(19_900);
+      await setAceYaml(page, reduced);
+      await expect.poll(() => api.getSpecRevision()).toBe(2);
+      expect(schemaOrder(api.getSpecContent())).toEqual(schemaOrder(reduced));
+    }
     expect(saves).toBe(1);
+    expect(api.getSpecRevision()).toBe(2);
+    expect(isOpenApiStudioContentTooLarge(api.getSpecContent())).toBe(false);
     page.off('request', onRequest);
     // Leave the active project before removing its mocked API routes.
     await page.goto('about:blank');

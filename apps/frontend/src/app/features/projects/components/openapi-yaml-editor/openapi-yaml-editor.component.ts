@@ -3,6 +3,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   effect,
+  inject,
+  signal,
+  computed,
   ElementRef,
   input,
   OnDestroy,
@@ -11,11 +14,18 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 
-import { parseDocument } from 'yaml';
-import type { ProjectLintDiagnosticResponse } from '@apiora/contracts';
+import {
+  isOpenApiStudioContentTooLarge,
+  OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
+  type ProjectLintDiagnosticResponse,
+} from '@apiora/contracts';
 import { createYamlPositionResolver, type YamlPositionResolver } from '@apiora/oas-diagnostics';
-import { ensureAceEditorLoaded } from '../../utils/editor/ace-editor.loader';
 import { checkOpenApiForEditor, stripApioraStudioExtensionsFromYaml } from '@apiora/studio-spec';
+import { parseDocument } from 'yaml';
+
+import { downloadTextFile } from '../../../oas-tools/utils/download-text-file.util';
+import { ProjectSpecSessionService } from '../../services/project-spec-session.service';
+import { ensureAceEditorLoaded } from '../../utils/editor/ace-editor.loader';
 import {
   YAML_CODE_FONT_SIZE_DEFAULT,
   YAML_CODE_FONT_SIZE_STORAGE_KEY,
@@ -31,6 +41,26 @@ import { YamlEditorWorkbench } from '../../utils/editor/yaml-editor-workbench';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
+  readonly projectId = input('');
+  private readonly session = inject(ProjectSpecSessionService);
+  protected readonly oversized = signal(false);
+  protected readonly sizeMessage = OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE;
+  protected readonly oversizedSource = computed(() => {
+    const source = this.session.savedSource(this.projectId());
+    return source && isOpenApiStudioContentTooLarge(source) ? source : undefined;
+  });
+  protected readonly draft = signal<string | undefined>(undefined);
+
+  protected readonly downloadableDraft = computed(() => {
+    const text = this.yaml();
+    if (this.session.hasOversizedDraft(this.projectId())) return this.draft() ?? text;
+    return this.draft() ?? (this.oversized() && text !== this.oversizedSource() ? text : undefined);
+  });
+
+  protected download(text: string, name: string): void {
+    downloadTextFile(text, name, 'text/yaml;charset=utf-8');
+  }
+
   readonly yaml = input('');
   readonly ariaLabel = input('OpenAPI YAML editor');
   readonly consoleStorageKey = input('Apiora-info-code-console-height-v1');
@@ -51,6 +81,7 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
   private initStarted = false;
 
   constructor() {
+    effect(() => this.draft.set(this.session.recoveryDraft(this.projectId())));
     effect(() => {
       const text = this.yaml();
       if (!this.workbench || this.syncingExternalYaml) {
@@ -128,6 +159,9 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
   private handleEditorChange(text: string): void {
     this.syncingExternalYaml = true;
     this.validateAndShowProblems(text);
+    const draft = this.oversized() ? text : undefined;
+    this.draft.set(draft);
+    this.session.setRecoveryDraft(this.projectId(), draft);
     this.yamlChange.emit(text);
     this.syncingExternalYaml = false;
   }
@@ -170,8 +204,8 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    const trimmed = String(text ?? '').trim();
-    if (!trimmed) {
+    this.oversized.set(isOpenApiStudioContentTooLarge(text));
+    if (this.oversized() || !text.trim()) {
       this.workbench.setProblems([]);
       return;
     }

@@ -20,6 +20,7 @@ import {
   ProjectNotFoundError,
   ProjectValidationError,
 } from '../errors/project.error';
+import { ensureSpecSize } from '../helpers/ensure-spec-size';
 import { SpecRevisionConflictError } from '../ports/spec-revision.port';
 
 import type { RulesetPort } from '@modules/ruleset/domain/ports/ruleset.port';
@@ -55,6 +56,30 @@ export class UpdateProjectUseCase {
       return project;
     }
 
+    let updatedYaml: string | undefined;
+    if (patch.title) {
+      const current = await this.snapshotProducer?.read(
+        model.workspaceId,
+        model.projectId,
+      );
+
+      if (
+        (current && current.revision !== (project.specRevision ?? 0n)) ||
+        (!current && (project.specRevision ?? 0n) > 0n)
+      )
+        throw new SpecRevisionConflictError(
+          'Project changed while updating its title',
+        );
+
+      const content =
+        current?.content ??
+        (await this.storagePort.readText(
+          buildProjectSpecStorageKey(model.workspaceId, model.projectId),
+        ));
+      updatedYaml = updateOpenApiInfoTitleInYaml(content, patch.title);
+      ensureSpecSize(updatedYaml);
+    }
+
     if (patch.activeRulesetId !== undefined) {
       const selected = await this.projectPort.update(
         model.workspaceId,
@@ -78,29 +103,11 @@ export class UpdateProjectUseCase {
       return this.execute({ ...model, activeRulesetId: undefined });
     }
 
-    if (patch.title) {
-      const current = await this.snapshotProducer?.read(
-        model.workspaceId,
-        model.projectId,
-      );
-
-      if (
-        (current && current.revision !== (project.specRevision ?? 0n)) ||
-        (!current && (project.specRevision ?? 0n) > 0n)
-      )
-        throw new SpecRevisionConflictError(
-          'Project changed while updating its title',
-        );
-
-      const content =
-        current?.content ??
-        (await this.storagePort.readText(
-          buildProjectSpecStorageKey(model.workspaceId, model.projectId),
-        ));
+    if (updatedYaml !== undefined) {
       await this.snapshotProducer.save({
         workspaceId: model.workspaceId,
         projectId: model.projectId,
-        content: updateOpenApiInfoTitleInYaml(content, patch.title),
+        content: updatedYaml,
         expectedRevision: project.specRevision ?? 0n,
         saveRequestId: randomUUID(),
       });

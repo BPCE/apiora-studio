@@ -1,8 +1,17 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import type { CanDeactivateFn, Routes } from '@angular/router';
 
 import { modelingUnsavedChangesGuard } from './guards/modeling-unsaved-changes.guard';
+import { ProjectSpecSessionService } from './services/project-spec-session.service';
+import { confirmOversizedDraftExit } from './utils/project-spec-persist.host';
 import { authGuard } from '../../core/auth/guards/auth.guard';
 import { workspaceImportInProgressGuard } from '../workspace/guards/workspace-import-in-progress.guard';
+
+const oversizedDraftGuard: CanDeactivateFn<unknown> = (_, route) => {
+  const id = route.paramMap.get('projectId');
+  if (!id || !inject(ProjectSpecSessionService).hasOversizedDraft(id)) return true;
+  return confirmOversizedDraftExit();
+};
 
 export const projectsRoutes: Routes = [
   {
@@ -14,12 +23,14 @@ export const projectsRoutes: Routes = [
   },
   {
     path: ':projectId/info',
+    canDeactivate: [oversizedDraftGuard],
     canActivate: [authGuard],
     loadComponent: () =>
       import('./pages/project-info/project-info.page').then((m) => m.ProjectInfoPage),
   },
   {
     path: ':projectId/needs',
+    canDeactivate: [oversizedDraftGuard],
     canActivate: [authGuard],
     loadComponent: () =>
       import('./pages/project-needs/project-needs.page').then((m) => m.ProjectNeedsPage),
@@ -40,12 +51,14 @@ export const projectsRoutes: Routes = [
   },
   {
     path: ':projectId/security',
+    canDeactivate: [oversizedDraftGuard],
     canActivate: [authGuard],
     loadComponent: () =>
       import('./pages/project-security/project-security.page').then((m) => m.ProjectSecurityPage),
   },
   {
     path: ':projectId/endpoints',
+    canDeactivate: [oversizedDraftGuard],
     canActivate: [authGuard],
     loadComponent: () =>
       import('./pages/project-endpoints/project-endpoints.page').then(

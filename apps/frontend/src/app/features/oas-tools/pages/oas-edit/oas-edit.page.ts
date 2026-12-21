@@ -1,4 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import {
+  isOpenApiStudioContentTooLarge,
+  OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
+} from '@apiora/contracts';
 import { ButtonComponent, ToastService } from '@apiora/angular-ui';
 import { checkOpenApi } from '@apiora/oas-parser';
 
@@ -12,6 +24,7 @@ import {
 } from '../../../projects/components/openapi-import-modal/openapi-import-modal.component';
 import { WorkspaceShellComponent } from '../../../workspace/layout/workspace-shell.component';
 import { OasToolLayoutComponent } from '../../components/oas-tool-layout/oas-tool-layout.component';
+import { bindProjectSpecUnloadGuard } from '../../../projects/utils/project-spec-save.queue';
 import { OasYamlEditorComponent } from '../../components/oas-yaml-editor/oas-yaml-editor.component';
 import { downloadTextFile } from '../../utils/download-text-file.util';
 import { readOasEditDraft, writeOasEditDraft } from '../../utils/oas-edit-draft.storage';
@@ -44,7 +57,22 @@ export class OasEditPage {
     return token ? readWorkspaceLabel(token) : 'Workspace';
   });
 
-  protected readonly preview = computed(() => buildOasEditPreview(this.yaml()));
+  private readonly editor = viewChild(OasYamlEditorComponent);
+  protected readonly oversized = computed(() => isOpenApiStudioContentTooLarge(this.yaml()));
+  protected readonly preview = computed(() =>
+    this.oversized()
+      ? { ...buildOasEditPreview(''), parseError: OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE }
+      : buildOasEditPreview(this.yaml()),
+  );
+
+  constructor() {
+    bindProjectSpecUnloadGuard(inject(DestroyRef), () => this.hasOversizedDraft());
+  }
+
+  hasOversizedDraft(): boolean {
+    this.editor()?.flushPendingChange();
+    return this.oversized();
+  }
 
   protected onYamlChange(text: string): void {
     this.yaml.set(text);
@@ -65,7 +93,12 @@ export class OasEditPage {
   }
 
   protected exportYaml(): void {
+    this.editor()?.flushPendingChange();
     const text = this.yaml();
+    if (this.oversized()) {
+      downloadTextFile(text, 'draft.yaml', 'text/yaml;charset=utf-8');
+      return;
+    }
     if (!text.trim()) {
       this.toast.show('Nothing to export.', { variant: 'info' });
       return;

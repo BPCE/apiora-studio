@@ -1,3 +1,4 @@
+import { OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE } from '@apiora/contracts';
 export const PROJECT_ALREADY_EXISTS_MESSAGE =
   'A project with this name, spec version, and document version already exists.';
 
@@ -22,6 +23,8 @@ export function resolveProjectCreateError(error: unknown): string {
 }
 
 export function resolveProjectSpecPersistError(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message === OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE)
+    return error.message;
   if (asHttpError(error)?.status === 412)
     return 'This specification was changed elsewhere. Your draft is preserved. Reload or resolve the conflict before saving.';
 

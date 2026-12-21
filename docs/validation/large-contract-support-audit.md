@@ -81,3 +81,103 @@ A viable replacement needs four independent gates.
 2. Bound parse and projection cost, depth, alias expansion, model/operation and reference density. Keep current graph and YAML guards. Restrict expensive conversion before unbounded expansion. Validate that rejection preserves the last good revision and allows recovery.
 3. Qualify lint separately under actual CPU and memory quotas. Sweep representative rulesets, pathological but safe synthetic shapes, concurrent tenants, cold workers, serialization, row counts, diagnostic bytes, DB latency, queue age, RSS and reclaim. Require documented headroom, graceful timeout and no stale or partial success. Preserve engine identity, hashing, cache, contracts, leases and fencing.
 4. Only after explicit authorization, compare shadow classification on synthetic inputs with current decisions. Review each newly admitted class under the same end-to-end checks, with rollback and platform-approved budgets. Keep the guard if headroom, recovery or integrity cannot be demonstrated. No arbitrary substitute byte value follows from this sample.
+
+## Admission and recovery
+
+Keep existing snapshots readable. Before enforcing PUT limits, a local test wrote two
+20,003-line contracts via PUT, read each back exactly and advanced revision 2 to 3
+by reduction or replacement with the current ETag. Keep GET and revision replay
+independent of write admission. Download the saved source before editing. Oversized
+drafts stay local. Download the draft before leaving or reloading, then reduce it
+or import a compliant replacement. Require the current ETag and a fresh save ID.
+On conflict, retain the draft and reconcile against a fresh download. Never trim
+a snapshot to fit. This read exception prevents data loss without admitting new
+oversized revisions.
+
+### Control inventory
+
+Both ceilings are inclusive. Count JavaScript UTF-16 units including the BOM,
+CR and LF. Count LF separators plus a final unterminated line. A terminal LF
+does not add a line. Check the original string before conversion and the
+resulting YAML before writing. File import strips one initial BOM after admission.
+
+| Surface | Earlier behavior | Hardened behavior |
+| --- | --- | --- |
+| New project and title change | Generated YAML unchecked | Check the generated text before persistence |
+| File and HTTP import | File conversion first, HTTP raw check only | Check both representations, including expanded JSON |
+| Replace | Title rewrite could drop comments and bypass final bounds | Keep identical titles byte-stable, validate final YAML |
+| PUT and autosave | Nonempty content only | Shared request schema, domain guard and local refusal before scheduling a write |
+| OAS Check | Size guard on submit, schema counted Unicode differently | Same predicate on paste, request and use case |
+| OAS Edit and project Ace | Unrestricted preview and draft propagation | Retain local text, suspend oversized preview or projection, allow raw download |
+
+Use **Download original** in the project Code Editor for unmodified server text,
+including private metadata. **Download unsaved draft** saves the editor text.
+In standalone Edit use **Export**. Project recovery is session-local. A reload
+can lose unsaved work. A deliberate title change can still serialize YAML.
+Existing HTTP byte limits, parser checks, worker time and heap limits remain
+independent. Admission does not promise a successful analysis.
+
+### Local comparison
+
+The [functional campaign](functional-regression.md) ran on the combined changes.
+The baseline is the atomic import fix alone on `035ecd6`. Identical input hashes,
+one production browser sample per size in milliseconds, concurrent local tests.
+The save measurement includes debounce. These samples cannot establish a speedup.
+
+| Lines | Import before | Import after | Save before | Save after |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 75.0 | 53.0 | 715.9 | 698.9 |
+| 3,000 | 112.9 | 86.8 | 733.4 | 750.7 |
+| 10,000 | 221.8 | 225.1 | 905.1 | 868.6 |
+| 20,000 | 334.0 | 292.8 | 961.0 | 921.4 |
+
+Each edit caused one PUT, one job and one execution. The boundary review
+retained 20,000 lines at import, save and export, advanced one revision and
+reimported in another workspace (201). All nine combinations of 19,999–20,001
+lines and 499,999–500,001 UTF-16 units ran through real import, PUT, replacement
+and standalone Check. The five rejected combinations left project, revision,
+promotion and job counts unchanged. The four accepted analyses succeeded.
+The isolated queue drained with 18 successes, 9 superseded jobs, no pending
+promotions and no revision-zero projects after the additional title checks.
+
+### Reordering and recovery
+
+The persistence benchmarks retain the reorder, preview and revision-bound
+AST checks. The table shows PUTs before reduction. Local time measures the
+keyboard handler in Modeling and the moved row becoming visible in Paths.
+These are different measurements on a development build.
+
+| Editor | Lines | UTF-16 units | PUTs | Local time (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Modeling | 20,000 | 498,851 | 1 | 303.4 |
+| Modeling | 50,000 | 868,889 | 0 | 1066.5 |
+| Paths | 19,900 | 486,538 | 2 | 110.0 |
+| Paths | 50,034 | 689,888 | 0 | 218.0 |
+
+The original oversized fixtures remain unchanged. Both tests compare the
+downloaded draft with Ace and check the reordered data, untouched stored
+source and revision. Reducing the draft to 19,900 lines in Modeling or
+19,800 in Paths leaves room for private metadata. Both save exactly once
+and advance from revision one to two. The complete submitted YAML must fit
+both ceilings. These fixture sizes do not define new limits.
+
+### Regression decision
+
+**GO for admission with the atomicity fix.** The final candidate passed
+1,374 unit tests, 86 script tests, 102 integration tests, 76 backend E2E,
+38 worker integration tests and 109 Playwright scenarios (100 mocked,
+9 real-service). The production functional gate passed 20/20 with all three
+verified historical bundles. Cycle, limits, boundary, business and interactions
+had zero blocked or failed cases. Live YAML returned 304 with zero new jobs.
+Modeling passed 26/26 and Paths passed 9/9. No mandatory tests were skipped.
+Playwright retries were disabled.
+
+During development, a reduced draft at the line ceiling could overflow after
+metadata was merged. The tests now check the final persisted size. An earlier
+parallel run on a different API port failed the seven Security fixture guards.
+The full production campaign was repeated on the required loopback ports
+without changing those assertions.
+
+Builds and typechecks passed. Lint retained four existing accessibility
+warnings. Prettier still flags existing markup in Info, Endpoints, Needs
+and Security. The added project ID bindings match the formatter.

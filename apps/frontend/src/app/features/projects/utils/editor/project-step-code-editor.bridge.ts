@@ -1,6 +1,7 @@
 import { DestroyRef, ElementRef, signal, type Signal, type WritableSignal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router } from '@angular/router';
+import { isOpenApiStudioContentTooLarge } from '@apiora/contracts';
 import { filter } from 'rxjs';
 
 import type { OpenApiYamlEditorComponent } from '../../components/openapi-yaml-editor/openapi-yaml-editor.component';
@@ -154,6 +155,7 @@ export class ProjectStepCodeEditorBridge {
     }
 
     const text = this.pendingCodeDraftText ?? this.codeEditorYaml();
+    if (isOpenApiStudioContentTooLarge(text)) return;
     this.syncFromCodeInProgress = true;
     const applied = this.options.onValidYaml(text);
     this.syncFromCodeInProgress = false;

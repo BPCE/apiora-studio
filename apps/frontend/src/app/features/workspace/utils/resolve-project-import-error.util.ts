@@ -1,11 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-/** Keep in sync with OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE in @apiora/contracts. */
-export const PROJECT_IMPORT_TOO_LARGE_MESSAGE =
-  'This OpenAPI document is too large for Apiora (max 20,000 lines or 500,000 characters). Split or simplify the contract before continuing.';
+import { OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE } from '@apiora/contracts';
 
-export const PROJECT_IMPORT_FAILED_MESSAGE =
-  'Could not import OpenAPI file. Try again.';
+export const PROJECT_IMPORT_TOO_LARGE_MESSAGE = OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE;
+
+export const PROJECT_IMPORT_FAILED_MESSAGE = 'Could not import OpenAPI file. Try again.';
 
 function isEntityTooLargeMessage(message: string): boolean {
   return /entity too large|too large for apiora|payload too large/i.test(message);

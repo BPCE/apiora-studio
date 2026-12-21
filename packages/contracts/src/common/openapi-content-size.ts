@@ -1,3 +1,5 @@
+import * as z from 'zod';
+
 /**
  * Studio-wide ceiling for pasted / imported OpenAPI documents.
  * Larger contracts overwhelm Spectral and the HTTP path (502 / timeouts).
@@ -25,3 +27,10 @@ export const countOpenApiContentLines = (content: string): number => {
 export const isOpenApiStudioContentTooLarge = (content: string): boolean =>
   content.length > OPENAPI_STUDIO_CONTENT_MAX_CHARS ||
   countOpenApiContentLines(content) > OPENAPI_STUDIO_CONTENT_MAX_LINES;
+
+// z.string().max() alone can count astral characters differently from JS string.length.
+export const openApiContentSchema = z
+  .string()
+  .refine((content) => !isOpenApiStudioContentTooLarge(content), {
+    message: OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
+  });

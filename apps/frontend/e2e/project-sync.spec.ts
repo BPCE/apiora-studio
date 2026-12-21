@@ -3,6 +3,7 @@ import type { ProjectLintResponse } from '@apiora/contracts';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
+import { openCodeEditor, readAceYaml, setAceYaml } from './fixtures/code-editor';
 import { seedWorkspaceAuth } from './fixtures/auth';
 import {
   E2E_PROJECT_ID,
@@ -21,49 +22,100 @@ async function waitForInfoLoaded(page: Page): Promise<void> {
   await expect(page.locator(selectors.infoTitle)).toBeVisible({ timeout: 30_000 });
 }
 
-async function openCodeEditor(page: Page): Promise<void> {
-  await page.locator(selectors.codeTab).click();
-  await expect(page.locator(selectors.aceEditor)).toBeVisible({ timeout: 20_000 });
-}
-
-async function setAceYaml(page: Page, yaml: string): Promise<void> {
-  await openCodeEditor(page);
-  await page.waitForFunction(() => !!(window as unknown as { ace?: unknown }).ace);
-
-  await page.evaluate((text) => {
-    const mount = document.querySelector('.ace_editor');
-    if (!mount) {
-      throw new Error('Ace editor mount not found');
-    }
-    const aceGlobal = (
-      window as unknown as {
-        ace: { edit: (node: Element) => { setValue: (v: string, cursor: number) => void } };
-      }
-    ).ace;
-    const editor = aceGlobal.edit(mount);
-    editor.setValue(text, -1);
-  }, yaml);
-
-  await page.waitForTimeout(800);
-}
-
-async function readAceYaml(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const mount = document.querySelector('.ace_editor');
-    if (!mount) {
-      return '';
-    }
-    const aceGlobal = (
-      window as unknown as { ace: { edit: (node: Element) => { getValue: () => string } } }
-    ).ace;
-    return aceGlobal.edit(mount).getValue();
-  });
-}
-
 test.describe('OpenAPI contract sync', () => {
   test.beforeEach(async ({ page }) => {
     await seedWorkspaceAuth(page);
   });
+
+  test('recovers the exact original and oversized Ace draft before reducing it', async ({
+    page,
+  }) => {
+    const original = MINIMAL_SPEC_YAML + '# original\r\n'.repeat(20_000);
+    const api = await installMockedProjectApi(page, original);
+    await openProjectStep(page, 'info');
+    await waitForInfoLoaded(page);
+    await openCodeEditor(page);
+    const download = async (name: string) => {
+      const pending = page.waitForEvent('download');
+      await page.getByRole('button', { name }).click();
+      return readFileSync(await (await pending).path(), 'utf8');
+    };
+    expect(await download('Download original')).toBe(original);
+    const draft = MINIMAL_SPEC_YAML + '# draft 🚀\n'.repeat(20_000);
+    await setAceYaml(page, draft);
+    await expect(page.getByText(/Changes cannot be saved/)).toBeVisible();
+    const navigation = page.waitForEvent('dialog');
+    const click = page.locator(selectors.stepNavNeeds).click();
+    const warning = await navigation;
+    const message = warning.message();
+    await warning.dismiss();
+    await click;
+    expect(message).toContain('Download unsaved draft');
+    await expect(page).toHaveURL(/\/info(?:[?#]|$)/);
+
+    const unloading = page.waitForEvent('dialog');
+    await page.evaluate(() => {
+      setTimeout(() => location.reload(), 0);
+    });
+    const prompt = await unloading;
+    await prompt.dismiss();
+    expect(prompt.type()).toBe('beforeunload');
+    expect(await download('Download unsaved draft')).toBe(draft);
+    expect(api.getSpecContent()).toBe(original);
+    await setAceYaml(page, MINIMAL_SPEC_YAML + '# recovered\n');
+    await expect.poll(() => api.getSpecContent()).toContain('# recovered');
+    await expect(page.getByText(/Changes cannot be saved/)).toHaveCount(0);
+  });
+
+  for (const step of ['modeling', 'paths'] as const) {
+    test(
+      'preserves oversized local reordering and allows reduction in ' + step,
+      async ({ page }) => {
+        const header = [
+          'openapi: 3.0.3',
+          'info: { title: Recovery, version: "1" }',
+          'paths:',
+          '  /orders:',
+          '    get: { responses: { "200": { description: OK } } }',
+          '  /items:',
+          '    get: { responses: { "200": { description: OK } } }',
+          'components:',
+          '  schemas:',
+          '    Order: { type: object }',
+          '    Item: { type: object }',
+          '',
+        ].join('\n');
+        const padding = '# preserve\n'.repeat(50_000 - 11);
+        const source = header + padding;
+        const api = await installMockedProjectApi(page, source);
+        let writes = 0;
+        page.on('request', (request) => {
+          if (request.method() === 'PUT' && request.url().endsWith('/spec')) writes++;
+        });
+        await openProjectStep(page, step);
+        const rows = page.locator(step === 'paths' ? 'tbody tr' : '.modeling-explorer__model-row');
+        await rows
+          .nth(1)
+          .getByRole('button', { name: /^Reorder/ })
+          .press('Alt+ArrowUp');
+        await expect(page.getByText(/too large for Apiora/).first()).toBeVisible();
+        await openCodeEditor(page);
+        const draft = await readAceYaml(page);
+        const ordered = step === 'paths' ? ['/items:', '/orders:'] : ['Item:', 'Order:'];
+        expect(draft).toContain(padding);
+        expect(draft).toContain(ordered[0]);
+        expect(draft.indexOf(ordered[0])).toBeLessThan(draft.indexOf(ordered[1]));
+        expect(api.getSpecContent()).toBe(source);
+        expect(writes).toBe(0);
+        await setAceYaml(page, draft.replace(padding, '# reduced\n'));
+        await expect.poll(() => api.getSpecContent()).toContain('# reduced');
+        expect(writes).toBe(1);
+        expect(api.getSpecContent().indexOf(ordered[0])).toBeLessThan(
+          api.getSpecContent().indexOf(ordered[1]),
+        );
+      },
+    );
+  }
 
   for (const retainDiagnostics of [false, true]) {
     test(`terminal lint failure stops pending UI (historic diagnostics: ${retainDiagnostics})`, async ({

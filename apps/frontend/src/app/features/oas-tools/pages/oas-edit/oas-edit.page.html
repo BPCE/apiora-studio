@@ -15,6 +15,11 @@
     </div>
 
     <div oasToolStart class="oas-edit__editor">
+      @if (oversized()) {
+        <p role="alert">
+          Export the full draft before leaving or reloading to avoid losing changes.
+        </p>
+      }
       <app-oas-yaml-editor
         ariaLabel="OpenAPI YAML editor"
         [yaml]="yaml()"

@@ -4,6 +4,8 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { parse } from 'yaml';
 
+import { countOpenApiContentLines, isOpenApiStudioContentTooLarge } from '@apiora/contracts';
+import { readRejectedDraft, setAceYaml } from './fixtures/code-editor';
 import { seedWorkspaceAuth } from './fixtures/auth';
 import { installViewProbe, type BrowserProbe } from './fixtures/modeling-view-probe';
 import { installMockedProjectApi, openProjectStep } from './fixtures/project';
@@ -179,9 +181,24 @@ test('ten rapid keyboard moves coalesce into one native save', async ({ page }) 
 
 test('large contracts retain opaque content and reuse the revision-bound AST', async ({ page }) => {
   await seedWorkspaceAuth(page);
-  const measurements: { lines: number; elapsedMs: number; saves: number; parses: number }[] = [];
-  for (const lines of [1000, 10000, 50000]) {
-    const source = `${sourceFor('3.1.0')}x-benchmark-data:\n${Array.from({ length: lines }, (_, index) => `  - row-${index}`).join('\n')}\n`;
+  const measurements: {
+    lines: number;
+    units: number;
+    elapsedMs: number;
+    saves: number;
+    parses: number;
+  }[] = [];
+  // The 34-line header and private Studio metadata also count toward admission.
+  for (const lines of [1000, 10000, 19_866, 50000]) {
+    const legacy = lines === 50_000;
+    const suffix = lines === 19_866 ? '-0123456789' : '';
+    const source = `${sourceFor('3.1.0')}x-benchmark-data:\n${Array.from({ length: lines }, (_, index) => `  - row-${index}${suffix}`).join('\n')}\n`;
+    expect(isOpenApiStudioContentTooLarge(source)).toBe(legacy);
+    if (legacy) expect(countOpenApiContentLines(source)).toBe(50_034);
+    if (lines === 19_866) {
+      expect(countOpenApiContentLines(source)).toBe(19_900);
+      expect(source.length).toBeGreaterThan(486_000);
+    }
     const api = await installMockedProjectApi(page, source);
     let saves = 0;
     const countSave = (request: { method: () => string; url: () => string }) => {
@@ -199,7 +216,12 @@ test('large contracts retain opaque content and reuse the revision-bound AST', a
       .press('Alt+ArrowUp');
     await expect(rows.nth(2).locator('[formControlName="path"]')).toHaveValue('/accounts');
     const elapsedMs = Date.now() - started;
-    await expect.poll(() => saves).toBe(1);
+    if (legacy) await expect(page.getByText(/too large for Apiora/).first()).toBeVisible();
+    else {
+      await expect.poll(() => api.getSpecRevision()).toBe(2);
+      expect(saves).toBe(1);
+      expect(Object.keys(parse(api.getSpecContent()).paths)[1]).toBe('/accounts');
+    }
     expect(publicDocument(api.getSpecContent())).toEqual(publicDocument(source));
     const parsesBefore = await page.evaluate(
       () => (window as unknown as BrowserProbe).modelingUiProbe.parses,
@@ -209,12 +231,39 @@ test('large contracts retain opaque content and reuse the revision-bound AST', a
       .getByRole('button', { name: /^Reorder/ })
       .press('Alt+ArrowUp');
     await expect(rows.first().locator('[formControlName="path"]')).toHaveValue('/accounts');
-    await expect.poll(() => saves).toBe(2);
+    if (!legacy) {
+      await expect.poll(() => api.getSpecRevision()).toBe(3);
+      expect(saves).toBe(2);
+      expect(Object.keys(parse(api.getSpecContent()).paths)[0]).toBe('/accounts');
+      expect(publicDocument(api.getSpecContent())).toEqual(publicDocument(source));
+    }
     const parses = await page.evaluate(
       () => (window as unknown as BrowserProbe).modelingUiProbe.parses,
     );
     expect(parses).toBe(parsesBefore);
-    measurements.push({ lines, elapsedMs, saves, parses });
+    measurements.push({
+      lines: countOpenApiContentLines(source),
+      units: source.length,
+      elapsedMs,
+      saves,
+      parses,
+    });
+    if (legacy) {
+      const draft = await readRejectedDraft(page, api, source);
+      expect(saves).toBe(0);
+      expect(publicDocument(draft)).toEqual(publicDocument(source));
+      expect(Object.keys(parse(draft).paths)[0]).toBe('/accounts');
+      // A reorder can add a separator. Trim only the tail of the opaque row sequence.
+      const reduced = draft.split('\n').slice(0, 19_800).join('\n') + '\n';
+      expect(countOpenApiContentLines(reduced)).toBe(19_800);
+      await setAceYaml(page, reduced);
+      await expect.poll(() => api.getSpecRevision()).toBe(2);
+      expect(saves).toBe(1);
+      expect(publicDocument(api.getSpecContent())).toEqual(publicDocument(reduced));
+      expect(Object.keys(parse(api.getSpecContent()).paths)[0]).toBe('/accounts');
+    }
+    expect(api.getSpecRevision()).toBe(legacy ? 2 : 3);
+    expect(isOpenApiStudioContentTooLarge(api.getSpecContent())).toBe(false);
     page.off('request', countSave);
     await page.unrouteAll({ behavior: 'wait' });
     await page.goto('about:blank');

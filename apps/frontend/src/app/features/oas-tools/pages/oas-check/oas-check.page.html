@@ -31,10 +31,16 @@
           </p>
         }
       </div>
+      @if (sizeError(); as message) {
+        <p role="alert" class="oas-check__ruleset-error">
+          {{ message }} Export the full draft before leaving or reloading.
+          <button type="button" (click)="exportDraft()">Download unsaved draft</button>
+        </p>
+      }
       <app-oas-yaml-editor
         ariaLabel="OpenAPI spec editor"
         [yaml]="yaml()"
-        (yamlChange)="yaml.set($event)"
+        (yamlChange)="onYamlChange($event)"
       />
     </div>
 

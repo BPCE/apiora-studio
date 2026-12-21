@@ -1,8 +1,4 @@
 import {
-  isOpenApiStudioContentTooLarge,
-  OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
-} from '@apiora/contracts';
-import {
   detectSpecIdentity,
   parseOpenApiInfoFieldsFromYaml,
   updateOpenApiInfoTitleInYaml,
@@ -29,6 +25,7 @@ import {
   ProjectNotFoundError,
   ProjectValidationError,
 } from '../errors/project.error';
+import { ensureSpecSize } from '../helpers/ensure-spec-size';
 import { SaveProjectSpecUseCase } from './save-project-spec.use-case';
 
 import type { ProjectType, SpecFamily } from '@common/consts/project.const';
@@ -52,12 +49,7 @@ export class ImportProjectUseCase {
   async execute(model: ImportProjectModel): Promise<ImportProjectResult> {
     this.validateProjectType(model.projectType);
 
-    if (isOpenApiStudioContentTooLarge(model.content)) {
-      throw new ProjectValidationError(
-        OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
-      );
-    }
-
+    ensureSpecSize(model.content);
     const yaml = this.normalizeToYaml(model.content);
     const validation = validateProjectSpecYaml(yaml);
 
@@ -178,7 +170,9 @@ export class ImportProjectUseCase {
     }
 
     if (trimmed.startsWith('{')) {
-      return stringify(parsed, { lineWidth: 0 });
+      const yaml = stringify(parsed, { lineWidth: 0 });
+      ensureSpecSize(yaml);
+      return yaml;
     }
 
     return withoutBom;

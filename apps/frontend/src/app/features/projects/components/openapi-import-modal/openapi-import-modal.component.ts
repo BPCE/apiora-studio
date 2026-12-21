@@ -19,10 +19,7 @@ import {
   isOpenApiStudioContentTooLarge,
   OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
 } from '@apiora/contracts';
-import {
-  isOpenApiImportFileName,
-  normalizeOpenApiImportToYaml,
-} from '@apiora/studio-spec';
+import { isOpenApiImportFileName, normalizeOpenApiImportToYaml } from '@apiora/studio-spec';
 
 export type OpenApiImportResult = {
   yaml: string;
@@ -60,6 +57,7 @@ export class OpenApiImportModalComponent {
   protected readonly ready = signal(false);
 
   private importYaml = '';
+  private reader?: FileReader;
 
   constructor() {
     effect(() => {
@@ -145,6 +143,7 @@ export class OpenApiImportModalComponent {
   }
 
   private readFile(file: File): void {
+    this.resetState();
     if (!isOpenApiImportFileName(file.name)) {
       this.importYaml = '';
       this.ready.set(false);
@@ -154,8 +153,16 @@ export class OpenApiImportModalComponent {
     }
 
     const reader = new FileReader();
+    this.reader = reader;
     reader.onload = () => {
-      const content = typeof reader.result === 'string' ? reader.result : '';
+      if (!(reader.result instanceof ArrayBuffer)) return;
+      // Include a leading BOM in raw admission, just like the HTTP string.
+      const content = new TextDecoder('utf-8', { ignoreBOM: true }).decode(reader.result);
+      if (isOpenApiStudioContentTooLarge(content)) {
+        this.fileName.set(file.name);
+        this.error.set(OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE);
+        return;
+      }
       const normalized = normalizeOpenApiImportToYaml(content);
       if (!normalized.ok) {
         this.importYaml = '';
@@ -164,7 +171,7 @@ export class OpenApiImportModalComponent {
         this.error.set(normalized.error);
         return;
       }
-      if (isOpenApiStudioContentTooLarge(normalized.yaml)) {
+      if (normalized.yaml !== content && isOpenApiStudioContentTooLarge(normalized.yaml)) {
         this.importYaml = '';
         this.ready.set(false);
         this.fileName.set(file.name);
@@ -182,10 +189,12 @@ export class OpenApiImportModalComponent {
       this.fileName.set('');
       this.error.set('Failed to read this file.');
     };
-    reader.readAsText(file);
+    reader.readAsArrayBuffer(file);
   }
 
   private resetState(): void {
+    this.reader?.abort();
+    this.reader = undefined;
     this.importYaml = '';
     this.fileName.set('');
     this.error.set('');
