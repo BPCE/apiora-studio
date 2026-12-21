@@ -33,6 +33,8 @@ export interface RelintProject {
   specRevision: bigint;
 }
 
+export type LegacyReadFailure = 'missing' | 'unavailable';
+
 export interface RulesetVersionPort {
   register(input: Omit<RulesetVersion, 'id'>): Promise<RulesetVersion>;
   find(id: string): Promise<RulesetVersion | null>;
@@ -59,5 +61,6 @@ export interface RulesetVersionPort {
     promotion: RulesetPromotion,
     projects: RelintProject[],
     deferred?: string[],
+    readFailures?: ReadonlyMap<string, LegacyReadFailure>,
   ): Promise<boolean>;
 }

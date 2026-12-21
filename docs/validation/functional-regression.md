@@ -105,3 +105,87 @@ Working tree above `520d759`. Follow the campaign above with `pnpm install --fro
 - A temporary browser event observer exposed test setup issues that page-only assertions missed. The audit and live scripts and auth fixture now avoid storage access on the initial blank document. Standalone export tests supply the missing workspace endpoints and the Modeling benchmark leaves the project before removing routes. Reran the gate, live reviews and complete simulated suite without weakening content assertions. The final simulated suite showed no request failures or page exceptions. The intentional lost-acknowledgement failure in Modeling verifies recovery. No unexpected external destination or blocked request was observed.
 
 See the [bundle and browser measurements](angular-performance-audit.md#angular-bundle-optimization--18-december-2026).
+
+## Import atomicity and promotion recovery
+
+On migrated main `035ecd6`, POST the following text twice to `/v1/projects/import`
+in one fresh workspace with an active ruleset. Pass different explicit request
+titles `A` and `B` and keep the YAML unchanged.
+
+```yaml
+openapi: 3.1.0
+info: {title: Probe, version: "1"}
+paths: {}
+```
+
+The title precheck accepted both slugs. Project creation and its targeted promotion
+committed before upload. The revision transaction then applied the document title.
+The second update hit `projects_workspace_identity_unique`. HTTP 201 then 409 left
+one revision-zero project. Its promotion repeatedly read an absent legacy key.
+With the fix the same responses leave only the original project at revision one.
+Concurrent duplicates also produce one winner. Run migrations in tests, since
+schema push alone missed the expression index from migration 0008.
+
+| Interruption | Durable outcome |
+| --- | --- |
+| Before upload or during conditional PUT and verification | No project. A lost response can leave immutable bytes. |
+| After verification, before commit, including a conflicting insert, metadata update or job failure | No partial rows. Project, targeted promotion, revision, metadata and lint request share the catalogue-locked transaction. |
+| Lost commit acknowledgement or response | Check workspace and document identity before retrying creation. Reuse the save ID and precondition for an uncertain existing-project write. Never compensate by deleting objects. |
+| After commit, before claim or publication | Durable requests retain the existing worker leases, revision and generation fences. |
+| Legacy migration interrupted before checkpoint | Recheck the revision and replay the deterministic promotion request. The cursor and targeted deferral commit together under the lease. |
+
+Apply migration 0018 before deploying the new backend. For a read-only inventory
+after migration, bind the workspace ID and review the following candidates.
+
+```sql
+SELECT p.id, p.spec_revision, t.id AS promotion, t.completed_at,
+       t.read_failure, t.read_failures
+FROM projects p
+LEFT JOIN ruleset_promotions t ON t.target_project_id = p.id
+WHERE p.workspace_id = $1 AND p.spec_revision = 0
+  AND NOT EXISTS (SELECT 1 FROM project_spec_revisions r WHERE r.project_id = p.id)
+```
+
+Valid legacy projects can also match. Check the configured prefix and
+`w/<workspace>/projects/<project>/spec.yaml` against backups and ownership.
+An object 404 requires a successful bucket probe. Other read errors are
+unavailability. Only fenced read failures count. Stop after three failures when
+the latest probe confirms absence, five otherwise. A completed promotion with a
+failure marker needs review. Fix storage access or restore verified bytes under
+change control and schedule a fresh promotion. For absent content, require an
+owner-approved replacement at the confirmed revision. Never infer ownership from
+a slug, reset a lease, modify historical revisions or delete objects. Check
+the new publication against the requested revision and effective ruleset.
+
+The isolated import suite exercised sequential and simultaneous conflicts,
+cross-workspace isolation, a real S3 upload refusal (403), interruption after
+verified upload, rollback on job insertion, retry after restoring a legacy
+object, inaccessible buckets and exhausted attempts across service restarts.
+The worker suite includes process termination, lease recovery, timeout,
+memory failure, storage backoff and publication fencing.
+
+**GO for the atomicity fix alone.** Its independent run on `035ecd6` passed
+1,358 unit and 86 script tests, 102 backend integration tests, 72 HTTP E2E,
+38 worker integration tests and 105 Playwright scenarios (96 mocked and
+9 real-service). The 20 functional scenarios, all three verified historical
+bundles, production reviews, 26 Modeling and 9 Paths cases and live YAML
+passed. Cache reuse returned 304 without new jobs. The exact 20,000-line
+round trip advanced one revision and reimported into another workspace.
+Production builds and typechecks passed. Lint retained four existing warnings.
+No mandatory cases were skipped. No deployment inventory or repair was performed.
+
+### Promotion recovery rollout (0018)
+
+Apply 0018 before starting new replicas. Schedule a short, low-contention window
+for PostgreSQL's ACCESS EXCLUSIVE table lock and monitor long-running transactions.
+Existing promotions and old column-list inserts receive zero read failures and a
+null failure reason. Old lease updates leave both fields intact. Drain old import
+handlers and promotion consumers during rollout. Until retired, old instances
+can still create incomplete imports or retry indefinitely.
+
+The PostgreSQL 16 migration test upgrades leased and completed rows from 0017,
+exercises old SQL after upgrade and injects a failure after both ALTER statements.
+Drizzle rolls back the DDL with its migration transaction. Check locks and
+migration history before retrying. For application rollback leave both columns
+in place and suspend affected processing until the fix returns. Do not drop
+columns, reset counters, replay completed promotions or delete historical data.

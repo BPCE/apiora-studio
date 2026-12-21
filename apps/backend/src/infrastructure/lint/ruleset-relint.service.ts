@@ -9,6 +9,7 @@ import { ProjectSpecRevisionService } from '@modules/project/domain/services/pro
 import { promotionRequestId } from '@modules/ruleset/domain/helpers/promotion-request-id';
 
 import type {
+  LegacyReadFailure,
   RulesetPromotion,
   RulesetVersionPort,
 } from '@modules/ruleset/domain/ports/ruleset-version.port';
@@ -81,6 +82,7 @@ export class RulesetRelintService {
     try {
       const page = await this.versions.projects(event, 25);
       const deferred: string[] = [];
+      const readFailures = new Map<string, LegacyReadFailure>();
 
       for (const project of page) {
         if (lost) throw new Error('Promotion lease lost');
@@ -92,9 +94,28 @@ export class RulesetRelintService {
           )
             continue;
 
-          const content = await this.storage.readText(
-            buildProjectSpecStorageKey(project.workspaceId, project.id),
+          const key = buildProjectSpecStorageKey(
+            project.workspaceId,
+            project.id,
           );
+          let content: string;
+          try {
+            content = await this.storage.readText(key);
+          } catch (error) {
+            // The S3 adapter verifies bucket access before reporting a missing key.
+            const exists = await this.storage
+              .exists(key)
+              .catch(() => undefined);
+            readFailures.set(
+              project.id,
+              exists === false ? 'missing' : 'unavailable',
+            );
+            this.logger.warn(
+              `Legacy spec read failed for project ${project.id}`,
+              error,
+            );
+            continue;
+          }
 
           try {
             await this.revisions.save({
@@ -116,7 +137,7 @@ export class RulesetRelintService {
       if (lost) throw new Error('Promotion lease lost');
 
       // Deferred targeted intents and cursor commit atomically. Final SQL still fences expiry/token.
-      await this.versions.enqueueBatch(event, page, deferred);
+      await this.versions.enqueueBatch(event, page, deferred, readFailures);
     } finally {
       clearInterval(timer);
       await renewing;

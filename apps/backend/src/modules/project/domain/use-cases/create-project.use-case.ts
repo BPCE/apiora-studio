@@ -41,7 +41,7 @@ export class CreateProjectUseCase {
       documentVersion,
     });
 
-    const project = await this.projectPort.create({
+    const project = {
       workspaceId: model.workspaceId,
       title: model.title,
       slug,
@@ -51,20 +51,14 @@ export class CreateProjectUseCase {
       specVersion: model.specVersion,
       documentVersion,
       currentStep: DEFAULT_PROJECT_STEP,
-    });
+    };
 
     const specYaml = buildInitialOpenApiSpecYaml({
       title: model.title,
       specVersion: model.specVersion,
       documentVersion,
     });
-    await this.snapshotProducer.ensureSnapshot(
-      project.workspaceId,
-      project.id,
-      specYaml,
-    );
-
-    return project;
+    return this.snapshotProducer.createWithSnapshot(project, specYaml);
   }
 
   private validateProjectType(projectType: ProjectType): void {

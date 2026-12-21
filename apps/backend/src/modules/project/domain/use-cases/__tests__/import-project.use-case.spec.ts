@@ -52,7 +52,7 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
   const projectPort: MockProxy<ProjectPort> = mock<ProjectPort>();
   const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
   const projectLintPort: MockProxy<ProjectLintPort> = mock<ProjectLintPort>();
-  const projectLintScheduler: MockProxy<ProjectSpecRevisionService> =
+  const revisions: MockProxy<ProjectSpecRevisionService> =
     mock<ProjectSpecRevisionService>();
 
   const saveSpec = mock<SaveProjectSpecUseCase>();
@@ -62,12 +62,8 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
     mockReset(projectPort);
     mockReset(storagePort);
     mockReset(projectLintPort);
-    mockReset(projectLintScheduler);
-    useCase = new ImportProjectUseCase(
-      projectPort,
-      projectLintScheduler,
-      saveSpec,
-    );
+    mockReset(revisions);
+    useCase = new ImportProjectUseCase(projectPort, revisions, saveSpec);
   });
 
   it('creates a project from YAML and writes the imported spec', async () => {
@@ -80,7 +76,7 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
     });
 
     projectPort.findByIdentity.mockResolvedValue(null);
-    projectPort.create.mockResolvedValue(created);
+    revisions.createWithSnapshot.mockResolvedValue(created);
     storagePort.writeText.mockResolvedValue(undefined);
 
     const result = await useCase.execute(model);
@@ -88,12 +84,11 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
     expect(result.created).toBe(true);
     expect(result.project).toEqual(created);
     expect(storagePort.writeText).not.toHaveBeenCalled();
-    const yamlContent = projectLintScheduler.ensureSnapshot.mock.calls[0][2]!;
+    const yamlContent = revisions.createWithSnapshot.mock.calls[0][1];
     expect(yamlContent).toContain('title: Payments API');
-    expect(projectLintScheduler.ensureSnapshot.mock.calls).toEqual([
+    expect(revisions.createWithSnapshot.mock.calls).toEqual([
       [
-        created.workspaceId,
-        created.id,
+        expect.objectContaining({ workspaceId: created.workspaceId, slug }),
         expect.stringContaining('title: Payments API'),
       ],
     ]);
@@ -108,7 +103,7 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
       name: ProjectValidationError.name,
       message: OPENAPI_STUDIO_CONTENT_TOO_LARGE_MESSAGE,
     });
-    expect(projectPort.create.mock.calls).toEqual([]);
+    expect(revisions.createWithSnapshot.mock.calls).toEqual([]);
     expect(storagePort.writeText.mock.calls).toEqual([]);
   });
 
@@ -122,13 +117,13 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
     });
 
     projectPort.findByIdentity.mockResolvedValue(null);
-    projectPort.create.mockResolvedValue(created);
+    revisions.createWithSnapshot.mockResolvedValue(created);
     storagePort.writeText.mockResolvedValue(undefined);
 
     const result = await useCase.execute(model);
 
     expect(result.created).toBe(true);
-    const yamlContent = projectLintScheduler.ensureSnapshot.mock.calls[0][2]!;
+    const yamlContent = revisions.createWithSnapshot.mock.calls[0][1];
     expect(yamlContent).toContain('openapi: 3.0.3');
     expect(yamlContent).toContain('title: JSON Payments');
     expect(yamlContent.trimStart().startsWith('{')).toBe(false);
@@ -144,12 +139,14 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
     });
 
     projectPort.findByIdentity.mockResolvedValue(null);
-    projectPort.create.mockResolvedValue(created);
+    revisions.createWithSnapshot.mockResolvedValue(created);
     storagePort.writeText.mockResolvedValue(undefined);
 
     await useCase.execute(model);
 
-    expect(projectPort.create.mock.calls[0][0].title).toBe('Custom Title');
+    expect(revisions.createWithSnapshot.mock.calls[0][0].title).toBe(
+      'Custom Title',
+    );
   });
 
   it('replaces an existing project through the immutable save protocol', async () => {
@@ -195,7 +192,7 @@ describe('[UNIT] ImportProjectUseCase - import OpenAPI', () => {
     await expect(useCase.execute(model)).rejects.toBeInstanceOf(
       ProjectSlugAlreadyExistsError,
     );
-    expect(projectPort.create.mock.calls).toHaveLength(0);
+    expect(revisions.createWithSnapshot.mock.calls).toHaveLength(0);
   });
 
   it('creates a second project with the same name when the document version differs', async () => {
@@ -216,7 +213,7 @@ paths: {}
     });
 
     projectPort.findByIdentity.mockResolvedValue(null);
-    projectPort.create.mockResolvedValue(created);
+    revisions.createWithSnapshot.mockResolvedValue(created);
     storagePort.writeText.mockResolvedValue(undefined);
 
     const result = await useCase.execute(model);
@@ -228,7 +225,9 @@ paths: {}
       '3.0.3',
       '2.0.0',
     ]);
-    expect(projectPort.create.mock.calls[0][0].documentVersion).toBe('2.0.0');
+    expect(revisions.createWithSnapshot.mock.calls[0][0].documentVersion).toBe(
+      '2.0.0',
+    );
   });
 
   it('stores Swagger 2 as spec version 2.0', async () => {
@@ -247,12 +246,14 @@ paths: {}
       specVersion: '2.0',
     });
     projectPort.findByIdentity.mockResolvedValue(null);
-    projectPort.create.mockResolvedValue(created);
+    revisions.createWithSnapshot.mockResolvedValue(created);
     storagePort.writeText.mockResolvedValue(undefined);
 
     await useCase.execute(model);
 
-    expect(projectPort.create.mock.calls[0][0].specVersion).toBe('2.0');
+    expect(revisions.createWithSnapshot.mock.calls[0][0].specVersion).toBe(
+      '2.0',
+    );
   });
 
   it('stores OpenAPI 3.1 as spec version 3.1.0', async () => {
@@ -271,12 +272,14 @@ paths: {}
       specVersion: '3.1.0',
     });
     projectPort.findByIdentity.mockResolvedValue(null);
-    projectPort.create.mockResolvedValue(created);
+    revisions.createWithSnapshot.mockResolvedValue(created);
     storagePort.writeText.mockResolvedValue(undefined);
 
     await useCase.execute(model);
 
-    expect(projectPort.create.mock.calls[0][0].specVersion).toBe('3.1.0');
+    expect(revisions.createWithSnapshot.mock.calls[0][0].specVersion).toBe(
+      '3.1.0',
+    );
   });
 
   it('stores OpenAPI 3.0.1 as spec version 3.0.1', async () => {
@@ -295,12 +298,14 @@ paths: {}
       specVersion: '3.0.1',
     });
     projectPort.findByIdentity.mockResolvedValue(null);
-    projectPort.create.mockResolvedValue(created);
+    revisions.createWithSnapshot.mockResolvedValue(created);
     storagePort.writeText.mockResolvedValue(undefined);
 
     await useCase.execute(model);
 
-    expect(projectPort.create.mock.calls[0][0].specVersion).toBe('3.0.1');
+    expect(revisions.createWithSnapshot.mock.calls[0][0].specVersion).toBe(
+      '3.0.1',
+    );
   });
 
   it('rejects invalid OpenAPI content', async () => {
@@ -309,6 +314,6 @@ paths: {}
     await expect(useCase.execute(model)).rejects.toBeInstanceOf(
       ProjectValidationError,
     );
-    expect(projectPort.create.mock.calls).toHaveLength(0);
+    expect(revisions.createWithSnapshot.mock.calls).toHaveLength(0);
   });
 });

@@ -142,11 +142,7 @@ export class RunProjectLintUseCase {
       project.activeRulesetId,
     );
 
-    const specFilePath = buildProjectSpecFilePath(
-      this.appConfig.fixtureRoot,
-      model.workspaceId,
-      model.projectId,
-    );
+    const specFilePath = resolve(this.appConfig.fixtureRoot, storageKey);
     const diagnostics = await this.spectralRunnerPort.lintFile(specFilePath, {
       rulesetFilePath,
     });

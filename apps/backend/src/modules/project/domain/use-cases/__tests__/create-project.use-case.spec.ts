@@ -20,14 +20,14 @@ describe('[UNIT] CreateProjectUseCase - create project', () => {
   let useCase: CreateProjectUseCase;
   const projectPort: MockProxy<ProjectPort> = mock<ProjectPort>();
   const storagePort: MockProxy<StoragePort> = mock<StoragePort>();
-  const projectLintScheduler: MockProxy<ProjectSpecRevisionService> =
+  const revisions: MockProxy<ProjectSpecRevisionService> =
     mock<ProjectSpecRevisionService>();
 
   beforeEach(() => {
     mockReset(projectPort);
     mockReset(storagePort);
-    mockReset(projectLintScheduler);
-    useCase = new CreateProjectUseCase(projectPort, projectLintScheduler);
+    mockReset(revisions);
+    useCase = new CreateProjectUseCase(projectPort, revisions);
   });
 
   it('creates a REST project and writes the initial spec.yaml file', async () => {
@@ -44,17 +44,16 @@ describe('[UNIT] CreateProjectUseCase - create project', () => {
     projectPort.findByIdentity
       .calledWith(model.workspaceId, slug, model.specVersion, '1.0.0')
       .mockResolvedValue(null);
-    projectPort.create.mockResolvedValue(createdProject);
+    revisions.createWithSnapshot.mockResolvedValue(createdProject);
     storagePort.writeText.mockResolvedValue(undefined);
 
     const result = await useCase.execute(model);
 
-    expect(projectPort.create.mock.calls).toHaveLength(1);
+    expect(revisions.createWithSnapshot.mock.calls).toHaveLength(1);
     expect(storagePort.writeText).not.toHaveBeenCalled();
-    const [workspace, id, yamlContent] =
-      projectLintScheduler.ensureSnapshot.mock.calls[0];
-    expect(workspace).toBe(createdProject.workspaceId);
-    expect(id).toBe(createdProject.id);
+    const [project, yamlContent] = revisions.createWithSnapshot.mock.calls[0];
+    expect(project.workspaceId).toBe(createdProject.workspaceId);
+    expect(project.slug).toBe(createdProject.slug);
     expect(yamlContent).toContain('openapi: 3.0.3');
     expect(yamlContent).toContain('title: Customer Management API');
     expect(result).toEqual(createdProject);
@@ -70,7 +69,7 @@ describe('[UNIT] CreateProjectUseCase - create project', () => {
     await expect(useCase.execute(model)).rejects.toBeInstanceOf(
       ProjectSlugAlreadyExistsError,
     );
-    expect(projectPort.create.mock.calls).toHaveLength(0);
+    expect(revisions.createWithSnapshot.mock.calls).toHaveLength(0);
     expect(storagePort.writeText.mock.calls).toHaveLength(0);
   });
 
@@ -89,7 +88,7 @@ describe('[UNIT] CreateProjectUseCase - create project', () => {
     });
 
     projectPort.findByIdentity.mockResolvedValue(null);
-    projectPort.create.mockResolvedValue(createdProject);
+    revisions.createWithSnapshot.mockResolvedValue(createdProject);
     storagePort.writeText.mockResolvedValue(undefined);
 
     await expect(useCase.execute(model)).resolves.toEqual(createdProject);
@@ -108,7 +107,7 @@ describe('[UNIT] CreateProjectUseCase - create project', () => {
       ProjectValidationError,
     );
     expect(projectPort.findByIdentity.mock.calls).toHaveLength(0);
-    expect(projectPort.create.mock.calls).toHaveLength(0);
+    expect(revisions.createWithSnapshot.mock.calls).toHaveLength(0);
   });
 
   it('creates an OpenAPI 3.1 project', async () => {
@@ -125,13 +124,13 @@ describe('[UNIT] CreateProjectUseCase - create project', () => {
     });
 
     projectPort.findByIdentity.mockResolvedValue(null);
-    projectPort.create.mockResolvedValue(createdProject);
+    revisions.createWithSnapshot.mockResolvedValue(createdProject);
     storagePort.writeText.mockResolvedValue(undefined);
 
     const result = await useCase.execute(model);
 
     expect(result).toEqual(createdProject);
-    const [, , yamlContent] = projectLintScheduler.ensureSnapshot.mock.calls[0];
+    const [, yamlContent] = revisions.createWithSnapshot.mock.calls[0];
     expect(yamlContent).toContain('openapi: 3.1.0');
   });
 });
