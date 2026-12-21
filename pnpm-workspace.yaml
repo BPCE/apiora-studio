@@ -41,7 +41,7 @@ overrides:
   '@babel/core@7': 7.29.20
   # 1.19.x stays inside GHSA-rmxm-3fg6-px4f. The SDK accepts ^2.0.5.
   '@hono/node-server@1': 2.1.13
-  '@modelcontextprotocol/sdk': 1.32.2
+  '@modelcontextprotocol/sdk': 1.32.3
   '@sigstore/core@3': 3.2.1
   '@vitest/mocker@4': 4.1.12
   'body-parser@1': 1.20.9
