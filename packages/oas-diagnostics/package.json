@@ -1,6 +1,6 @@
 {
   "name": "@apiora/oas-diagnostics",
-  "version": "0.35.8",
+  "version": "0.35.9",
   "private": true,
   "description": "Shared OpenAPI diagnostic types and Spectral result mapping for Apiora apps and tooling",
   "license": "Apache-2.0",

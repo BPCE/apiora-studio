@@ -1,6 +1,6 @@
 {
   "name": "@apiora/oas-spectral",
-  "version": "0.35.8",
+  "version": "0.35.9",
   "private": true,
   "description": "Spectral-based OpenAPI lint runner and ruleset resolution for Apiora backend, CLI, and VS Code extensions",
   "license": "Apache-2.0",
