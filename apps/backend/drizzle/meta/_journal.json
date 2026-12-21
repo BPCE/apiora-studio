@@ -127,6 +127,13 @@
       "when": 1793890623624,
       "tag": "0017_standalone_lint_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797852053455,
+      "tag": "0018_promotion_read_recovery",
+      "breakpoints": true
     }
   ]
 }

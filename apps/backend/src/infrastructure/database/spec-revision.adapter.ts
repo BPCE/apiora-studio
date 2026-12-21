@@ -16,11 +16,14 @@ import {
   SpecSaveIdentityConflictError,
 } from '@modules/project/domain/ports/spec-revision.port';
 import { rethrowIfIdentityConflict } from '@modules/project/spi/adapters/project.adapter';
+import { ProjectDomainMapper } from '@modules/project/spi/mappers/project-domain.mapper';
 
+import { insertProject } from './insert-project';
 import { requestLintInTransaction } from './lint-job.adapter';
 import { effectiveVersionSql, lockCatalogue } from './ruleset-catalogue-lock';
 import * as schema from './schema';
 
+import type { PersistProjectModel } from '@modules/project/domain/models/persist-project.model';
 import type { PersistProjectLintModel } from '@modules/project/domain/models/persist-project-lint.model';
 import type {
   SaveSpecAck,
@@ -66,10 +69,33 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
     return replaySave(this.db, input);
   }
 
+  async createWithSnapshot(
+    project: PersistProjectModel,
+    input: SaveSpecInput,
+    reference: SpecSnapshotReference,
+  ) {
+    if (
+      input.workspaceId !== project.workspaceId ||
+      input.expectedRevision !== 0n
+    )
+      throw new Error('Invalid initial revision');
+    const result = await this.persist(input, reference, project);
+    return ProjectDomainMapper.toModel(result.project);
+  }
+
   async save(
     input: SaveSpecInput,
     reference: SpecSnapshotReference,
   ): Promise<SaveSpecAck> {
+    const result = await this.persist(input, reference);
+    return result.ack;
+  }
+
+  private async persist(
+    input: SaveSpecInput,
+    reference: SpecSnapshotReference,
+    initial?: PersistProjectModel,
+  ) {
     if (
       reference.contentHash !== contentHash(input.content) ||
       reference.byteLength !== Buffer.byteLength(input.content)
@@ -81,22 +107,24 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
     return this.db
       .transaction(async (tx) => {
         await lockCatalogue(tx);
-        const [project] = await tx
-          .select()
-          .from(projects)
-          .where(
-            and(
-              eq(projects.id, input.projectId),
-              eq(projects.workspaceId, input.workspaceId),
-            ),
-          )
-          .for('update');
+        const [project] = initial
+          ? [await insertProject(tx, initial, input.projectId)]
+          : await tx
+              .select()
+              .from(projects)
+              .where(
+                and(
+                  eq(projects.id, input.projectId),
+                  eq(projects.workspaceId, input.workspaceId),
+                ),
+              )
+              .for('update');
 
         if (!project) throw new ProjectNotFoundError(input.projectId);
 
         const replay = await replaySave(tx, input);
 
-        if (replay) return replay;
+        if (replay) return { ack: replay, project };
 
         if (project.specRevision !== input.expectedRevision)
           throw new SpecRevisionConflictError(
@@ -148,14 +176,12 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
           requestHash: requestHash(input),
           expectedRevision: input.expectedRevision,
         });
-        await tx
-          .update(projects)
-          .set({
-            ...(metadata ? buildProjectMetadataPatch(project, metadata) : {}),
-            specRevision: revision,
-            updatedAt: new Date(),
-          })
-          .where(eq(projects.id, project.id));
+        const patch = {
+          ...(metadata ? buildProjectMetadataPatch(project, metadata) : {}),
+          specRevision: revision,
+          updatedAt: new Date(),
+        };
+        await tx.update(projects).set(patch).where(eq(projects.id, project.id));
         const job = await requestLintInTransaction(tx, {
           projectId: project.id,
           requestId: input.saveRequestId,
@@ -164,7 +190,10 @@ export class SpecRevisionAdapter implements SpecRevisionPort {
           engineId: this.engineId,
           policyId: STUDIO_LINT_POLICY_ID,
         });
-        return { revision, generation: job.generation, jobId: job.id };
+        return {
+          project: { ...project, ...patch },
+          ack: { revision, generation: job.generation, jobId: job.id },
+        };
       })
       .catch(rethrowIfIdentityConflict);
   }

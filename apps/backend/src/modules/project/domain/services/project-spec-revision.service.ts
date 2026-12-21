@@ -27,7 +27,9 @@ import type {
   RulesetBundlePort,
   RulesetVersionPort,
 } from '@modules/ruleset/domain/ports/ruleset-version.port';
+import type { PersistProjectModel } from '../models/persist-project.model';
 import type { PersistProjectLintModel } from '../models/persist-project-lint.model';
+import type { ProjectModel } from '../models/project.model';
 import type { ProjectSpecMetadata } from '../models/project-spec-metadata.model';
 import type { SaveProjectSpecModel } from '../models/save-project-spec.model';
 import type { SpecRevisionPort } from '../ports/spec-revision.port';
@@ -104,6 +106,27 @@ export class ProjectSpecRevisionService {
       ...current,
       content: await this.snapshots.read(current.reference),
     };
+  }
+
+  async createWithSnapshot(
+    project: PersistProjectModel,
+    content: string,
+  ): Promise<ProjectModel> {
+    const projectId = randomUUID();
+    // Upload first. An ambiguous commit must never trigger deletion of the immutable object.
+    const reference = await this.snapshots.put(projectId, content);
+    return this.revisions.createWithSnapshot(
+      project,
+      {
+        projectId,
+        workspaceId: project.workspaceId,
+        content,
+        expectedRevision: 0n,
+        saveRequestId: randomUUID(),
+        rulesetVersionId: this.config.lintRulesetVersionId,
+      },
+      reference,
+    );
   }
 
   async ensureSnapshot(

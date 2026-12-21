@@ -108,7 +108,7 @@ export class ImportProjectUseCase {
       documentVersion,
     });
 
-    const project = await this.projectPort.create({
+    const project = {
       workspaceId: input.workspaceId,
       title: input.title,
       slug,
@@ -118,15 +118,9 @@ export class ImportProjectUseCase {
       specVersion: input.specVersion,
       documentVersion,
       currentStep: DEFAULT_PROJECT_STEP,
-    });
+    };
 
-    await this.snapshotProducer.ensureSnapshot(
-      project.workspaceId,
-      project.id,
-      input.yaml,
-    );
-
-    return project;
+    return this.snapshotProducer.createWithSnapshot(project, input.yaml);
   }
 
   private async replaceExisting(input: {

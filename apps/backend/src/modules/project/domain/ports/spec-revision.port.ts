@@ -1,7 +1,9 @@
 import type { ShadowAnalysis } from '@apiora/lint-persistence';
 
 import type { PromotionLease } from '@modules/ruleset/domain/ports/ruleset-version.port';
+import type { PersistProjectModel } from '../models/persist-project.model';
 import type { PersistProjectLintModel } from '../models/persist-project-lint.model';
+import type { ProjectModel } from '../models/project.model';
 import type { ProjectSpecMetadata } from '../models/project-spec-metadata.model';
 import type { SpecSnapshotReference } from './spec-snapshot.port';
 
@@ -28,6 +30,11 @@ export interface CurrentSpecRevision {
 }
 
 export interface SpecRevisionPort {
+  createWithSnapshot(
+    project: PersistProjectModel,
+    input: SaveSpecInput,
+    reference: SpecSnapshotReference,
+  ): Promise<ProjectModel>;
   beginLegacyFile(
     projectId: string,
     rulesetVersionId: string,

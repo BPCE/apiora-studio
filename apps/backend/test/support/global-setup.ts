@@ -85,7 +85,7 @@ export default async function globalSetup(): Promise<void> {
   );
 
   try {
-    execSync('pnpm db:push --force', {
+    execSync('pnpm db:migrate', {
       cwd: process.cwd(),
       env: { ...process.env, DATABASE_URL: url, E2E_DATABASE_URL: url },
       stdio: 'pipe',

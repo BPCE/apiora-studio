@@ -7,6 +7,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import type { AppConfigPort } from '@shared/ports/app-config.port';
 
 import { getDb } from '@infrastructure/database/drizzle.client';
+import { insertProject } from '@infrastructure/database/insert-project';
 import { requestLintInTransaction } from '@infrastructure/database/lint-job.adapter';
 import {
   effectiveVersionSql,
@@ -21,7 +22,6 @@ import {
   ProjectSlugAlreadyExistsError,
   ProjectValidationError,
 } from '@modules/project/domain/errors/project.error';
-import { CreateProjectEntityMapper } from '@modules/project/spi/mappers/create-project-entity.mapper';
 import { ProjectDomainMapper } from '@modules/project/spi/mappers/project-domain.mapper';
 
 import type { ListProjectsModel } from '@modules/project/domain/models/list-projects.model';
@@ -53,29 +53,7 @@ export class ProjectAdapter implements ProjectPort {
     try {
       return await db.transaction(async (tx) => {
         await lockCatalogue(tx);
-        const [createdProject] = await tx
-          .insert(projectsTable)
-          .values(CreateProjectEntityMapper.toEntity(project))
-          .returning();
-        const [version] = await tx
-          .select({ id: effectiveVersionSql })
-          .from(projectsTable)
-          .where(eq(projectsTable.id, createdProject.id));
-
-        if (version.id) {
-          const [row] = await tx
-            .select()
-            .from(rulesetVersionsTable)
-            .where(eq(rulesetVersionsTable.id, String(version.id)));
-          await tx.insert(rulesetPromotionsTable).values({
-            rulesetId: row.rulesetId,
-            versionId: row.id,
-            includeImplicit: false,
-            targetProjectId: createdProject.id,
-            reason: 'creation',
-          });
-        }
-
+        const createdProject = await insertProject(tx, project);
         return ProjectDomainMapper.toModel(createdProject);
       });
     } catch (error) {

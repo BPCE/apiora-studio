@@ -12,6 +12,7 @@ import { effectiveVersionSql, lockCatalogue } from './ruleset-catalogue-lock';
 import * as schema from './schema';
 
 import type {
+  LegacyReadFailure,
   RelintProject,
   RulesetPromotion,
   RulesetVersion,
@@ -26,6 +27,8 @@ const {
   projectsTable: projects,
   lintJobsTable: jobs,
 } = schema;
+
+const LEGACY_READ_LIMIT = { missing: 3, unavailable: 5 } as const;
 
 type Database = ReturnType<typeof drizzle<typeof schema>>;
 
@@ -313,10 +316,12 @@ export class RulesetVersionAdapter implements RulesetVersionPort {
     event: RulesetPromotion,
     page: RelintProject[],
     deferred: string[] = [],
+    readFailures: ReadonlyMap<string, LegacyReadFailure> = new Map(),
   ) {
     return this.db.transaction(async (tx) => {
       await lockCatalogue(tx);
       let retryTarget = false;
+      let targetFailure: LegacyReadFailure | undefined;
 
       for (const item of [...page].sort((a, b) => a.id.localeCompare(b.id))) {
         const [project] = await tx
@@ -334,11 +339,16 @@ export class RulesetVersionAdapter implements RulesetVersionPort {
 
         if (!effective.id) continue;
         // Selection changed to a catalogue entry not activated yet.
-        const defer = deferred.includes(project.id);
-
-        if (defer) {
-          if (event.targetProjectId) retryTarget = true;
-          else
+        // A concurrent save can supply the snapshot while the legacy read is in flight.
+        const failure =
+          project.specRevision === 0n
+            ? readFailures.get(project.id)
+            : undefined;
+        if (failure || deferred.includes(project.id)) {
+          if (event.targetProjectId) {
+            retryTarget = true;
+            targetFailure = failure;
+          } else
             await tx
               .insert(promotions)
               .values({
@@ -348,6 +358,8 @@ export class RulesetVersionAdapter implements RulesetVersionPort {
                 versionId: event.versionId,
                 includeImplicit: false,
                 reason: 'retry',
+                readFailures: failure ? 1 : 0,
+                readFailure: failure,
                 availableAt: sql`clock_timestamp() + interval '10 seconds'`,
               })
               .onConflictDoNothing();
@@ -394,17 +406,26 @@ export class RulesetVersionAdapter implements RulesetVersionPort {
       )
         throw new Error('Promotion lease lost');
 
+      // Count only fenced read outcomes, never claims or interrupted attempts.
+      const failures = targetFailure ? locked.readFailures + 1 : 0;
+      const exhausted =
+        targetFailure && failures >= LEGACY_READ_LIMIT[targetFailure];
       const updated = await tx
         .update(promotions)
         .set({
+          readFailures: failures,
+          readFailure: targetFailure ?? null,
           cursor: retryTarget
             ? event.cursor
             : (page.at(-1)?.id ?? event.cursor),
           completedAt:
-            retryTarget || page.length ? null : sql`clock_timestamp()`,
-          availableAt: retryTarget
-            ? sql`clock_timestamp() + interval '10 seconds'`
-            : sql`clock_timestamp()`,
+            !exhausted && (retryTarget || page.length)
+              ? null
+              : sql`clock_timestamp()`,
+          availableAt:
+            retryTarget && !exhausted
+              ? sql`clock_timestamp() + interval '10 seconds'`
+              : sql`clock_timestamp()`,
           leaseToken: null,
           leaseExpiresAt: null,
         })

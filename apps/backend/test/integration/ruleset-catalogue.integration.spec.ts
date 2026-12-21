@@ -45,6 +45,7 @@ import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { StartedTestContainer } from 'testcontainers';
 
 import { ZodValidationPipe } from '@common/pipes/zod-validation.pipe';
+import { buildProjectSpecStorageKey } from '@common/utils/project-spec-storage-key.util';
 import { ConfigurationService } from '@infrastructure/config/configuration.service';
 import * as connection from '@infrastructure/database/drizzle.client';
 import { LintJobAdapter } from '@infrastructure/database/lint-job.adapter';
@@ -125,6 +126,21 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
   let rulesetId: string;
   let root: string;
 
+  function storageClient(secretAccessKey: string) {
+    return new S3Client({
+      endpoint: `http://${s3.getHost()}:${s3.getMappedPort(8333)}`,
+      region: 'us-east-1',
+      forcePathStyle: true,
+      credentials: {
+        accessKeyId: 'test-access',
+        secretAccessKey,
+      },
+      maxAttempts: 1,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
+    });
+  }
+
   beforeAll(async () => {
     postgres = await new PostgreSqlContainer('postgres:16-alpine')
       .withDatabase('ruleset_catalogue_test')
@@ -146,18 +162,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
     await migrate(db, {
       migrationsFolder: resolve(__dirname, '../../drizzle'),
     });
-    client = new S3Client({
-      endpoint: `http://${s3.getHost()}:${s3.getMappedPort(8333)}`,
-      region: 'us-east-1',
-      forcePathStyle: true,
-      credentials: {
-        accessKeyId: 'test-access',
-        secretAccessKey: 'test-secret-key',
-      },
-      maxAttempts: 1,
-      requestChecksumCalculation: 'WHEN_REQUIRED',
-      responseChecksumValidation: 'WHEN_REQUIRED',
-    });
+    client = storageClient('test-secret-key');
   });
 
   afterAll(async () => {
@@ -1713,6 +1718,209 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
     ).toBe(false);
   });
 
+  it.each(['upload', 'interrupted', 'transaction'])(
+    'keeps a failed first import invisible during %s and accepts a clean retry',
+    async (failure) => {
+      const version = await sync();
+      await catalogue.promote(rulesetId, version.id);
+      const { workspaceId } = await project();
+      const denied =
+        failure === 'upload'
+          ? storageClient('invalid-test-signature')
+          : undefined;
+      const storage = new S3SpecSnapshotAdapter(denied ?? client, bucket);
+      const port = new ProjectAdapter({ linterEngineId: 'spectral-legacy-v1' });
+      const importer = (store: S3SpecSnapshotAdapter) => {
+        const service = new ProjectSpecRevisionService(
+          revisions,
+          store,
+          mock<AppConfigPort>(),
+        );
+        return new ImportProjectUseCase(
+          port,
+          service,
+          new PrimarySaveProjectSpecUseCase(port, service),
+        );
+      };
+      const request = {
+        workspaceId,
+        content:
+          'openapi: 3.1.0\ninfo: {title: Import, version: "1"}\npaths: {}',
+        projectType: 'rest' as const,
+      };
+      const upload = storage.put.bind(storage);
+      let uploaded: Awaited<ReturnType<typeof upload>> | undefined;
+      const put = jest
+        .spyOn(storage, 'put')
+        .mockImplementationOnce(async (id, content) => {
+          const reference = await upload(id, content);
+          uploaded = reference;
+          if (failure === 'interrupted')
+            throw new Error('Interrupted after durable upload');
+          return reference;
+        });
+      if (failure === 'transaction')
+        await pool.query(
+          'ALTER TABLE lint_jobs ADD CONSTRAINT reject_initial_job CHECK (false)',
+        );
+      try {
+        const attempt = importer(storage).execute(request);
+        if (failure === 'interrupted') {
+          await expect(attempt).rejects.toThrow(
+            'Interrupted after durable upload',
+          );
+        } else if (failure === 'transaction') {
+          await expect(attempt).rejects.toMatchObject({
+            cause: { constraint: 'reject_initial_job' },
+          });
+        } else {
+          await expect(attempt).rejects.toMatchObject({
+            $metadata: { httpStatusCode: 403 },
+          });
+        }
+        if (failure !== 'upload') {
+          if (!uploaded) throw new Error('Expected an uploaded snapshot');
+          expect(await snapshots.read(uploaded)).toBe(request.content);
+        }
+        expect(put).toHaveBeenCalledTimes(1);
+        expect(
+          (
+            await pool.query('SELECT id FROM projects WHERE workspace_id=$1', [
+              workspaceId,
+            ])
+          ).rowCount,
+        ).toBe(1);
+        expect(
+          (
+            await pool.query(
+              'SELECT id FROM ruleset_promotions WHERE target_project_id IS NOT NULL',
+            )
+          ).rowCount,
+        ).toBe(0);
+        expect(
+          (await pool.query('SELECT project_id FROM project_spec_revisions'))
+            .rowCount,
+        ).toBe(0);
+        expect((await pool.query('SELECT id FROM lint_jobs')).rowCount).toBe(0);
+      } finally {
+        denied?.destroy();
+        if (failure === 'transaction')
+          await pool.query(
+            'ALTER TABLE lint_jobs DROP CONSTRAINT reject_initial_job',
+          );
+      }
+      const result = await importer(snapshots).execute(request);
+      const current = await revisions.current(workspaceId, result.project.id);
+      expect(current?.revision).toBe(1n);
+      if (!current) throw new Error('Missing initial revision');
+      expect(await snapshots.read(current.reference)).toBe(request.content);
+      expect(
+        (
+          await pool.query('SELECT id FROM lint_jobs WHERE project_id=$1', [
+            result.project.id,
+          ])
+        ).rowCount,
+      ).toBe(1);
+    },
+  );
+
+  it.each([
+    { missingBucket: false, limit: 3, reason: 'missing' },
+    { missingBucket: true, limit: 5, reason: 'unavailable' },
+  ])(
+    'bounds $reason legacy reads across restarts without fabricating a revision',
+    async ({ missingBucket, limit, reason }) => {
+      const version = await sync();
+      await catalogue.promote(rulesetId, version.id);
+      const target = await project();
+      const storage = new S3StorageAdapter(
+        client,
+        missingBucket ? `unavailable-${randomUUID()}` : bucket,
+      );
+      const service = revisionService();
+      const run = async () => {
+        await pool.query(
+          'UPDATE ruleset_promotions SET available_at=clock_timestamp() WHERE completed_at IS NULL',
+        );
+        await new PrimaryRelintService(
+          versions,
+          storage,
+          service,
+        ).processOnce();
+      };
+      await run();
+      await run(); // Complete the parent cursor before processing its targeted retry.
+      for (let attempt = 2; attempt <= limit; attempt++) await run();
+      const { rows } = await pool.query(
+        'SELECT read_failures,read_failure,completed_at FROM ruleset_promotions WHERE target_project_id=$1',
+        [target.id],
+      );
+      expect(rows).toEqual([
+        {
+          read_failures: limit,
+          read_failure: reason,
+          completed_at: expect.any(Date),
+        },
+      ]);
+      expect(await versions.claimPromotion()).toBeNull();
+      expect(await revisions.current(target.workspaceId, target.id)).toBeNull();
+      expect(
+        (
+          await pool.query('SELECT id FROM lint_jobs WHERE project_id=$1', [
+            target.id,
+          ])
+        ).rows,
+      ).toEqual([]);
+    },
+  );
+
+  it('recovers a restored legacy object on the next targeted attempt', async () => {
+    const version = await sync();
+    await catalogue.promote(rulesetId, version.id);
+    const target = await project();
+    const storage = new S3StorageAdapter(client, bucket);
+    const worker = new PrimaryRelintService(
+      versions,
+      storage,
+      revisionService(),
+    );
+    await worker.processOnce();
+    await worker.processOnce();
+    await storage.writeText(
+      buildProjectSpecStorageKey(target.workspaceId, target.id),
+      yaml,
+    );
+    await pool.query(
+      'UPDATE ruleset_promotions SET available_at=clock_timestamp() WHERE target_project_id=$1',
+      [target.id],
+    );
+    const resumed = new PrimaryRelintService(
+      versions,
+      storage,
+      revisionService(),
+    );
+    await resumed.processOnce();
+    await resumed.processOnce();
+    expect(
+      (await revisions.current(target.workspaceId, target.id))?.revision,
+    ).toBe(1n);
+    expect(
+      (
+        await pool.query(
+          'SELECT read_failures,read_failure FROM ruleset_promotions WHERE target_project_id=$1 AND completed_at IS NOT NULL',
+          [target.id],
+        )
+      ).rows,
+    ).toEqual([{ read_failures: 0, read_failure: null }]);
+    expect(
+      (
+        await pool.query('SELECT id FROM lint_jobs WHERE project_id=$1', [
+          target.id,
+        ])
+      ).rows,
+    ).toHaveLength(1);
+  });
+
   it('converts filesystem projects into primary requests and durably retries an inaccessible file', async () => {
     const version = await sync();
     await catalogue.promote(rulesetId, version.id);
@@ -1722,6 +1930,7 @@ describe('Immutable catalogue, promotions and resumable relints (isolated Postgr
     const primaryVersions = new RulesetVersionAdapter(db, engineId);
     const primaryRevisions = new SpecRevisionAdapter(db, engineId);
     const storage = mock<StoragePort>();
+    storage.exists.mockResolvedValue(true);
     storage.readText.mockImplementation((key) =>
       key.includes(unavailable.id)
         ? Promise.reject(new Error('file unavailable'))

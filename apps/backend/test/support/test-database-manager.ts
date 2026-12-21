@@ -60,7 +60,7 @@ export class TestDatabaseManager {
 
     if (result.rows.length === 0) {
       throw new Error(
-        'Schema provisioning failed: no tables found in public schema after db:push.',
+        'Schema provisioning failed: no tables found in public schema after migrations.',
       );
     }
   }
