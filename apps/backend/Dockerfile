@@ -67,7 +67,7 @@ FROM linter-build AS linter-package
 RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
   pnpm deploy --filter @apiora/linter --prod /prod/linter
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS alpine-runtime
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS alpine-runtime
 
 # The Alpine Node source build on ARM64 lacks the runtime LICENSE file.
 FROM scratch AS node-notices
