@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.11](https://github.com/BPCE/apiora-studio/compare/v0.35.10...v0.35.11) (2026-12-22)
+
+
+### Performance Improvements
+
+* coalesce local YAML annotations during rapid editor changes ([#300](https://github.com/BPCE/apiora-studio/issues/300)) ([7f4dcd5](https://github.com/BPCE/apiora-studio/commit/7f4dcd50cdc4760536d04a723ef23e3f3e91b1dd))
+
 ## [0.35.10](https://github.com/BPCE/apiora-studio/compare/v0.35.9...v0.35.10) (2026-12-22)
 
 

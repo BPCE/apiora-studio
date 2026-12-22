@@ -1,6 +1,6 @@
 {
   "name": "@apiora/studio-spec",
-  "version": "0.35.10",
+  "version": "0.35.11",
   "private": true,
   "description": "Apiora studio OpenAPI spec model: journey step forms, x-apiora extensions, YAML build and parse",
   "license": "Apache-2.0",
