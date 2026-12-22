@@ -1,6 +1,6 @@
 {
   "name": "@apiora/linter",
-  "version": "0.35.9",
+  "version": "0.35.10",
   "private": true,
   "description": "Standalone Spectral lint worker and durable-queue consumer for Apiora",
   "license": "Apache-2.0",
