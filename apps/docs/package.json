@@ -1,6 +1,6 @@
 {
   "name": "@apiora/docs",
-  "version": "0.35.9",
+  "version": "0.35.10",
   "private": true,
   "description": "Apiora documentation site (Docusaurus)",
   "scripts": {

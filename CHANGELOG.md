@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.10](https://github.com/BPCE/apiora-studio/compare/v0.35.9...v0.35.10) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** patch parse5 and http-cache-semantics in production dependencies ([#292](https://github.com/BPCE/apiora-studio/issues/292)) ([7d5e4de](https://github.com/BPCE/apiora-studio/commit/7d5e4de1bceb88ca75167db27ef358db57bff63e))
+
 ## [0.35.9](https://github.com/BPCE/apiora-studio/compare/v0.35.8...v0.35.9) (2026-12-21)
 
 

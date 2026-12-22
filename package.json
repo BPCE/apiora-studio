@@ -1,6 +1,6 @@
 {
   "name": "apiora-studio",
-  "version": "0.35.9",
+  "version": "0.35.10",
   "private": true,
   "packageManager": "pnpm@11.24.0",
   "engines": {
