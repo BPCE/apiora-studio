@@ -118,7 +118,7 @@ overrides:
   'webpack-dev-middleware': 7.4.6
   'webpack-dev-server@5': 5.2.7
   'ws@7': 7.5.15
-  'ws@8': 8.23.2
+  'ws@8': 8.23.4
   'zod@4': 4.6.7
 
 # The khroma patch is only needed where mermaid is installed. Backend images omit it.
