@@ -311,3 +311,122 @@ Evaluation sums CDP script and module evaluation durations. Script is the broade
 First project transfer increased by 10 bytes at every size (659,133, 702,489, 847,886 and 1,021,704 bytes before). Reopening transferred 23,284 bytes. Ace transferred 124,435 bytes initially and zero on repeat. All transfer MADs for these stages were zero.
 
 **Decision.** Keep the import change for a 362,324-byte reduction and 66,714 fewer transferred bytes on cold list startup. Wall-clock startup differences are within the observed variation. No consistent work shift to first use was measured. A preliminary 50 ms difference on small cached opens did not recur in the final pairs. Large project frame marks were bimodal, particularly at 20k. Do not infer a rendering speedup from them. Large synchronous tasks, the 23.16 kB Modeling component style warning and existing CommonJS warnings remain. See [functional checks](functional-regression.md#angular-bundle-validation--18-december-2026).
+
+## P2.1 — Production assets and Swagger CSS
+
+### Scope and identity
+
+Apiora 0.35.9 at `6228fe85ce27886a4f74552a9847f2c9af27e9ab` versus the same tree with just two production PNGs replaced. SHA-256 of `git diff --binary HEAD -- apps/frontend/public/img/logo.png apps/frontend/public/img/favicon.png` is `06136c105258eb8384dbe36d00e626aad323c37d7f83e7794e94bb4645eb5d8a`. The two production browser directories differed only in those files. Independent documentation edits are outside the build. No dependency, budget, CSP, caching, admission or application code changes.
+
+Apple M4 Pro, macOS 26.5.2 arm64, Node 24.15.0, pnpm 11.24.0, Angular 21.2.28, CLI 21.2.34, Chromium 140.0.7339.186. Frozen lockfile, two Angular build workers, production configuration with stats JSON, real local NestJS, PostgreSQL, S3-compatible storage and Piscina worker. See [functional verification](functional-regression.md#p21--asset-loading).
+
+### Distribution inventory
+
+710 browser files, 34,140,330 → 30,987,689 bytes. All sizes below are bytes. Compression is summed per file with Node zlib defaults. Brotli is an offline comparison. Nginx enables gzip for eligible text resources above 1 KiB and serves PNGs directly. The initial closure is taken from the production build output. Component CSS inside JavaScript is counted once.
+
+| Group                            | Files |                Raw |               Gzip |             Brotli |
+| -------------------------------- | ----: | -----------------: | -----------------: | -----------------: |
+| Initial JavaScript               |    10 |            481,156 |            144,260 |            127,663 |
+| Global CSS                       |     1 |            353,556 |             57,452 |             39,529 |
+| Initial total, both builds       |    11 |            834,712 |            201,712 |            167,192 |
+| Deferred JavaScript              |   163 |          6,350,750 |          1,815,776 |          1,538,322 |
+| Copied Ace files                 |   471 |          9,912,540 |          2,642,799 |          2,225,772 |
+| Phosphor font files              |     8 |          7,918,334 |          2,586,647 |          1,498,430 |
+| Plus Jakarta Sans                |    48 |            405,896 |            405,528 |            403,213 |
+| HTML, version JSON, fallback ICO |     3 |             35,994 |              7,983 |              6,680 |
+| API Journey illustration         |     1 |          2,074,591 |          2,075,229 |          2,074,599 |
+| Reveal illustration              |     1 |          1,951,624 |          1,952,225 |          1,951,632 |
+| Existing small logo              |     1 |             33,755 |             33,676 |             33,617 |
+| Landing video                    |     1 |          1,404,998 |          1,400,014 |          1,398,824 |
+| Header and footer logo           |     1 | 1,608,568 → 49,529 | 1,583,860 → 49,008 | 1,580,325 → 48,906 |
+| PNG favicon                      |     1 | 1,608,568 → 14,966 | 1,583,860 → 14,829 | 1,580,325 → 14,787 |
+
+Across 12 views, two themes and two densities the cold browser requested all initial files, 47 deferred JS files, four Ace files (core, YAML and two themes), two Phosphor WOFF2s (279,124 bytes) and five Latin WOFF2s (60,456 bytes). The landing video loaded on the public page. No observed requests for the illustrations, small logo, remaining font variants or fallback ICO. Unobserved files can serve other languages, browsers, Markdown or routes. No pruning. The docs application has separate static files. README and documentation images were left intact. Two 807-byte emitted chunks also had identical hashes. Their import identities are owned by the bundler.
+
+### Branding decision
+
+The original logo and favicon had the same SHA-256 and were 1,024 × 1,024 RGBA PNGs. The header uses 36 CSS pixels and the footer uses 32. The candidate uses the original artwork resampled with macOS `sips -Z 256` for the logo and `sips -Z 128` for the icon, retaining transparency and PNG encoding at both URLs. The header still has more than 7 source pixels per CSS pixel. No markup, alt text, dimensions or theme selectors changed. The resized raster is not pixel-identical to the source. Full-size lossless WebP was 417,544 bytes. A 256-pixel lossless WebP was 32,926 bytes, saving a further 16,603 bytes at the cost of changing asset references and MIME handling. PNG retains the existing paths and favicon compatibility.
+
+Cold logo body savings are 1,559,039 bytes (96.9%). The extra 1,593,602 bytes saved on disk for the icon are conditional on a separate browser request. Headless Chromium did not request the favicon in the captured routes. Do not add its size to measured page savings.
+
+### Swagger CSS decision
+
+**NO GO for deferral.** The global styles array in `apps/frontend/angular.json` includes Swagger UI 5.32.6 after the application styles. Production stats attribute 177,232 bytes to Swagger, 138,998 to Phosphor regular and fill, and the balance to tokens, components, fonts and application styles. These styles are available before the asynchronous preview JS mounts. The component already uses global encapsulation and a dynamic JS import.
+
+A production trial moved the vendor sheet into the preview component's `styleUrls`, before its overrides. Angular reported 176.32 kB global CSS and 657.48 kB initial total, but rejected the 177.23 kB vendor sheet against the **24 kB** component limit. These are failed-build diagnostics. There is no deployable timing result for that variant. A separate non-injected global entry would need a readiness barrier, ownership across mounts, error handling and lifecycle coordination. The extra complexity and risk to first paint do not justify that path here. The trial was reverted. No timing benefit is attributed to CSS. The retained build keeps first render, 400 ms update debounce, scroll restoration and teardown unchanged.
+
+### Visual checks
+
+Compared 48 baseline/candidate viewport pairs at 1440 × 900 CSS pixels, in light and dark themes at 1× and 2×. The matrix covers public login, admin login, workspace dashboard, Info, Needs, Paths, Modeling, Security, Endpoints, OAS Check, Edit and Diff. Each capture used a fresh Chromium context. The same 1,000-line fixture was used on both sides. The login video was paused at its start and animations disabled for screenshots. No regions were excluded from the primary screenshots.
+
+- The measured header rectangle was unchanged. Logo crop mean absolute RGB differences averaged 0.66 on a 0–255 scale across pairs, with a worst crop mean of 0.86 and a largest single-channel edge difference of 33. Visual review of the rendered light and dark header samples showed the same silhouette and colors. This is downsampling, not a byte-preserving image transformation.
+- All six project steps, admin login and dashboard had zero differing pixels outside the logo. Four additional Swagger host pairs were byte-identical. An observer checked the vendor rules were present when the first operation appeared on cold project and Edit loads.
+- Seven primary pairs had differences outside the logo. The largest was in the Ace text region of light 2× Edit. A separate set of 16 pairs repeated public login and all three tools after 1.4 seconds of additional settling with the blinking Ace caret hidden for capture only. No channel differed by more than 2/255 outside the logo in this set. This checks settled rendering, not frame-by-frame equivalence during editor initialization. Browser chrome, native favicon rendering, non-Chromium engines and densities above 2× were not photographed.
+
+### Browser measurements
+
+Both builds used the same local HTTP harness and the same API with synthetic data. Each route and fixture had six paired repetitions per build, alternating AB and BA. Cold means a new context and warm means a second navigation in the same context. Measurements were taken separately from visual captures and after the regression processes stopped. Public and admin login measure the page becoming available, not password submission. Authenticated screens start with a local workspace session. OAS Edit starts with a valid 1,000-line draft. The four project rows are direct Modeling deep links to identical OpenAPI 3.0.3 fixtures per pair. Timings use unthrottled loopback.
+
+The harness proxied real API calls and served production files with gzip for eligible text above 1 KiB, immutable hashed files and ETag revalidation for unversioned assets. This models the Nginx cache classes without running the deployment ingress. Static body counts exclude the navigation HTML, runtime config, API traffic and headers. A 304 counts as a request with zero body bytes. The browser was not routed through a CDN. Local results cannot predict WAN elapsed time.
+
+Tables show baseline → candidate medians with inclusive [p25–p75] where the rounded quartiles differ. Startup runs through the view-specific ready selector, decoded brand image, ready fonts and two animation frames. The project endpoint requires both the model list and an operation control. Preview time starts at navigation and ends two frames after a styled operation appears. Reopen measures a Linter → Swagger remount on the warm page. Blocking sums the excess over 50 ms for observed main-thread long tasks through readiness. Heap is Chromium used JavaScript heap at that point, excluding native image surfaces, and is sensitive to GC.
+
+| Route     |                           Cold ms |                       Warm ms |  Cold static kB | Cold files | Warm files |
+| --------- | --------------------------------: | ----------------------------: | --------------: | ---------: | ---------: |
+| login     |        109 [103–113] → 96 [94–98] |       67 [66–67] → 66 [64–67] | 3433.0 → 1874.0 |    23 → 23 |      3 → 3 |
+| admin     |        101 [90–106] → 91 [84–100] |       66 [63–68] → 66 [65–67] |  2011.2 → 452.1 |    22 → 22 |      2 → 2 |
+| dashboard |      114 [110–120] → 107 [97–111] |       81 [80–82] → 80 [69–82] |  2214.1 → 655.1 |    32 → 32 |      2 → 2 |
+| check     |     158 [157–161] → 152 [146–157] |       80 [80–91] → 81 [79–82] |  2213.1 → 654.1 |    40 → 40 |      5 → 5 |
+| edit      |     386 [378–387] → 381 [377–385] | 172 [164–174] → 171 [166–172] | 2617.3 → 1058.2 |    39 → 39 |      5 → 5 |
+| diff      |     111 [102–118] → 108 [104–115] |       66 [65–67] → 66 [65–66] |  2205.1 → 646.1 |    35 → 35 |      5 → 5 |
+| 1000      |     476 [470–479] → 480 [477–482] | 209 [204–246] → 231 [205–256] | 2688.4 → 1129.3 |    48 → 48 |      2 → 2 |
+| 3000      |     577 [576–578] → 576 [567–588] | 317 [309–322] → 324 [320–349] | 2688.4 → 1129.3 |    48 → 48 |      2 → 2 |
+| 10000     |     927 [917–939] → 927 [925–928] | 711 [706–732] → 727 [720–728] | 2688.4 → 1129.3 |    48 → 48 |      2 → 2 |
+| 20000     | 997 [995–1006] → 1009 [1000–1010] | 791 [791–793] → 792 [791–792] | 2688.4 → 1129.3 |    48 → 48 |      2 → 2 |
+
+| Route |               Cold preview ms |               Warm preview ms |                     Reopen ms |
+| ----- | ----------------------------: | ----------------------------: | ----------------------------: |
+| 1000  | 370 [364–376] → 363 [360–365] | 172 [170–177] → 172 [171–173] |  139 [133–162] → 123 [95–147] |
+| 3000  | 472 [467–476] → 476 [467–476] | 286 [284–290] → 287 [284–291] |           168 → 168 [167–168] |
+| 10000 | 858 [845–864] → 854 [850–857] | 677 [675–679] → 684 [679–689] |           165 [163–192] → 184 |
+| 20000 | 932 [927–935] → 935 [925–938] | 752 [751–753] → 750 [747–758] | 184 [183–206] → 209 [201–218] |
+
+| Route     |              Cold blocking ms |              Warm blocking ms |                    Cold JS heap MiB |                    Warm JS heap MiB |
+| --------- | ----------------------------: | ----------------------------: | ----------------------------------: | ----------------------------------: |
+| login     |                         0 → 0 |                         0 → 0 |                           6.1 → 6.1 |                           8.3 → 8.3 |
+| admin     |                         0 → 0 |                         0 → 0 |       5.8 [5.8–5.9] → 5.9 [5.8–5.9] |                           9.8 → 9.8 |
+| dashboard |                         0 → 0 |                         0 → 0 |                           6.2 → 6.2 |                           9.2 → 9.2 |
+| check     |                         0 → 0 |                         0 → 0 |       8.2 [8.2–8.3] → 8.3 [8.2–8.3] |                         12.0 → 12.0 |
+| edit      |       71 [70–73] → 72 [71–73] |                         0 → 0 |             16.8 [16.7–16.8] → 16.2 | 14.8 [14.8–14.9] → 14.8 [14.8–14.9] |
+| diff      |                         0 → 0 |                         0 → 0 |       8.1 [8.0–8.1] → 8.1 [8.1–8.3] |             11.7 → 11.7 [11.7–11.8] |
+| 1000      |       90 [88–92] → 90 [87–94] |       11 [10–12] → 11 [10–11] |                         19.3 → 19.3 |                         18.3 → 18.3 |
+| 3000      | 186 [184–187] → 188 [184–191] | 106 [105–107] → 106 [104–107] | 26.5 [26.4–26.5] → 26.5 [26.4–26.5] |             41.9 → 42.0 [41.9–42.2] |
+| 10000     | 526 [516–529] → 519 [518–526] | 422 [421–429] → 429 [426–442] | 48.1 [48.0–48.2] → 48.1 [48.0–48.1] | 73.4 [63.0–86.6] → 87.9 [87.7–88.1] |
+| 20000     | 598 [596–602] → 598 [595–602] | 492 [488–498] → 488 [481–491] | 55.0 [54.9–55.0] → 55.0 [54.9–55.0] | 77.4 [77.1–84.8] → 77.3 [57.0–84.5] |
+
+Across the 60 cold pairs, every static response sum fell by exactly 1,559,039 bytes. No request was eliminated. The public page still fetched the 1,404,998-byte video. The favicon body is excluded throughout. Warm requests to the logo and version metadata, and to Ace or the movie where present, were all 304s. Hashed resources were reused. The initial JS and CSS bytes and their critical path were unchanged.
+
+For the 60 navigations per build per cache state, median cumulative unexpected shift was 0.00119 cold and 0 warm on both builds. Maxima were 0.05844 and 0.03660 respectively. This short-window sum is a diagnostic rather than a field Core Web Vitals result. Browser requests, CLS, timing, blocking and JS heap distributions by route are supplied with the local measurements.
+
+The cold public login median moved from 109 to 96 ms and the dashboard from 114 to 107 ms. Project timings were mixed, including 997 → 1,009 ms at 20,000 lines. These are local observations with small samples. No general elapsed-time, memory or main-thread improvement is established. Every timed first operation had the vendor rules present and the expected flex layout. Browser navigation from a 1,000-line project through the list to a 3,000-line project preserved a single preview host and one stylesheet link in both builds.
+
+### Independent check of preview variability
+
+The first series showed a 25 ms higher median reopen time at 20,000 lines and a higher warm heap sample at 10,000. A separate alternating run used 12 fresh pairs per size with the same procedure. Both series are retained. The difference between the two marginal medians is sensitive to the distribution of frame waits. The median of within-pair differences in the second series was −0.05 ms at 10,000 and +0.25 ms at 20,000. Seven of twelve 20,000-line pairs were slower. First cold preview medians at 20,000 were both 928 ms. The signal does not establish a consistent preview regression or guarantee identical latency. There is no stylesheet or JavaScript delta.
+
+| Route |                        Cold ms |                       Warm ms |  Cold static kB | Cold files | Warm files |
+| ----- | -----------------------------: | ----------------------------: | --------------: | ---------: | ---------: |
+| 10000 |  930 [929–937] → 930 [928–934] | 719 [712–726] → 712 [710–718] | 2688.4 → 1129.3 |    48 → 48 |      2 → 2 |
+| 20000 | 996 [995–1001] → 996 [996–997] | 795 [794–796] → 793 [780–796] | 2688.4 → 1129.3 |    48 → 48 |      2 → 2 |
+
+| Route |               Cold preview ms |               Warm preview ms |                     Reopen ms |
+| ----- | ----------------------------: | ----------------------------: | ----------------------------: |
+| 10000 | 863 [861–866] → 859 [857–865] | 682 [675–689] → 685 [680–691] | 184 [179–188] → 184 [184–189] |
+| 20000 | 928 [926–933] → 928 [924–932] | 757 [750–758] → 758 [754–763] | 201 [190–218] → 218 [184–219] |
+
+| Route |              Cold blocking ms |              Warm blocking ms |                    Cold JS heap MiB |                    Warm JS heap MiB |
+| ----- | ----------------------------: | ----------------------------: | ----------------------------------: | ----------------------------------: |
+| 10000 | 530 [529–534] → 530 [529–532] | 427 [424–428] → 426 [424–430] | 48.1 [47.9–48.2] → 48.1 [48.0–48.2] | 87.7 [80.6–88.3] → 82.8 [63.0–88.2] |
+| 20000 | 595 [593–598] → 596 [592–598] | 489 [484–497] → 489 [488–494] | 54.9 [54.9–55.0] → 54.9 [54.9–55.0] | 82.2 [76.9–87.3] → 76.8 [69.8–79.8] |
+
+**GO for the two graphical assets.** The cold logo transfer reduction is deterministic across all measured views. Keep the existing CSS strategy. To reverse the graphical change independently, restore only the frontend public logo and favicon from the baseline. No generated distribution or confidential fixture is required in source control.

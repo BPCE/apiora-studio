@@ -114,7 +114,7 @@ titles `A` and `B` and keep the YAML unchanged.
 
 ```yaml
 openapi: 3.1.0
-info: {title: Probe, version: "1"}
+info: { title: Probe, version: "1" }
 paths: {}
 ```
 
@@ -126,13 +126,13 @@ With the fix the same responses leave only the original project at revision one.
 Concurrent duplicates also produce one winner. Run migrations in tests, since
 schema push alone missed the expression index from migration 0008.
 
-| Interruption | Durable outcome |
-| --- | --- |
-| Before upload or during conditional PUT and verification | No project. A lost response can leave immutable bytes. |
-| After verification, before commit, including a conflicting insert, metadata update or job failure | No partial rows. Project, targeted promotion, revision, metadata and lint request share the catalogue-locked transaction. |
-| Lost commit acknowledgement or response | Check workspace and document identity before retrying creation. Reuse the save ID and precondition for an uncertain existing-project write. Never compensate by deleting objects. |
-| After commit, before claim or publication | Durable requests retain the existing worker leases, revision and generation fences. |
-| Legacy migration interrupted before checkpoint | Recheck the revision and replay the deterministic promotion request. The cursor and targeted deferral commit together under the lease. |
+| Interruption                                                                                      | Durable outcome                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Before upload or during conditional PUT and verification                                          | No project. A lost response can leave immutable bytes.                                                                                                                            |
+| After verification, before commit, including a conflicting insert, metadata update or job failure | No partial rows. Project, targeted promotion, revision, metadata and lint request share the catalogue-locked transaction.                                                         |
+| Lost commit acknowledgement or response                                                           | Check workspace and document identity before retrying creation. Reuse the save ID and precondition for an uncertain existing-project write. Never compensate by deleting objects. |
+| After commit, before claim or publication                                                         | Durable requests retain the existing worker leases, revision and generation fences.                                                                                               |
+| Legacy migration interrupted before checkpoint                                                    | Recheck the revision and replay the deterministic promotion request. The cursor and targeted deferral commit together under the lease.                                            |
 
 Apply migration 0018 before deploying the new backend. For a read-only inventory
 after migration, bind the workspace ID and review the following candidates.
@@ -189,3 +189,26 @@ Drizzle rolls back the DDL with its migration transaction. Check locks and
 migration history before retrying. For application rollback leave both columns
 in place and suspend affected processing until the fix returns. Do not drop
 columns, reset counters, replay completed promotions or delete historical data.
+
+## P2.1 — Asset loading
+
+Verified on 22 December 2026 against `6228fe85ce27886a4f74552a9847f2c9af27e9ab` plus the two PNG replacements identified in the [asset audit](angular-performance-audit.md#p21--production-assets-and-swagger-css). The browser output differed from the baseline only at `img/logo.png` and `img/favicon.png`. Swagger CSS stayed global. The rejected component stylesheet experiment was removed before the gate.
+
+| Suite                                     | Passed |
+| ----------------------------------------- | -----: |
+| Monorepo unit tests                       |  1,374 |
+| Node script tests                         |     86 |
+| Backend integration (PostgreSQL and S3)   |    103 |
+| NestJS HTTP E2E                           |     76 |
+| Piscina and S3 integration                |     38 |
+| Playwright, mocked API                    |    100 |
+| Playwright, real diagnostics and security |      9 |
+| Functional browser gate                   |     20 |
+| Modeling live                             |     26 |
+| Paths live                                |      9 |
+
+The Playwright inventory listed 109 tests in 18 files. Both partitions ran with one worker and zero retries. The 20 scenarios include all three trusted historical Spectral bundles, verified against storage hashes and pinned manifests before execution. The live YAML suite returned HTTP 304 with zero new jobs. Concurrent saves, diagnostic navigation, import rollback, migration compatibility, promotion recovery and legacy oversized draft recovery passed. No mandatory skips. Turbo build, lint, typecheck and unit tasks ran with force and zero cache hits. Production builds and explicit backend, app, spec and E2E TypeScript checks passed. Four existing frontend accessibility warnings remain, alongside the existing Modeling style warning and dependency optimization warnings.
+
+The optimized browser build completed four cycles, 13 limit probes, two business checks and 23 interaction checkpoints without blocked requests or page errors. The boundary fixture kept exactly 20,000 lines through import, save and export, advanced one revision and reimported with HTTP 201. The separate nine-case Unicode matrix used 19,999–20,001 lines and 499,999–500,001 UTF-16 units. Four combinations succeeded and five were refused without persistence changes after outstanding promotions settled. Independent HTTP 409 import and HTTP 400 save probes left the same revision, one project, one revision row, two promotions and three jobs. Title expansion rejection and a corrected retry passed.
+
+All services used local disposable resources. The test campaign introduced no migration or production data change. Credentials, bundle contents, temporary sessions and browser traces stay outside Git.

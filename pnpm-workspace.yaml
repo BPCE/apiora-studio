@@ -38,7 +38,7 @@ strictDepBuilds: false
 overrides:
   # English search uses lunr's built-in stemmer. Do not install unused MPL language modules.
   '@easyops-cn/docusaurus-search-local@0.52.3>lunr-languages': '-'
-  '@babel/core@7': 7.29.20
+  '@babel/core@7': 7.29.21
   # 1.19.x stays inside GHSA-rmxm-3fg6-px4f. The SDK accepts ^2.0.5.
   '@hono/node-server@1': 2.1.13
   '@modelcontextprotocol/sdk': 1.32.3
@@ -87,7 +87,7 @@ overrides:
   'node-gyp@12': 13.2.0
   # 9.x and 10.x stay inside GHSA-g3hv-75wg-m249. 3.x and 5.x are outside the range.
   'minimatch@9': 11.0.18
-  'minimatch@10': 11.0.18
+  'minimatch@10': 11.0.19
   'minimatch@11': 11.0.18
   'pacote@21': 21.5.3
   # GHSA-wp8c-jm64-5g84 has no patched 7.x release. Node 24 supports require(ESM).
