@@ -430,3 +430,60 @@ The first series showed a 25 ms higher median reopen time at 20,000 lines and a 
 | 20000 | 595 [593–598] → 596 [592–598] | 489 [484–497] → 489 [488–494] | 54.9 [54.9–55.0] → 54.9 [54.9–55.0] | 82.2 [76.9–87.3] → 76.8 [69.8–79.8] |
 
 **GO for the two graphical assets.** The cold logo transfer reduction is deterministic across all measured views. Keep the existing CSS strategy. To reverse the graphical change independently, restore only the frontend public logo and favicon from the baseline. No generated distribution or confidential fixture is required in source control.
+
+## P2.2 editor interactions
+
+Baseline `b27df7171ae881fd40e0d8b26168e2a90eb455da`. The [functional report](./functional-regression.md#p22-editor-interaction-candidate) identifies the measured candidate and records the backend test isolation fix.
+
+### Method
+
+Use two isolated local review environments with real API, PostgreSQL, object storage and worker. Build both Angular trees in production mode. Use a fresh Chromium 140 context per project at 1480 × 960 and wait for Modeling and Swagger. Alternate baseline first and candidate first for four pairs per size. Each pair imports byte-identical YAML checked by digest. Start with the audit runner's model fixture, put a comment on line one and remove one padding line. Use 3.1, 3.0, Swagger 2.0 and 3.1 in order. Even-numbered runs starting at zero use the original single route. Odd runs replace five padding lines per added GET with up to 300 operations (one per 40 lines). Keep up to 500 generated models, nested properties, internal and recursive references, Unicode, anchors and aliases. Contract length includes padding. The matrix samples shapes and versions together and does not isolate a version effect.
+
+Open Code Editor, focus the first comment and wait for pending promotions to finish. Press x, type abcdefghij at a requested 15 ms spacing and paste the complete replacement from the browser clipboard over Select All. Separate the three phases by acknowledgement and current publication plus 450 ms, or 1.4 seconds and unchanged readback for refused writes. Check the exact Ace text, trusted paste event and stored marker. Use the trusted keydown or paste timestamp through two animation frames as a presentation proxy. This includes frame alignment and cannot measure physical display time. Native paste replaces the selection in two Ace deltas. Driver text insertion timings from older audits are excluded.
+
+At exactly 20,000 lines each build kept the draft local when private metadata would exceed admission. The unchanged server source was checked after each action. A separate recovery paste removed 100 comment lines for models or 8,000 for the operations shape. Saved representations contained 19,948 and 19,248 lines respectively. Keep this recovery separate from the exact 20,000-line form round trip. Earlier probes timed out waiting for writes after removing only 20 or 100 lines on shapes needing more space. A preliminary run also saw two superseded candidate jobs during import promotion overlap with no extra executions. The final protocol waits for promotions before typing and counts only jobs for revisions above one. The overlap remains a limitation of any broader claim about job parity.
+
+### Presentation
+
+Each cell gives baseline → candidate median/p95 in milliseconds, nearest-rank percentiles. Per build and size there are four opens, four single keys, 40 burst keys in four clusters and four native pastes. The opening time includes the driver click through paint. With four observations p95 is the maximum.
+
+| Lines  | Open              | Single key            | Burst key             | Burst interquartile range | Native paste          |
+| ------ | ----------------- | --------------------- | --------------------- | ------------------------- | --------------------- |
+| 1,000  | 128/140 → 118/131 | 27.3/31.5 → 25.6/29.7 | 26.7/32.4 → 23.8/33.0 | 23.2–30.2 → 20.2–28.7     | 21.1/22.6 → 23.8/25.9 |
+| 3,000  | 166/178 → 152/163 | 28.4/31.5 → 26.9/29.0 | 25.3/37.0 → 24.1/34.4 | 22.6–34.3 → 19.5–27.8     | 22.5/28.4 → 20.8/23.8 |
+| 10,000 | 331/381 → 325/381 | 61.7/68.2 → 24.9/35.0 | 33.1/53.6 → 23.9/33.3 | 31.2–35.4 → 20.8–27.6     | 62.3/68.8 → 26.0/33.9 |
+| 20,000 | 363/425 → 366/436 | 71.8/80.0 → 24.1/27.9 | 42.5/46.5 → 22.9/32.4 | 39.5–44.8 → 21.0–26.4     | 47.5/50.0 → 29.0/30.2 |
+
+### Work through settlement
+
+Browser task duration is a main-thread CPU proxy. Task time and blocking above 50 ms are medians of the three combined interaction windows per project, excluding opening and recovery. Long-task count and cumulative duration span all four projects. Heap is the maximum frame sample of used JS heap in MiB. Acknowledgement starts at action dispatch including burst delivery and ends at the successful PUT response. It includes the recovery write at the upper boundary. Each side had identical PUT, job and Spectral execution totals and matching diagnostic totals for every paired publication. Zero page errors and zero blocked requests.
+
+| Lines  | Task ms     | Burst task ms | Blocking ms | Long tasks / ms   | Peak MiB  | Ack median/p95 ms     | Writes per build |
+| ------ | ----------- | ------------- | ----------- | ----------------- | --------- | --------------------- | ---------------- |
+| 1,000  | 667 → 648   | 249 → 223     | 69 → 76     | 12/875 → 12/897   | 55 → 51   | 1048/1262 → 1049/1202 | 12               |
+| 3,000  | 1132 → 1034 | 449 → 361     | 335 → 342   | 22/2435 → 20/2371 | 85 → 74   | 1192/1430 → 1182/1335 | 12               |
+| 10,000 | 2588 → 2406 | 1039 → 858    | 1433 → 1429 | 28/7179 → 32/7354 | 238 → 176 | 1694/2093 → 1638/1835 | 12               |
+| 20,000 | 2652 → 2356 | 1129 → 829    | 1690 → 1663 | 30/8241 → 28/8057 | 330 → 294 | 1678/1761 → 1648/1726 | 4                |
+
+### Attribution and decisions
+
+Separate production builds with source maps and precise function coverage measured one model-heavy 3.1 burst per size. Each had ten local structural checks → one, 18 parseDocument calls → nine, 12 document-to-JS conversions → three, zero Document.toString calls and four js-yaml dumps on both sides. The loader ran 21 times on both sides except 19 at 20,000. These are entry-point counts including fragments. Four dumps are an upper bound on full YAML serializations, since coverage alone cannot determine argument size.
+
+| Lines  | Computed producer recomputations | View refreshes | Template calls | DOM mutation records |
+| ------ | -------------------------------- | -------------- | -------------- | -------------------- |
+| 1,000  | 39 → 39                          | 115 → 115      | 49 → 49        | 2473 → 2453          |
+| 3,000  | 39 → 42                          | 112 → 112      | 47 → 47        | 2472 → 2450          |
+| 10,000 | 42 → 38                          | 115 → 113      | 49 → 48        | 2467 → 2260          |
+| 20,000 | 22 → 22                          | 109 → 109      | 45 → 45        | 2463 → 2442          |
+
+1. **GO for review of coalesced local annotations.** The first 3,000-line trace showed a structural check per key. A per-editor 120 ms trailing timer removes nine discarded checks. A replacement cancels pending work, clears obsolete markers and invalidates the resolver immediately. Empty and oversized documents bypass parsing. The workbench avoids rewriting an already empty console. External replacement validates immediately and destruction cancels the timer. Draft emission, admission, save scheduling and navigation flush remain synchronous where they were synchronous before. Local errors now appear after a quiet interval. Isolated keys and pastes still pay for one check later. Burst task time drops by 300 ms at 20,000 and recovery task time stays near 837 → 833 ms. Small-input paste and some long-task counts worsened. There is no general blocking-time win.
+2. **NO GO for further rendering or serialization changes.** Substantial work remains after typing, including form projection and preview. No isolated evidence justifies changing AST ownership, preview invalidation or list rendering. Angular counts are limited to mapped functions. DOM mutation records include Ace and preview activity.
+3. **NO GO for caching editor text.** Median 25 wrapped Ace getValue calls per three-action sequence on both builds cost 0.8 → 0.7, 1.6 → 2.0, 4.5 → 5.6 and 7.4 → 7.6 ms by increasing size. This excludes internal session reads. The stale-text risk outweighs the measured cost.
+
+### Exploratory controls
+
+Single paired driver-to-paint observations in ms, excluded from the latency matrix. On 1,000 lines, multiline paste took 26 → 27, deletion of 500 lines 30 → 28, undo 29 → 31, redo 29 → 30, search and replace 89 → 95 and immediate close 111 → 115. Readback retained the replacement. Model filtering took 37 → 35, selection 64 → 63, details 73 → 82, property save action 109 → 109, model movement 28 → 28, route rename 80 → 80 and path movement 62 → 48. On a separate operation fixture, request and response searches took 32 → 32 and 31 → 31, inline schema edits 174 → 145 and 140 → 143, and changing a query parameter in Ace 236 → 156. The stored parameter name was verified. These exploratory observations overlapped other checks and cannot establish a speedup.
+
+The production interaction suite recorded 17 ms p95 over 60 model scroll frames, zero above 25 ms, nested selection 71 ms, property drag 222 ms, add/remove 157/164 ms, rename 131 ms, annotation activation 64 ms and diagnostic activation 63 ms. Pending project changes, delayed saves, invalid recovery, stale diagnostics, ruleset switches, preview recreation and immediate actions are correctness checks. They have no paired latency claim.
+
+**GO for review** after the complete default gate and two additional backend E2E runs passed. Keep the two frontend edits and browser regression together for reversal. For the Memory & Lifecycle Audit, compare retained heap after forced collection across repeated open, edit, close and project switches. Inspect detached Ace nodes, annotations, timeout closures, revision-bound resolvers, preview DOM and subscriptions. Frame peaks do not establish retention or leaks.

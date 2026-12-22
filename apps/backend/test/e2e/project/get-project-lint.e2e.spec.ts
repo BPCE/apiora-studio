@@ -142,12 +142,13 @@ describe('[E2E] GET /v1/projects/:id/lint - project lint cache', () => {
   beforeAll(async () => {
     const databaseUrl = await testDatabaseManager.start();
     process.env.DATABASE_URL = databaseUrl;
-    linter = startLinterConsumer();
   }, 120000);
 
   beforeEach(async () => {
     await testDatabaseManager.clean();
     await resetDb();
+    // Keep the consumer out of the exclusive table locks taken by clean().
+    linter = startLinterConsumer();
     app = await createE2EApp();
     const adminToken = await loginAsAdmin(app);
     const workspace = await createWorkspaceAsAdmin(app, adminToken);
@@ -389,13 +390,14 @@ describe('[E2E] GET /v1/projects/:id/lint - project lint cache', () => {
   });
 
   afterEach(async () => {
+    await linter?.stop();
+    linter = undefined;
     if (app) {
       await app.close();
     }
   });
 
   afterAll(async () => {
-    await linter?.stop();
     await resetDb();
     await testDatabaseManager.stop();
   }, 120000);

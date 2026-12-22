@@ -193,6 +193,7 @@ export class YamlEditorWorkbench {
   }
 
   setProblems(messages: YamlWorkbenchProblem[]): void {
+    if (!messages.length && !this.currentProblems.length) return;
     this.renderProblems(messages);
   }
 

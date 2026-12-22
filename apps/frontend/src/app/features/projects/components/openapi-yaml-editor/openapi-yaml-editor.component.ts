@@ -32,6 +32,8 @@ import {
 } from '../../utils/editor/yaml-code-editor-chrome.util';
 import { YamlEditorWorkbench } from '../../utils/editor/yaml-editor-workbench';
 
+const LOCAL_PROBLEMS_DELAY_MS = 120;
+
 @Component({
   selector: 'app-openapi-yaml-editor',
   standalone: true,
@@ -77,6 +79,7 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
 
   private workbench: YamlEditorWorkbench | null = null;
   private resolveLine?: YamlPositionResolver;
+  private pendingValidation?: ReturnType<typeof setTimeout>;
   private syncingExternalYaml = false;
   private initStarted = false;
 
@@ -100,6 +103,7 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.pendingValidation);
     this.workbench?.destroy();
     this.workbench = null;
   }
@@ -158,7 +162,7 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
 
   private handleEditorChange(text: string): void {
     this.syncingExternalYaml = true;
-    this.validateAndShowProblems(text);
+    this.validateAndShowProblems(text, true);
     const draft = this.oversized() ? text : undefined;
     this.draft.set(draft);
     this.session.setRecoveryDraft(this.projectId(), draft);
@@ -198,7 +202,8 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
     editor.scrollToLine(line - 1, true, false, () => undefined);
   }
 
-  private validateAndShowProblems(text: string): void {
+  private validateAndShowProblems(text: string, defer = false): void {
+    clearTimeout(this.pendingValidation);
     this.resolveLine = undefined;
     if (!this.workbench) {
       return;
@@ -210,9 +215,19 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    // Only local annotations can wait. Draft recovery and yamlChange need every edit.
+    if (defer) {
+      this.workbench.setProblems([]);
+      this.pendingValidation = setTimeout(() => this.showProblems(text), LOCAL_PROBLEMS_DELAY_MS);
+      return;
+    }
+    this.showProblems(text);
+  }
+
+  private showProblems(text: string): void {
     const problems = checkOpenApiForEditor(text);
     // Parser locations are one-based; Ace rows and columns are zero-based.
-    this.workbench.setProblems(
+    this.workbench?.setProblems(
       problems.map((problem) => ({
         ...problem,
         row: problem.line == null ? undefined : Math.max(0, problem.line - 1),
