@@ -149,3 +149,9 @@ flowchart LR
 1. Project permission model.
 2. Sharing / request UI.
 3. WS + API enforcement.
+
+## Editor performance engineering
+
+P2.2 measured a reduction in repeated local YAML checks during rapid typing. The [interaction audit](../validation/angular-performance-audit.md#p22-editor-interactions) records the review candidate and its trade-offs. The candidate passed the [default regression gate](../validation/functional-regression.md#p22-editor-interaction-candidate). Keep the 20,000-line and 500,000 UTF-16 code-unit limits.
+
+Next, run a Memory & Lifecycle Audit across repeated editor, preview and project transitions. Compare retained objects after collection and investigate lifecycle ownership before introducing caches or changing rendering architecture.
