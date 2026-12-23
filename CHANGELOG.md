@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.12](https://github.com/BPCE/apiora-studio/compare/v0.35.11...v0.35.12) (2026-12-23)
+
+
+### Bug Fixes
+
+* prevent late Ace initialization after editor teardown ([#311](https://github.com/BPCE/apiora-studio/issues/311)) ([d371183](https://github.com/BPCE/apiora-studio/commit/d371183bf1f40c59d9a24a3c0745623951f9e664))
+
 ## [0.35.11](https://github.com/BPCE/apiora-studio/compare/v0.35.10...v0.35.11) (2026-12-22)
 
 
