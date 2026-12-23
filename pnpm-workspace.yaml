@@ -58,6 +58,9 @@ overrides:
   # Upstream 4.3.1 is the last release and stays inside GHSA-gcqx-w48m-w2h4.
   deepmerge: npm:@shivammathur/deepmerge@4.3.2
   'dompurify@3': 3.5.1
+  # domutils 2 and 3 have no patched release. Node 24 supports require(ESM).
+  domutils: 4.1.2
+  es-toolkit: 1.53.1
   esbuild: 0.28.2
   'fast-uri@3': 3.1.9
   follow-redirects: 1.16.3
@@ -134,6 +137,7 @@ allowUnusedPatches: true
 patchedDependencies:
   '@easyops-cn/docusaurus-search-local@0.52.3': patches/@easyops-cn__docusaurus-search-local@0.52.3.patch
   detect-port@2.1.0: patches/detect-port@2.1.0.patch
+  domutils@4.1.2: patches/domutils@4.1.2.patch
   khroma@2.1.0: patches/khroma@2.1.0.patch
   pacote@21.5.3: patches/pacote@21.5.3.patch
   require-like@0.1.2: patches/require-like@0.1.2.patch
