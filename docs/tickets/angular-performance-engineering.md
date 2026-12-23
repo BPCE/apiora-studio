@@ -1,6 +1,6 @@
 # Angular performance engineering and large contracts
 
-**Status — audit complete, implementation awaiting approval.** Base `133e819`. See the [browser audit](../validation/angular-performance-audit.md), [admission audit](../validation/large-contract-support-audit.md) and [anonymous samples](../validation/angular-performance-baseline.json). Each numbered item is a separate proposed PR. Priorities order decisions and investigations. They do not authorize changes.
+**Status — historical audit backlog.** See the [P3 decision](../validation/performance-engineering-final-report.md) for completed and deferred work. Base `133e819`. See the [browser audit](../validation/angular-performance-audit.md), [admission audit](../validation/large-contract-support-audit.md) and [anonymous samples](../validation/angular-performance-baseline.json). Each numbered item is a separate proposed PR. Priorities order decisions and investigations. They do not authorize changes.
 
 ## P0 — Preserve round trips and resource boundaries
 
