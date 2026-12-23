@@ -155,3 +155,9 @@ flowchart LR
 P2.2 measured a reduction in repeated local YAML checks during rapid typing. The [interaction audit](../validation/angular-performance-audit.md#p22-editor-interactions) records the review candidate and its trade-offs. The candidate passed the [default regression gate](../validation/functional-regression.md#p22-editor-interaction-candidate). Keep the 20,000-line and 500,000 UTF-16 code-unit limits.
 
 Next, run a Memory & Lifecycle Audit across repeated editor, preview and project transitions. Compare retained objects after collection and investigate lifecycle ownership before introducing caches or changing rendering architecture.
+
+### P2.3 memory and lifecycle
+
+The [memory audit](../validation/angular-performance-audit.md#p23-memory-and-lifecycle) supports guards against late Ace initialization in both project and standalone editors. The [functional gate](../validation/functional-regression.md#p23-lifecycle-regression) passed in series. Repeated visits showed bounded preview retention in the measured sessions. Distinct-project caches still grow until logout.
+
+For P3 Final Performance Qualification, separate browser responsiveness from service throughput. Prioritize large preview latency, the cost of long project rotations, import promotion backlog and event-loop stalls. Preserve recoverable drafts and pending writes in any future cache policy.

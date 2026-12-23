@@ -2,8 +2,10 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   effect,
   ElementRef,
+  inject,
   input,
   OnDestroy,
   output,
@@ -76,6 +78,7 @@ export class OasYamlEditorComponent implements AfterViewInit, OnDestroy {
   private themeObserver: MutationObserver | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private muteEvents = false;
+  private readonly destroyRef = inject(DestroyRef);
   private initStarted = false;
   private changeTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -147,6 +150,7 @@ export class OasYamlEditorComponent implements AfterViewInit, OnDestroy {
 
     try {
       await ensureAceEditorLoaded();
+      if (this.destroyRef.destroyed) return;
       const ace = (globalThis as { ace?: AceGlobal }).ace;
       if (!ace) {
         return;

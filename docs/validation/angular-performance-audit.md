@@ -487,3 +487,107 @@ Single paired driver-to-paint observations in ms, excluded from the latency matr
 The production interaction suite recorded 17 ms p95 over 60 model scroll frames, zero above 25 ms, nested selection 71 ms, property drag 222 ms, add/remove 157/164 ms, rename 131 ms, annotation activation 64 ms and diagnostic activation 63 ms. Pending project changes, delayed saves, invalid recovery, stale diagnostics, ruleset switches, preview recreation and immediate actions are correctness checks. They have no paired latency claim.
 
 **GO for review** after the complete default gate and two additional backend E2E runs passed. Keep the two frontend edits and browser regression together for reversal. For the Memory & Lifecycle Audit, compare retained heap after forced collection across repeated open, edit, close and project switches. Inspect detached Ace nodes, annotations, timeout closures, revision-bound resolvers, preview DOM and subscriptions. Frame peaks do not establish retention or leaks.
+
+## P2.3 memory and lifecycle
+
+### Reproduction and safeguards
+
+Use baseline `bb97cecc737ea3d5cfe2e4f815a5c92a5b454eca` and the [candidate fingerprint](./functional-regression.md#p23-lifecycle-regression). The local host had 12 logical CPUs and 24 GiB RAM. Node 24.15.0, pnpm 11.24.0, Playwright 1.66.1, Chromium headless 161.0.8219.4, production Angular at 1480 × 960 and two build workers. Use the existing isolated review launcher, local NestJS, PostgreSQL, S3-compatible storage, one Piscina thread and Spectral. No production telemetry or data was used.
+
+Use the production audit script's session, fixture, import, publication and snapshot helpers. Import deterministic 1,000 / 3,000 / 10,000 / 20,000-line documents in that order using OpenAPI 3.1 / 3.0 / Swagger 2.0 / OpenAPI 3.1. Use up to 500 schemas with nested objects, repeated and recursive references, an anchor and alias. For the second and fourth shapes replace five comment lines per additional GET operation, one per 40 lines capped at 300. Keep line count and admission checks. Separately generate 350 / 2,200 / 10,500 single-line properties without descriptions for the diagnostic workload.
+
+Keep each SPA context alive. Start at the project list, observe a cold checkpoint and exclude cycle zero as warm-up. Compare 100 idle intervals after one visit, 100 reopens of one project and 100 additional distinct projects. The latter uses history and popstate navigation to the real project route because the list search only saw the loaded subset. Use actual step links and controls inside projects. Return to the list after opening Modeling, Ace, Linter and Swagger. Capture checkpoints at 0, 5, 10, 25, 50, 75 and 100, again after eight seconds and after logout. Stop on uncaught page errors, unexpected destinations, retained heap above 650 MiB, 500,000 nodes, 100,000 listeners, sampled used heap above 1,200 MiB or three successive cycles over 25 s or with tasks over 5 s.
+
+Settle 1.2 s, record used and allocated JS heap, request two diagnostic collections, then read heap and DOM counters. Sample allocations at 64 KiB intervals. Count outstanding browser timeout and interval IDs in an injected harness. These include library timers and exclude animation frames. Record long tasks and requests, and sample summed browser-process RSS before snapshots. RSS may double-count shared pages. Use heap graph node names, property signatures and non-weak paths to roots. Optimized class names are unstable, so component and document counts are proxies. Snapshot native nodes include non-elements. No collection calls or instrumentation ship in the application.
+
+### Confirmed late initialization
+
+Block only the local Ace script in a fresh context. Alternate the project code and form tabs or navigate between standalone Check, Edit and the list. Destroy all mounts while the script is pending. Release it once, leave the editor, settle and collect again. Pending promises temporarily own their continuations. The baseline then initialized each destroyed view after teardown had already run. Window resize listeners retained workbenches through callback contexts and the elements object. Standalone theme observers retained editor containers through document-root mutation registrations. Every obsolete editor retained an undo stack after rest and logout.
+
+Both components now check the injected destruction state immediately after awaiting the loader. No active editor is reset. The two guards can be reverted independently. Existing cleanup still owns editor destruction, resize and theme observers, splitter and window listeners, validation and change timers. The standalone component disables syntax workers. The project workbench delegates mode cleanup to Ace. No worker policy, save flush, pointer handling, marker or diagnostic logic changed.
+
+Values are baseline → candidate after rest. Each 10-mount cell is a median of three fresh sessions. Larger stress stages are single pairs. Counts are detached Ace mounts, not all detached DOM nodes.
+
+| Surface    | Closures | Detached Ace | Used MiB    | DOM nodes      | Listeners    |
+| ---------- | -------: | ------------ | ----------- | -------------- | ------------ |
+| Project    |       10 | 10 → 0       | 25.7 → 20.6 | 4,953 → 3,274  | 1,094 → 332  |
+| Project    |       25 | 25 → 0       | 27.2 → 20.7 | 4,789 → 3,274  | 1,658 → 332  |
+| Project    |       50 | 50 → 0       | 35.2 → 22.9 | 7,393 → 4,353  | 3,214 → 563  |
+| Project    |      100 | 100 → 0      | 46.9 → 23.2 | 10,447 → 4,353 | 5,864 → 563  |
+| Standalone |       10 | 10 → 0       | 16.3 → 14.1 | 2,850 → 662    | 1,255 → 230  |
+| Standalone |       25 | 25 → 0       | 19.9 → 15.0 | 6,423 → 662    | 2,922 → 230  |
+| Standalone |       50 | 50 → 0       | 25.2 → 15.5 | 12,410 → 662   | 5,875 → 230  |
+| Standalone |      100 | 100 → 0      | 35.3 → 16.0 | 24,360 → 662   | 11,650 → 230 |
+
+Ten-closure project heap ranges were 23.7–25.7 → 20.5–20.6 MiB. Standalone readings matched their medians at displayed precision. In three further alternating pairs of ten, project switch median/p95 was 116.6/118.6 → 116.6/118.5 ms, standalone 183.4/283.5 → 183.5/282.5 ms. Release through paint medians were 113.1 → 56.6 and 58.6 → 50.6 ms. Long tasks across the three runs totaled 216 → 0 and 190 → 186 ms. Requests inside the measured windows were 13 → 1 and 69 → 67 per run. Obsolete initialization no longer requests the same editor resources. No writes were required. These results concern a delayed first load only.
+
+### Ownership and project rotation
+
+| Post-GC MiB             | Cold | Warm |   10 |   25 |   50 |  100 | Logout |
+| ----------------------- | ---: | ---: | ---: | ---: | ---: | ---: | -----: |
+| Warm idle control       |  5.1 | 21.7 | 21.7 | 21.7 | 21.7 | 21.7 |   21.8 |
+| Same project, baseline  |  5.1 | 21.5 | 25.5 | 25.9 | 29.0 | 29.6 |   29.6 |
+| Same project, candidate |  5.1 | 21.5 | 27.9 | 25.9 | 29.0 | 27.1 |   27.1 |
+| Distinct, baseline      |  5.6 | 21.5 | 28.9 | 32.7 | 34.6 | 39.0 |   27.6 |
+| Distinct, candidate     |  5.6 | 21.5 | 28.9 | 32.7 | 34.7 | 39.1 |   27.7 |
+| Candidate mixed edits   |  5.1 | 25.2 | 28.7 | 29.4 | 30.3 | 30.1 |   29.7 |
+
+Ordinary repeated visits retained two or three Swagger hosts and one or two detached editor mounts. A shortest path linked the host through the rendering container, fiber alternates, React context and the global React/Redux context map. Controller references, render-generation cancellation and scroll timers were reviewed. Detached hosts alone do not prove an active subscription. No progressive per-mount growth appeared in the main repeat run. Leave Swagger, stylesheets and preview customization unchanged. A diagnostic control that also enumerated detached nodes accumulated inspector-owned references (14 hosts and 112.7 MiB by 50). Its snapshot exceeded the Node string limit at 75. Exclude that control from application estimates.
+
+Project session entries, server specs and acknowledged YAML tracked distinct projects. The server-spec map reached 101 keys including warm-up and returned to zero on logout. The one-project workspace store and single modeling document are separate. The modeling document map was empty at list checkpoints. Root state clears on logout and login. A second authenticated workspace could not see the previous synthetic project. Detached library graphs can still retain previous content in memory. Logical isolation does not establish immediate erasure.
+
+**Defer session eviction.** The cross-project cache has no measured fixed cap. It saves refetches when revisiting a project. A future policy could release only clean server-backed projections after successful departure when the acknowledged text, revision and persistence queue agree. Pin active revisions, pending writes, conflicts, unsaved text and oversized drafts. Require explicit evidence on revisit requests and parse cost before changing ownership. The page-local serial queue, unload guard and navigation flush remain unchanged.
+
+In the mixed session, repeat native paste, immediate Check, Edit, invalid replacement and navigation, alternating project paste and rapid keys. Every fifth cycle includes undo/redo and an invalid edit on a second project. After correcting the probe to await route activation, all 101 edits including warm-up were present on readback with 101 PUTs. The other project stayed at revision one. Three short-lived timers at the list returned to zero after rest. No new dependency, parser, queue, cache identity or admission limit was introduced.
+
+### Diagnostic pagination
+
+The existing warning rule yielded one issue per property. The largest admitted input was 356,534 UTF-16 units. Open the panel twice per project, first from the form and then with Ace open. Scroll three times, filter warnings, navigate with Ace, close and switch projects. Each pass fetched one initial page, three additions and one filtered page. The six-step gate covers navigation with the editor closed and open.
+
+| Total  | First / reopened ms | Six additional pages, range ms | Filter ms | Jump ms | DOM elements at 20 / 80 / filtered |
+| ------ | ------------------- | ------------------------------ | --------- | ------- | ---------------------------------- |
+| 350    | 207 / 125           | 111–130                        | 64–66     | 79      | 379 / 799 / 379                    |
+| 2,200  | 310 / 122           | 112–122                        | 64–65     | 80      | 387 / 807 / 387                    |
+| 10,500 | 1,130 / 120         | 111–115                        | 61–66     | 78      | 387 / 807 / 387                    |
+
+At 10,500 issues used heap rose from 110.5 to 111.8 MiB while paging the first 80. Opening and restoring the large preview cost around a second. Only the first four pages were profiled. The controls demonstrate incremental rendering and filter reset, not bounded memory after scrolling every page. The panel cancels obsolete page subscriptions and uses publication identity. Keep pagination unchanged.
+
+### Sustained sessions
+
+One production session per build ran for 3,622 seconds including final settling. Every 36 seconds, rotate four projects, visit all six journey steps, activate Ace, Linter and Swagger, then return to the list. Replace the version with a native clipboard paste on the three smaller shapes and verify saved content and current publication. Keep the 20,000-line case read-only in this series. The separate boundary gate covers exact writes. Cycle timings include rendering, saves and publication waits but exclude pacing and checkpoint collections. Browser sessions overlapped other local probes. The reference workspace also hosted the inspector control. Treat small differences as descriptive.
+
+| Cycle and last size | Baseline used / allocated MiB | Candidate used / allocated MiB | Candidate nodes / listeners | Detached Swagger / Ace mounts |
+| ------------------- | ----------------------------- | ------------------------------ | --------------------------- | ----------------------------- |
+| Cold list           | 5.2 / 5.8                     | 5.1 / 5.6                      | 536 / 88                    | 0 / 0                         |
+| Warm, 1k            | 24.0 / 24.9                   | 24.0 / 24.6                    | 3,273 / 560                 | 2 / 1                         |
+| 10, 10k             | 52.0 / 54.0                   | 51.9 / 53.8                    | 14,909 / 1,153              | 3 / 2                         |
+| 25, 3k              | 47.9 / 49.8                   | 47.9 / 50.0                    | 8,777 / 1,060               | 3 / 2                         |
+| 50, 10k             | 50.1 / 52.3                   | 53.3 / 55.3                    | 14,909 / 1,153              | 3 / 2                         |
+| 75, 20k             | 103.6 / 106.8                 | 103.5 / 106.6                  | 33,931 / 4,180              | 2 / 1                         |
+| 100, 1k             | 39.2 / 41.5                   | 39.1 / 41.3                    | 3,276 / 560                 | 2 / 1                         |
+| Signed out          | 34.0 / 36.3                   | 33.8 / 36.1                    | 3,192 / 512                 | 2 / 1                         |
+
+The warmed candidate had 2,481 detached native nodes. It reached 29,806 after the operation-heavy 20k project and returned to 2,481 after cycle 100. One stylesheet link remained throughout. Project editor signatures ranged from one to two, YAML directives from one to two, and settled undo-stack signatures stayed at zero. Sampled list checkpoints had no outstanding application timeouts or intervals. Four distinct server snapshots remained until logout. The larger transient graph tracks the previous contract. Compare 10 with 50 and warm with 100 rather than extrapolating from 75 alone.
+
+Across 100 cycles the baseline → candidate median was 5.78 → 5.72 seconds, interquartile range 3.62–7.93 → 3.59–8.68 seconds and p95 10.20 → 9.80 seconds. Long tasks totaled 1,667 / 348.5 seconds → 1,645 / 349.8 seconds. Maximum duration was 953 → 1,122 ms. Cycle-end JS heap peaked at 422.5 → 398.4 MiB. Maximum sampled browser RSS was 1,385 → 1,469 MiB including profiler activity. The 100 cycles generated 3,141 → 3,138 browser requests. Both sessions recorded 78 spec PUTs, including three beyond the 75 explicit replacements. The source of those three was not isolated. Each cohort had 86 successful jobs and 86 Spectral runs including setup. No extra writes or runs were measured on the candidate. No general speed or RSS reduction is claimed.
+
+### Service observations
+
+Sample local process RSS and heap every five seconds and event-loop delay at 20 ms resolution. Use the existing pipeline trace for per-task thread heaps, storage calls and recycling. Sample database counters every two seconds during the mixed workload. These shared figures include both builds, observers and burst experiments. They do not establish production capacity or attribute server differences to frontend code.
+
+| Process, 793 samples each   | RSS median / peak MiB | JS heap used median / peak MiB | Allocated median / peak MiB | Median interval p99 delay |
+| --------------------------- | --------------------- | ------------------------------ | --------------------------- | ------------------------- |
+| Backend                     | 221.5 / 461.3         | 74.5 / 259.6                   | 143.7 / 352.7               | 22.2 ms                   |
+| Consumer including pool RSS | 353.7 / 449.6         | 20.4 / 51.9                    | 25.9 / 157.3                | 22.1 ms                   |
+
+The last minute's median used heap was 74.9 and 18.2 MiB respectively. Worker-local heap medians ranged from 107.0 to 112.8 MiB on the five complete thread lifetimes. Peak was 189.5 MiB. Each completed 200 tasks and recycled. The sixth completed 158. All 1,158 jobs succeeded. The compiled cache held one entry in this workload with 1,152 hits and six cold loads. The configured per-thread cap is four. Traces recorded 1,158 bundle reads, 1,056 snapshot reads and 102 other object reads with matching body events. These are worker reads, not a bucket-wide inventory.
+
+A separate run made 100 selections across three historical rulesets, checking current engine, spec revision, active ruleset version, diagnostic code and rejection of the obsolete publication. Three cold executions and 97 hits returned the repeating totals 20, 12 and 9. An initial one-scenario wrapper completed all selections but failed the runner's 20-scenario cardinality check. The expanded run then passed all 20 scenarios with the same 100 selections. The standard gate was also run unchanged.
+
+Database connections across 1,796 samples had median five, peak 16 and final four. Up to three queued and one running job were sampled. Maximum recorded creation-to-start time was 4.66 seconds. Separately, creation promotions accumulated during import bursts. The sampled backlog peaked at 297 and drained to zero with no read failures. The longest completed creation promotion took 2,972 seconds. The relint scheduler polls every five seconds. This deserves separate service throughput investigation. A backend event-loop interval also reached 4,010 ms. Attribution requires a dedicated trace. Neither observation justified changing architecture or tuning in this audit.
+
+### Decision
+
+**GO for the two Ace lifecycle guards.** No additional optimization for Swagger, eviction, diagnostics or service configuration. The evidence supports a specific late initialization leak. It does not show progressive accumulation per ordinary remount or per saved revision. Distinct-project state is session-scoped and grows with project count. Long tasks and promotion latency remain risks.
+
+For P3 Final Performance Qualification, isolate browser runs from parallel builds, repeat the largest preview with a matched idle control, separate retention by last document shape, and measure promotion completion independently of lint acknowledgement. Investigate event-loop outliers and the three extra writes per hour before setting capacity targets. The current evidence does not certify high-volume import throughput.
