@@ -1,6 +1,6 @@
 {
   "name": "@apiora/oas-check",
-  "version": "0.35.11",
+  "version": "0.35.12",
   "private": true,
   "description": "Browser-safe OpenAPI style checks with selectable rulesets for Apiora OAS Check",
   "license": "Apache-2.0",
