@@ -78,7 +78,7 @@ jobs:
           image: ${{ inputs.image }}@${{ inputs.digest }}
           registry-username: ${{ github.actor }}
           registry-password: ${{ secrets.registry_token }}
-          syft-version: v1.50.0
+          syft-version: v1.58.0
           format: spdx-json@2.3
           output-file: ${{ runner.temp }}/${{ env.SBOM_FILENAME }}
           upload-artifact: false
