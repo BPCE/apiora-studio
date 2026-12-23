@@ -2,6 +2,7 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   effect,
   inject,
   signal,
@@ -81,6 +82,7 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
   private resolveLine?: YamlPositionResolver;
   private pendingValidation?: ReturnType<typeof setTimeout>;
   private syncingExternalYaml = false;
+  private readonly destroyRef = inject(DestroyRef);
   private initStarted = false;
 
   constructor() {
@@ -124,6 +126,7 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
 
     try {
       await ensureAceEditorLoaded();
+      if (this.destroyRef.destroyed) return;
 
       this.workbench = new YamlEditorWorkbench({
         elements: {
