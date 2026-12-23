@@ -115,7 +115,7 @@ jobs:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
           sbom: application-reports/apiora-studio-backend-production.spdx.json
-          grype-version: v0.120.1
+          grype-version: v0.124.0
           severity-cutoff: high
           output-format: json
           output-file: application-reports/apiora-studio-backend-production-vulnerabilities.json
@@ -127,7 +127,7 @@ jobs:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
           sbom: application-reports/apiora-studio-frontend-production.spdx.json
-          grype-version: v0.120.1
+          grype-version: v0.124.0
           severity-cutoff: high
           output-format: json
           output-file: application-reports/apiora-studio-frontend-production-vulnerabilities.json
@@ -147,7 +147,7 @@ jobs:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
           sbom: application-reports/apiora-studio-linter-production.spdx.json
-          grype-version: v0.120.1
+          grype-version: v0.124.0
           severity-cutoff: high
           output-format: json
           output-file: application-reports/apiora-studio-linter-production-vulnerabilities.json
@@ -163,7 +163,7 @@ jobs:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
           sbom: application-reports/apiora-studio-docs-production.spdx.json
-          grype-version: v0.120.1
+          grype-version: v0.124.0
           severity-cutoff: high
           output-format: json
           output-file: application-reports/apiora-studio-docs-production-vulnerabilities.json
