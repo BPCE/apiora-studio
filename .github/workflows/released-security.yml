@@ -123,7 +123,7 @@ jobs:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
           sbom: ${{ runner.temp }}/release-inputs/apiora-studio-${{ matrix.component }}-production.spdx.json
-          grype-version: v0.120.1
+          grype-version: v0.124.0
           severity-cutoff: high
           output-format: json
           output-file: ${{ runner.temp }}/scan-reports/application-vulnerabilities.json
@@ -144,7 +144,7 @@ jobs:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
           image: registry:${{ steps.inputs.outputs.image }}
-          grype-version: v0.120.1
+          grype-version: v0.124.0
           severity-cutoff: high
           output-format: json
           output-file: ${{ runner.temp }}/scan-reports/image-vulnerabilities.json

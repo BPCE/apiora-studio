@@ -249,7 +249,7 @@ jobs:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
           image: docker:${{ env.BACKEND_IMAGE }}:${{ env.IMAGE_TAG }}
-          grype-version: v0.120.1
+          grype-version: v0.124.0
           config: ${{ steps.grype-policy.outputs.config }}
           severity-cutoff: high
           output-format: json
@@ -262,7 +262,7 @@ jobs:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
           image: docker:${{ env.FRONTEND_IMAGE }}:${{ env.IMAGE_TAG }}
-          grype-version: v0.120.1
+          grype-version: v0.124.0
           config: ${{ steps.grype-policy.outputs.config }}
           severity-cutoff: high
           output-format: json
@@ -293,7 +293,7 @@ jobs:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
           image: docker:${{ env.LINTER_IMAGE }}:${{ env.IMAGE_TAG }}
-          grype-version: v0.120.1
+          grype-version: v0.124.0
           config: ${{ steps.grype-policy.outputs.config }}
           severity-cutoff: high
           output-format: json
@@ -315,7 +315,7 @@ jobs:
           GRYPE_DB_REQUIRE_UPDATE_CHECK: 'true'
         with:
           image: docker:${{ env.DOCS_IMAGE }}:${{ env.IMAGE_TAG }}
-          grype-version: v0.120.1
+          grype-version: v0.124.0
           config: ${{ steps.grype-policy.outputs.config }}
           severity-cutoff: high
           output-format: json
