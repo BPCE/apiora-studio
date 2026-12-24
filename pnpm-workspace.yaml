@@ -90,7 +90,7 @@ overrides:
   'node-gyp@12': 13.2.0
   # 9.x and 10.x stay inside GHSA-g3hv-75wg-m249. 3.x and 5.x are outside the range.
   'minimatch@9': 11.0.20
-  'minimatch@10': 11.0.19
+  'minimatch@10': 11.0.20
   'minimatch@11': 11.0.20
   'pacote@21': 21.5.3
   # GHSA-wp8c-jm64-5g84 has no patched 7.x release. Node 24 supports require(ESM).
