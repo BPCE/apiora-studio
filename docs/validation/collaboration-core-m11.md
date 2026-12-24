@@ -2,7 +2,7 @@
 
 ## Scope and reproducibility
 
-- Branch `feature/realtime-collaboration`, base `593d0d9dbc2af6d1aa6b91dd52159a62db2aed5b` (#329). This is an uncommitted candidate. The SHA-256 of its executable overlay is `ab6633107646d975779d95ebc89cf4cbb6601452e5b463c8bddd2c0a7e4b05b4`. Reproduce from the root with the command below. Reports are excluded. Compare the overlay with an archive of the base before running tests.
+- Branch `feature/realtime-collaboration`, base `593d0d9dbc2af6d1aa6b91dd52159a62db2aed5b` (#329). Original candidate before integrity review, subsequently committed as `5a162f2c5a51060de4efd39c182bda97017730c3`. The timing data and initial gate below refer to that version. The SHA-256 of its executable overlay is `ab6633107646d975779d95ebc89cf4cbb6601452e5b463c8bddd2c0a7e4b05b4`. Reproduce from the root with the command below. Reports are excluded. Compare the overlay with an archive of the base before running tests.
 - [M1.0](realtime-collaboration-m10.md) was isolated as a seven-file patch before implementation. Its baseline was #326. The [ADR addendum](../architecture/06-realtime-collaboration.md) records the current boundary.
 - Node 24.15.0, pnpm 11.24.0, frozen lockfile. Yjs 13.6.33 matched the stable registry tag and the POC. Only Yjs and the existing contracts workspace link were added to Studio Spec development dependencies. The lockfile adds Yjs, lib0 and isomorphic.js. No transport or runtime export. The experiment lives under `packages/studio-spec/src/collaboration` beside the AST and mutation owners, outside the package barrel. No release change.
 
@@ -33,7 +33,7 @@ Seed a single `Y.Text` once from exact committed source. Each fork applies that 
 
 Direct edits use UTF-16 splices, refuse broken surrogate boundaries and permit invalid intermediate YAML. A lazy mapping projection uses one parse with source tokens for each requested version and the existing Modeling safety checks. Retain the previous usable projection for display during invalid drafts. Re-enable form planning only after repair. YAML parseability, the OpenAPI shape, resolvable references and user intent remain distinct. A sequence in `paths` or a missing local reference can still parse.
 
-The original split fixture exposed a missing source token on a cloned YAML pair. Derive the visible view before cloning. A unique single-line visible change can be mapped to the source. Ambiguous lines, unsafe strip results or multiline visible replacements require recovery or a more capable mapping. A structured proposal cannot remove or rewrite the protected root payloads. Raw edits operate on full trusted source. Do not bind the public editor directly to that full text.
+The original split fixture exposed a missing source token on a cloned YAML pair. Derive the visible view before cloning. The original substring lookup accepted a stale Orders title inside a quoted Billing description. The review correction binds the visible projection to the cached snapshot for one replica and observation. It reconstructs offsets from the original YAML tokens, checks the result against the existing source stripper and refuses ambiguous gaps. An old projection remains invalid after undo, even with identical bytes. Structured proposals also check owner identity. Private entry comparisons include explicit indicators, tags, anchors and trailing comments. The conservative adapter declines private aliases, unsafe visibility and private flow roots. This includes some legitimate edits. Raw edits operate on full trusted source. Do not bind the public editor directly to that full text.
 
 ### Mutation and conflict findings
 
@@ -88,7 +88,7 @@ One warm-up and five alternating pairs on precomputed input projections. These c
 
 **Lifetime.** A 20k source occupied 361,613 UTF-8 bytes and encoded to 361,632 bytes. The sampled single insertion delta was 20 bytes. Peak sampled process heap across the run reached about 225 MiB including AST work. Process samples repeat across operations of a cell. In 100 creation/destruction cycles, two collections across event-loop turns left zero observed weak references alive for wrappers, documents, texts, undo managers, callbacks, projections, positions and update buffers. Heap moved from 9.89 to 9.96 MB. The 1k text remained 19,847 bytes while encoded state grew from 19,866 to 19,894 / 19,984 / 20,886 after 10 / 100 / 1,000 insert-delete pairs. Default GC remained enabled. This is a bounded observation with live undo history. Long sessions still require budgets.
 
-## Candidate verification
+## Original candidate verification
 
 After reuse, HEAD, file inventory and all 72 historical file hashes matched the original manifest. The test tree used a clean archive plus the executable overlay above. No confidential test input belongs in the diff.
 
@@ -115,6 +115,10 @@ Keep a single authorized owner per workspace, project and epoch. Bind each propo
 Allow one save in flight and coalesce the newest eligible successor. Bind each save request identity to immutable bytes. Resolve ambiguous completion before retrying those same bytes. Advance the committed identity only from a confirmed revision. Preserve edits beyond the acknowledged sequence. Freeze stale writers on conflict, revocation or epoch changes, retain the draft for export, and require explicit rebase or reset. Keep publication fencing and lint ordering with the existing save path.
 
 Open questions include durable epoch ownership, causal rejection across reconnects, protected source visibility, semantic review, bounded history and recovery across owner loss. This contract remains a proposal.
+
+## Integrity review on main `6a566f2b096f3bac1238d927463bc9435e75b91f`
+
+The expanded 47-case suite covers the delayed title, repeated visible text, explicit and decorated private keys, cross-boundary anchors, replica identity and rejected operations with undo and redo. Refusal preserves the authoritative vector and observation. A fresh replica can submit a reduced edit while the refused draft stays available. This quarantine is local to the original sender object. It cannot cover relayed or re-encoded history. The PR records the final commit and gate results separately.
 
 ## Decision
 

@@ -143,9 +143,9 @@ it('maps the original split-source fixture without rewriting hidden blocks', () 
   const doc = seed(source);
   const before = doc.visible;
   if (!before) throw Error('Missing projection');
-  expect(before).not.toContain('x-apiora-');
+  expect(before.text).not.toContain('x-apiora-');
   const intent = doc.plan((snapshot) =>
-    patchVisibleLine(snapshot, before, before.replace('Orders', 'Payments')),
+    patchVisibleLine(snapshot, before, before.text.replace('Orders', 'Payments')),
   );
   expect(doc.apply(mustPlan(intent)).status).toBe('applied');
   expect(doc.source).toBe(source.replace('Orders', 'Payments'));
@@ -312,6 +312,8 @@ it.each([
   b.edit(0, 0, insert);
   expect(isOpenApiStudioContentTooLarge(b.source)).toBe(false);
   expect(owner.preflight(a.encode())).toBe('accepted');
+  const accepted = owner.observe();
+  const acceptedVector = owner.vector();
   const rejected = b.encode(),
     divergent = fork(owner);
   divergent.receive(rejected);
@@ -324,6 +326,9 @@ it.each([
   expect(owner.preflight(b.encode(vector))).toBe('quarantined');
   expect(owner.preflight(rejected)).toBe('quarantined');
   expect(owner.preflight(b.encode())).toBe('quarantined');
+  expect(owner.observe()).toEqual(accepted);
+  expect(owner.vector()).toEqual(acceptedVector);
+  expect(owner.undo()).toBe(false);
   const recovery = b.source;
   expect(recovery).toBe('Y' + insert.slice(1) + source);
   expect(owner.source).toBe(a.source);
@@ -333,6 +338,10 @@ it.each([
   const resumed = fork(owner);
   expect(resumed.source).toBe(owner.source);
   expect(resumed.vector()).toEqual(owner.vector());
+  resumed.edit(0, 1, 'Z');
+  expect(owner.preflight(resumed.encode())).toBe('accepted');
+  expect(owner.source).toBe(resumed.source);
+  expect(owner.preflight(rejected)).toBe('quarantined');
   expect(b.source).toBe(recovery);
 });
 
@@ -493,4 +502,106 @@ it('distinguishes parseable source from a usable OpenAPI shape and a resolvable 
   const schemas = doc.projection?.fork().toJS().components.schemas;
   expect(schemas.Order.properties.parent.$ref).toBe('#/components/schemas/Missing');
   expect(schemas).not.toHaveProperty('Missing');
+});
+
+it('refuses a delayed title edit even when the old line occurs only in a description', () => {
+  const original = 'info:\n  title: Orders\n';
+  const doc = seed(original);
+  const before = doc.visible;
+  if (!before) throw Error('Missing projection');
+  const current = 'info:\n  title: Billing\n  description: "  title: Orders"\n';
+  doc.edit(0, original.length, current);
+  const intent = doc.plan((snapshot) =>
+    patchVisibleLine(snapshot, before, before.text.replace('Orders', 'Catalog')),
+  );
+  if (intent) doc.apply(intent);
+  expect(doc.source).toBe(current);
+  expect(intent).toBeNull();
+});
+
+it.each([
+  '? x-apiora-private\n:',
+  '"x-apiora-private":',
+  '!!str x-apiora-private:',
+  '&private x-apiora-private:',
+])('preserves the full private entry including %s', (key) => {
+  for (const newline of ['\n', '\r\n']) {
+    const source = (
+      '\uFEFFopenapi: 3.1.0\n' +
+      key +
+      ' { value: "🚀" } # secret\n# public\ninfo:\n  title: Orders\n  description: "  title: Orders"\nx-copy: &copy "café"\nx-alias: *copy\n'
+    ).replaceAll('\n', newline);
+    const doc = seed(source);
+    const view = doc.visible;
+    if (!view) throw Error('Missing projection');
+    expect(view.text).not.toContain('private');
+    const changed = view.text.replace('Orders', 'Catalog');
+    const intent = mustPlan(doc.plan((snapshot) => patchVisibleLine(snapshot, view, changed)));
+    expect(doc.apply(intent).status).toBe('applied');
+    expect(doc.source).toBe(source.replace('Orders', 'Catalog'));
+    const invalid = mustPlan(
+      doc.plan((snapshot) =>
+        snapshot.source.replace(key.replaceAll('\n', newline), 'x-apiora-private:'),
+      ),
+    );
+    expect(doc.apply(invalid).status).toBe('refused');
+    expect(doc.undo()).toBe(true);
+    expect(doc.source).toBe(source);
+  }
+});
+
+it('preserves private aliases when the referenced public anchor changes', () => {
+  const source = BASE + 'x-public: &shared { name: Orders }\nx-apiora-private: *shared\n';
+  const doc = seed(source);
+  const intent = mustPlan(doc.plan(() => source.replace('name: Orders', 'name: Catalog')));
+  expect(doc.apply(intent).status).toBe('refused');
+  expect(doc.source).toBe(source);
+  expect(doc.undo()).toBe(false);
+});
+
+it('rejects foreign observations and stale projections after an exact undo without changing history', () => {
+  const doc = seed(),
+    peer = fork(doc);
+  const view = doc.visible;
+  if (!view) throw Error('Missing projection');
+  const foreign = mustPlan(peer.plan(() => BASE.replace('Orders', 'Catalog')));
+  expect(doc.version).toBe(peer.version);
+  expect(doc.apply(foreign).status).toBe('conflict');
+  expect(
+    doc.plan((snapshot) =>
+      patchVisibleLine(snapshot, peer.visible ?? view, view.text.replace('Orders', 'Catalog')),
+    ),
+  ).toBeNull();
+  const stale = mustPlan(doc.plan(() => BASE.replace('Orders', 'Catalog')));
+  doc.edit(0, 0, '# retained\n');
+  expect(doc.undo()).toBe(true);
+  const state = doc.observe(),
+    vector = doc.vector();
+  expect(
+    doc.plan((snapshot) =>
+      patchVisibleLine(snapshot, view, view.text.replace('Orders', 'Catalog')),
+    ),
+  ).toBeNull();
+  expect(doc.apply(stale).status).toBe('conflict');
+  expect(doc.apply(mustPlan(doc.plan(() => BASE + 'bad: ['))).status).toBe('refused');
+  expect(doc.observe()).toEqual(state);
+  expect(doc.vector()).toEqual(vector);
+  expect(doc.undo()).toBe(false);
+  expect(doc.redo()).toBe(true);
+  expect(doc.source).toBe('# retained\n' + BASE);
+});
+
+it('refuses a public alias of a hidden anchor and ambiguous trailing insertions', () => {
+  const shared = seed(BASE + 'x-apiora-secret: &hidden { key: value }\nx-other: *hidden\n');
+  expect(shared.visible).toBeUndefined();
+  expect(
+    shared.apply(mustPlan(shared.plan((snapshot) => snapshot.source.replace('Orders', 'Catalog'))))
+      .status,
+  ).toBe('refused');
+  const doc = seed(BASE + 'x-apiora-private: {}');
+  const view = doc.visible;
+  if (!view) throw Error('Missing projection');
+  expect(
+    doc.plan((snapshot) => patchVisibleLine(snapshot, view, view.text + 'title: Catalog')),
+  ).toBeNull();
 });

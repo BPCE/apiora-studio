@@ -1,5 +1,5 @@
 import { isOpenApiStudioContentTooLarge } from '@apiora/contracts';
-import { isMap, isNode, isScalar, parseDocument } from 'yaml';
+import { isMap, isNode, isScalar, parseDocument, visit } from 'yaml';
 import * as Y from 'yjs';
 import { stripStudioSourceRanges } from '../studio-yaml-source';
 import { ModelingYamlDocument } from '../modeling-yaml-document';
@@ -7,7 +7,7 @@ import { boundary, changes, changedText } from './source-edits';
 
 type Identity = Readonly<{ epoch: string; revision: string }>;
 type Update = { sender: object; identity: Identity; bytes: Uint8Array };
-type Observation = { identity: Identity; version: number; source: string };
+type Observation = { owner: object; identity: Identity; version: number; source: string };
 export type Intent = { base: Observation; proposed: string };
 const LOCAL = Symbol('local');
 
@@ -99,7 +99,12 @@ export class WorkingDocument {
   }
 
   observe(): Observation {
-    return { identity: this.identity, version: this.clock, source: this.source };
+    return {
+      owner: this.sender,
+      identity: this.identity,
+      version: this.clock,
+      source: this.source,
+    };
   }
 
   position(index: number) {
@@ -161,6 +166,7 @@ export class WorkingDocument {
   apply(intent: Intent) {
     const { base, proposed } = intent;
     if (
+      base.owner !== this.sender ||
       base.identity !== this.identity ||
       base.version !== this.clock ||
       base.source !== this.source
@@ -174,7 +180,12 @@ export class WorkingDocument {
     } catch {
       return { status: 'refused', intent } as const;
     }
-    if (this.current?.metadata !== next.metadata) return { status: 'refused', intent } as const;
+    if (
+      this.current?.protectedAliases ||
+      next.protectedAliases ||
+      this.current?.metadata !== next.metadata
+    )
+      return { status: 'refused', intent } as const;
     const edits = changes(base.source, proposed);
     this.doc.transact(() => {
       for (const { offset, before, after } of edits) {
@@ -202,7 +213,11 @@ export class WorkingDocument {
   // Trusted three-way text experiment. Only disjoint single-line edits
   // can bypass review. Structured intents always require their exact base.
   reconcile(base: Observation, peer: WorkingDocument) {
-    if (base.identity !== this.identity || peer.identity !== this.identity)
+    if (
+      base.owner !== this.sender ||
+      base.identity !== this.identity ||
+      peer.identity !== this.identity
+    )
       throw new Error('Foreign seed');
     const current = this.source;
     const proposed = peer.source;
@@ -271,17 +286,48 @@ function project(source: string) {
   const document = parseDocument(source, { uniqueKeys: true, keepSourceTokens: true });
   if (!isMap(document.contents)) throw new Error('Expected YAML mapping');
   const model = ModelingYamlDocument.fromMutation(source, document);
-  const visible = source.includes('x-apiora-') ? stripStudioSourceRanges(source, document) : source;
-  // The isolated form adapter has no authority over private root blocks.
+  const root = document.contents;
   const blocks: string[] = [];
-  for (const { key, value } of document.contents.items) {
+  const removed: { offset: number; length: number }[] = [];
+  let protectedAliases = false;
+  let cursor = 0;
+  let text = '';
+  for (const pair of root.items) {
+    const { key, value } = pair;
     if (!isScalar(key) || !String(key.value).startsWith('x-apiora-')) continue;
-    if (!key.range || !isNode(value) || !value.range) throw new Error('Ambiguous private block');
-    blocks.push(source.slice(key.range[0], value.range[2]));
+    if (!key.range || !isNode(value) || !value.range || !pair.srcToken)
+      throw new Error('Ambiguous private block');
+    // Match the source stripper, including tokens outside the scalar range.
+    const prefix = pair.srcToken.start.find(
+      ({ type }) => type === 'explicit-key-ind' || type === 'tag' || type === 'anchor',
+    );
+    let start = prefix?.offset ?? key.range[0];
+    while (start > 0 && source[start - 1] === ' ') start--;
+    let end = value.range[1];
+    if (!root.flow && source[end - 1] !== '\n') {
+      const newline = source.indexOf('\n', end);
+      end = newline < 0 ? source.length : newline + 1;
+    }
+    if (start < cursor) throw new Error('Overlapping private ranges');
+    text += source.slice(cursor, start);
+    removed.push({ offset: text.length, length: end - start });
+    blocks.push(source.slice(start, Math.max(end, value.range[2])));
+    cursor = end;
+    // Private aliases may depend on a public anchor outside these bytes.
+    visit(value, {
+      Alias() {
+        protectedAliases = true;
+      },
+    });
   }
+  text += source.slice(cursor);
+  const mapped =
+    !root.flow &&
+    (!blocks.length || (text !== source && text === stripStudioSourceRanges(source, document)));
   return {
     model,
-    visible: blocks.length && visible === source ? undefined : visible,
+    visible: mapped ? { snapshot: model, text, removed } : undefined,
+    protectedAliases: protectedAliases || (blocks.length > 0 && !mapped),
     metadata: JSON.stringify(blocks),
   };
 }
