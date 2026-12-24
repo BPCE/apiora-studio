@@ -38,7 +38,7 @@ overrides:
   http-cache-semantics@4: 4.3.0
   http-proxy-middleware@2: 2.0.12
   http-proxy-middleware@3: 3.0.11
-  image-size@2: 2.0.4
+  image-size@2: 2.4.0
   immutable: 5.1.9
   ip-address: 10.7.7
   joi@17: 17.13.9
@@ -8501,9 +8501,9 @@ packages:
     resolution: {integrity: sha512-Hs59xBNfUIunMFgWAbGX5cq6893IbWg4KnrjbYwX3tx0ztorVgTDA6B2sxf8ejHJ4wz8BqGUMYlnzNBer5NvGg==}
     engines: {node: '>= 4'}
 
-  image-size@2.0.4:
-    resolution: {integrity: sha512-QRUkFFsRV/6fuESxb9Vkq+a0LkSrgKXuc2NEqfikiXxxN/G3tjWt5EVUlMaImRBZRZK/jRBEbYvpPYZL8t08Zw==}
-    engines: {node: '>=18'}
+  image-size@2.4.0:
+    resolution: {integrity: sha512-eGePLgMFrKqI7uDdbn961p+yrb1UbpU2pB/918H+FEhUc9Vtsh59x7hfBN+oa0rpxeTo3tiNOmR5O47AWbWwTw==}
+    engines: {node: '>=22'}
     hasBin: true
 
   immediate@3.3.0:
@@ -15437,7 +15437,7 @@ snapshots:
       estree-util-value-to-estree: 3.5.0
       file-loader: 6.2.0(webpack@5.112.0(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.35))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.35)(svgo@3.3.5)(uglify-js@3.19.3))
       fs-extra: 11.3.5
-      image-size: 2.0.4
+      image-size: 2.4.0
       mdast-util-mdx: 3.0.0(supports-color@11.0.0)
       mdast-util-to-string: 4.0.0
       react: 19.2.6
@@ -15485,7 +15485,7 @@ snapshots:
       estree-util-value-to-estree: 3.5.0
       file-loader: 6.2.0(webpack@5.112.0(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.35))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.35)(svgo@3.3.5)(uglify-js@3.19.3))
       fs-extra: 11.3.5
-      image-size: 2.0.4
+      image-size: 2.4.0
       mdast-util-mdx: 3.0.0(supports-color@11.0.0)
       mdast-util-to-string: 4.0.0
       react: 19.2.6
@@ -23197,7 +23197,7 @@ snapshots:
 
   ignore@7.0.5: {}
 
-  image-size@2.0.4: {}
+  image-size@2.4.0: {}
 
   immediate@3.3.0: {}
 
