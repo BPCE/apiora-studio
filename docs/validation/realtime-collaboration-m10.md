@@ -2,6 +2,8 @@
 
 **24 December 2026 · GO for an isolated M1.1 experiment subject to approval. NO GO for production activation.** The [architecture proposal](../architecture/06-realtime-collaboration.md) describes the decisions still required. No runtime change or new package is part of this review.
 
+See the subsequent [M1.1 core qualification](collaboration-core-m11.md) for executable experiments and remaining integration decisions.
+
 ## Recovery and provenance
 
 - Main and branch `feature/realtime-collaboration` at qualification — `9ea3174223ff9a3adf0a99fe651de193b0b41296` (#326). The [P3 report](performance-engineering-final-report.md) measured #318. Keep those runs separate.

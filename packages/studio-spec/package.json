@@ -34,10 +34,12 @@
     "yaml": "^2.9.0"
   },
   "devDependencies": {
+    "@apiora/contracts": "workspace:*",
     "@types/js-yaml": "^4.0.9",
     "prettier": "^3.8.1",
     "tsup": "^8.5.0",
     "typescript": "^5.7.3",
-    "vitest": "^4.0.8"
+    "vitest": "^4.0.8",
+    "yjs": "13.6.33"
   }
 }

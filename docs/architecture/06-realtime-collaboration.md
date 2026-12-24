@@ -2,6 +2,12 @@
 
 **M1.0 proposal · 24 December 2026 · no production transport.** The current editor is the [single-tab session](11-studio-spec-session.md). The [qualification record](../validation/realtime-collaboration-m10.md) identifies the experimental sources, executed tests and release gates. This proposal supersedes earlier suggestions of Monaco, a shared file, query credentials and a distributed room service. The decisions below require approval.
 
+## M1.1 evidence for ADRs M1-A and M1-B
+
+The [isolated core study](../validation/collaboration-core-m11.md) supports a single full YAML text for bounded operations. Only the experiment exists. Keep raw replica convergence separate from intent acceptance. Stage the actual merge even when draft strings look identical. A structured proposal needs its exact owner observation and fresh source ranges. Preserve the alternatives if the source moved. Private metadata changes and ambiguous visible spans require separate handling.
+
+Use isolated candidate admission before authoritative mutation. After refusal retain the draft and replace the rejected replica before resuming. These solve different parts of recovery. The in-process sender handle and Yjs pending-state checks are experimental. Decisions about durable acceptance, historical dependencies, authenticated ownership and resource ceilings remain open. No transport, persistence or deployment decision follows from this experiment.
+
 ## Current ownership verified at main 9ea3174223ff9a3adf0a99fe651de193b0b41296
 
 | State                   | Owner and evidence                                                                                                                                                                                                                                                                                                                                                                   | Boundary                                                                                                                                                                                                                                                                      |
