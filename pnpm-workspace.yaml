@@ -74,7 +74,7 @@ overrides:
   'http-cache-semantics@4': 4.3.0
   'http-proxy-middleware@2': 2.0.12
   'http-proxy-middleware@3': 3.0.11
-  'image-size@2': 2.0.4
+  'image-size@2': 2.4.0
   immutable: 5.1.9
   ip-address: 10.7.7
   'joi@17': 17.13.9
