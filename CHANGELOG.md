@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0](https://github.com/BPCE/apiora-studio/compare/v0.35.12...v0.36.0) (2026-12-24)
+
+
+### Features
+
+* **collaboration:** introduce isolated Yjs document core ([#332](https://github.com/BPCE/apiora-studio/issues/332)) ([bd72898](https://github.com/BPCE/apiora-studio/commit/bd72898fb937c3dcbc41bd8da56dab4d1cb1c065))
+
 ## [0.35.12](https://github.com/BPCE/apiora-studio/compare/v0.35.11...v0.35.12) (2026-12-23)
 
 
