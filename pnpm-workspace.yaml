@@ -60,7 +60,7 @@ overrides:
   'dompurify@3': 3.5.2
   # domutils 2 and 3 have no patched release. Node 24 supports require(ESM).
   domutils: 4.1.2
-  es-toolkit: 1.53.1
+  es-toolkit: 1.54.0
   esbuild: 0.28.2
   'fast-uri@3': 3.1.9
   follow-redirects: 1.16.3
