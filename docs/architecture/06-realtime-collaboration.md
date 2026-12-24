@@ -43,6 +43,50 @@ Use one server-seeded `Y.Doc` per authorized workspace, project and random room 
 
 ## Proposed ADR M1-B — durability and HTTP coordination
 
+The [M1.2a qualification](../validation/collaboration-revision-m12a.md) exercises one in-process owner through the existing authenticated specification API. This is a server-side experiment outside the production entry points. The existing client still owns scheduling. No timer, polling, endpoint, transport or checkpoint was added to the application.
+
+```mermaid
+sequenceDiagram
+    participant E as Trusted editor adapter
+    participant R as Room owner
+    participant A as Existing revision API
+    participant W as Existing worker
+    R->>A: Check access and read current YAML twice
+    A-->>R: Verified bytes and matching revision ETags
+    R-->>E: Epoch and observation
+    E->>R: Edit against observation
+    R-->>E: Accepted sequence, still volatile
+    E->>R: Flush
+    R->>R: Freeze exact source, hash, base, request ID
+    R->>A: Reauthorize and PUT with If-Match
+    E->>R: Newer edit
+    A->>A: Commit revision and job together
+    A-->>R: Revision acknowledgement
+    R->>A: Read back current source and ETag
+    R-->>E: Confirm captured sequence only
+    R->>R: Capture latest eligible successor
+    W->>W: Consume independently from the durable queue
+    W->>W: Fenced publication independent of room
+```
+
+```mermaid
+sequenceDiagram
+    participant R as Owner
+    participant A as Revision API
+    participant X as Independent REST writer
+    R->>A: PUT immutable capture
+    A--xR: Response lost
+    X->>A: Conditional save
+    R->>A: Reauthorize and replay identical request
+    alt Original commit still current
+        A-->>R: Original acknowledgement
+        R->>A: Verify current head before advancing
+    else Stale precondition or superseded replay
+        A-->>R: Conflict or different head on readback
+        R->>R: Retain alternatives and invalidate epoch
+    end
+```
+
 Distinguish four UI states. **Local** means the client holds an edit. **Received** means the server validated and applied it in volatile memory. **Synchronized** means specific peers acknowledged the same room prefix. **Saved** requires a verified business commit covering that prefix. Transport ACKs, awareness, provider sync and checkpoint ACKs cannot advance the saved indicator. Newer edits remain dirty.
 
 1. One Nest room coordinator owns collaborative saves. Disable the tab PUT scheduler only after an explicit successful handoff with no pending ordinary write. Keep HTTP for nonparticipants. Never fall back to PUT on socket failure with an active draft.
