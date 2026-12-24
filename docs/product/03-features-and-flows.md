@@ -39,7 +39,7 @@ sequenceDiagram
 
 1. `POST /projects` → PG row + minimal **`spec.yaml`**.
 2. Open project → `GET /spec` (initial load) into the [studio spec session](../architecture/11-studio-spec-session.md). **Target:** also open a Yjs WebSocket.
-3. Edit on any step (Info … Endpoints) or code editor: **same in-memory document**, live Form / Ace / Swagger. Disk persist is a debounced `PUT /spec`. **Target:** same Yjs document across clients.
+3. Edit on any step (Info … Endpoints) or code editor: **same in-memory document**, live Form / Ace / Swagger. The tab schedules conditional `PUT /spec` saves. **Target:** same Yjs document across clients.
 4. Download **anytime** (even if only the title is set).
 5. Background lint → Problems panel updated.
 
@@ -64,13 +64,14 @@ sequenceDiagram
   participant B as User B
   participant WS as Yjs WebSocket
   participant API as Nest
-  participant F as spec.yaml
+  participant F as Revision service
   A->>WS: typing
   WS->>B: live update
   WS->>API: debounce persist
-  API->>F: write
+  API->>F: conditional save
+  F-->>API: committed revision and generation
   API-->>WS: spec.persisted
-  API-->>WS: spec.lint.completed
+  API-->>WS: later publication hint
 ```
 
 Two people, **same workspace credentials**: no named identity in V1.
@@ -79,7 +80,7 @@ Two people, **same workspace credentials**: no named identity in V1.
 
 1. Admin imports global rulesets (catalog files).
 2. Project may have `active_ruleset_id`.
-3. After each `spec.yaml` persistence, worker runs `spectral lint <path>`.
+3. The durable queue schedules committed revisions and ruleset changes. Piscina runs Spectral.
 4. Results in DB → `GET /projects/:id/lint`.
 5. UI: Errors tab if `has_errors`, else Swagger preview.
 
@@ -115,10 +116,10 @@ No mandatory synchronous `POST /lint` on every user click.
 
 - `GET /projects/:projectId/spec?format=yaml|json`
 
-### Spec (full replace, **implemented**, interim before Yjs)
+### Spec (conditional full replacement)
 
-- `PUT /projects/:projectId/spec` with body `{ "content": "<full yaml>" }`
-- Writes `spec.yaml` and triggers lint (~400 ms debounce)
+- `PUT /projects/:projectId/spec` with the current `If-Match` ETag and body `{ "content": "<full yaml>", "saveRequestId": "<uuid>" }` for revisioned saves.
+- Stores an immutable snapshot and commits revision and lint request transactionally.
 - Used by Bruno and tooling; the studio target uses Yjs, not PUT per keystroke
 
 **Testing lint (Bruno)**: `put-project-spec` (spec without `operationId`) → wait ~1 s → `get-project-lint`. Style rules (`operation-operationId`) are usually **warn**: check `summary.warn` and `diagnostics[]`; `hasErrors` is true only for **error** severity.
@@ -127,7 +128,7 @@ See [Backend docs](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/
 
 ### Import
 
-- `POST /projects/import` (multipart or body) → parse → write `spec.yaml` + create project
+- `POST /projects/import` → validate → upload immutable snapshot → commit project and initial revision together
 
 ### Lint
 
@@ -139,17 +140,15 @@ See [Backend docs](https://github.com/BPCE/apiora-studio/blob/main/apps/backend/
 - `PUT /spec` + `baseRevisionId` + 409 as main flow (not retained)
 - `GET /projects/:id/revisions`
 
-### WebSocket
+### WebSocket (proposed)
 
-- Authenticated connection (workspace JWT)
-- Room: `project:{projectId}`
-- Protocol: Yjs (+ app events `spec.persisted`, `spec.lint.completed`)
+Authenticate the workspace before sync. Authorize the project and bind a room epoch server-side. Distinguish peer sync, persisted revision and later publication.
 
 ## OpenAPI import
 
 - Validate YAML/JSON format.
 - Create project or replace existing `spec.yaml`.
-- Reset Yjs doc on connected clients (reload or apply update).
+- Proposed collaboration behavior after replacement — reload clean sessions and preserve dirty drafts for explicit reconciliation.
 
 ## OAS Diff (target)
 

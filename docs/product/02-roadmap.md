@@ -17,7 +17,7 @@
 |-------|--------|
 | **Platform admin** | **Single admin** in **`.env`**: `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`. Hash via `pnpm admin:hash-password`. Login: `POST /v1/admin/auth/login`. **No** `admin_users` table, **no** HTTP bootstrap. |
 | **Workspace (team)** | **One tenant** = one `workspaces` row with **shared login + password** (email + hash in DB). Admin creates the workspace and shares credentials. Login: `POST /v1/auth/login` → **workspace** JWT. |
-| **Collaboration** | Several people use the **same workspace credentials**; live Yjs editing on projects. **No** named user in V1. |
+| **Collaboration** | Several people use the **same workspace credentials**; Yjs editing is planned. **No** named user in V1. |
 
 ```mermaid
 flowchart LR
@@ -72,14 +72,18 @@ V1 and V2 keep `workspace_id` and file paths so V3 is not blocked.
 
 ### Storage and lint
 
-- Live `spec.yaml` per project.
-- Debounced persistence after Yjs.
+- Immutable source snapshots with a committed revision per project.
+- Conditional saves today. A room coordinator is proposed for collaboration.
 - Spectral worker + `GET /projects/:id/lint`.
 
-### Realtime
+### M1 realtime collaboration (proposed)
 
-- Room `project:{projectId}`.
-- Events `spec.persisted`, `spec.lint.completed`.
+[M1.0 qualification](../validation/realtime-collaboration-m10.md) recovered the development prototype. The [architecture proposal](../architecture/06-realtime-collaboration.md) keeps existing revision and lint ownership. No production transport is enabled.
+
+- The [M1.1 isolated experiment](../validation/collaboration-core-m11.md) tests exact source edits and recoverable conflicts. Production collaboration remains disabled. M1.2a requires separate approval.
+- M1.2 separates revision coordination from secure transport. Resolve volatile draft loss before enabling either.
+- M1.3 integrates Ace and the six journey steps. M1.4 synchronizes committed diagnostics.
+- M1.5 requires independent browsers, real-service failure tests, resource qualification and deployment review before activation.
 
 ### V1 non-goals
 
@@ -133,7 +137,7 @@ flowchart LR
 **V1**
 
 1. Admin `.env` + workspaces + workspace JWT.
-2. File spec + Yjs + lint.
+2. Revisioned source and lint, followed by the proposed M1 collaboration work.
 3. OAS tools, catalogs (by priority).
 4. **Docusaurus** docs site from `docs/` (`pnpm docs:dev`), linked from the product landing (deploy URL TBD).
 

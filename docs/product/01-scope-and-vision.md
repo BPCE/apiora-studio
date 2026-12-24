@@ -45,7 +45,7 @@ All views read and update the **same user contract** (`spec.yaml`), not separate
 | Principle | Detail |
 |-----------|--------|
 | One workspace = one tenant | Strict isolation of projects and files |
-| One REST project = one contract | **One** `spec.yaml` file on disk |
+| One REST project = one contract | One committed revision pointer and immutable snapshots |
 | No "finished contract" | Export YAML/JSON **anytime** |
 | Steps = UI navigation | `current_step` is a resume pointer only |
 | Continuous quality | Spectral worker (Problems panel, IDE-style) |
@@ -57,8 +57,8 @@ All views read and update the **same user contract** (`spec.yaml`), not separate
 |------|------------|
 | **Workspace** | Tenant: projects and spec files; V1 = shared-credentials JWT; V2 = named users |
 | **Platform admin** | V1 = `.env` account; V2 = `admin_users` table + bootstrap |
-| **Project** | REST API in design; PG metadata + **`spec.yaml`** on disk |
-| **Live spec** | `w/{workspaceId}/projects/{projectId}/spec.yaml`, updated after Yjs debounce |
+| **Project** | REST API in design; PostgreSQL metadata and immutable source snapshots |
+| **Live spec** | Working YAML in the tab session. Shared editing is [proposed](../architecture/06-realtime-collaboration.md). |
 | **Ruleset** | Global Spectral file; project may reference `active_ruleset_id` |
 | **Platform OpenAPI** | Nest HTTP contract (`apps/backend/openapi/`), separate from user specs |
 
@@ -76,14 +76,14 @@ flowchart LR
     Auth[Auth admin + workspace]
     Proj[ProjectModule]
     Store[StorageModule]
-    Collab[Collaboration Yjs WS]
+    Collab[Proposed Yjs transport]
     Lint[Lint worker Spectral]
   end
   L --> Auth
   W --> Proj
   P --> Collab
   P --> Proj
-  Collab --> Store
+  Collab -.-> Proj
   Lint --> Store
   Proj --> Store
 ```

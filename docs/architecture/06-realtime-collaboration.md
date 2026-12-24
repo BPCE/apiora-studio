@@ -1,134 +1,84 @@
-<!-- markdownlint-disable MD060 -->
-
 # Realtime collaboration
 
-## Index
+**M1.0 proposal · 24 December 2026 · no production transport.** The current editor is the [single-tab session](11-studio-spec-session.md). The [qualification record](../validation/realtime-collaboration-m10.md) identifies the experimental sources, executed tests and release gates. This proposal supersedes earlier suggestions of Monaco, a shared file, query credentials and a distributed room service. The decisions below require approval.
 
-- V1 objective (Notion-like).
-- Yjs, WebSocket, persistence.
-- Multi-instance, V2, incidents.
+## M1.1 evidence for ADRs M1-A and M1-B
 
-## V1 objective
+The [isolated core study](../validation/collaboration-core-m11.md) supports a single full YAML text for bounded operations. Only the experiment exists. Keep raw replica convergence separate from intent acceptance. Stage the actual merge even when draft strings look identical. A structured proposal needs its exact owner observation and fresh source ranges. Preserve the alternatives if the source moved. Private metadata changes and ambiguous visible spans require separate handling.
 
-Two (or more) clients on **the same project**:
+Use isolated candidate admission before authoritative mutation. After refusal retain the draft and replace the rejected replica before resuming. These solve different parts of recovery. The in-process sender handle and Yjs pending-state checks are experimental. Decisions about durable acceptance, historical dependencies, authenticated ownership and resource ceilings remain open. No transport, persistence or deployment decision follows from this experiment.
 
-- see changes **while typing**, without Save;
-- no full reload on every change;
-- no 409 conflict on every character.
+## Current ownership verified at main 9ea3174223ff9a3adf0a99fe651de193b0b41296
 
-Product reference: **Notion** (shared document), not "last PUT wins".
+| State                   | Owner and evidence                                                                                                                                                                                                                                                                                                                                                                   | Boundary                                                                                                                                                                                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local working source    | Angular `app.config.ts` enables zoneless change detection. OnPush journey pages use signals and computed views. `ProjectSpecSessionService` keeps project entries, locked export, candidate persistence text, acknowledged YAML, oversized drafts, modeling documents and server responses.                                                                                          | Its change counter is local. Only server responses establish a committed revision. Project maps must be cleared on identity changes.                                                                                                                                          |
+| Parsed projection       | `project-spec-session.{engine,parse,hydrate,write,merge}.ts`, Studio Spec and the modeling document tie projections to input. A modeling commit checks the expected entry and source.                                                                                                                                                                                                | Info, Needs, Security and Endpoints project fields and extensions. Modeling and Paths depend on targeted mutations and reference updates. Forms, Ace and Swagger are views. Invalid text and the last usable projection can differ.                                           |
+| Editing and persistence | `project-step-code-editor.bridge.ts`, `yaml-editor-workbench.ts`, the Ace loader and Swagger component own browser resources. `project-spec-persist.host.ts` schedules debounce or coalescing. `project-spec-save.queue.ts` serializes writes. `ProjectsService.saveSpec` resolves uncertain saves before newer content, retries transport/server failure once and blocks conflicts. | Serial execution is per client. Keep unload warnings, complete recovery downloads, leave guards and late initialization checks.                                                                                                                                               |
+| Authorized request      | NestJS on Fastify, `JwtAuthGuard`, `TokenService`, workspace context, project controller and scoped project lookup. V1 shares a workspace login.                                                                                                                                                                                                                                     | REST guard verification and role checks do not automatically apply to upgrades. Project IDs alone confer no access.                                                                                                                                                           |
+| Committed source        | `ProjectSpecRevisionService`, `SpecRevisionAdapter`, `projects` and `project_spec_revisions`. PostgreSQL owns metadata, current pointer and immutable revision references. [Storage](04-file-storage.md) holds snapshot bytes by content hash.                                                                                                                                       | Revisioned saves require a project ETag in `If-Match` and `saveRequestId`. Replay checks precede upload. Upload precedes the transaction. Creation inserts project and first revision atomically. Never delete an uploaded object on conflict or ambiguous commit.            |
+| Requested work          | `request-lint.ts` locks catalogue/project, checks request identity and advances requested state transactionally. `ruleset-relint.service.ts` and `ruleset-version.adapter.ts` process promotions. Migration 0018 adds read failure count and reason.                                                                                                                                 | Preserve bounded recovery, lease and cursor checks. Interrupted claims do not count as completed failed reads. A promotion can change the requested generation independently of text.                                                                                         |
+| Published diagnostics   | PostgreSQL jobs, `apps/linter/src/{consumer,worker}.ts`, Piscina and Spectral. The compiled cache uses engine, resolver policy and bundle hash. `publish-lint-job.ts` fences by live lease and current request. `project-lint-read.queries.ts` validates publication identity.                                                                                                       | Keep job/request, workspace, project, revision, effective ruleset version, generation, engine, policy and protocol checks where enforced today. Preserve summary ETags, page identity and navigation source. Proposed tracking ADRs 04 and 05 have not replaced this runtime. |
 
-**Today (single tab):** Form, Ace, and Swagger already share one in-memory document. See [Studio spec session](./11-studio-spec-session.md). This page is the **multi-client** target (Yjs). The current editor is **Ace**, not Monaco.
+## Proposed ADR M1-A — one source and one editing authority
 
-## Retained stack
+Use one server-seeded `Y.Doc` per authorized workspace, project and random room epoch. Start with one plain `Y.Text` holding the complete admitted persistence source including Studio extensions. Keep epoch, permissions, base revision, receipt sequence and persistence status outside client-writable roots. No client seeds from its own GET. Serialize joins behind a single verified snapshot read. An empty shared text is a real draft.
 
-| Component | Role |
-|-----------|------|
-| **Yjs** | CRDT: merge concurrent edits |
-| **WebSocket** | Transport Yjs updates between clients |
-| **Hocuspocus** or **y-websocket** | Server behind Nest (`CollaborationModule`) |
-| **y-monaco** (frontend) | YAML code editor binding |
-| Step forms | Write into the **same** Y.Doc (structure or text per frontend design) |
+- A structured map loses lexical choices and requires defining ordering, alias and unsupported-schema behavior. The POC's native/Studio split protects hidden fields but requires cross-source layout, alias restrictions, conflict evidence and reconstruction. Retain the split as a comparison if the single-source experiment fails.
+- Keep the existing public export and editor visibility rules. Derive a versioned mapping of visible spans to full source. Never feed an export back as the full state. A paste spanning hidden extensions needs a checked merge and preview. Reject ambiguous mappings, cross-boundary aliases or unsupported structural operations while retaining the entire input locally. Prove this mapping before choosing the model for production.
+- Bind every parse, range, projection and preview to epoch, local change counter and exact source identity. Invalidate synchronously on mutation. Use one lazy parse per required source revision and share it. Discard delayed results on any mismatch. Avoid full-string hashing or parsing on every key. Compare exact canonical bytes at capture. A Yjs state vector alone cannot prove text equality after deletion.
+- Translate Ace insert/remove deltas into UTF-16 offsets with explicit newline and BOM mapping. Preserve mixed endings outside changed spans, final newline, surrogate pairs, quotes, block scalars, comments, unknown extensions, anchors and recursive references. Apply remote deltas without echo, preserve selections with relative positions and fence asynchronous mounts. Use local-origin undo groups excluding remote changes and server seeds. Check inverses of structural edits against current references before applying.
+- For a form intent, capture expected ranges, old values, target identity, collection order and affected references. Compute minimal source patches with existing mutation code. Validate the full plan on a candidate before applying descending non-overlapping ranges in one transaction. A transaction batches observation and provides no rollback. Recheck at the room owner, including references added since planning. Do not trust a sender's claimed semantic origin. If stale, recompute only on proven disjoint changes or return both versions for review.
 
-## Session lifecycle
+### Concurrent operations
 
-```mermaid
-sequenceDiagram
-  participant C as Client
-  participant API as Nest HTTP
-  participant WS as Yjs WS
-  participant FS as spec.yaml
-  C->>API: GET /projects/:id/spec
-  API->>FS: read
-  FS-->>C: initial YAML
-  C->>WS: connect + JWT auth
-  Note over C,WS: live editing
-  WS->>FS: debounced write
-  WS-->>C: spec.persisted
-  WS-->>C: spec.lint.completed
-```
+| Case                                      | Expected behavior                                                                                                                                                                                                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Separate lines or independent models      | Exchange incremental updates. Rebase disjoint intents by relative anchors and validate their original text.                                                                                                                                                                                                   |
+| Same line, field or model                 | Replicas may converge to an unintended string. Track bounded base-relative edited spans and causal dependencies. Flag overlapping concurrent replacements, show base and alternatives, require explicit reconciliation before commit. Unknown overlap also blocks commit.                                     |
+| Form versus Ace, rapid alternating edits  | Flush the current editor delta before a form command. Preserve pending field input separately. Fence stale computations and show conflicting drafts even when both parse.                                                                                                                                     |
+| Rename versus reference or operation edit | Validate symbol, destination, every reference and operation together. An affected edit cancels the proposed batch for review. Never publish a partial rename.                                                                                                                                                 |
+| Concurrent reorder or undo                | Compare stable membership and expected ordering. Reject competing moves to the same collection until reviewed. A local undo must leave unrelated peer edits intact.                                                                                                                                           |
+| Invalid intermediate YAML                 | Keep shared text editable and downloadable. Freeze structured writes and label last valid preview stale. Retain valid pending intents. On repair, reparse once and replay only revalidated disjoint intents. Block persistence while invalid or conflicted. Keep current validation policy for ordinary HTTP. |
 
-1. Load initial YAML via REST.
-2. Initialize Y.Doc and connect WS provider.
-3. Edit: immediate sync between clients.
-4. Server persists to disk after debounce (e.g. 2 to 5 s idle).
-5. Lint worker → `spec.lint.completed` event.
+## Proposed ADR M1-B — durability and HTTP coordination
 
-## Room and security
+Distinguish four UI states. **Local** means the client holds an edit. **Received** means the server validated and applied it in volatile memory. **Synchronized** means specific peers acknowledged the same room prefix. **Saved** requires a verified business commit covering that prefix. Transport ACKs, awareness, provider sync and checkpoint ACKs cannot advance the saved indicator. Newer edits remain dirty.
 
-- **Room**: `project:{projectId}` (validate `workspaceId` in authorization).
-- **Auth**: workspace JWT in handshake (secure query or first message).
-- **Authorization**: `projects.workspace_id === jwt.workspace` before `join`.
+1. One Nest room coordinator owns collaborative saves. Disable the tab PUT scheduler only after an explicit successful handoff with no pending ordinary write. Keep HTTP for nonparticipants. Never fall back to PUT on socket failure with an active draft.
+2. On idle debounce or bounded maximum wait capture a valid, admitted, conflict-free immutable prefix. Bind epoch, monotone room sequence, exact bytes and hash, expected committed revision/ETag and fresh request UUID. Allow one in-flight save and coalesce later changes into one latest pending capture. Recheck authorization, ownership and base immediately before submission through the existing save use case.
+3. Reuse snapshot upload and SQL revision transaction including lint scheduling. A successful response names the committed revision, ETag and requested generation. Associate only the captured sequence, broadcast to authorized peers and keep later edits. Ignore stale callbacks after session changes. Never mark a newer head saved from an old response.
+4. Timeout, disconnect, S3 or SQL failure keeps the draft dirty. Retry transient errors with bounded backoff and the identical request ID, body and precondition. Resolve ambiguous outcomes by existing replay and scoped readback before another capture. Mismatched replay or newer base freezes writes. If the owner lost the request envelope, compare durable bytes and revision first. Never infer success from a matching timestamp or invent a new request to overwrite unknown state.
+5. The initial design guarantees recovery of **committed** bytes from PostgreSQL and S3. Uncommitted edits are volatile. Retain exact base, local draft, unresolved intents and pending envelope on connected clients until covered. Same epoch allows state-vector resync. On restart create a fresh epoch from the committed snapshot. Never merge independently seeded Yjs histories. Collect surviving drafts, deduplicate identical captures, offer a checked three-way comparison against base and head and require review for overlap. Preserve each alternative for download. Do not silently resume an uncertain save.
 
-**V1**: all members use the **same workspace login**: same edit rights on all projects.
+**Release blocker.** If the server and every draft holder disappear before commit, client resync cannot recover those bytes. A warning cannot guarantee recovery after a crash. Never promise zero loss at receipt. If every accepted edit must survive that failure, require separate approval for durable draft acceptance before peer acknowledgment. Existing revisions cannot represent arbitrary invalid drafts or Yjs history without triggering business writes and lint. Evaluate bounded checkpoints with independent authorization, retention, recovery and deletion rules against delaying acceptance until commit. No checkpoint table, log or browser storage approved here.
 
-**V2**: each **user** has an account (`workspace_memberships`); Yjs collab between users in the **same** workspace on the same `spec.yaml`.
+### Compatibility policy
 
-**V3**: per-**project** rights (read / edit / access requests). See [Roadmap](../product/02-roadmap.md).
+| Operation                                                         | Proposed single-owner behavior                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Existing PUT, import replacement or spec-changing metadata action | Keep current HTTP checks and responses. Observe all mutation paths at the application boundary. Serialize head transitions with room captures, retain SQL preconditions as the final fence. After external success invalidate the epoch. Clean peers reload, dirty peers preserve drafts and reconcile. An old precondition still fails with 412. |
+| New import or rejected duplicate                                  | Preserve creation transaction and current 409 behavior. No room before committed creation. No unrelated room invalidation.                                                                                                                                                                                                                        |
+| Rename or journey metadata                                        | Refresh display metadata by stable ID. A change that writes source follows the revision rule above.                                                                                                                                                                                                                                               |
+| Delete                                                            | Fence in-flight operations, stop joins and commits, close the room on confirmed deletion, prevent resurrection. Warn before a coordinated delete with unsaved edits. Never reauthorize a deleted project from a cached room.                                                                                                                      |
+| Ruleset change                                                    | Keep working text. Invalidate old diagnostic identity, wait for the existing promotion and publication path.                                                                                                                                                                                                                                      |
+| Unknown head or missed event                                      | Recheck authoritative head at join, reconnect, commit and periodic reconciliation. Pause on mismatch. No unconditional last-writer-wins behavior.                                                                                                                                                                                                 |
 
-## Application events (besides Yjs)
+Any new rejection status, exclusive edit lock or change to HTTP behavior requires a compatibility decision and approval.
 
-| Event | When | Indicative payload |
-|-------|------|-------------------|
-| `spec.persisted` | After `spec.yaml` write | `{ projectId, persistedAt }` |
-| `spec.lint.completed` | After Spectral lint | `{ projectId, hasErrors }` |
+## Proposed ADR M1-C — ingress, limits and lifecycle
 
-Clients call `GET /lint` for full diagnostics.
+Compare an adapted framed provider against [y-websocket](https://docs.yjs.dev/ecosystem/connection-provider/y-websocket) and [Hocuspocus hooks](https://tiptap.dev/docs/hocuspocus/server/hooks). The first has sync and awareness support but cross-tab delivery must be disabled until it respects authorization and epochs. The second offers authentication and pre-message hooks with additional provider and server coupling. Neither proves admission or durable business saves. Prefer a small adapter only if it passes equivalent tests for [Yjs updates](https://docs.yjs.dev/api/document-updates), bounded decoding, cancellation and authorization. Lazy-load it after authenticated opt-in. M1.1 needs only a reviewed Yjs core version. No provider or dependency approved yet.
 
-## Multi-instance Nest
+- Follow [WebSocket security guidance](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html). Use same-origin WSS and exact allowed Origin on upgrade. Require a small first authentication frame with workspace JWT under a short deadline. No URL secrets, payload logging, open room access or sync before verification. Limit unauthenticated sockets. Reuse token verification and workspace role, derive workspace from verified claims and query scoped project ownership. Reject admin-only, expired, missing or mismatched credentials. Bind session identity server-side.
+- Enforce expiry by timer even on idle sockets. Revalidate access on messages, before deferred mutation or delivery and on workspace/project lifecycle changes. Fail closed on verification failure. Disconnect and authenticate afresh after expiry. Close on logout. Stateless tokens cannot promise immediate remote revocation without a revocation mechanism. Treat awareness as optional, untrusted, bounded and ephemeral.
+- Bound frames before allocation, total assembled bytes, buffered sends, partial transfers, decompression, decoded structures, pending dependencies, metadata, CPU and wall time independently. Disable compression initially. Limit joins, updates and bytes per connection, workspace and process, plus peers, rooms and total retained bytes. Reject malformed, foreign-root, embedded-object and unsupported formatting updates. Apply backpressure and disconnect slow consumers. A JS timeout cannot preempt synchronous decoding. Demonstrate bounded work before enabling untrusted traffic.
+- Serialize logical updates per room. Stage on isolated candidate state with the same causal history before mutating or broadcasting. Count full combined source including hidden data under the shared **20,000 lines and 500,000 UTF-16 units** policy and recheck after serialization and before persistence. Avoid full cloning per key unless measurement justifies it. Reject unresolved dependencies rather than letting them activate later without validation.
+- If two valid local changes overflow together, accept only the admissible prefix. Quarantine the rejected client branch and dependent updates. Keep full local export, warn before leaving, rebuild a fresh replica from accepted state and offer reduction and explicit resubmission. Never truncate, broadcast then undo, or reuse rejected clocks. Legacy oversized documents stay in recovery mode. Bound duplicate processing and track tombstones separately from visible length.
+- Freeze admission at high water. Compact only by a coordinated epoch rollover after durable capture, drained pending work and peer agreement. Never evict dirty rooms. Stop new work and request recovery if dirty state prevents safe reclamation. Reconnect with jitter, bounded attempts and one initialization per room. Reload requires warning and download when unsaved. On project/workspace switch finish or explicitly recover pending edits before teardown. Cancel timers, provider, listeners, awareness, undo history, observers, requests and late callbacks. Destroy clean idle documents after a bounded grace period. Clear tenant state before binding the next session.
 
-With several pods:
+## Proposed ADR M1-D — diagnostics and deployment
 
-- **Redis pub/sub** (or Socket.IO adapter) to relay Yjs messages between instances;
-- **shared volume** for the same `spec.yaml`;
-- same workspace validation on every node.
+Keep the existing worker. Schedule lint only via the durable revision and promotion transactions. Notify peers of persisted identity separately from a publication hint obtained by observing committed lint state. Poll existing conditional HTTP endpoints as fallback. Fetch full pages through the current API. A 304 reuses the matching summary without scheduling. Discard delayed hints, reset stale pages on 409 and recheck current generation and source. Never jump to an old line on changed text. Offer the committed view or wait for matching diagnostics across all six steps.
 
-Single instance in dev: in-memory WS is enough.
-
-## Not the V1 model
-
-| Approach | Why rejected |
-|----------|----------------|
-| Debounced `PUT /spec` + reload | Latency, UI flash, not Notion-like |
-| `baseRevisionId` + 409 per save | Constant visible conflicts |
-| Separate `project_step_drafts` | Two sources of truth |
-
-`PUT /spec` may remain for **admin import** or exceptional full replace, not daily editing.
-
-## V2: user accounts (not yet project rights)
-
-- JWT **user** + `workspace_id` (membership).
-- All workspace members can edit all workspace projects (like V1, but named).
-- Optional **awareness**: cursors, names (Yjs extension).
-
-## V3: roles and permissions (Notion-like)
-
-| Level | Example |
-|-------|---------|
-| Workspace | owner, member (invite) |
-| **Project** | can view, can edit, can admin; **request access** for update |
-
-| Project role | Yjs | HTTP |
-|--------------|-----|------|
-| viewer | receive only | read-only |
-| editor | full sync | write spec |
-| project owner | sync + share | manage project access |
-
-Enforce on every Yjs message and HTTP route.
-
-## Failures and recovery
-
-| Incident | Behavior |
-|----------|----------|
-| WS loss | Exponential reconnect, Yjs resync |
-| Disk write failure | Error event, "not persisted" banner, server retry |
-| Lint failure | Keep last diagnostics, log, worker retry |
-| Pod restart | Clients reconnect; Yjs state rebuilt from file if needed |
-
-If disk persistence fails while Yjs is aligned between clients: clients stay in sync, but **risk of loss** on server restart until write succeeds. Priority: retry persistence + UI alert.
-
-## Load
-
-- CRDT: small messages vs whole file.
-- Large YAML: increase persistence debounce; configurable spec size limits.
-- Proxy: adapt WS timeouts (`proxy_read_timeout`).
+Compose separates frontend, backend, migration, PostgreSQL, object storage and linter. The current frontend proxy forwards HTTP under `/v1/` without explicit WebSocket upgrade handling. Require tested upgrade headers, idle timeouts, heartbeat, bounded buffering and graceful drain before activation. Start with **one backend owner**, no overlapping replicas during rollout. Stop new joins, freeze writes, finish valid captures, report unresolved drafts and drain sockets before shutdown. A forced kill has the volatile boundary above. SQL fencing alone cannot converge independent rooms. Sticky routing does not resolve split ownership. Keep multi-replica activation disabled pending demonstrated ownership fencing, failover and resync. No broker or extra service proposed.
