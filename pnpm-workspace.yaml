@@ -89,7 +89,7 @@ overrides:
   # node-gyp 13 supports tar 8; node-gyp 12 still expects legacy Node streams.
   'node-gyp@12': 13.2.0
   # 9.x and 10.x stay inside GHSA-g3hv-75wg-m249. 3.x and 5.x are outside the range.
-  'minimatch@9': 11.0.18
+  'minimatch@9': 11.0.20
   'minimatch@10': 11.0.19
   'minimatch@11': 11.0.19
   'pacote@21': 21.5.3
