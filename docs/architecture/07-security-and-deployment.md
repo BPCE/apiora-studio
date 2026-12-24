@@ -27,7 +27,7 @@
 ## Multi-tenant
 
 - Every business request scoped by `workspace_id` from the **validated token**, never from an unverified client parameter alone.
-- **Yjs WebSocket**: validate JWT before `join` on `project:{projectId}`; verify project belongs to token workspace.
+- **Proposed WebSocket** — verify the workspace JWT and project ownership before room access. Enforce expiry and reauthorization throughout the [session](06-realtime-collaboration.md).
 - File paths: only `w/{workspaceId}/` prefix; block `..` traversal.
 - Global catalogs (`shared assets`, `rulesets`) are cross-workspace with explicit RBAC.
 - Future option: **PostgreSQL RLS** on sensitive tables.

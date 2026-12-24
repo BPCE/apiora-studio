@@ -68,11 +68,13 @@ Invalid YAML in Ace **does not** replace `doc`. Swagger stays on the last valid 
 
 ## Persist (session vs disk)
 
-Autosave still uses **`PUT /v1/projects/:id/spec`**. The debounce (600 ms) is **PUT-only**. The body is **not** a form rebuild:
+Here “disk” means the last committed source. PostgreSQL owns the revision pointer and S3 holds the immutable bytes. The session field `persistedYaml` is a save candidate. Only a matching server acknowledgement establishes its committed identity.
+
+Autosave still uses **`PUT /v1/projects/:id/spec`**. Debounce or coalescing schedules persistence independently of local editing. The body is **not** a form rebuild:
 
 1. Take locked `exportYaml` (the pasted/edited contract).
 2. Merge studio extensions from `persistedYaml` (`mergeOpenApiWithStudioExtensions`).
-3. PUT that YAML. Serial `concatMap` queue so paste + form save cannot last-write-wins.
+3. Serialize PUTs with `concatMap`. For revisioned saves retain `If-Match`, content and `saveRequestId` across ambiguous retries. A stale base blocks further writes.
 4. Set `lastPersistedYaml` only after a successful PUT.
 5. `beforeunload` warns if a save is in flight or the session is ahead of disk.
 
