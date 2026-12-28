@@ -137,6 +137,15 @@ class RevisionRoom {
     return this.document.fork();
   }
 
+  // Server-created replicas only. Refusal belongs to the proposing session.
+  acceptSplice(base: Intent['base'], peer: WorkingDocument) {
+    this.requireActive();
+    if (this.issue) return 'conflict';
+    const result = this.document.reconcile(base, peer, true);
+    if (result.status === 'accepted') this.sequence++;
+    return result.status;
+  }
+
   accept(base: Intent['base'], peer: WorkingDocument) {
     this.requireActive();
     if (this.issue) throw new Error('Resolve the retained draft first');

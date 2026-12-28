@@ -108,6 +108,17 @@ async function run() {
       ),
     ],
     outfile,
+    // Use the same Yjs constructor in the independent test replicas and core.
+    alias: {
+      yjs: createRequire(
+        join(root, "packages/studio-spec/package.json"),
+      ).resolve("yjs"),
+    },
+    external: [
+      createRequire(join(root, "packages/studio-spec/package.json")).resolve(
+        "yjs",
+      ),
+    ],
     bundle: true,
     platform: "node",
     format: "cjs",
@@ -144,14 +155,18 @@ async function run() {
     "./dist/src/infrastructure/database/drizzle.client.js",
   );
   const db = new (backend("pg").Pool)({ connectionString: state.databaseUrl });
-  const child = fork(
-    import.meta.filename,
-    [join(state.directory, "state.json"), "peer"],
-    { cwd: app, env, stdio: ["ignore", "ignore", "inherit", "ipc"] },
-  );
+  // The crash probe owns only the listener. Its parent owns both application processes.
+  const isolatedHost = process.send && process.argv[3] === "transport-host";
+  const child = isolatedHost
+    ? undefined
+    : fork(
+        import.meta.filename,
+        [join(state.directory, "state.json"), "peer"],
+        { cwd: app, env, stdio: ["ignore", "ignore", "inherit", "ipc"] },
+      );
   try {
     await until(async () => {
-      assert.equal(child.exitCode, null);
+      if (child) assert.equal(child.exitCode, null);
       try {
         return (await fetch(other + "/v1/health/ready")).ok;
       } catch {
@@ -190,13 +205,15 @@ async function run() {
       "openapi: 3.1.0\ninfo:\n  title: " +
       randomUUID() +
       "\n  version: 1.0.0\npaths: {}\nx-apiora-custom: { label: '🚀' }\n";
-    async function create(workspaceId) {
+    async function create(workspaceId, source = content) {
       const { id } = await api({ workspaceId }, "/projects/import", "POST", {
-        content,
+        content: source,
       });
       return { projectId: id, workspaceId };
     }
-    const scope = await create(state.workspaceId);
+    const scope = isolatedHost
+      ? { workspaceId: state.workspaceId, projectId: process.argv[4] }
+      : await create(state.workspaceId);
     const id = scope.projectId;
     const normalize = (data) => ({
       content: data.content,
@@ -245,6 +262,54 @@ async function run() {
         return ack;
       },
     };
+    if (isolatedHost || ["transport", "hardening"].includes(process.argv[3])) {
+      const { qualify } = await import("./collaboration-transport-live.mjs");
+      const { TokenService } = backend(
+        "./dist/src/infrastructure/security/token.service.js",
+      );
+      const { JwtService } = backend("@nestjs/jwt");
+      const jwt = new JwtService({ secret: env.JWT_SECRET });
+      const auth = new TokenService(jwt);
+      if (isolatedHost) {
+        const { listen } = await import("./collaboration-transport.mjs");
+        const listener = await listen({
+          state,
+          RevisionCoordinator,
+          port,
+          verify: (token) => auth.verify(token),
+        });
+        const disconnected = once(process, "disconnect");
+        process.send(listener.url);
+        await disconnected;
+        await listener.stop();
+        return;
+      }
+      const probe =
+        process.argv[3] === "hardening"
+          ? (await import("./collaboration-hardening.mjs")).qualify
+          : qualify;
+      return await probe({
+        state,
+        verify: (token) => auth.verify(token),
+        jwt,
+        RevisionCoordinator,
+        port,
+        scope,
+        create,
+        read,
+        rest,
+        published,
+        db,
+        workspaces,
+        tokens,
+        api,
+        backend,
+        requests,
+        loseNext: () => {
+          lose = true;
+        },
+      });
+    }
     const counts = async () =>
       (
         await db.query(
@@ -686,8 +751,8 @@ async function run() {
     );
   } finally {
     const exit =
-      child.exitCode === null ? once(child, "exit") : Promise.resolve();
-    child.kill();
+      child?.exitCode === null ? once(child, "exit") : Promise.resolve();
+    child?.kill();
     await exit;
     await db.end();
     await resetDb();
