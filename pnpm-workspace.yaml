@@ -70,7 +70,7 @@ overrides:
   'glob@10': 14.0.9
   'glob@13': 14.0.9
   '@grpc/grpc-js': 1.14.7
-  hono: 4.13.27
+  hono: 4.13.28
   'http-cache-semantics@4': 4.3.0
   'http-proxy-middleware@2': 2.0.12
   'http-proxy-middleware@3': 3.0.11
