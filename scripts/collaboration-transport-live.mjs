@@ -53,6 +53,17 @@ async function connect(url, jwt, project, previous, ca) {
     const m = queue.shift();
     assert(m);
     if (type) assert.equal(m.type, type);
+    if (m.type === "expired" && m.epoch === client.current?.epoch) {
+      client.draft ??= client.source;
+      if (m.request || m.receiptRequest)
+        client.capture = {
+          epoch: m.epoch,
+          id: m.request ?? m.receiptRequest,
+          status: "expired",
+          receipt: m.receipt,
+          receiptRequest: m.receiptRequest,
+        };
+    }
     if (m.type === "saved" || m.type === "uncertain") {
       if (m.request)
         client.capture = {
@@ -64,6 +75,7 @@ async function connect(url, jwt, project, previous, ca) {
       if (m.type === "saved")
         client.durable = { revision: m.revision, etag: m.etag };
     }
+    if (m.type === "reset") client.draft ??= previous?.source;
     if (m.update) {
       if (m.incremental && !client.current)
         Y.applyUpdate(doc, Y.encodeStateAsUpdate(previous.doc));
@@ -86,16 +98,18 @@ async function connect(url, jwt, project, previous, ca) {
       }
     }
     if (
+      m.type === "expired" ||
       m.type === "reset" ||
       m.type === "refused" ||
       (m.type === "joined" && client.pending)
     ) {
+      const source = m.type === "reset" ? previous.source : client.source;
       if (
         client.draft !== undefined &&
         !client.alternatives.some(
           (x) =>
             x.draft === client.draft &&
-            x.source === client.source &&
+            x.source === source &&
             x.base === client.base,
         )
       ) {
@@ -106,7 +120,7 @@ async function connect(url, jwt, project, previous, ca) {
         client.alternatives.push({
           base: client.base,
           draft: client.draft,
-          source: client.source,
+          source,
           durable: previous?.durable ?? client.durable,
           capture: client.capture,
           pending: [...client.intentions],

@@ -8,7 +8,10 @@ import { createRequire } from "node:module";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setImmediate as tick } from "node:timers/promises";
+import {
+  setTimeout as delay,
+  setImmediate as tick,
+} from "node:timers/promises";
 import WebSocket from "ws";
 import { connect, closed, destroy } from "./collaboration-transport-live.mjs";
 import { listen, origin } from "./collaboration-transport.mjs";
@@ -538,6 +541,84 @@ async function capacity(ctx, projects) {
   }
 }
 
+async function contributorExpiry(ctx, scope) {
+  const { workspaceId, projectId } = scope;
+  const token = ctx.tokens.get(workspaceId);
+  const { sub, role } = ctx.verify(token);
+  const base = await ctx.read(scope);
+  await ctx.published(scope, base.revision);
+  const counts = async () =>
+    (
+      await ctx.db.query(
+        "select (select count(*)::int from project_spec_revisions where project_id=$1) revisions,count(*)::int jobs,sum(attempt_count)::int attempts from lint_jobs where project_id=$1",
+        [projectId],
+      )
+    ).rows[0];
+  const before = await counts();
+  const requests = ctx.requests.length;
+  let deadline;
+  const host = await listen({
+    ...ctx,
+    port: {
+      ...ctx.port,
+      async authorize(s) {
+        await ctx.port.authorize(s);
+        // Hold the peer's flush at the authorization boundary until the real JWT expires.
+        if (deadline) await delay(Math.max(0, deadline - Date.now() + 10));
+      },
+    },
+  });
+  const open = (jwt, previous) =>
+    connect(host.url, jwt, projectId, previous, ctx.tls.ca);
+  try {
+    const b = await open(token);
+    await b.next("joined");
+    const short = ctx.jwt.sign({ sub, role }, { expiresIn: 4 });
+    const a = await open(short);
+    await a.next("joined");
+    const addition = "# accepted 🚀  \r\n";
+    a.edit(base.content.length, 0, addition);
+    await Promise.all([a.next("accepted"), b.next("update")]);
+    deadline = ctx.verify(short).exp * 1000;
+    b.flush();
+    await b.next("expired");
+    deadline = undefined;
+    assert.equal(host.usage().rooms, 0);
+    assert.equal(b.draft, base.content + addition);
+    assert.deepEqual(await counts(), before);
+    assert.equal(ctx.requests.length, requests);
+    const external = await ctx.rest(scope, base, base.content + "# REST\n");
+    await ctx.published(scope, external.revision);
+    const fresh = await open(token, b);
+    await fresh.next("reset");
+    assert.notEqual(fresh.current.epoch, b.current.epoch);
+    assert.equal(fresh.source, external.content);
+    assert.equal(fresh.draft, base.content + addition);
+    const intent = fresh.edit(external.content.length, 0, addition);
+    await fresh.next("accepted");
+    fresh.flush();
+    const saved = await fresh.next("saved");
+    await ctx.published(scope, saved.revision);
+    assert.equal((await ctx.read(scope)).content, external.content + addition);
+    fresh.send(intent);
+    await fresh.next("refused");
+    await ctx.workspaces.updateStatus(workspaceId, "archived");
+    await closed(await open(token, a));
+    assert.equal(ctx.requests.length, requests + 1);
+    assert.deepEqual(await counts(), {
+      revisions: before.revisions + 2,
+      jobs: before.jobs + 2,
+      attempts: before.attempts + 2,
+    });
+    console.log(
+      "Expired contributor, REST reconciliation and revocation passed",
+    );
+  } finally {
+    await host.stop();
+    destroy();
+  }
+}
+
 export async function qualify(options) {
   const ctx = { ...options, tls: certificates() };
   const { state, scope, workspaces, api, backend, tokens, create } = ctx;
@@ -570,4 +651,5 @@ export async function qualify(options) {
   await capacity(ctx, projects);
   await measureShape(ctx, projects[2], false);
   await measureShape(ctx, projects[3], true);
+  await contributorExpiry(ctx, projects[5]);
 }

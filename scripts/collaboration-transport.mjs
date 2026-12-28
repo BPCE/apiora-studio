@@ -250,19 +250,37 @@ export async function listen({
       [...e.clients].map((c) => send(c).catch(() => c.ws.terminate())),
     );
   }
+  function expired(e) {
+    return e.deadline !== undefined && Date.now() >= e.deadline;
+  }
+
+  // Never transfer a contributor's authority to a later session. Detach first
+  // so a late callback cannot close a replacement owner for the same scope.
+  async function retireExpired(e) {
+    if (rooms.get(e.key) !== e) return;
+    const { candidate, receipt } = await discard(e);
+    await broadcast(e, (c) =>
+      deliver(c, {
+        type: "expired",
+        epoch: e.epoch,
+        request: candidate?.saveRequestId,
+        receipt: receipt?.head.revision,
+        receiptRequest: receipt?.capture.saveRequestId,
+      }),
+    );
+    for (const c of e.clients) c.ws.close();
+  }
+
   async function persist(e) {
     if (rooms.get(e.key) !== e) return;
     clearTimeout(e.timer);
     e.timer = undefined;
-    if (e.deadline && Date.now() >= e.deadline) {
-      await broadcast(e, (c) =>
-        deliver(c, { type: "expired", epoch: e.epoch }),
-      );
-      return;
-    }
+    if (expired(e)) return retireExpired(e);
     try {
       await e.room.flush();
+      if (expired(e)) return retireExpired(e);
     } catch {
+      if (expired(e)) return retireExpired(e);
       const state = e.room.state;
       const terminal = ["obsolete", "access-lost"].includes(state.status);
       await broadcast(e, (c) =>
@@ -336,6 +354,10 @@ export async function listen({
     await enqueue(e, async () => {
       if (e.clients.size >= 8) return c.ws.close(1013, "Capacity");
       check(rooms.get(key) === e);
+      if (expired(e)) {
+        await retireExpired(e);
+        return join(c, m);
+      }
       try {
         check(c.valid());
         e.room = await registry.open(scope);
@@ -409,6 +431,7 @@ export async function listen({
       check(rooms.get(e.key) === e && m.epoch === e.epoch && c.valid());
       await port.authorize(e.scope);
       check(c.valid());
+      if (expired(e)) return retireExpired(e);
       if (m.type === "leave") {
         fields(m, ["epoch"]);
         return c.ws.close();
@@ -561,7 +584,8 @@ export async function listen({
   }
   const cleanup = setInterval(() => {
     for (const e of rooms.values()) {
-      if (e.clients.size || e.pending) e.last = Date.now();
+      if (!e.pending && expired(e)) void retireExpired(e);
+      else if (e.clients.size || e.pending) e.last = Date.now();
       else if (
         !e.room ||
         (Date.now() - e.last > 30000 && e.room.status === "clean")
