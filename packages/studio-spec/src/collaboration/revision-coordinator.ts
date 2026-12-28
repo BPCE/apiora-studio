@@ -50,7 +50,17 @@ type DraftIssue = Readonly<{
   current: string;
   base: string;
 }>;
-type Status = 'idle' | 'pending' | 'saving' | 'uncertain' | 'obsolete' | 'access-lost' | 'released';
+type Receipt = Readonly<{ capture: Capture; head: Head }>;
+type Status =
+  | 'verifying'
+  | 'verification-pending'
+  | 'idle'
+  | 'pending'
+  | 'saving'
+  | 'uncertain'
+  | 'obsolete'
+  | 'access-lost'
+  | 'released';
 
 // No timers. The caller requests a flush at the existing session save boundary.
 class RevisionRoom {
@@ -58,6 +68,8 @@ class RevisionRoom {
   private activity: Status = 'idle';
   private head: Head;
   private acknowledged?: Capture;
+  private receipt?: Receipt;
+  private observedHead?: Head;
   private candidate?: Capture;
   private flight?: Promise<void>;
   private issue?: DraftIssue;
@@ -70,6 +82,7 @@ class RevisionRoom {
     head: Head,
   ) {
     this.head = verify(scope, head);
+    this.observedHead = this.head;
     if (isOpenApiStudioContentTooLarge(head.content)) throw new LegacyRecovery(this.head);
     this.document = WorkingDocument.seed(
       { epoch: port.uuid(), revision: head.revision },
@@ -91,6 +104,8 @@ class RevisionRoom {
       sequence: this.sequence,
       source: this.releasedSource ?? this.document.source,
       committed: this.head,
+      observedHead: this.observedHead,
+      receipt: this.receipt,
       candidate: this.candidate,
       acknowledged: this.acknowledged,
       issue: this.issue,
@@ -178,15 +193,21 @@ class RevisionRoom {
     this.document.destroy();
   }
 
+  get awaitingVerification() {
+    return this.receipt !== undefined && this.receipt.capture !== this.acknowledged;
+  }
+
   async refresh() {
     this.requireActive();
-    if (this.candidate) throw new Error('Resolve the current save first');
+    if (this.candidate || this.awaitingVerification)
+      throw new Error('Resolve the current save first');
     const observed = this.head;
     try {
       await this.port.authorize(this.scope);
       const head = verify(this.scope, await this.port.read(this.scope));
       this.requireActive();
-      if (this.head !== observed || this.candidate) return;
+      if (this.head !== observed || this.candidate || this.awaitingVerification) return;
+      this.observedHead = head;
       if (head.etag !== observed.etag || head.content !== observed.content)
         this.release('obsolete');
     } catch (error) {
@@ -206,7 +227,7 @@ class RevisionRoom {
 
   private async drain() {
     while (this.releasedSource === undefined) {
-      if (!this.candidate) {
+      if (!this.candidate && !this.awaitingVerification) {
         if (this.status !== 'dirty') return;
         const content = this.document.source;
         this.candidate = Object.freeze({
@@ -225,29 +246,38 @@ class RevisionRoom {
       try {
         await this.port.authorize(this.scope);
         if (this.releasedSource !== undefined) return;
-        if (isOpenApiStudioContentTooLarge(capture.content)) throw new SaveRefused();
-        this.activity = 'saving';
-        const ack = verify(this.scope, await this.port.save(capture));
-        if (this.releasedSource !== undefined) return;
-        if (
-          ack.content !== capture.content ||
-          BigInt(ack.revision) !== BigInt(capture.expectedRevision) + 1n
-        )
-          throw new Error('Unverified acknowledgement');
-        // Replay may return an old success even after a later independent write.
+        if (capture) {
+          if (isOpenApiStudioContentTooLarge(capture.content)) throw new SaveRefused();
+          this.activity = 'saving';
+          this.observedHead = undefined;
+          const ack = verify(this.scope, await this.port.save(capture));
+          if (this.releasedSource !== undefined) return;
+          if (
+            ack.content !== capture.content ||
+            BigInt(ack.revision) !== BigInt(capture.expectedRevision) + 1n
+          )
+            throw new Error('Unverified acknowledgement');
+          // A replay proves this capture committed, even if it is no longer current.
+          this.receipt = Object.freeze({ capture, head: ack });
+          this.candidate = undefined;
+        }
+        const receipt = this.receipt;
+        if (!receipt) throw new Error('Missing receipt');
+        this.activity = 'verifying';
         const current = verify(this.scope, await this.port.read(this.scope));
         if (this.releasedSource !== undefined) return;
-        if (current.etag !== ack.etag || current.content !== capture.content)
+        this.observedHead = current;
+        if (current.etag !== receipt.head.etag || current.content !== receipt.capture.content)
           throw new RevisionConflict();
         this.head = current;
-        this.acknowledged = capture;
-        this.candidate = undefined;
+        this.acknowledged = receipt.capture;
         this.activity = 'idle';
       } catch (error) {
         if (this.releasedSource !== undefined) return;
         if (error instanceof AccessLost) this.release('access-lost');
         else if (error instanceof RevisionConflict) this.release('obsolete');
-        else if (error instanceof SaveRefused) {
+        else if (this.awaitingVerification) this.activity = 'verification-pending';
+        else if (error instanceof SaveRefused && capture) {
           this.activity = 'idle';
           this.candidate = undefined;
           if (!this.issue) this.refuse('refused', capture.content, this.head.content);
@@ -274,7 +304,7 @@ export class RevisionCoordinator {
     if (existing) {
       if (!(existing instanceof RevisionRoom)) return existing;
       const room = existing;
-      if (room.state.candidate) {
+      if (room.state.candidate || room.awaitingVerification) {
         try {
           await this.port.authorize(scope);
         } catch (error) {

@@ -212,9 +212,12 @@ it('does not acknowledge fabricated revision or content and fences a later exter
   const room = await coordinator.open(SCOPE);
   room.submit(room.observe(), NEXT);
   save.mockResolvedValueOnce(head(NEXT, 3)).mockResolvedValueOnce(head(LAST, 2));
-  for (let attempt = 0; attempt < 2; attempt++) {
+  save.mockResolvedValueOnce(head(NEXT, 2, randomUUID()));
+  for (let attempt = 0; attempt < 3; attempt++) {
     await expect(room.flush()).rejects.toThrow('Unverified');
     expect(room.state.acknowledged).toBeUndefined();
+    expect(room.state.receipt).toBeUndefined();
+    expect(room.state.candidate?.content).toBe(NEXT);
   }
   read.mockResolvedValueOnce(head(LAST, 3));
   await expect(room.flush()).rejects.toThrow(RevisionConflict);
@@ -244,6 +247,8 @@ it('retains the in-flight capture on release and ignores late success', async ()
   gate.release();
   await pending;
   expect(reopened.state.committed).toEqual(head());
+  expect(reopened.state.receipt).toBeUndefined();
+  expect(room.state.receipt).toBeUndefined();
   expect(room.state.acknowledged).toBeUndefined();
   await coordinator.close(SCOPE);
 });
@@ -346,7 +351,9 @@ it('never promotes a replayed acknowledgement past a newer external revision', a
   expect(room.state.committed).toEqual(head());
   const recovery = await coordinator.close(SCOPE);
   expect(recovery?.source).toBe(LAST);
-  expect(recovery?.candidate).toBe(capture);
+  expect(recovery?.receipt).toEqual({ capture, head: head(NEXT, 2) });
+  expect(recovery?.observedHead).toEqual(external);
+  expect(recovery?.candidate).toBeUndefined();
   const restarted = new RevisionCoordinator(port);
   const restored = await restarted.open(SCOPE);
   expect(restored.state.epoch).not.toBe(recovery?.epoch);
@@ -386,4 +393,45 @@ it('reauthorizes the coalesced successor after the first capture commits', async
   expect(room.state.committed).toEqual(head(NEXT, 2));
   expect(room.state.acknowledged?.content).toBe(NEXT);
   await coordinator.close(SCOPE);
+});
+
+it('retains the verified receipt and retries only the head read before draining newer edits', async () => {
+  const { coordinator, read, save, authorize } = setup();
+  const room = await coordinator.open(SCOPE);
+  room.submit(room.observe(), NEXT);
+  read.mockRejectedValueOnce(new Error('Read unavailable'));
+  await expect(room.flush()).rejects.toThrow('Read unavailable');
+  const receipt = room.state.receipt;
+  expect(receipt?.capture).toBe(save.mock.calls[0]?.[0]);
+  expect(receipt?.head).toEqual(head(NEXT, 2));
+  expect(room.status).toBe('verification-pending');
+  expect(room.state.observedHead).toBeUndefined();
+  expect(room.state.candidate).toBeUndefined();
+  expect(room.state.acknowledged).toBeUndefined();
+  expect(room.state.committed).toEqual(head());
+  room.submit(room.observe(), LAST);
+  await room.flush();
+  expect(authorize).toHaveBeenCalledTimes(4);
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(save.mock.calls[1]?.[0]).toMatchObject({ content: LAST, expectedRevision: '2' });
+  expect(room.state.committed).toEqual(head(LAST, 3));
+  await coordinator.close(SCOPE);
+});
+
+it('preserves the receipt and complete draft when read recovery loses authorization', async () => {
+  const { coordinator, read, save, authorize } = setup();
+  const room = await coordinator.open(SCOPE);
+  room.submit(room.observe(), NEXT);
+  read.mockRejectedValueOnce(new Error('Read unavailable'));
+  await expect(room.flush()).rejects.toThrow('Read unavailable');
+  room.submit(room.observe(), LAST);
+  const reads = read.mock.calls.length;
+  authorize.mockRejectedValueOnce(new AccessLost());
+  await expect(room.flush()).rejects.toThrow(AccessLost);
+  expect(read).toHaveBeenCalledTimes(reads);
+  expect(save).toHaveBeenCalledTimes(1);
+  const retained = await coordinator.close(SCOPE);
+  expect(retained?.receipt?.head).toEqual(head(NEXT, 2));
+  expect(retained?.source).toBe(LAST);
+  expect(retained?.status).toBe('access-lost');
 });

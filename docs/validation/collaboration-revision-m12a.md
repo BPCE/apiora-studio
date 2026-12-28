@@ -1,6 +1,6 @@
 # M1.2a revision coordination
 
-Final review base `4964ec40fe55566e4048bad48af451b9fd853dfb` (0.36.0). Original performance baseline `bd72898fb937c3dcbc41bd8da56dab4d1cb1c065`. The experiment has no production registration.
+Final review base `305594fc688df65fcb1ebf5f821692c256df4994` (0.36.0). Original performance baseline `bd72898fb937c3dcbc41bd8da56dab4d1cb1c065`. The experiment has no production registration.
 
 ## Audit before integration
 
@@ -31,10 +31,13 @@ See the [save and replay sequences](../architecture/06-realtime-collaboration.md
 | Clean or dirty                    | Compare exact source with verified head. An equal draft needs no new request. An accepted edit or matching state vector never constitutes an acknowledgement.                                                               |
 | Pending and saving                | Freeze identity, epoch, sequence, exact source, hash, expected revision, ETag and UUID. Recheck access and admission before dispatch. One flight per room. Later edits cannot mutate it.                                    |
 | Acknowledged                      | Require correct successor, ETag, returned bytes and a matching current read. Record the acknowledged capture. Drain only the latest eligible successor. An invalid or conflicting successor remains unsaved.                |
+| Verification pending              | A verified receipt clears the uncertain candidate before readback. A failed read leaves the current head unknown. Reauthorize and retry only the read before draining newer edits.                                          |
 | Uncertain                         | Retain capture. Explicit flush replays the same request before any successor. Before upload there is no object. After upload or rollback an unreferenced immutable object may remain. No cleanup on uncertain outcomes.     |
 | Obsolete, access lost or released | Freeze the draft and any alternatives for trusted recovery, detach the document and ignore delayed completions. A late commit may still win at the database. Refresh or reopen from the verified head. No automatic rebase. |
 
 REST stays the sole writer. The experiment neither replaces the existing session scheduler nor adds a debounce. A later handoff must drain ordinary writes first and call flush at existing save boundaries. Refresh at joins and explicit reconciliation points. There is no push invalidation. An already dispatched request cannot be revoked retroactively. A retained request can be replayed through REST after disconnect. Complete process and client loss recovers committed history only.
+
+Recovery exposes the last verified save as `receipt` (immutable capture and returned revision, ETag and bytes). A successful read sets `observedHead`, even when a newer external revision invalidates the epoch. Only a matching head advances `committed` and `acknowledged` in the room. The working `source` remains independent. A receipt is volatile and scoped to one owner epoch. It is not a durable operation log.
 
 ## Scope and next decision
 
@@ -44,9 +47,9 @@ REST stays the sole writer. The experiment neither replaces the existing session
 
 ## Candidate identity and reproduction
 
-The final review executable overlay has SHA-256 `43ef72f873c3a6ba57b9fb7f188d89a219c508e4fc398ba73f30ae14b83c4667` using the command below. The PR records the tested commit and fresh regression results. The expanded suite includes 17 coordination tests alongside 47 existing collaboration tests. No historical worktree is required.
+The final review executable overlay has SHA-256 `1dd1fc6d3176739f15c4e7e1babc967cbdc53effb8842ded6f7d8d2e7586b687` using the command below. The PR records the tested commit and fresh regression results. The expanded suite includes 19 coordination tests alongside 47 existing collaboration tests. No historical worktree is required.
 
-The superseded replay probe waits for the original commit (revision 14), drops its response, retains a newer draft and commits an independent REST write (revision 15). Retrying the identical request must return the receipt for 14. Readback of 15 invalidates the old epoch. Neither receipt advances the obsolete room. The caller retains the candidate and draft separately. A restarted owner seeds from 15. Incompatible reuse must return HTTP 409. Each of the two new revisions must have exactly one successful job and one attempt. Repeated flushes after reverting to identical bytes must issue no PUT.
+The superseded replay probe waits for the original commit (revision 14), drops its response, retains a newer draft and commits an independent REST write (revision 15). Retrying the identical request must return the receipt for 14. Readback of 15 invalidates the old epoch. Recovery retains the receipt for 14, the observed head at 15 and the complete newer draft. Neither revision advances the obsolete room. A separate commit at 16 exercises a failed verification read followed by a read-only retry. The caller retains the candidate and draft separately. A restarted owner seeds from 15. Incompatible reuse must return HTTP 409. Each of the two new revisions must have exactly one successful job and one attempt. Repeated flushes after reverting to identical bytes must issue no PUT.
 
 ```bash
 shasum -a 256 packages/studio-spec/src/collaboration/revision-coordinator.spec.ts packages/studio-spec/src/collaboration/revision-coordinator.ts scripts/revision-coordination-live.mjs | shasum -a 256

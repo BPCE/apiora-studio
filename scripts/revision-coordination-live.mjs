@@ -582,13 +582,64 @@ async function run() {
     );
     const retained = await registry.close(scope);
     assert.equal(retained.source, draft);
-    assert.equal(retained.candidate, capture);
-    const restarted = new RevisionCoordinator(port);
+    assert.equal(retained.receipt.capture, capture);
+    assert.deepEqual(retained.receipt.head, originalReceipt);
+    assert.deepEqual(retained.observedHead, newest);
+    assert.equal(retained.candidate, undefined);
+    assert.equal(retained.acknowledged, previous.acknowledged);
+    let failRead = false;
+    const restarted = new RevisionCoordinator({
+      ...port,
+      async read(target) {
+        if (failRead) {
+          failRead = false;
+          throw Error("Verification read unavailable");
+        }
+        return read(target);
+      },
+    });
     const restored = await restarted.open(scope);
     assert.notEqual(restored.state.epoch, previous.epoch);
     assert.deepEqual(restored.state.committed, newest);
     assert.equal(restored.state.source, newest.content);
+    assert.equal(restored.state.receipt, undefined);
+    const beforeVerification = requests.length;
+    const verifiedContent = newest.content + "# verify once\n";
+    restored.submit(restored.observe(), verifiedContent);
+    failRead = true;
+    await assert.rejects(restored.flush(), /Verification read unavailable/);
+    const pendingVerification = restored.state;
+    assert.equal(pendingVerification.status, "verification-pending");
+    assert.equal(pendingVerification.receipt.capture, requests.at(-1));
+    assert.equal(pendingVerification.receipt.head.revision, "16");
+    assert.equal(pendingVerification.receipt.head.content, verifiedContent);
+    assert.equal(pendingVerification.candidate, undefined);
+    assert.equal(pendingVerification.observedHead, undefined);
+    assert.equal(pendingVerification.acknowledged, undefined);
+    assert.deepEqual(pendingVerification.committed, newest);
+    await published(scope, "16", rule.activeVersionId);
+    const beforeReadRetry = await counts();
+    assert.equal(beforeReadRetry.revisions, settledHead.revisions + 1);
+    assert.equal(beforeReadRetry.jobs, settledHead.jobs + 1);
+    await restored.flush();
+    assert.equal(requests.length, beforeVerification + 1);
+    assert.equal(
+      restored.state.acknowledged,
+      pendingVerification.receipt.capture,
+    );
+    assert.deepEqual(
+      restored.state.observedHead,
+      pendingVerification.receipt.head,
+    );
+    assert.deepEqual(
+      restored.state.committed,
+      pendingVerification.receipt.head,
+    );
+    assert.deepEqual(await counts(), beforeReadRetry);
     await restarted.close(scope);
+    console.log(
+      "Historical receipt and read-only verification recovery passed",
+    );
     console.log(
       "Superseded replay, no-op histories, incompatible reuse and restart passed",
     );
