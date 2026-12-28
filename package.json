@@ -64,7 +64,8 @@
     "concurrently": "^10.0.3",
     "husky": "^9.1.7",
     "lint-staged": "^17.3.0",
-    "turbo": "2.10.7"
+    "turbo": "2.10.7",
+    "ws": "8.23.4"
   },
   "license": "Apache-2.0"
 }

@@ -212,7 +212,7 @@ export class WorkingDocument {
 
   // Trusted three-way text experiment. Only disjoint single-line edits
   // can bypass review. Structured intents always require their exact base.
-  reconcile(base: Observation, peer: WorkingDocument) {
+  reconcile(base: Observation, peer: WorkingDocument, protectMetadata = false) {
     if (
       base.owner !== this.sender ||
       base.identity !== this.identity ||
@@ -243,7 +243,35 @@ export class WorkingDocument {
     }
     // Identical visible strings can contain distinct concurrent insertions.
     // Accept only if the actual staged merge reproduces the intended text.
+    let verified: ReturnType<typeof project> | undefined;
+    if (protectMetadata) {
+      if (isOpenApiStudioContentTooLarge(expected))
+        return { status: 'oversized', proposed } as const;
+      // Escaped keys may also resolve to private metadata. Fail closed on ambiguous YAML.
+      if (/x-apiora-|\\/u.test(current) || /x-apiora-|\\/u.test(expected)) {
+        try {
+          const before =
+            this.parsedAt === this.clock && this.current ? this.current : project(current);
+          const after = project(expected);
+          if (
+            before.protectedAliases ||
+            after.protectedAliases ||
+            before.metadata !== after.metadata
+          )
+            return conflict;
+          verified = after;
+        } catch {
+          return conflict;
+        }
+      }
+    }
     const status = this.preflight(peer.encode(this.vector()), expected);
+    // Reuse only the projection of the exact source verified by preflight.
+    if (status === 'accepted' && verified) {
+      this.current = verified;
+      this.previous = verified.model;
+      this.parsedAt = this.clock;
+    }
     return status === 'conflict' ? conflict : ({ status, proposed } as const);
   }
 
