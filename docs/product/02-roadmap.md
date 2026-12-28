@@ -81,7 +81,8 @@ V1 and V2 keep `workspace_id` and file paths so V3 is not blocked.
 [M1.0 qualification](../validation/realtime-collaboration-m10.md) recovered the development prototype. The [architecture proposal](../architecture/06-realtime-collaboration.md) keeps existing revision and lint ownership. No production transport is enabled.
 
 - The [M1.1 isolated experiment](../validation/collaboration-core-m11.md) tests exact source edits and recoverable conflicts. Production collaboration remains disabled.
-- [M1.2a](../validation/collaboration-revision-m12a.md) qualifies isolated revision coordination and REST coexistence. Decide volatile draft recovery, authorization and ownership before M1.2b transport review.
+- [M1.2a](../validation/collaboration-revision-m12a.md) qualifies isolated revision coordination and REST coexistence.
+- [M1.2b](../validation/collaboration-transport-m12b.md) exercises authenticated loopback collaboration with volatile drafts and one process owner. Keep production activation and editor integration blocked pending resource and recovery qualification.
 - M1.3 integrates Ace and the six journey steps. M1.4 synchronizes committed diagnostics.
 - M1.5 requires independent browsers, real-service failure tests, resource qualification and deployment review before activation.
 
