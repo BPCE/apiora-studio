@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.0](https://github.com/BPCE/apiora-studio/compare/v0.37.0...v0.38.0) (2026-12-28)
+
+
+### Features
+
+* **collaboration:** qualify isolated secure transport and recovery ([#344](https://github.com/BPCE/apiora-studio/issues/344)) ([3bee761](https://github.com/BPCE/apiora-studio/commit/3bee7611431524544df968876588ae95b1a091e2))
+
 ## [0.37.0](https://github.com/BPCE/apiora-studio/compare/v0.36.0...v0.37.0) (2026-12-28)
 
 
