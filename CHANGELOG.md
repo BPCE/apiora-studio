@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0](https://github.com/BPCE/apiora-studio/compare/v0.36.0...v0.37.0) (2026-12-28)
+
+
+### Features
+
+* **collaboration:** coordinate isolated revision saves through existing REST ([#337](https://github.com/BPCE/apiora-studio/issues/337)) ([39ecbed](https://github.com/BPCE/apiora-studio/commit/39ecbed45d7c505f85ea6c128940d8c9e56a0292))
+
 ## [0.36.0](https://github.com/BPCE/apiora-studio/compare/v0.35.12...v0.36.0) (2026-12-24)
 
 
