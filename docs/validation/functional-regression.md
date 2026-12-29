@@ -295,3 +295,40 @@ On the Info step, removing the public definition of an anchor referenced by a pr
 Public edits must retain the previous private value unless a Studio form explicitly supplies a new value. The corrected patch checks resolved private values on the already parsed source and candidate when aliases are possible. If resolution fails or changes the value, the semantic fallback materializes the original private payload. This may change private comments, spelling and alias identity. Merge sources are checked with merge processing both on and off. Double-quoted escaped keys require decoded ownership checks. For the reverse dependency, a public alias of a private definition, the existing projection retains the entire source to avoid a dangling public alias. This remains a limitation for a public-only export.
 
 The metadata browser probe now also edits the anchor through Ace and checks both the exact request and the stored source. Unit coverage includes redefinition, renaming, interleaving, escaped keys and the complete line budget after materialization.
+
+## Paths reorder and same-project navigation
+
+The live Paths runner includes a navigation group. Pass `navigation` as its optional scenario selector to run that group alone. It uses disposable projects and real mouse drags. An unexpected dialog fails the case immediately. Only the two explicitly requested draft-loss prompts are dismissed. No manual fixture is distributed.
+
+### Origin and state
+
+The confirmation and oversized route guard arrived in #285 at `c2854950e5140102ee713301aef08117684f66f3`. The trigger is the combination of that guard with pre-existing locked-session hydration. Paths introduced its reorder route in #182 at `6e484f2d17076fd65d44a0507e55e5a1fe994265`. Reordering locks the source and enqueues a save. On main the Needs page passed a newly serialized form document to `bootstrapSessionAfterPageHydrate`. This replaced the full text while keeping the public YAML and the form origin. The guard compared that oversized entry to a different recomposed acknowledgement. There was no oversized Ace recovery draft.
+
+A local large Petstore import contained 10,132 lines and 301,826 UTF-16 units. The first drag normalized the terminal newline to 301,827 units. Subsequent comparisons used the same project and size. The following trace is for the immediate return on main. Sizes are lines / UTF-16 units.
+
+| Step | Session revision | Public | Full session | Recovery | Durable head | Lint |
+|---|---:|---|---|---|---|---|
+| Needs | 1 | 10,132 / 301,827 | 10,132 / 301,827 | none | 2 | published 2 |
+| Paths | 2 | unchanged | unchanged | none | 2 | published 2 |
+| Drop | 3 | reordered | 10,132 / 301,827 | none | 2, save scheduled | published 2 |
+| Needs after one successful PUT | 4 | reordered | 21,525 / 646,986 | none | 3 | queued |
+| Paths requested | 4 | unchanged | five synthesized blocks | none | 3 | confirmation |
+
+Ace stayed closed. The actual saved YAML remained 10,132 lines. The session acknowledgement was 21,527 lines and 647,068 units. Waiting for publication at revision 4 also reproduced the confirmation. The revision ETag advanced with each accepted PUT. No lint callback or stale recovery flag was required. Both the first #352 commit and its anchor correction retained the actual source on hydration. The counter signal participates in view invalidation but was absent from the failing main build.
+
+### Browser comparison
+
+The main immediately before #352 and the current main were both `dd84c4c315244e8934a1fc322d35443d646592aa`. One local development-browser trial per timing and build. Each cell reports immediate / after-publication timing in ms. Acknowledgement starts at pointer interaction and includes scheduling. Navigation includes two 400 ms observation pauses plus API reads. Blocking is the sum above 50 ms for long tasks from the first Paths observation through Needs. These are exploratory observations, insufficient to establish statistical equivalence.
+
+| Build | Drag | PUT response | Round trip | Blocking through Needs |
+|---|---|---|---|---|
+| Main | 470 / 471 | 714 / 1196 | blocked / blocked | 235 / 225 |
+| #352 initial 7fe28b05 | 481 / 479 | 684 / 1204 | 1342 / 1218 | 115 / 99 |
+| #352 67258d0d | 483 / 486 | 696 / 1228 | 1358 / 1202 | 117 / 100 |
+| Boundary correction | 480 / 496 | 702 / 1211 | 1403 / 1213 | 117 / 112 |
+
+### Distinct boundary failure
+
+A 20,000-line generated fixture failed on main and on #352 before navigation. Whole-document YAML serialization moved an inline comment and inserted whitespace, producing 20,002 lines. That guard result was accurate. Only when normal serialization would make an admitted source oversized, the new fallback tries moving complete source rows using fresh AST offsets. It reparses the candidate and requires the same checked serialization as the original AST move. Unsupported layouts retain the existing safe behavior. Normal documents keep their existing mutation path. No admission ceiling changed.
+
+The new cases cover small, 10,000, 19,999 and 20,000 lines and 500,000 UTF-16 units. They exercise optional Needs metadata, repeated drags, pending and completed saves, the six steps, Swagger projection order, form and Ace changes, revision ETags, current publication identity and one job and Spectral execution per move. The real oversized case retains a complete downloadable draft and checks the durable ETag and job count. Leaving even within the same project can unmount an editor whose live oversized text has not been applied to the session. Keep the explicit warning in that case, including reload protection.
