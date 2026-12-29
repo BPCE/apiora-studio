@@ -56,7 +56,9 @@ export class OpenApiYamlEditorComponent implements AfterViewInit, OnDestroy {
 
   protected readonly downloadableDraft = computed(() => {
     const text = this.yaml();
-    if (this.session.hasOversizedDraft(this.projectId())) return this.draft() ?? text;
+    if (this.session.hasOversizedDraft(this.projectId())) {
+      return this.draft() ?? this.session.get(this.projectId())?.persistedYaml ?? text;
+    }
     return this.draft() ?? (this.oversized() && text !== this.oversizedSource() ? text : undefined);
   });
 

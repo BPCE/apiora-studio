@@ -155,3 +155,7 @@ Use local WSS with an explicitly trusted disposable CA in the hardening probe. P
 Apply the fixed envelope, flat-field validation, partial-transfer deadline, queued work and aggregate send limits before accepting more work. Retain at most the current and previous observation. Stop admitting edits at the state high-water mark. Closing a listener must drain queued work and return recoverable owner state. The partial-message check depends on the pinned receiver layout and needs requalification on upgrade.
 
 Reuse the exact validated YAML projection only after the staged source matches. A new protected-source projection remains on the critical path. The [hardening measurements](../validation/collaboration-transport-m12b.md) establish an editor acceptance constraint, not a per-keystroke responsiveness guarantee.
+
+### Admission at the editor boundary
+
+The [complete-source admission review](../validation/large-contract-support-audit.md#complete-source-admission-after-a-public-editor-change) also applies to a future collaborative binding. Project the visible buffer from the exact complete observation. Never synthesize empty form snapshots on a public edit or use the visible size as proof of admission. Check the full text including protected blocks before persistence and retain rejected alternatives. This change does not enable collaboration or authorize a validation shortcut.

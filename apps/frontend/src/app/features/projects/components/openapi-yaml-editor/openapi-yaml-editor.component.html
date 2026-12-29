@@ -7,6 +7,9 @@
       <button type="button" (click)="download(source, 'original.yaml')">Download original</button>
     }
     @if (downloadableDraft(); as text) {
+      @if (!oversized()) {
+        The complete document including Studio metadata exceeds the save limit.
+      }
       Download the full draft before leaving or reloading to avoid losing changes.
       <button type="button" (click)="download(text, 'draft.yaml')">Download unsaved draft</button>
     }

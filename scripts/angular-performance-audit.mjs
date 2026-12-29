@@ -23,6 +23,7 @@ assert(
     [
       "gate",
       "cycle",
+      "metadata",
       "swagger",
       "bundle",
       "limits",
@@ -1888,7 +1889,22 @@ async function swaggerBench() {
   assert.equal(results.rows.length, count * variants.length + 1);
 }
 try {
-  if (mode === "bundle") await bundleBench();
+  if (mode === "metadata") {
+    const { checkMetadataBoundary } = await import("./metadata-boundary.mjs");
+    await checkMetadataBoundary({
+      admission,
+      session,
+      measure,
+      open,
+      button,
+      checkpoint,
+      db,
+      published,
+      json,
+      download,
+      expect,
+    });
+  } else if (mode === "bundle") await bundleBench();
   else if (mode === "swagger") await swaggerBench();
   else if (mode === "gate") {
     const { runGate } = await import("./functional-regression.mjs");

@@ -505,13 +505,7 @@ export class ProjectPathsPage implements OnInit {
       this.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
       this.setPathsForm(resolvePathRowsFromOpenApiPaths(loaded.specExtras.paths, loaded.needs));
       this.formRevision.update((revision) => revision + 1);
-      bootstrapSessionAfterPageHydrate(
-        this.specSession,
-        this.projectId,
-        content,
-        this.buildExportYaml(),
-        this.buildCurrentYaml(),
-      );
+      bootstrapSessionAfterPageHydrate(this.specSession, this.projectId, content);
       this.specPersist.markHydrated();
       rememberProjectWorkspaceBundle(
         this.projectId,
@@ -655,8 +649,7 @@ export class ProjectPathsPage implements OnInit {
     this.setPathsForm(resolvePathRowsFromOpenApiYaml(text, applied.snapshots.needs));
     this.formRevision.update((revision) => revision + 1);
 
-    const yaml = this.buildCurrentYaml();
-    applyCodeEditorYaml(this.specSession, this.projectId, text, yaml);
+    applyCodeEditorYaml(this.specSession, this.projectId, text);
     if (this.autoSaveEnabled) {
       this.specPersist.enqueue();
     }

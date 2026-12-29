@@ -11,14 +11,42 @@ import {
   tryParseOpenApiPreviewDocument,
 } from './project-spec-session.parse';
 
+// Keep private blocks byte-for-byte when the edit lies entirely before or
+// after them. Require an exact common edge and verify the resulting projection.
+function patchPublicSource(previous: string, next: string, full: string): string | undefined {
+  if (full.startsWith(previous)) return next + full.slice(previous.length);
+  if (full.endsWith(previous)) return full.slice(0, -previous.length) + next;
+
+  let start = 0;
+  while (start < previous.length && previous[start] === next[start]) start++;
+  let end = previous.length;
+  let nextEnd = next.length;
+  while (end > start && nextEnd > start && previous[end - 1] === next[nextEnd - 1]) {
+    end--;
+    nextEnd--;
+  }
+  if (full.startsWith(previous.slice(0, end))) return next.slice(0, nextEnd) + full.slice(end);
+  if (full.endsWith(previous.slice(start))) {
+    return full.slice(0, full.length - previous.length + start) + next.slice(start);
+  }
+  return undefined;
+}
+
 export function mergeOpenApiWithStudioExtensions(
   exportYaml: string,
   persistedYaml: string,
 ): string {
   // A targeted Modeling mutation already carries the exact export plus studio blocks.
-  if (stripApioraStudioExtensionsFromYaml(persistedYaml) === exportYaml) return persistedYaml;
+  const previous = stripApioraStudioExtensionsFromYaml(persistedYaml);
+  if (previous === exportYaml) return persistedYaml;
   if (!persistedYaml.includes('x-apiora-')) {
     return exportYaml;
+  }
+  if (previous && previous !== persistedYaml) {
+    const candidate = patchPublicSource(previous, exportYaml, persistedYaml);
+    if (candidate && stripApioraStudioExtensionsFromYaml(candidate) === exportYaml) {
+      return candidate;
+    }
   }
   const exportDoc = tryParseOpenApiPreviewDocument(exportYaml);
   const persistedDoc = tryParseOpenApiPreviewDocument(persistedYaml);

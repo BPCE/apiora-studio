@@ -217,13 +217,7 @@ export function applyModelingWorkspaceBundle(
   applyModelingDeepLink(host.modelingHost, host.getDeepLinkQuery());
 
   host.setAllowFormSessionExport(false);
-  bootstrapSessionAfterPageHydrate(
-    host.specSession,
-    host.getProjectId(),
-    content,
-    host.buildExportYaml(),
-    host.buildCurrentYaml(),
-  );
+  bootstrapSessionAfterPageHydrate(host.specSession, host.getProjectId(), content);
   rememberProjectWorkspaceBundle(
     host.getProjectId(),
     project,
@@ -299,8 +293,7 @@ export function applyModelingYamlEditorText(host: ModelingSessionHost, text: str
   host.formRevision.update((revision) => revision + 1);
   host.saveRevision.update((revision) => revision + 1);
 
-  const yaml = host.buildCurrentYaml();
-  applyCodeEditorYaml(host.specSession, host.getProjectId(), text, yaml);
+  applyCodeEditorYaml(host.specSession, host.getProjectId(), text);
   if (host.getAutoSaveEnabled()) {
     host.enqueuePersist();
   }

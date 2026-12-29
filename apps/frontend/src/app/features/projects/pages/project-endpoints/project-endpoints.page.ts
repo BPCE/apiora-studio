@@ -582,13 +582,7 @@ export class ProjectEndpointsPage implements OnInit {
 
         this.formRevision.update((revision) => revision + 1);
         this.allowFormSessionExport = false;
-        bootstrapSessionAfterPageHydrate(
-          this.specSession,
-          this.projectId,
-          content,
-          this.buildExportYaml(),
-          this.buildCurrentYaml(),
-        );
+        bootstrapSessionAfterPageHydrate(this.specSession, this.projectId, content);
         rememberProjectWorkspaceBundle(
           this.projectId,
           project,
@@ -779,8 +773,7 @@ export class ProjectEndpointsPage implements OnInit {
     this.allowFormSessionExport = false;
     this.formRevision.update((revision) => revision + 1);
 
-    const yaml = this.buildCurrentYaml();
-    applyCodeEditorYaml(this.specSession, this.projectId, text, yaml);
+    applyCodeEditorYaml(this.specSession, this.projectId, text);
     if (this.autoSaveEnabled) {
       this.specPersist.enqueue();
     }

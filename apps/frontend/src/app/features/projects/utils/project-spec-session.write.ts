@@ -12,6 +12,7 @@ import type {
   ProjectSpecSessionEntry,
   ProjectSpecSessionService,
 } from '../services/project-spec-session.service';
+import { mergeOpenApiWithStudioExtensions } from './project-spec-session.hydrate';
 import {
   mergeFormExportIntoLockedDocument,
   type FormExportMergeOptions,
@@ -81,15 +82,18 @@ export function applyCodeEditorYaml(
   session: ProjectSpecSessionService,
   projectId: string,
   editorText: string,
-  persistedYaml: string,
+  persistedYaml?: string,
 ): void {
   const previous = session.get(projectId);
   const lockedExport = stripApioraStudioExtensionsFromYaml(editorText);
+  // A public edit does not write Studio forms. Only carry actual private source forward.
+  const donor = persistedYaml ?? previous?.persistedYaml ?? editorText;
+  const visible = isBlankOpenApiYaml(lockedExport) ? EMPTY_OPENAPI_YAML : lockedExport;
   writeSession(session, projectId, previous, {
     exportYaml: lockedExport,
-    persistedYaml: isBlankOpenApiYaml(persistedYaml)
-      ? lockedExport || EMPTY_OPENAPI_YAML
-      : persistedYaml,
+    persistedYaml: donor.includes('x-apiora-')
+      ? mergeOpenApiWithStudioExtensions(visible, donor)
+      : visible,
     exportLocked: true,
     origin: 'code',
   });
@@ -196,8 +200,8 @@ export function bootstrapSessionAfterPageHydrate(
   session: ProjectSpecSessionService,
   projectId: string,
   hydrateContent: string,
-  _exportYaml: string,
-  persistedYaml: string,
+  _exportYaml?: string,
+  persistedYaml = hydrateContent,
 ): void {
   const previous = session.get(projectId);
   if (previous?.exportLocked) {

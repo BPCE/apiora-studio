@@ -16,6 +16,8 @@ import { ProjectSpecSessionService } from '../services/project-spec-session.serv
 import { resolveSessionPersistYaml } from './project-spec-persist.util';
 import {
   applyCodeEditorYaml,
+  applyFormExport,
+  bootstrapSessionAfterPageHydrate,
   hydrateSessionFromServer,
   resolveEditorYaml,
   resolveHydrateContent,
@@ -166,4 +168,148 @@ describe.each([19_999, 20_000, 20_001])('combined limits at %i lines', (lines) =
       checkAdmission(content, lines);
     },
   );
+});
+
+describe('Code Editor admission uses the complete source', () => {
+  it.each([19_999, 20_000, 20_001])('does not materialize default forms at %i lines', (lines) => {
+    const source = HEADER + '\n# 🚀'.repeat(lines - 3);
+    const session = new ProjectSpecSessionService();
+    hydrateSessionFromServer(session, PROJECT_ID, source);
+    for (const title of ['Orders', 'Billing']) {
+      const edit = source.replace('Catalog', title);
+      applyCodeEditorYaml(session, PROJECT_ID, edit);
+      const full = resolveSessionPersistYaml(session, PROJECT_ID, '');
+      expect(full).toBe(edit);
+      checkAdmission(full, lines);
+      expect(session.hasOversizedDraft(PROJECT_ID)).toBe(lines > 20000);
+    }
+  });
+
+  it.each([499_999, 500_000, 500_001])('counts hidden metadata within %i units', (size) => {
+    const block = "x-apiora-custom: {note: '🚀'} # retained\r\n";
+    const visible = (HEADER.replaceAll('\n', '\r\n') + '\r\n#').padEnd(size - block.length, 'a');
+    const session = new ProjectSpecSessionService();
+    hydrateSessionFromServer(session, PROJECT_ID, block + visible);
+    const edit = visible.replace('Catalog', 'Billing');
+    applyCodeEditorYaml(session, PROJECT_ID, edit);
+    const complete = resolveSessionPersistYaml(session, PROJECT_ID, '');
+    expect(complete).toBe(block + edit);
+    expect(resolveEditorYaml(session, PROJECT_ID, '')).toBe(edit);
+    checkAdmission(complete, 5);
+    expect(session.hasOversizedDraft(PROJECT_ID)).toBe(size > 500000);
+  });
+
+  it.each(['x-apiora-needs: {}\n', 'x-apiora-custom:\n  note: |-\n    🚀  \n  copy: *key\n'])(
+    'keeps existing blocks exactly across repeated edits',
+    (block) => {
+      const session = new ProjectSpecSessionService();
+      const visible = HEADER + '\nx-template: &key {type: string}\nx-copy: *key\n';
+      hydrateSessionFromServer(session, PROJECT_ID, visible + block);
+      for (const title of ['Orders', 'Billing']) {
+        const edit = visible.replace('Catalog', title);
+        applyCodeEditorYaml(session, PROJECT_ID, edit);
+        expect(resolveSessionPersistYaml(session, PROJECT_ID, '')).toBe(edit + block);
+        expect(resolveEditorYaml(session, PROJECT_ID, '')).toBe(edit);
+      }
+    },
+  );
+});
+
+it('keeps interleaved metadata in place when editing either side of it', () => {
+  const block = "x-apiora-custom: {note: '🚀'} # keep this comment\n";
+  const source = HEADER + '\n' + block + 'x-note: |-\n  original  ';
+  const session = new ProjectSpecSessionService();
+  hydrateSessionFromServer(session, PROJECT_ID, source);
+  const title = source.replace('Catalog', 'Billing');
+  for (const edit of [title, title.replace('original', 'changed')]) {
+    applyCodeEditorYaml(session, PROJECT_ID, edit.replace(block, ''));
+    expect(resolveSessionPersistYaml(session, PROJECT_ID, '')).toBe(edit);
+  }
+});
+
+it('keeps metadata-only form changes across navigation and the next public edit', () => {
+  const session = new ProjectSpecSessionService();
+  const visible = HEADER + '\n';
+  const original = 'x-apiora-needs: {whos: Readers}\n';
+  const changed = 'x-apiora-needs: {whos: Editors}\n';
+  hydrateSessionFromServer(session, PROJECT_ID, visible + original);
+  applyFormExport(session, PROJECT_ID, visible, visible + changed);
+  const completed = resolveSessionPersistYaml(session, PROJECT_ID, '');
+  expect(completed).toContain(changed);
+  expect(completed).not.toContain(original);
+  bootstrapSessionAfterPageHydrate(session, PROJECT_ID, completed);
+  const edited = visible.replace('Catalog', 'Billing');
+  applyCodeEditorYaml(session, PROJECT_ID, edited);
+  expect(resolveSessionPersistYaml(session, PROJECT_ID, '')).toBe(edited + changed);
+  expect(resolveEditorYaml(session, PROJECT_ID, '')).toBe(edited);
+});
+
+describe('private source through independent Code Editor sessions', () => {
+  const blocks = [
+    "x-apiora-needs: {apioraNeedsVersion: 1, whos: 'Reviewers'}",
+    'x-apiora-endpoints: {apioraEndpointsVersion: 1, endpoints: []}',
+    'x-apiora-modeling-request-bodies: {apioraModelingEndpointSchemasVersion: 1, schemas: {}}',
+    'x-apiora-modeling-responses: {apioraModelingEndpointSchemasVersion: 1, schemas: {}}',
+    'x-apiora-modeling-parameters: {apioraModelingParametersVersion: 1, parameters: []}',
+  ];
+
+  it.each([0, 2, 5])(
+    'reopens exactly %i private blocks and reimports only the exported public contract',
+    (count) => {
+      const visible = HEADER + '\n';
+      const privateSource = blocks
+        .slice(0, count)
+        .map((line) => line + '\n')
+        .join('');
+      const session = new ProjectSpecSessionService();
+      hydrateSessionFromServer(session, PROJECT_ID, visible + privateSource);
+      const edited = visible.replace('Catalog', 'Invoices');
+      applyCodeEditorYaml(session, PROJECT_ID, edited);
+      const saved = resolveSessionPersistYaml(session, PROJECT_ID, '');
+      expect(saved).toBe(edited + privateSource);
+      const reopened = new ProjectSpecSessionService();
+      hydrateSessionFromServer(reopened, PROJECT_ID, saved);
+      const downloaded = resolveEditorYaml(reopened, PROJECT_ID, '');
+      expect(downloaded).toBe(edited);
+      expect(resolveSessionPersistYaml(reopened, PROJECT_ID, '')).toBe(saved);
+      const other = randomUUID();
+      hydrateSessionFromServer(reopened, other, downloaded);
+      expect(resolveSessionPersistYaml(reopened, other, '')).toBe(edited);
+      expect(resolveSessionPersistYaml(reopened, PROJECT_ID, '')).toBe(saved);
+    },
+  );
+
+  it('replaces public regions around multiple private blocks without losing their values', () => {
+    const initial = [
+      'openapi: 3.1.0',
+      blocks[0],
+      'info: {title: Before, version: 1.0.0}',
+      blocks[1],
+      "x-apiora-custom: {note: '🚀'}",
+      'paths: {}',
+    ].join('\n');
+    const replacement = [
+      '# replacement',
+      'openapi: 3.1.0',
+      'info: {title: After, version: 2.0.0}',
+      'x-public: &base {type: string}',
+      'x-copy: *base',
+      'paths: {}',
+      'x-note: |-',
+      '  preserve  ',
+      '',
+    ].join('\n');
+    const session = new ProjectSpecSessionService();
+    hydrateSessionFromServer(session, PROJECT_ID, initial);
+    applyCodeEditorYaml(session, PROJECT_ID, replacement);
+    const saved = resolveSessionPersistYaml(session, PROJECT_ID, '');
+    expect(parse(saved)).toEqual({
+      ...parse(replacement),
+      ...parse(blocks.slice(0, 2).join('\n')),
+      'x-apiora-custom': { note: '🚀' },
+    });
+    const reopened = new ProjectSpecSessionService();
+    hydrateSessionFromServer(reopened, PROJECT_ID, saved);
+    expect(resolveEditorYaml(reopened, PROJECT_ID, '')).toBe(replacement);
+  });
 });
