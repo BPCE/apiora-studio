@@ -1,6 +1,7 @@
-import { stripApioraStudioExtensionsFromYaml } from '@apiora/studio-spec';
+import { projectStudioSource } from '@apiora/studio-spec';
 
-import { dump as dumpYaml } from 'js-yaml';
+import { CORE_SCHEMA, dump as dumpYaml } from 'js-yaml';
+import type { Document } from 'yaml';
 import { isMap, parseDocument } from 'yaml';
 
 import type { ProjectSpecSessionService } from '../services/project-spec-session.service';
@@ -32,20 +33,37 @@ function patchPublicSource(previous: string, next: string, full: string): string
   return undefined;
 }
 
+// A private alias may still resolve after an edit, but point at a different value.
+// Resolve against each original AST, including aliases nested in a referenced mapping.
+function privateValues(document: Document): string {
+  const values: Record<string, unknown> = document.toJS();
+  return dumpYaml(
+    Object.fromEntries(Object.entries(values).filter(([key]) => key.startsWith('x-apiora-'))),
+  );
+}
+
 export function mergeOpenApiWithStudioExtensions(
   exportYaml: string,
   persistedYaml: string,
 ): string {
   // A targeted Modeling mutation already carries the exact export plus studio blocks.
-  const previous = stripApioraStudioExtensionsFromYaml(persistedYaml);
+  const { visible: previous, document } = projectStudioSource(persistedYaml);
   if (previous === exportYaml) return persistedYaml;
-  if (!persistedYaml.includes('x-apiora-')) {
+  if (!document) {
     return exportYaml;
   }
   if (previous && previous !== persistedYaml) {
     const candidate = patchPublicSource(previous, exportYaml, persistedYaml);
-    if (candidate && stripApioraStudioExtensionsFromYaml(candidate) === exportYaml) {
-      return candidate;
+    if (candidate) {
+      const projected = projectStudioSource(candidate);
+      if (projected.document && projected.visible === exportYaml) {
+        if (!persistedYaml.includes('*')) return candidate;
+        try {
+          if (privateValues(document) === privateValues(projected.document)) return candidate;
+        } catch {
+          // Unresolved alias. Rebuild private values from the original source below.
+        }
+      }
     }
   }
   const exportDoc = tryParseOpenApiPreviewDocument(exportYaml);
@@ -73,7 +91,7 @@ export function mergeOpenApiWithStudioExtensions(
   const newline = exportYaml.includes('\r\n') ? '\r\n' : '\n';
   const start = exportYaml.lastIndexOf('\n', root.range[0] - 1) + 1;
   const indent = exportYaml.slice(start, root.range[0]).match(/^ */)?.[0] ?? '';
-  const block = dumpYaml(metadata, { lineWidth: -1, noRefs: true })
+  const block = dumpYaml(metadata, { schema: CORE_SCHEMA, lineWidth: -1, noRefs: true })
     .replace(/^(?=.)/gm, indent)
     .replaceAll('\n', newline);
   // Trailing comments lie outside the root node range. Keep public line numbers intact.

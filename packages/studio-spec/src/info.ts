@@ -516,16 +516,19 @@ export function omitApioraStudioExtensions(document: OpenApiDocument): OpenApiDo
   return rest as OpenApiDocument;
 }
 
-/**
- * Strip root-level `x-apiora-*` YAML blocks without re-dumping the rest of the document.
- */
-export function stripApioraStudioExtensionsFromYaml(yaml: string): string {
-  const text = String(yaml ?? '');
-  if (!text.includes('x-apiora-')) {
-    return text;
+/** Keep the parsed source available for checking alias bindings after a public edit. */
+export function projectStudioSource(text: string) {
+  // Double-quoted YAML keys may escape any character of the reserved prefix.
+  if (!text.includes('x-apiora-') && !/\\(?:[xuU]|[\r\n])/.test(text)) {
+    return { visible: text, document: null };
   }
+  const document = parseDocument(text, { keepSourceTokens: true });
+  return { visible: stripStudioSourceRanges(text, document), document };
+}
 
-  return stripStudioSourceRanges(text, parseDocument(text, { keepSourceTokens: true }));
+/** Strip root-level Studio blocks without re-dumping the rest of the document. */
+export function stripApioraStudioExtensionsFromYaml(yaml: string): string {
+  return projectStudioSource(String(yaml ?? '')).visible;
 }
 
 function parseServerEntry(entry: unknown): OpenApiServerForm | null {

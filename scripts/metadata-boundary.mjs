@@ -115,3 +115,53 @@ export async function checkMetadataBoundary({
     }
   }
 }
+
+// Exercise the actual editor and revision service. A visible-only equality check
+// previously sent a dangling private alias to the API.
+export async function checkSharedAnchor({
+  admission,
+  session,
+  button,
+  json,
+  published,
+  checkpoint,
+  origin,
+}) {
+  const visible =
+    "openapi: 3.1.0\ninfo:\n  title: " +
+    randomUUID() +
+    "\n  version: 1.0.0\npaths: {}\n\n";
+  const source =
+    visible +
+    "x-template: &shared\n  type: string\n\nx-apiora-custom:\n  configuration: *shared\n";
+  const row = { phase: "shared anchor" };
+  const { id } = await admission(source, row);
+  const lint = await published(id);
+  const { page, context } = await session();
+  try {
+    await page.goto(origin + "/workspace/projects/" + id + "/info");
+    await button(page, "Code Editor").click();
+    await page.locator(".ace_line").first().waitFor();
+    const ack = page.waitForResponse(
+      (r) => r.request().method() === "PUT" && r.url().endsWith("/spec"),
+    );
+    await page
+      .locator(".ace_editor")
+      .evaluate(
+        (mount, text) => window.ace.edit(mount).setValue(text, -1),
+        visible,
+      );
+    const response = await ack;
+    assert.equal(response.status(), 200);
+    const saved = await json("/projects/" + id + "/spec");
+    assert.equal(
+      saved.content,
+      visible + "x-apiora-custom:\n  configuration:\n    type: string\n",
+    );
+    assert.equal(response.request().postDataJSON().content, saved.content);
+    await published(id, lint.publicationId);
+    checkpoint(row);
+  } finally {
+    await context.close();
+  }
+}

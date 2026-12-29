@@ -91,9 +91,7 @@ export function applyCodeEditorYaml(
   const visible = isBlankOpenApiYaml(lockedExport) ? EMPTY_OPENAPI_YAML : lockedExport;
   writeSession(session, projectId, previous, {
     exportYaml: lockedExport,
-    persistedYaml: donor.includes('x-apiora-')
-      ? mergeOpenApiWithStudioExtensions(visible, donor)
-      : visible,
+    persistedYaml: mergeOpenApiWithStudioExtensions(visible, donor),
     exportLocked: true,
     origin: 'code',
   });

@@ -287,3 +287,11 @@ At the exact boundary the candidate recorded 34.0 and 29.9 ms to the frame measu
 
 
 On the final baseline the same six alternating rounds again yielded 19,974 versus 19,950 persisted lines, zero key blocking time, key medians of 29.3 versus 28.3 ms and acknowledgement medians of 1,044.5 versus 1,006.0 ms. The candidate key maximum was higher (35.6 versus 29.7 ms). There is no consistent median regression or evidence of equivalent tail latency. At 20,000 lines the candidate measured 34.7 and 22.6 ms with PUT responses at 1,000 and 1,016 ms. All 63 existing production browser cases and both added cases passed. The two suites ran with no automatic retries. No HTTP 401 recurred. The second service teardown followed 256 successful jobs, 24 superseded jobs, zero pending promotions and zero orphan projects.
+
+### Shared anchors at the metadata boundary
+
+On the Info step, removing the public definition of an anchor referenced by a private custom extension produced two distinct failures. Main at `dd84c4c315244e8934a1fc322d35443d646592aa` saved the edited public contract with HTTP 200 but omitted the custom block. The initial P0 candidate at `7fe28b05a7b0fa315e99f29a853c07fb6ae35ed8` sent an unresolved private alias and received HTTP 500. The visible editor string was correct in both cases.
+
+Public edits must retain the previous private value unless a Studio form explicitly supplies a new value. The corrected patch checks resolved private values on the already parsed source and candidate when aliases are possible. If resolution fails or changes the value, the semantic fallback materializes the original private payload. This may change private comments, spelling and alias identity. Merge sources are checked with merge processing both on and off. Double-quoted escaped keys require decoded ownership checks. For the reverse dependency, a public alias of a private definition, the existing projection retains the entire source to avoid a dangling public alias. This remains a limitation for a public-only export.
+
+The metadata browser probe now also edits the anchor through Ace and checks both the exact request and the stored source. Unit coverage includes redefinition, renaming, interleaving, escaped keys and the complete line budget after materialization.

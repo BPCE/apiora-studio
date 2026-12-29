@@ -1890,7 +1890,8 @@ async function swaggerBench() {
 }
 try {
   if (mode === "metadata") {
-    const { checkMetadataBoundary } = await import("./metadata-boundary.mjs");
+    const { checkMetadataBoundary, checkSharedAnchor } =
+      await import("./metadata-boundary.mjs");
     await checkMetadataBoundary({
       admission,
       session,
@@ -1903,6 +1904,15 @@ try {
       json,
       download,
       expect,
+    });
+    await checkSharedAnchor({
+      admission,
+      session,
+      button,
+      json,
+      published,
+      checkpoint,
+      origin,
     });
   } else if (mode === "bundle") await bundleBench();
   else if (mode === "swagger") await swaggerBench();

@@ -313,3 +313,91 @@ describe('private source through independent Code Editor sessions', () => {
     expect(resolveEditorYaml(reopened, PROJECT_ID, '')).toBe(replacement);
   });
 });
+
+describe('public edits preserve private YAML alias values', () => {
+  const catalog = 'openapi: 3.1.0\ninfo:\n  title: Catalog\n  version: 1.0.0\npaths: {}\n\n';
+  const template = 'x-template: &shared\n  type: string\n\n';
+  const privateBlock = 'x-apiora-custom:\n  configuration: *shared\n';
+
+  function edit(source: string, visible: string): string {
+    const session = new ProjectSpecSessionService();
+    hydrateSessionFromServer(session, PROJECT_ID, source);
+    applyCodeEditorYaml(session, PROJECT_ID, visible);
+    const saved = resolveSessionPersistYaml(session, PROJECT_ID, '');
+    const reopened = new ProjectSpecSessionService();
+    hydrateSessionFromServer(reopened, PROJECT_ID, saved);
+    expect(resolveEditorYaml(reopened, PROJECT_ID, '')).toBe(visible);
+    return saved;
+  }
+
+  it.each([
+    ['removed', ''],
+    ['renamed', template.replace('&shared', '&other')],
+    ['changed', template.replace('string', 'integer')],
+    ['shadowed', template + 'x-shadow: &shared {type: boolean}\n'],
+  ])('retains the original configuration when the anchor is %s', (_, replacement) => {
+    const saved = edit(catalog + template + privateBlock, catalog + replacement);
+    expect(parse(saved)['x-apiora-custom']).toEqual({ configuration: { type: 'string' } });
+  });
+
+  it.each(["'x-apiora-custom'", '"x-\\u0061piora-custom"'])(
+    'recognizes %s by its decoded key',
+    (key) => {
+      const source = catalog + template + privateBlock.replace('x-apiora-custom', key);
+      const session = new ProjectSpecSessionService();
+      hydrateSessionFromServer(session, PROJECT_ID, source);
+      expect(resolveEditorYaml(session, PROJECT_ID, '')).toBe(catalog + template);
+      expect(parse(edit(source, catalog))).toEqual({
+        ...parse(catalog),
+        'x-apiora-custom': { configuration: { type: 'string' } },
+      });
+    },
+  );
+
+  it('keeps both private values when rewriting around interleaved blocks', () => {
+    const source =
+      catalog + template + privateBlock + 'x-end: 1\nx-apiora-needs: {copy: *shared}\n';
+    const visible = catalog.replace('Catalog', 'Products') + 'x-end: 2\n';
+    expect(parse(edit(source, visible))).toEqual({
+      ...parse(visible),
+      'x-apiora-custom': { configuration: { type: 'string' } },
+      'x-apiora-needs': { copy: { type: 'string' } },
+    });
+  });
+
+  it('preserves the merge source independently of a changed public template', () => {
+    const source = catalog + template + 'x-apiora-custom:\n  <<: *shared\n  note: ok\n';
+    const saved = edit(source, catalog + template.replace('string', 'integer'));
+    for (const merge of [false, true])
+      expect(parse(saved, { merge })['x-apiora-custom']).toEqual(
+        parse(source, { merge })['x-apiora-custom'],
+      );
+  });
+
+  it('keeps the original binding across a later shadow and interleaved private aliases', () => {
+    const source =
+      catalog +
+      template +
+      privateBlock +
+      'x-later: &shared {type: integer}\nx-apiora-needs: {copy: *shared}\n';
+    const visible = catalog + 'x-later: &shared {type: integer}\n';
+    const saved = parse(edit(source, visible));
+    expect(saved['x-apiora-custom']).toEqual({ configuration: { type: 'string' } });
+    expect(saved['x-apiora-needs']).toEqual({ copy: { type: 'integer' } });
+  });
+
+  it.each([20000, 20001])('counts materialized private aliases at %i lines', (lines) => {
+    const source = catalog + template + privateBlock;
+    const complete = edit(source, catalog);
+    const padding = '# pad\n'.repeat(lines - countOpenApiContentLines(complete));
+    const saved = edit(source, catalog + padding);
+    expect(parse(saved)['x-apiora-custom']).toEqual({ configuration: { type: 'string' } });
+    checkAdmission(saved, lines);
+  });
+
+  it('retains the existing whole-source projection for a public alias of a private anchor', () => {
+    const source = catalog + 'x-apiora-custom: &private {type: string}\nx-public: *private\n';
+    const changed = source.replace('Catalog', 'Products');
+    expect(edit(source, changed)).toBe(changed);
+  });
+});
