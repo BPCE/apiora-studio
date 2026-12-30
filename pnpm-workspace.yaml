@@ -38,6 +38,8 @@ strictDepBuilds: false
 overrides:
   # The maintained minifier fixes GHSA-8hjf-fpv2-qp3w. Allow Node 24 require(esm) for webpack.
   html-minifier-terser: npm:html-minifier@5.6.5
+  # Neither Docusaurus nor html-webpack-plugin enables the lazy inline CSS transform.
+  html-minifier@5.6.5>lightningcss: '-'
   # English search uses lunr's built-in stemmer. Do not install unused MPL language modules.
   '@easyops-cn/docusaurus-search-local@0.52.3>lunr-languages': '-'
   '@babel/core@7': 7.29.21
