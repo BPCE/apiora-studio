@@ -265,7 +265,8 @@ test('benchmark large-contract drops and record save and preview counts', async 
     await openProjectStep(page, 'modeling');
     const rows = page.locator('.modeling-explorer__model-row');
     await rows.nth(1).waitFor({ state: 'visible', timeout: 60_000 });
-    await expect(page.locator('.swagger-ui .info')).toBeVisible({ timeout: 60_000 });
+    // Avoid a full-page ARIA snapshot while Swagger mounts thousands of schemas.
+    await page.locator('.swagger-ui .info').waitFor({ state: 'visible', timeout: 60_000 });
     await page.evaluate(() => {
       const probe = { swaggerRenders: 0, handlerMs: 0 };
       const target = window as unknown as {
