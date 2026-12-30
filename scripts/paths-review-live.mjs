@@ -1,4 +1,5 @@
 // Opt-in local API/worker validation. State and trace files remain outside Git.
+import { pathsNavigation } from "./paths-navigation-live.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -274,6 +275,20 @@ try {
       await context.close();
     }
   }
+  if (!selected.size || selected.has("navigation"))
+    await pathsNavigation({
+      browser,
+      state,
+      frontendUrl,
+      api,
+      pool,
+      settled,
+      until,
+      move,
+      sourceFor,
+      parse,
+      results,
+    });
 } finally {
   writeFileSync(
     `${state.directory}/paths-results${selected.size ? `-${[...selected].join("-")}` : ""}.json`,
