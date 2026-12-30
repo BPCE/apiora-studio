@@ -90,7 +90,17 @@ function add(name, source, action = "whos") {
   assert(!isOpenApiStudioContentTooLarge(source));
   cases.push({ name, source, action });
 }
-if (profile === "private") {
+const fields = ["operationId", "parameter", "response", "error"];
+if (profile === "operations" || profile === "pet-operations") {
+  for (const revision of profile === "operations" ? [0] : [1, 8]) {
+    const source = revision
+      ? readFileSync(resolve(privateDir, "r" + revision + ".yaml"), "utf8")
+      : large;
+    if (revision) assert.equal(source.length, 304805);
+    for (const field of fields)
+      add("operations-" + revision + "-" + field, source, "endpoints");
+  }
+} else if (profile === "private") {
   for (const rev of [1, 8]) {
     const source = readFileSync(
       resolve(privateDir, "r" + rev + ".yaml"),
@@ -170,6 +180,8 @@ function countCalls(code) {
 const required = {
   core: 5,
   private: 14,
+  operations: 4,
+  "pet-operations": 8,
   matrix: 49,
   conflict: 1,
   race: 1,
@@ -197,6 +209,9 @@ try {
       ).rows[0].n,
     );
   for (const { name, source, action } of cases) {
+    const field = name.startsWith("operations-")
+      ? name.split("-").at(-1)
+      : undefined;
     const ctx = await browser.newContext({
       viewport: { width: 1440, height: 950 },
     });
@@ -373,26 +388,51 @@ try {
               .session.insert({ row: 0, column: 0 }, "# Review\n"),
           );
       } else
-        await page.evaluate((action) => {
-          const h = window.host;
-          if (action === "modeling") {
-            h.selectModel(h.models()[0].id);
-            h.updateModelDescription("abc");
-          }
-          if (action === "security") {
-            const i = h
-              .securityForm()
-              .schemes.findIndex((s) => s.type === "api-key");
-            if (i < 0) throw Error("Missing scheme");
-            h.updateScheme(i, { apiKeyName: "abc" });
-            h.schedulePersistFromForm();
-          }
-          if (action === "endpoints") {
-            const ep = h.endpointsDoc().endpoints[0];
-            h.selectEndpoint(ep.id);
-            h.onEndpointChange({ ...ep, description: "abc" });
-          }
-        }, action);
+        await page.evaluate(
+          ({ action, field }) => {
+            const h = window.host;
+            if (action === "modeling") {
+              h.selectModel(h.models()[0].id);
+              h.updateModelDescription("abc");
+            }
+            if (action === "security") {
+              const i = h
+                .securityForm()
+                .schemes.findIndex((s) => s.type === "api-key");
+              if (i < 0) throw Error("Missing scheme");
+              h.updateScheme(i, { apiKeyName: "abc" });
+              h.schedulePersistFromForm();
+            }
+            if (action === "endpoints") {
+              const ep = h.endpointsDoc().endpoints[0];
+              h.selectEndpoint(ep.id);
+              const edited = structuredClone(ep);
+              if (field === "operationId") edited.operationId = "reviewCatalog";
+              else if (field === "parameter")
+                edited.params.query.push({
+                  name: "reviewFilter",
+                  type: "string",
+                  required: false,
+                  description: "Review",
+                });
+              else if (field === "response")
+                edited.io.outputs.push({
+                  httpCode: "202",
+                  responseType: "success",
+                  modelRef: "",
+                });
+              else if (field === "error")
+                edited.errors.http.push({
+                  code: "429",
+                  meaning: "Review limit",
+                  schemaRef: "",
+                });
+              else edited.description = "abc";
+              h.onEndpointChange(edited);
+            }
+          },
+          { action, field },
+        );
       if (profile === "race") {
         try {
           await frontend("@playwright/test")
@@ -536,7 +576,91 @@ try {
             : expected.components.securitySchemes)[data.selection].name = "abc";
         if (action === "ace")
           check(candidate === "# Review\n" + source, "exact-ace");
-        if (action === "paths" || action === "endpoints") {
+        if (field) {
+          const { path, method } = data.selection;
+          const op = expected.paths[path][method.toLowerCase()];
+          if (field === "operationId") op.operationId = "reviewCatalog";
+          if (field === "parameter")
+            (op.parameters ??= []).push({
+              name: "reviewFilter",
+              in: "query",
+              required: false,
+              description: "Review",
+              schema: { type: "string" },
+            });
+          if (field === "response")
+            op.responses["202"] = { description: "Success response" };
+          if (field === "error") {
+            const { schemaRef, contentType } = data.selection.errors;
+            op.responses["429"] = {
+              description: "Review limit",
+              ...(schemaRef
+                ? {
+                    content: { [contentType]: { schema: { $ref: schemaRef } } },
+                  }
+                : {}),
+            };
+          }
+          const block = target["x-apiora-endpoints"];
+          check(block?.endpoints?.length === 1, "private-scope");
+          const edited = structuredClone(data.selection);
+          if (field === "operationId") edited.operationId = op.operationId;
+          if (field === "parameter")
+            edited.params.query.push({
+              name: "reviewFilter",
+              type: "string",
+              required: false,
+              description: "Review",
+            });
+          if (field === "response")
+            edited.io.outputs.push({
+              httpCode: "202",
+              responseType: "success",
+              modelRef: "",
+            });
+          if (field === "error")
+            edited.errors.http.push({
+              code: "429",
+              meaning: "Review limit",
+              schemaRef: "",
+            });
+          expected["x-apiora-endpoints"] = {
+            apioraEndpointsVersion: 1,
+            endpoints: [edited],
+          };
+          const rows = frontend(
+            "@apiora/studio-spec",
+          ).parseEndpointsFromOpenApiYaml(candidate).endpoints;
+          const originalRows = frontend(
+            "@apiora/studio-spec",
+          ).parseEndpointsFromOpenApiYaml(source).endpoints;
+          check(
+            rows.length === originalRows.length &&
+              new Set(rows.map((row) => row.id)).size === rows.length,
+            "inventory",
+          );
+          const untouched = (list) =>
+            list
+              .filter((row) => row.path !== path || row.method !== method)
+              .map(({ id, ...rest }) => rest);
+          check(
+            equal(untouched(rows), untouched(originalRows)),
+            "unrelated-operations",
+          );
+          const row = rows.find((e) => e.path === path && e.method === method);
+          check(
+            field === "operationId"
+              ? row?.operationId === "reviewCatalog"
+              : field === "parameter"
+                ? row?.params.query.some((p) => p.name === "reviewFilter")
+                : field === "response"
+                  ? row?.io.outputs.some((o) => o.httpCode === "202")
+                  : row?.errors.http.some(
+                      (e) => e.code === "429" && e.meaning === "Review limit",
+                    ),
+            "intent",
+          );
+        } else if (action === "paths" || action === "endpoints") {
           const { method, path } = data.selection;
           expected.paths[path][method.toLowerCase()][
             action === "paths" ? "summary" : "description"

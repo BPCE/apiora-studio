@@ -32,6 +32,6 @@ done
 kill -0 "$frontend"
 node scripts/modeling-review-environment.mjs start >"$scratch/review.json"
 review=$(node -p "require(process.argv[1]).directory" "$scratch/review.json")
-for profile in core edges race conflict matrix; do
+for profile in core edges race conflict operations matrix; do
   node scripts/source-intent-live.mjs "$review/state.json" 4270 "$profile"
 done

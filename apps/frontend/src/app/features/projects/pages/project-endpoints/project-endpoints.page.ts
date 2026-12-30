@@ -808,11 +808,16 @@ export class ProjectEndpointsPage implements OnInit {
       for (const key of ['paths', 'components', 'definitions'])
         changes.push({ path: [key], before: before[key], after: after[key] });
     }
+    // Keep reader-derived operations out of the private payload, including on add/delete.
+    const byId = new Map(next.endpoints.map((row) => [row.id, row]));
+    const changedBefore = previous.endpoints.filter((row) => byId.get(row.id) !== row);
+    const previousById = new Map(previous.endpoints.map((row) => [row.id, row]));
+    const changedAfter = next.endpoints.filter((row) => previousById.get(row.id) !== row);
     changes.push({
       path: ['x-apiora-endpoints'],
-      before: serializeEndpointsForExtension(previous),
-      after: serializeEndpointsForExtension(next),
-      existingOnly: !!descriptionOnly,
+      before: serializeEndpointsForExtension({ ...previous, endpoints: changedBefore }),
+      after: serializeEndpointsForExtension({ ...next, endpoints: changedAfter }),
+      existingOnly: !!descriptionOnly || !changedAfter.length,
     });
     if (!applyFormChanges(this.specSession, this.projectId, changes)) {
       this.endpointsDoc.set(previous);

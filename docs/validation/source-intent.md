@@ -30,3 +30,23 @@ two document parses and no full projection dumps. Historical handler medians wer
 These are development-browser samples, not capacity estimates. Two surrounding test
 runs experienced development reloads during concurrent builds. Use a fixed server for
 acceptance. The admission limits remain 20,000 lines and 500,000 UTF-16 units.
+
+## Endpoint edits beyond description
+
+The previous form path copied 241 derived operations into the private extension
+on the first operation ID, query parameter, success response or error edit.
+All eight checks on the two original private revisions exceeded admission.
+The first revision produced 589,534–589,803 UTF-16 units from 304,805.
+
+The new form path persists private rows only for changed operations. Reading an
+aligned nonempty subset fills missing operations from native paths after reserving
+stored IDs. Explicit empty and stale legacy payloads retain their previous behavior.
+The native query parameter append keeps existing parameter extensions.
+
+Quality runs the four mutations on a generated 360-operation contract.
+The additional local pet-operations profile requires the two original revisions.
+Each check compares the complete parsed candidate against the intended mutation,
+verifies unrelated operations and unique IDs, checks export and reload, and
+requires one successful write, job and analysis. Both private revisions passed
+all four cases at 305,992–306,262 units. These checks cover appends and an ID
+replacement, not every possible restructuring of an operation.

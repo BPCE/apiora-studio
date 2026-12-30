@@ -52,13 +52,28 @@ export function parseEndpointsFromDocument(
         index,
       ]),
     );
+    // A targeted save may only carry private details for the edited operations.
+    // Allocate derived IDs after reserving the persisted ones.
+    syncEndpointIdCounterFromList(fromExtension.endpoints);
+    const stored = new Set(fromExtension.endpoints.map((row) => row.method + ':' + row.path));
+    if (
+      stored.size > 0 &&
+      stored.size < nativeOrder.size &&
+      [...stored].every((key) => nativeOrder.has(key))
+    ) {
+      const native = endpointsFromOpenApiPaths(
+        canonicalizeSpecDocument(doc)?.document['paths'] ?? doc['paths'],
+      );
+      fromExtension.endpoints.push(
+        ...native.filter((row) => !stored.has(row.method + ':' + row.path)),
+      );
+    }
     // Studio payloads retain endpoint details, while native paths remain the ordering authority.
     fromExtension.endpoints.sort(
       (left, right) =>
         (nativeOrder.get(`${left.method}:${left.path}`) ?? Number.MAX_SAFE_INTEGER) -
         (nativeOrder.get(`${right.method}:${right.path}`) ?? Number.MAX_SAFE_INTEGER),
     );
-    syncEndpointIdCounterFromList(fromExtension.endpoints);
     return fromExtension;
   }
 

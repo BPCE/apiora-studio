@@ -49,3 +49,41 @@ it('matches private endpoint rows by operation even when their order differs', (
   ]);
   expect(result.persistedYaml).toBe(yaml.replace('Original', 'Updated'));
 });
+
+it('appends a newly edited operation without rebuilding other private rows', () => {
+  const yaml =
+    source +
+    'x-apiora-endpoints:\r\n  apioraEndpointsVersion: 1\r\n  endpoints:\r\n    - {path: /orders, method: GET, custom: keep}\r\n';
+  const row = { id: 'ep-2', path: '/customers', method: 'GET', operationId: 'listCustomers' };
+  const after = { ...row, operationId: 'reviewCustomers' };
+  const change = {
+    path: ['x-apiora-endpoints'],
+    before: { endpoints: [row] },
+    after: { endpoints: [after] },
+  };
+  const result = patchFormSource(yaml, [change]);
+  expect(result.yamlDocument.fork().getIn(['x-apiora-endpoints', 'endpoints', 0, 'custom'])).toBe(
+    'keep',
+  );
+  expect(
+    result.yamlDocument.fork().getIn(['x-apiora-endpoints', 'endpoints', 1, 'operationId']),
+  ).toBe('reviewCustomers');
+  const removed = patchFormSource(result.persistedYaml, [
+    { ...change, before: change.after, after: { endpoints: [] } },
+  ]);
+  expect(removed.yamlDocument.fork().getIn(['x-apiora-endpoints', 'endpoints', 0, 'custom'])).toBe(
+    'keep',
+  );
+  expect(removed.yamlDocument.fork().hasIn(['x-apiora-endpoints', 'endpoints', 1])).toBe(false);
+});
+
+it('retains existing native parameter extensions when appending an input', () => {
+  const original = { name: 'filter', in: 'query', schema: { type: 'string' } };
+  const added = { name: 'limit', in: 'query', schema: { type: 'integer' } };
+  const yaml =
+    'openapi: 3.1.0\npaths:\n  /items:\n    get:\n      parameters:\n        - {name: filter, in: query, schema: {type: string}, x-custom: opaque}\n';
+  const path = ['paths', '/items', 'get', 'parameters'];
+  const result = patchFormSource(yaml, [{ path, before: [original], after: [original, added] }]);
+  expect(result.yamlDocument.fork().getIn([...path, 0, 'x-custom'])).toBe('opaque');
+  expect(result.yamlDocument.fork().getIn([...path, 1, 'name'])).toBe('limit');
+});

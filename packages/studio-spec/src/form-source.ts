@@ -116,6 +116,49 @@ export function patchFormSource(source: string, changes: FormChange[]): Modeling
     if (path[0] === 'x-apiora-needs' && !original.hasIn(path) && record(before) && record(after)) {
       const delta = needsDelta(before, after);
       if (delta) patch(path, undefined, delta);
+    } else if (
+      path[0] === 'x-apiora-endpoints' &&
+      record(before) &&
+      record(after) &&
+      Array.isArray(before['endpoints']) &&
+      Array.isArray(after['endpoints']) &&
+      original.hasIn(path)
+    ) {
+      const rowsPath = [...path, 'endpoints'];
+      const rows = original.getIn(rowsPath, true);
+      if (!isSeq(rows)) throw Error('Invalid endpoint metadata');
+      const prior = before['endpoints'];
+      const next = after['endpoints'];
+      if (!prior.every(record) || !next.every(record)) throw Error('Invalid endpoint edit');
+      const remaining = new Map(next.map((row) => [row['id'], row]));
+      const deletions: number[] = [];
+      for (const row of prior) {
+        const replacement = remaining.get(row['id']);
+        if (equivalent(row, replacement)) {
+          remaining.delete(row['id']);
+          continue;
+        }
+        // Native path order and private row order can differ.
+        const indices = rows.items.flatMap((item, i) =>
+          isMap(item) &&
+          item.get('path') === row['path'] &&
+          String(item.get('method')).toLowerCase() === String(row['method']).toLowerCase()
+            ? [i]
+            : [],
+        );
+        if (indices.length > 1) throw Error('Ambiguous endpoint metadata');
+        const index = indices[0];
+        if (index === undefined) continue;
+        if (!replacement) deletions.push(index);
+        else patch([...rowsPath, index], row, replacement);
+        remaining.delete(row['id']);
+      }
+      for (const index of deletions.sort((a, b) => b - a))
+        patch([...rowsPath, index], true, undefined);
+      if (!existingOnly) {
+        let index = rows.items.length - deletions.length;
+        for (const row of remaining.values()) patch([...rowsPath, index++], undefined, row);
+      }
     } else patch(path, before, after);
   }
 
@@ -137,38 +180,23 @@ export function patchFormSource(source: string, changes: FormChange[]): Modeling
     }
     if (
       isSeq(node) &&
-      path.length === 2 &&
-      path[0] === 'x-apiora-endpoints' &&
-      path[1] === 'endpoints' &&
-      Array.isArray(before) &&
-      Array.isArray(after) &&
-      before.length === after.length &&
-      before.every((row, i) => row.id === after[i]?.id)
-    ) {
-      // Private rows can be ordered differently from the derived paths projection.
-      before.forEach((row, i) => {
-        if (equivalent(row, after[i])) return;
-        const indices = node.items.flatMap((item, index) =>
-          isMap(item) &&
-          item.get('path') === row.path &&
-          String(item.get('method')).toLowerCase() === String(row.method).toLowerCase()
-            ? [index]
-            : [],
-        );
-        const index = indices[0];
-        if (indices.length !== 1 || index === undefined) throw Error('Ambiguous endpoint metadata');
-        patch([...path, index], row, after[i]);
-      });
-      return;
-    }
-    if (
-      isSeq(node) &&
       Array.isArray(before) &&
       Array.isArray(after) &&
       before.length === after.length &&
       before.length === node.items.length
     ) {
       before.forEach((v, i) => patch([...path, i], v, after[i]));
+      return;
+    }
+    if (
+      isSeq(node) &&
+      path.at(-1) === 'parameters' &&
+      Array.isArray(before) &&
+      Array.isArray(after) &&
+      after.length === before.length + 1 &&
+      before.every((value, i) => equivalent(value, after[i]))
+    ) {
+      patch([...path, node.items.length], undefined, after.at(-1));
       return;
     }
     if (!path.length) throw Error('Cannot replace root');
