@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS node-runtime
+FROM node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS node-runtime
 
 FROM node-runtime AS base
 
@@ -67,16 +67,29 @@ FROM linter-build AS linter-package
 RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
   pnpm deploy --filter @apiora/linter --prod /prod/linter
 
-FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS alpine-runtime
+# Install only runtime packages and retain the complete APK inventory.
+FROM cgr.dev/chainguard/wolfi-base@sha256:c9fed9cbb8ca6037d15ebc1f6d5f04fbc19be26b558e8f678396a9ada2651f32 AS worker-packages
+RUN apk add --no-cache --initdb --root /runtime \
+  --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories \
+  wolfi-baselayout ca-certificates-bundle libstdc++
 
-# The Alpine Node source build on ARM64 lacks the runtime LICENSE file.
+# Git uses HTTPS for remote rulesets. Avoid pulling in LDAP and Kerberos.
+FROM cgr.dev/chainguard/wolfi-base@sha256:c9fed9cbb8ca6037d15ebc1f6d5f04fbc19be26b558e8f678396a9ada2651f32 AS runtime-packages
+RUN apk add --no-cache --initdb --root /runtime \
+  --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories \
+  wolfi-baselayout ca-certificates-bundle libstdc++ libcurl-minimal git dash-binsh \
+  && echo 'node:x:1000:' >> /runtime/etc/group \
+  && echo 'node:x:1000:1000:Node:/home/node:/bin/sh' >> /runtime/etc/passwd \
+  && mkdir -p /runtime/home/node && chown 1000:1000 /runtime/home/node
+
+# Keep the Node license alongside the standalone runtime binary.
 FROM scratch AS node-notices
 ADD --checksum=sha256:0d3371e921ea91519c5fb046f169eb2fb3ac3a9cee53d06a7e87604425dc491b https://raw.githubusercontent.com/nodejs/node/v24.24.0/LICENSE /LICENSE
 
-FROM alpine-runtime AS linter-runtime
+FROM scratch AS linter-runtime
+COPY --from=worker-packages /runtime/ /
 ENV NODE_ENV=production
 WORKDIR /app
-RUN apk upgrade --no-cache && apk add --no-cache ca-certificates libstdc++
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=node-notices /LICENSE /usr/local/share/licenses/node/LICENSE
 COPY --from=linter-package /prod/linter ./
@@ -84,7 +97,8 @@ USER 1000:1000
 ENTRYPOINT ["node", "dist/main.js"]
 CMD ["--consume"]
 
-FROM alpine-runtime AS runtime
+FROM scratch AS runtime
+COPY --from=runtime-packages /runtime/ /
 
 ENV NODE_ENV=production
 ENV PORT=3000
@@ -94,12 +108,6 @@ WORKDIR /app
 
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=node-notices /LICENSE /usr/local/share/licenses/node/LICENSE
-
-# Git supplies default and custom ruleset sources through temporary clones.
-RUN apk upgrade --no-cache \
-  && apk add --no-cache ca-certificates git libstdc++ \
-  && addgroup --gid 1000 node \
-  && adduser --disabled-password --gecos "" --home /home/node --ingroup node --uid 1000 node
 
 COPY --from=build /prod/backend/package.json ./package.json
 COPY --from=build /prod/backend/node_modules ./node_modules

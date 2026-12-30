@@ -91,7 +91,7 @@ jobs:
           context: .
           file: apps/backend/Dockerfile
           target: runtime
-          no-cache-filters: runtime
+          no-cache-filters: runtime-packages,runtime
           platforms: linux/amd64
           provenance: false
           sbom: false
@@ -116,7 +116,7 @@ jobs:
           context: .
           file: apps/frontend/Dockerfile
           target: runtime
-          no-cache-filters: runtime
+          no-cache-filters: runtime-packages,runtime
           platforms: linux/amd64
           provenance: false
           sbom: false
@@ -141,7 +141,7 @@ jobs:
           context: .
           file: apps/backend/Dockerfile
           target: linter-runtime
-          no-cache-filters: linter-runtime
+          no-cache-filters: worker-packages,linter-runtime
           platforms: linux/amd64
           provenance: false
           sbom: false
@@ -166,7 +166,7 @@ jobs:
           context: .
           file: apps/docs/Dockerfile
           target: runtime
-          no-cache-filters: runtime
+          no-cache-filters: runtime-packages,runtime
           platforms: linux/amd64
           provenance: false
           sbom: false

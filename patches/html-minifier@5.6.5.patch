@@ -1,0 +1,11 @@
+--- a/package.json
++++ b/package.json
+@@ -31,7 +31,7 @@
+   "exports": {
+     ".": {
+       "types": "./dist/types/htmlminifier.d.ts",
+-      "import": "./src/htmlminifier.js"
++      "default": "./src/htmlminifier.js"
+     },
+     "./package.json": "./package.json"
+   },

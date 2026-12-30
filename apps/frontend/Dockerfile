@@ -53,27 +53,29 @@ RUN pnpm --filter @apiora/oas-diagnostics build \
   && pnpm --filter @apiora/angular-ui build \
   && pnpm --filter @apiora/frontend build
 
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6 AS runtime
+FROM cgr.dev/chainguard/wolfi-base@sha256:c9fed9cbb8ca6037d15ebc1f6d5f04fbc19be26b558e8f678396a9ada2651f32 AS runtime-packages
+RUN apk add --no-cache --initdb --root /runtime \
+  --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories \
+  wolfi-baselayout ca-certificates-bundle nginx-mainline wget gettext-envsubst dash-binsh \
+  && mkdir -p /runtime/etc/nginx/conf.d \
+  && chown 101:101 /runtime/etc/nginx/conf.d
 
-ENV NGINX_VERSION=1.30.7
-
-USER root
-
-# The base image pins nginx in /etc/apk/world and does not retain its vendor repository.
-RUN apk upgrade --no-cache \
-  && apk add --no-cache --repository https://nginx.org/packages/alpine/v3.24/main nginx=${NGINX_VERSION}-r1
+FROM scratch AS runtime
+COPY --from=runtime-packages /runtime/ /
+COPY apps/nginx-runtime.conf /etc/nginx/nginx.conf
 
 ENV API_UPSTREAM=backend:3000
 ENV DOCS_URL=https://docs.apiora.studio
-ENV NGINX_ENVSUBST_FILTER=^(API_UPSTREAM|DOCS_URL)$
 
 COPY apps/frontend/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /workspace/apps/frontend/dist/frontend/browser /usr/share/nginx/html
 COPY --from=build /workspace/apps/frontend/dist/frontend/3rdpartylicenses.txt /usr/share/nginx/html/3rdpartylicenses.txt
 
-USER 101
+USER 101:101
 
 EXPOSE 8080
+
+CMD ["sh", "-ec", "envsubst '$API_UPSTREAM $DOCS_URL' < /etc/nginx/templates/default.conf.template > /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"]
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
   CMD ["wget", "--quiet", "--spider", "http://127.0.0.1:8080/healthz"]

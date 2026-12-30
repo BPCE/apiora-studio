@@ -36,6 +36,8 @@ strictDepBuilds: false
 # Security pins from `pnpm audit`. Do not override individual
 # @angular/* packages — bump the 21.2 lockfile together instead.
 overrides:
+  # The maintained minifier fixes GHSA-8hjf-fpv2-qp3w. Allow Node 24 require(esm) for webpack.
+  html-minifier-terser: npm:html-minifier@5.6.5
   # English search uses lunr's built-in stemmer. Do not install unused MPL language modules.
   '@easyops-cn/docusaurus-search-local@0.52.3>lunr-languages': '-'
   '@babel/core@7': 7.29.21
@@ -135,6 +137,7 @@ overrides:
 allowUnusedPatches: true
 
 patchedDependencies:
+  html-minifier@5.6.5: patches/html-minifier@5.6.5.patch
   '@easyops-cn/docusaurus-search-local@0.52.3': patches/@easyops-cn__docusaurus-search-local@0.52.3.patch
   detect-port@2.1.0: patches/detect-port@2.1.0.patch
   domutils@4.1.2: patches/domutils@4.1.2.patch
