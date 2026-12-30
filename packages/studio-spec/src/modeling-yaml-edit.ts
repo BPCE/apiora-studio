@@ -1,3 +1,4 @@
+import { renderFormMutation } from './form-source';
 import { ModelingYamlDocument } from './modeling-yaml-document';
 import { inspectModelingGraph } from './modeling-graph-safety';
 import { modelingSchemaReferencePaths } from './modeling-schema-reference-paths';
@@ -123,7 +124,7 @@ export function mutateModelingYaml(
       }
     }
     if (!changed) return null;
-    const persisted = document.toString({ lineWidth: 0, verifyAliasOrder: true });
+    const persisted = renderFormMutation(source, document);
     const exported = stripApioraStudioExtensionsFromYaml(persisted);
     const doc: OpenApiDocument = omitApioraStudioExtensions(document.toJS());
     return {

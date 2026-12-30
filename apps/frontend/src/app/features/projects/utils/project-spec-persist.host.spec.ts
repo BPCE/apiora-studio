@@ -695,3 +695,34 @@ describe('shared coalesced Modeling persistence', () => {
     second.destroy();
   });
 });
+
+describe('delayed acknowledgements across editor modes', () => {
+  it.each(['form', 'yaml'])('does not reapply a delayed %s capture to a newer session', (first) => {
+    const h = createHarness();
+    const gate = new Subject<void>();
+    h.saveSpec.mockImplementationOnce((_id, content) =>
+      gate.pipe(
+        take(1),
+        map(() => ({ format: 'yaml' as const, content })),
+      ),
+    );
+    const block = 'x-apiora-needs: {whos: Reviewers}\n';
+    const edit = MINIMAL_YAML.replace('rere', 'Invoices');
+    const form = (source: string) => applyFormExport(h.session, PROJECT_ID, source, source + block);
+    if (first === 'form') form(MINIMAL_YAML);
+    else applyCodeEditorYaml(h.session, PROJECT_ID, edit);
+    h.host.enqueue();
+    expect(h.saveSpec).toHaveBeenCalledTimes(1);
+    if (first === 'form') applyCodeEditorYaml(h.session, PROJECT_ID, edit);
+    else form(edit);
+    h.host.enqueue();
+    expect(h.saveSpec).toHaveBeenCalledTimes(1);
+    gate.next();
+    gate.complete();
+    expect(h.saveSpec).toHaveBeenCalledTimes(2);
+    expect(h.applySaved).toHaveBeenCalledTimes(1);
+    expect(h.session.getAcknowledgedYaml(PROJECT_ID)).toBe(edit + block);
+    expect(h.session.get(PROJECT_ID)?.persistedYaml).toBe(edit + block);
+    h.destroy();
+  });
+});

@@ -473,7 +473,22 @@ async function capacity(ctx, projects) {
           pairs.map(async ([a, b]) => {
             const source = a.source;
             a.edit(source.indexOf("title: ") + 7, 0, "X");
-            await Promise.all([a.next("accepted"), b.next("update")]);
+            // The previous edit may have auto-saved between rounds on slower hosts.
+            const previous = a.current;
+            const [sender, peer] = await Promise.all([a.next(), b.next()]);
+            if (sender.type === "saved") {
+              assert.deepEqual(peer, sender);
+              assert.equal(sender.epoch, previous.epoch);
+              assert.equal(sender.seq, previous.seq);
+              assert.equal(
+                Number(sender.revision),
+                Number(previous.revision) + 1,
+              );
+              await Promise.all([a.next("accepted"), b.next("update")]);
+            } else {
+              assert.equal(sender.type, "accepted");
+              assert.equal(peer.type, "update");
+            }
             assert(
               a.source === b.source &&
                 a.source === source.replace("title: ", "title: X"),

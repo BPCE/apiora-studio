@@ -28,3 +28,4 @@ export * from './modeling-yaml-paths';
 export * from './modeling-yaml-edit';
 export * from './modeling-yaml-document';
 export * from './modeling-edit-projection';
+export * from './form-source';

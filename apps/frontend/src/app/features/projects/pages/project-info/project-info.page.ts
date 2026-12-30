@@ -1,3 +1,4 @@
+import { applyFormChanges } from '../../utils/project-spec-session.form';
 import { NgClass } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -54,6 +55,7 @@ import {
   readDocumentTagName,
   parseInfoFromOpenApiYaml,
   type OpenApiEndpointsDoc,
+  type FormChange,
   type OpenApiInfoForm,
   type OpenApiNeedsForm,
   type OpenApiServerForm,
@@ -61,7 +63,6 @@ import {
 } from '@apiora/studio-spec';
 import {
   applyCodeEditorYaml,
-  applyFormExport,
   bootstrapSessionAfterPageHydrate,
   createProjectSpecPersistHost,
   pickStudioExtensionSnapshots,
@@ -657,15 +658,11 @@ export class ProjectInfoPage implements OnInit {
           },
           { emitEvent: false },
         );
+        this.previousInfo = this.readInfoForm();
+        this.previousTag = this.infoForm.controls.tag.value.trim();
         this.revealRequiredInfoErrors();
         this.formRevision.update((revision) => revision + 1);
-        bootstrapSessionAfterPageHydrate(
-          this.specSession,
-          this.projectId,
-          content,
-          this.buildExportYaml(),
-          this.buildCurrentYaml(),
-        );
+        bootstrapSessionAfterPageHydrate(this.specSession, this.projectId, content);
         this.specPersist.markHydrated();
         rememberProjectWorkspaceBundle(
           this.projectId,
@@ -735,6 +732,9 @@ export class ProjectInfoPage implements OnInit {
       });
     }
   }
+
+  private previousInfo?: OpenApiInfoForm;
+  private previousTag = '';
 
   private readInfoForm(): OpenApiInfoForm {
     const raw = this.infoForm.getRawValue();
@@ -807,6 +807,8 @@ export class ProjectInfoPage implements OnInit {
       },
       { emitEvent: false },
     );
+    this.previousInfo = this.readInfoForm();
+    this.previousTag = this.infoForm.controls.tag.value.trim();
     this.revealRequiredInfoErrors();
     this.project.update((current) =>
       current
@@ -819,8 +821,7 @@ export class ProjectInfoPage implements OnInit {
     );
     this.formRevision.update((revision) => revision + 1);
 
-    const yaml = this.buildCurrentYaml();
-    applyCodeEditorYaml(this.specSession, this.projectId, text, yaml);
+    applyCodeEditorYaml(this.specSession, this.projectId, text);
 
     if (this.autoSaveEnabled) {
       this.specPersist.enqueue();
@@ -851,12 +852,32 @@ export class ProjectInfoPage implements OnInit {
       return;
     }
 
-    applyFormExport(
-      this.specSession,
-      this.projectId,
-      this.buildExportYaml(),
-      this.buildCurrentYaml(),
-    );
+    const next = this.readInfoForm();
+    const tag = this.infoForm.controls.tag.value.trim();
+    const previous = this.previousInfo;
+    if (!previous) return;
+    const project = (info: OpenApiInfoForm) => buildOpenApiDocument(info, this.specVersion());
+    const changes: FormChange[] = [{ path: [], before: project(previous), after: project(next) }];
+    if (tag !== this.previousTag) {
+      const current = this.specSession.get(this.projectId)?.doc?.['tags'];
+      const tags = Array.isArray(current) ? current : (this.specExtras().tags ?? []);
+      const previousTag = tags.find((item) => item?.name === this.previousTag);
+      const updated = tags.filter((item) => item !== previousTag);
+      if (tag && !updated.some((item) => item?.name === tag))
+        updated.unshift({ ...previousTag, name: tag });
+      changes.push({ path: ['tags'], before: tags, after: updated.length ? updated : undefined });
+    }
+    if (applyFormChanges(this.specSession, this.projectId, changes)) {
+      this.previousInfo = next;
+      this.previousTag = tag;
+    } else {
+      this.infoForm.patchValue({ ...previous, tag: this.previousTag }, { emitEvent: false });
+      this.setServers(previous.servers);
+      this.setExtensions(previous.extensions);
+      this.toast.show('Cannot safely change this YAML field. Use Code Editor to edit the source.', {
+        variant: 'warning',
+      });
+    }
   }
 
   private applyPersistedSpec(saved: ProjectSpecPersistSaved): void {

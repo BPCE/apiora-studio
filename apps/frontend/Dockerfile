@@ -47,8 +47,8 @@ RUN pnpm --filter @apiora/oas-diagnostics build \
   && pnpm --filter @apiora/oas-parser build \
   && pnpm --filter @apiora/oas-check build \
   && pnpm --filter @apiora/oas-diff build \
-  && pnpm --filter @apiora/studio-spec build \
   && pnpm --filter @apiora/contracts build \
+  && pnpm --filter @apiora/studio-spec build \
   && pnpm --filter @apiora/design-tokens build \
   && pnpm --filter @apiora/angular-ui build \
   && pnpm --filter @apiora/frontend build

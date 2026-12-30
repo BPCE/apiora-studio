@@ -10,11 +10,8 @@ import type { Project, ProjectStep } from '@apiora/contracts';
 
 import type { ProjectSpecSessionService } from '../services/project-spec-session.service';
 import type { ProjectsService } from '../services/projects.service';
-import {
-  EMPTY_OPENAPI_YAML,
-  isBlankOpenApiYaml,
-  mergeOpenApiWithStudioExtensions,
-} from './project-spec-session.engine';
+import { isBlankOpenApiYaml } from './project-spec-session.engine';
+import { sessionCandidate } from './project-spec-session.hydrate';
 
 export { bindProjectSpecUnloadGuard, createSerialPersist } from './project-spec-save.queue';
 
@@ -83,19 +80,12 @@ export function pickStudioExtensionSnapshots(
 export function resolveSessionPersistYaml(
   session: ProjectSpecSessionService,
   projectId: string,
-  fallbackYaml: string,
+  fallbackYaml: string | (() => string),
 ): string {
   const entry = session.get(projectId);
-  if (!entry) {
-    return fallbackYaml;
-  }
-
-  const exportYaml =
-    entry.exportLocked && isBlankOpenApiYaml(entry.exportYaml)
-      ? EMPTY_OPENAPI_YAML
-      : entry.exportYaml;
-  const merged = mergeOpenApiWithStudioExtensions(exportYaml, entry.persistedYaml);
-  return isBlankOpenApiYaml(merged) ? fallbackYaml : merged;
+  const merged = entry && sessionCandidate(entry);
+  if (merged && !isBlankOpenApiYaml(merged)) return merged;
+  return typeof fallbackYaml === 'string' ? fallbackYaml : fallbackYaml();
 }
 
 /**

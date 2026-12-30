@@ -19,21 +19,23 @@ import { performance } from "node:perf_hooks";
 
 const [statePath, build, mode, output, ...parameters] = process.argv.slice(2);
 assert(
-  output &&
-    [
-      "gate",
-      "cycle",
-      "swagger",
-      "bundle",
-      "limits",
-      "boundary",
-      "business",
-      "profile",
-      "interactions",
-      "memory",
-      "repeat",
-      "transfer",
-    ].includes(mode),
+  (build === "provision" && !mode) ||
+    (output &&
+      [
+        "gate",
+        "cycle",
+        "metadata",
+        "swagger",
+        "bundle",
+        "limits",
+        "boundary",
+        "business",
+        "profile",
+        "interactions",
+        "memory",
+        "repeat",
+        "transfer",
+      ].includes(mode)),
   "See docs/validation/angular-performance-audit.md for local run arguments",
 );
 const state = JSON.parse(readFileSync(statePath, "utf8"));
@@ -52,6 +54,15 @@ const backend = createRequire(
 const { chromium, expect } = frontend("@playwright/test");
 const { load, CORE_SCHEMA } = frontend("js-yaml");
 const db = new (backend("pg").Pool)({ connectionString: state.databaseUrl });
+const ruleName = "Audit Business offline";
+if (build === "provision" && !mode) {
+  try {
+    await provision();
+  } finally {
+    await db.end();
+  }
+  process.exit(0);
+}
 let root = resolve(build, "browser");
 const port = mode === "gate" ? 4216 : 4200;
 const origin = "http://127.0.0.1:" + port;
@@ -1257,7 +1268,6 @@ async function memory(project, s, label) {
 }
 
 // The same local registration path as scripts/k6/run-local.mts. Only the test catalogue is written.
-const ruleName = "Audit Business offline";
 async function provision(
   name = ruleName,
   slug = "audit-local-business",
@@ -1420,7 +1430,10 @@ async function transfer(project, s) {
   );
   checkpoint({ phase: "clone", clone });
   for (let i = 0; i < 3; i++) {
-    const input = text + "\nx-round: " + i + "\n";
+    // Keep the full paste inside admission even at exactly 20,000 lines.
+    const input = text.replace(/^# catalog notes$/m, "x-round: " + i);
+    assert.notEqual(input, text);
+    assert.equal(input.split("\n").length, text.split("\n").length);
     const ace = await measure(s, () =>
       page.evaluate((v) => {
         const e = window.ace.edit(document.querySelector(".ace_editor"));
@@ -1888,7 +1901,32 @@ async function swaggerBench() {
   assert.equal(results.rows.length, count * variants.length + 1);
 }
 try {
-  if (mode === "bundle") await bundleBench();
+  if (mode === "metadata") {
+    const { checkMetadataBoundary, checkSharedAnchor } =
+      await import("./metadata-boundary.mjs");
+    await checkMetadataBoundary({
+      admission,
+      session,
+      measure,
+      open,
+      button,
+      checkpoint,
+      db,
+      published,
+      json,
+      download,
+      expect,
+    });
+    await checkSharedAnchor({
+      admission,
+      session,
+      button,
+      json,
+      published,
+      checkpoint,
+      origin,
+    });
+  } else if (mode === "bundle") await bundleBench();
   else if (mode === "swagger") await swaggerBench();
   else if (mode === "gate") {
     const { runGate } = await import("./functional-regression.mjs");

@@ -90,11 +90,16 @@ test('a 412 preserves the local draft and allows cancelling navigation', async (
     });
   });
   await changeDescription(page, 'Preserved conflicted draft');
-  const dialog = page.waitForEvent('dialog');
-  await page.locator(`a[href="/workspace/projects/${E2E_PROJECT_ID}/info"]`).first().click();
-  const warning = await dialog;
-  expect(warning.message()).toContain('latest changes are not saved');
-  await warning.dismiss();
+  // Dismiss immediately, even when the browser blocks the navigation click.
+  const [message] = await Promise.all([
+    page.waitForEvent('dialog').then(async (warning) => {
+      const text = warning.message();
+      await warning.dismiss();
+      return text;
+    }),
+    page.locator(`a[href="/workspace/projects/${E2E_PROJECT_ID}/info"]`).first().click(),
+  ]);
+  expect(message).toContain('latest changes are not saved');
   await expect(page).toHaveURL(new RegExp(`/projects/${E2E_PROJECT_ID}/modeling$`));
   expect(api.getSpecContent()).toBe(SOURCE);
   await page.getByRole('button', { name: 'Code Editor', exact: true }).click();

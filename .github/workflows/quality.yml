@@ -20,17 +20,29 @@ defaults:
 
 jobs:
   quality:
-    name: Quality checks
+    name: Quality checks (${{ matrix.suite }})
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          [
+            workspace,
+            backend,
+            playwright,
+            source,
+            live,
+            coordination,
+            transport,
+            hardening,
+          ]
     permissions:
       contents: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     env:
       CI: "true"
       NODE_VERSION: "24"
       TURBO_TELEMETRY_DISABLED: "1"
-      TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-      TURBO_SCM_HEAD: ${{ inputs.revision }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,51 +65,38 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
-      - name: Restore Turborepo cache
-        id: turbo-cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml', 'turbo.json') }}-${{ inputs.revision }}
-          restore-keys: |
-            turbo-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml', 'turbo.json') }}-
-            turbo-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Verify dependency compatibility
-        run: pnpm test:dependencies
-
-      - name: Verify release publication conditions
-        run: pnpm test:release
-
-      - name: Check lockstep versions and release coverage
+      - name: Run all workspace checks and runner tests
+        if: matrix.suite == 'workspace'
+        env:
+          CI_NODE_VERSION: ${{ steps.node.outputs.node-version }}
         run: |
           pnpm check:versions
-          pnpm test:versions
+          pnpm exec turbo run lint typecheck test build --force --output-logs=new-only
+          node --test scripts/*.spec.mjs scripts/*.spec.mts
 
-      - name: Run affected quality checks
-        if: ${{ !inputs.full }}
-        env:
-          CI_NODE_VERSION: ${{ steps.node.outputs.node-version }}
-        run: pnpm exec turbo run lint typecheck test build --affected --cache=local:rw --output-logs=new-only
+      - name: Build real service dependencies
+        if: matrix.suite != 'workspace'
+        run: pnpm exec turbo run build --filter=@apiora/backend --filter=@apiora/linter
 
-      - name: Run all quality checks
-        if: ${{ inputs.full }}
-        env:
-          CI_NODE_VERSION: ${{ steps.node.outputs.node-version }}
-        run: pnpm exec turbo run lint typecheck test build --cache=local:rw --output-logs=new-only
-
-      - name: Verify the API and worker with S3-compatible storage
+      - name: Run all backend integration and E2E tests
+        if: matrix.suite == 'backend'
         run: |
-          pnpm exec turbo run build --filter=@apiora/backend --filter=@apiora/linter
-          pnpm --filter @apiora/backend exec jest --config test/jest-integration.json --runInBand --testPathPatterns=ruleset-source-storage
+          pnpm --filter @apiora/backend exec jest --config test/jest-integration.json --runInBand
           pnpm --filter @apiora/backend exec jest --config test/jest-e2e.json --runInBand
 
-      - name: Save Turborepo cache
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.turbo-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml', 'turbo.json') }}-${{ inputs.revision }}
+      - name: Prepare Chromium
+        if: contains(fromJSON('["playwright","source","live"]'), matrix.suite)
+        run: |
+          pnpm exec turbo run build --filter='@apiora/frontend^...'
+          pnpm --filter @apiora/frontend exec playwright install --with-deps chromium
+
+      - name: Run isolated real-service suite
+        if: matrix.suite != 'workspace' && matrix.suite != 'backend'
+        env:
+          NG_CLI_ANALYTICS: "false"
+          NG_BUILD_MAX_WORKERS: "2"
+          SUITE: ${{ matrix.suite }}
+        run: bash scripts/verify-source-intent.sh "$SUITE"

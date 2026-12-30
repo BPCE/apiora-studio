@@ -521,13 +521,7 @@ export class ProjectSecurityPage implements OnInit {
         this.securityForm.set(parseSecurityFromOpenApiYaml(content));
         this.allowFormSessionExport = false;
         this.formRevision.update((revision) => revision + 1);
-        bootstrapSessionAfterPageHydrate(
-          this.specSession,
-          this.projectId,
-          content,
-          this.buildExportYaml(),
-          this.buildCurrentYaml(),
-        );
+        bootstrapSessionAfterPageHydrate(this.specSession, this.projectId, content);
         rememberProjectWorkspaceBundle(
           this.projectId,
           project,
@@ -662,8 +656,7 @@ export class ProjectSecurityPage implements OnInit {
     this.allowFormSessionExport = true;
     this.formRevision.update((revision) => revision + 1);
 
-    const yaml = this.buildCurrentYaml();
-    applyCodeEditorYaml(this.specSession, this.projectId, text, yaml);
+    applyCodeEditorYaml(this.specSession, this.projectId, text);
     if (this.autoSaveEnabled) {
       this.specPersist.enqueue();
     }

@@ -181,3 +181,24 @@ without changing those assertions.
 Builds and typechecks passed. Lint retained four existing accessibility
 warnings. Prettier still flags existing markup in Info, Endpoints, Needs
 and Security. The added project ID bindings match the formatter.
+
+## Complete-source admission after a public editor change
+
+Review baseline `63cfa487f3f57564562f6cb227fb0dbcc1006028`. Uncommitted P0 on `fix/contract-metadata-admission-boundary`. See the [functional record](functional-regression.md#studio-metadata-admission-boundary) for the candidate identity and checks.
+
+| Representation | Ownership and checks |
+| --- | --- |
+| Imported or replacement YAML | The complete submitted source must fit admission. External contracts may have no Studio blocks. |
+| Ace buffer | Editable public YAML. A local size check provides early feedback. Passing it cannot authorize a save. |
+| Export | The public projection, preserving source layout. Private root extensions are excluded. |
+| Private Studio blocks | Existing form state, including explicit empty values, belongs to the project. A form edit can change it without a public change. |
+| Complete working YAML | The session reconciles public edits with private state. This is the PUT candidate and the recovery download when hidden content pushes it over budget. |
+| Durable YAML | Only a verified revision advances the saved state. Rejected local content does not replace the snapshot. |
+
+The initial page code already built persisted YAML from form snapshots. The session split in #73 retained that design. The round-trip work in #232 protected public text and the admission hardening in #285 checked the full save body before sending it. The original boundary test renamed a property through the targeted Modeling AST. It never invoked all six pages' shared Code Editor rebuild path.
+
+A fresh external import had no private blocks. The editor kept 20,000 lines after one keypress. Rebuilding the form synthesized Needs (12 lines), Endpoints (3), Modeling request bodies (3), responses (3) and parameters (3). These were new default values, not duplicates or user-supplied metadata. The complete candidate measured 20,024 lines. The browser correctly refused it before HTTP. Both client and backend enforce the same complete-source limit of 20,000 lines and 500,000 UTF-16 units. A final LF terminates the last line.
+
+Hydration now uses the supplied complete content. Code edits use actual session metadata without serializing every form. The merge retains original private text for edits before or after hidden regions when stripping the result reproduces the exact requested public source. General replacements still use the existing semantic merge if that check fails. Do not infer arbitrary source-layout preservation for edits spanning multiple private regions. Form changes retain their separate write path.
+
+When real private content causes overflow, retain the draft, offer the complete download, warn before leaving and require reduction. The PUT guard, ETag, revision, upload and publication protocols are unchanged. Studio metadata always counts.

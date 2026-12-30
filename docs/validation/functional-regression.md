@@ -258,3 +258,40 @@ Both new cases reproduced late initialization of an obsolete mount on the baseli
 **Failure investigation.** The initial overlapping run passed 102 of 103 mocked tests and all nine live tests. The 50,000-line legacy Modeling case timed out at the existing 15-second Swagger visibility assertion. Its snapshot contained all 9,999 models and the preview loading status before Code Editor activation. The unchanged benchmark passed alone in 42.5 seconds overall. The entire mocked partition then ran before the production and live suites. All passed with the original timeouts and assertions. Concurrent load is a possible contributor. A precise cause was not established. Treat this as a timing risk for highly parallel runs.
 
 Production builds, typechecks, lint, changed-file formatting and diff checks passed. Existing accessibility, stylesheet budget and CommonJS warnings remain. No mandatory check was skipped. The [memory audit](./angular-performance-audit.md#p23-memory-and-lifecycle) separates the optional measurement experiments from the functional gate.
+
+## Studio metadata admission boundary
+
+Final baseline `63cfa487f3f57564562f6cb227fb0dbcc1006028` after the dependency updates in #347 and #348. The first run used `284f3406b469f6efc618a5fed3470220f48217b9`. Both baselines reproduced the missing PUT and both candidates passed on separate isolated environments. Local implementation fingerprint `6efd3925265b04ad098455597f499f8d4860a37fb12a218e7a851d133c6e8889`. Hash the concatenation of sorted changed and new source and test paths, each followed by a zero byte and its raw SHA-256 digest. Exclude documentation and generated files. No new commit was created. See the [admission analysis](large-contract-support-audit.md#complete-source-admission-after-a-public-editor-change).
+
+Run the additional mode on the disposable environment after building the frontend. The baseline intentionally times out awaiting the missing PUT after a valid title edit.
+
+```bash
+node scripts/angular-performance-audit.mjs "$APIORA_REVIEW_STATE" apps/frontend/dist/frontend metadata "$A/metadata.json"
+```
+
+The original round-trip suite failed five new assertions before correction. Both Chromium cases now pass. An external 20,000-line YAML document remains byte-exact outside the typed character. A second project has 19,999 visible lines and a private line. Inserting a newline produces a real overflow. The full draft download matches the rejected text including its private block. The saved source, revision, ETag and counts of jobs, promotions and revisions remain unchanged. Reducing the source and editing again yields exactly one new revision and job. Public export excludes private data.
+
+| Check | Result |
+| --- | --- |
+| Unit and script inventories | 1,450 unit including 675 frontend, plus 99 script and runner tests |
+| Services | 103 backend integration, 76 backend E2E and 38 worker integration tests. No recurrence of the prior login failure |
+| Browser | 103 Playwright scenarios plus nine real-service cases, one worker and zero retries |
+| Production browser gate | 20 core, four cycles, 13 admission, one exact boundary, two business and 23 interactions. Three historical bundles verified before execution. Zero browser errors or blocked requests |
+| Live | YAML 1, Modeling 26, Paths 9. Coordination, transport and hardening passed including expiry and recovery. Zero retained objects among 660 tracked |
+| Builds and quality | 16 forced builds and 24 forced quality tasks. Explicit application, spec, browser and coordination typechecks passed. No dependency audit findings. Frontend lint reported four warnings. Standalone Prettier also flagged existing indentation and wrapping in Endpoints, Needs and Security. No broad style rewrite |
+| Production comparison | Identical backend (330) and worker (8) executable hashes. 617 of 645 browser JS/CSS files match by path and digest. Initial Angular bundle 834.71 to 834.75 kB. Same 1,694 production dependency name/version pairs |
+
+First run on Chromium 161.0.8219.4, production bundles, one external 19,950-line project per variant, equal-length distinct titles. Alternate build order each round. Open a fresh context, enter Modeling and Code Editor, insert one character into the title, measure through two animation frames, observe the PUT and await current publication. Six rounds per build. All six baseline saves contained 19,974 lines. All six candidate saves contained 19,950. Median key times were 28.3 and 26.8 ms respectively, maxima 29.7 and 29.4 ms. Median acknowledgement times including debounce were 1,046 and 1,008 ms. No blocking time in the key samples. The small sample cannot establish statistical equivalence or production capacity.
+
+At the exact boundary the candidate recorded 34.0 and 29.9 ms to the frame measurement and 1,019 and 1,053 ms through the PUT for external and protected sources respectively. The baseline has no successful acknowledgement to compare there. The final disposable database had no incomplete promotions or projects without revisions. Services were stopped.
+
+
+On the final baseline the same six alternating rounds again yielded 19,974 versus 19,950 persisted lines, zero key blocking time, key medians of 29.3 versus 28.3 ms and acknowledgement medians of 1,044.5 versus 1,006.0 ms. The candidate key maximum was higher (35.6 versus 29.7 ms). There is no consistent median regression or evidence of equivalent tail latency. At 20,000 lines the candidate measured 34.7 and 22.6 ms with PUT responses at 1,000 and 1,016 ms. All 63 existing production browser cases and both added cases passed. The two suites ran with no automatic retries. No HTTP 401 recurred. The second service teardown followed 256 successful jobs, 24 superseded jobs, zero pending promotions and zero orphan projects.
+
+### Shared anchors at the metadata boundary
+
+On the Info step, removing the public definition of an anchor referenced by a private custom extension produced two distinct failures. Main at `dd84c4c315244e8934a1fc322d35443d646592aa` saved the edited public contract with HTTP 200 but omitted the custom block. The initial P0 candidate at `7fe28b05a7b0fa315e99f29a853c07fb6ae35ed8` sent an unresolved private alias and received HTTP 500. The visible editor string was correct in both cases.
+
+Public edits must retain the previous private value unless a Studio form explicitly supplies a new value. The corrected patch checks resolved private values on the already parsed source and candidate when aliases are possible. If resolution fails or changes the value, the semantic fallback materializes the original private payload. This may change private comments, spelling and alias identity. Merge sources are checked with merge processing both on and off. Double-quoted escaped keys require decoded ownership checks. For the reverse dependency, a public alias of a private definition, the existing projection retains the entire source to avoid a dangling public alias. This remains a limitation for a public-only export.
+
+The metadata browser probe now also edits the anchor through Ace and checks both the exact request and the stored source. Unit coverage includes redefinition, renaming, interleaving, escaped keys and the complete line budget after materialization.

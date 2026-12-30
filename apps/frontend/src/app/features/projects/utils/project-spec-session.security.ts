@@ -2,6 +2,7 @@ import {
   buildGlobalSecurityArray,
   buildSecuritySchemesComponent,
   inspectModelingYaml,
+  renderFormMutation,
   type OpenApiSecurityForm,
 } from '@apiora/studio-spec';
 import { isMap, isScalar, parseDocument } from 'yaml';
@@ -105,5 +106,5 @@ export function patchSecurityYaml(
       }
     }
   }
-  return document.toString({ lineWidth: 0, verifyAliasOrder: true });
+  return renderFormMutation(source, document);
 }

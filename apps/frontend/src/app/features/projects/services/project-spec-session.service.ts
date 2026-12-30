@@ -1,7 +1,9 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 
 import { isOpenApiStudioContentTooLarge, type ProjectSpecResponse } from '@apiora/contracts';
 import type { ModelingYamlDocument, OpenApiDocument } from '@apiora/studio-spec';
+
+import { sessionCandidate } from '../utils/project-spec-session.hydrate';
 
 export type ProjectSpecOrigin = 'form' | 'code' | 'server';
 
@@ -34,7 +36,7 @@ export type ProjectSpecSessionEntry = {
 export class ProjectSpecSessionService {
   private readonly entries = new Map<string, ProjectSpecSessionEntry>();
   /** Bumped on every set/clear — cheap cache key (avoids comparing multi-MB YAML). */
-  private revision = 0;
+  private readonly revision = signal(0);
   // Only GET/PUT responses carry a server revision. Hydrated form snapshots do not.
   private readonly serverSpecs = new Map<string, ProjectSpecResponse>();
   private readonly acknowledgedYaml = new Map<string, string>();
@@ -51,14 +53,20 @@ export class ProjectSpecSessionService {
   }
 
   hasOversizedDraft(projectId: string): boolean {
+    this.revision();
     if (this.recoveryDraft(projectId)) return true;
     const entry = this.get(projectId);
     return (
       !!entry &&
       entry.origin !== 'server' &&
-      entry.persistedYaml !== this.getAcknowledgedYaml(projectId) &&
-      isOpenApiStudioContentTooLarge(entry.persistedYaml)
+      sessionCandidate(entry) !== this.getAcknowledgedYaml(projectId) &&
+      isOpenApiStudioContentTooLarge(sessionCandidate(entry))
     );
+  }
+
+  workingSource(projectId: string): string | undefined {
+    const entry = this.get(projectId);
+    return (entry && sessionCandidate(entry)) || undefined;
   }
 
   recoveryDraft(projectId: string): string | undefined {
@@ -133,17 +141,17 @@ export class ProjectSpecSessionService {
   }
 
   getRevision(): number {
-    return this.revision;
+    return this.revision();
   }
 
   set(projectId: string, entry: ProjectSpecSessionEntry): void {
-    this.revision += 1;
+    this.revision.update((value) => value + 1);
     this.entries.set(projectId, entry);
     this.modelingDocuments.delete(projectId);
   }
 
   clear(projectId?: string): void {
-    this.revision += 1;
+    this.revision.update((value) => value + 1);
     if (projectId) {
       this.entries.delete(projectId);
       this.oversizedDrafts.delete(projectId);

@@ -228,8 +228,10 @@ test('reusable examples are reordered in components.examples', async ({ page }) 
 });
 
 test('benchmark large-contract drops and record save and preview counts', async ({
-  page,
+  browser,
 }, testInfo) => {
+  // Five cold page loads share one test. Keep interaction checks on their normal deadlines.
+  testInfo.setTimeout(180_000);
   const measurements: Record<string, number>[] = [];
   for (const targetLines of [1000, 3000, 10000, 20000, 50000]) {
     const count = Math.ceil((targetLines - 7) / 5);
@@ -251,6 +253,9 @@ test('benchmark large-contract drops and record save and preview counts', async 
     expect(countOpenApiContentLines(source)).toBe(targetLines);
     expect(isOpenApiStudioContentTooLarge(source)).toBe(legacy);
     if (targetLines === 20_000) expect(source.length).toBeGreaterThan(498_000);
+    // Give each size a fresh renderer and independent API routes.
+    const page = await browser.newPage();
+    await seedWorkspaceAuth(page);
     const api = await installMockedProjectApi(page, source);
     let saves = 0;
     const onRequest = (request: { method(): string; url(): string }) => {
@@ -258,7 +263,9 @@ test('benchmark large-contract drops and record save and preview counts', async 
     };
     page.on('request', onRequest);
     await openProjectStep(page, 'modeling');
-    await expect(page.locator('.swagger-ui .info')).toBeVisible();
+    const rows = page.locator('.modeling-explorer__model-row');
+    await rows.nth(1).waitFor({ state: 'visible', timeout: 60_000 });
+    await expect(page.locator('.swagger-ui .info')).toBeVisible({ timeout: 60_000 });
     await page.evaluate(() => {
       const probe = { swaggerRenders: 0, handlerMs: 0 };
       const target = window as unknown as {
@@ -284,7 +291,6 @@ test('benchmark large-contract drops and record save and preview counts', async 
       };
       document.addEventListener('keydown', measure, true);
     });
-    const rows = page.locator('.modeling-explorer__model-row');
     await rows
       .nth(1)
       .getByRole('button', { name: /^Reorder/ })
@@ -330,9 +336,7 @@ test('benchmark large-contract drops and record save and preview counts', async 
     expect(api.getSpecRevision()).toBe(2);
     expect(isOpenApiStudioContentTooLarge(api.getSpecContent())).toBe(false);
     page.off('request', onRequest);
-    // Leave the active project before removing its mocked API routes.
-    await page.goto('about:blank');
-    await page.unrouteAll({ behavior: 'wait' });
+    await page.close();
   }
   await testInfo.attach('modeling-drop-benchmark.json', {
     body: JSON.stringify(measurements, null, 2),
