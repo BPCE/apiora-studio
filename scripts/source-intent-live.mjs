@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 
 const frontend = createRequire(resolve("apps/frontend/package.json"));
-const { chromium } = frontend("@playwright/test");
+const { chromium, expect } = frontend("@playwright/test");
 const { parse } = frontend("yaml");
 const { loadProjectSpecState, buildProjectPersistedYaml } = frontend(
   "@apiora/studio-spec",
@@ -169,6 +169,27 @@ async function api(path, method = "GET", body, etag) {
   assert.ok(res.ok, "API " + method + " " + res.status);
   return res.json();
 }
+// Provision the existing volume specs with independent, published projects.
+async function prepareVolumeSessions(path) {
+  const sessions = {};
+  for (const [label, source] of Object.entries({ small, large })) {
+    const { id } = await api("import", "POST", {
+      content: source.replace(title, title + " " + label),
+    });
+    await expect
+      .poll(() => api(id + "/lint"), { timeout: 60000 })
+      .toMatchObject({
+        status: "succeeded",
+        quality: "complete",
+        stale: false,
+      });
+    const { total } = await api(id + "/lint");
+    assert.ok(label === "small" ? total > 0 && total <= 20 : total > 20);
+    sessions[label] = { baseUrl: state.api, token: state.token, projectId: id };
+  }
+  writeFileSync(path, JSON.stringify(sessions), { mode: 0o600, flag: "wx" });
+}
+
 // Count parser and serializer entries, not internal AST visits.
 function countCalls(code) {
   return code.replace(
@@ -191,6 +212,8 @@ assert.equal(cases.length, required[profile]);
 const browser = await chromium.launch();
 let failed = 0;
 try {
+  if (profile === "core" && process.env.BENCHMARK_SESSIONS)
+    await prepareVolumeSessions(process.env.BENCHMARK_SESSIONS);
   const existing = await pool.query(
     "select id from projects where workspace_id=$1 and title=$2",
     [state.workspaceId, parse(cases[0].source).info.title],
