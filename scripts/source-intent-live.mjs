@@ -470,6 +470,17 @@ try {
             ?.includes('whos: "second"'),
         );
       }
+      const expectRefusal =
+        ["exactLines", "exactUnits", "recovery"].includes(name) &&
+        ["whos", "ace"].includes(action);
+      // The PUT may still be in flight after the debounce on loaded runners.
+      // Observe the response before reading the durable revision and job count.
+      if (!expectRefusal) {
+        await frontend("@playwright/test")
+          .expect.poll(() => puts.length, { timeout: 15000 })
+          .toBe(profile === "race" ? 2 : 1);
+      }
+      // Keep the observation window for unsolicited or duplicate saves.
       await page.waitForTimeout(1800);
       const data = await page.evaluate(() => {
         const h = window.host,
@@ -675,12 +686,7 @@ try {
       check(equal(origin.tags, target.tags), "tags");
       check(data.local === candidate, "draft");
       const rejected = isOpenApiStudioContentTooLarge(candidate);
-      check(
-        rejected ===
-          (["exactLines", "exactUnits", "recovery"].includes(name) &&
-            ["whos", "ace"].includes(action)),
-        "admission",
-      );
+      check(rejected === expectRefusal, "admission");
       check(!dialogs.length, "dialog");
       check(!errors.length, "runtime");
       if (profile === "conflict") {
