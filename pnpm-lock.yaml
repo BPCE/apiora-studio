@@ -73,7 +73,7 @@ overrides:
   uuid@10: 11.1.1
   sigstore@4: 4.1.1
   svgo@3: 3.3.5
-  tar@7: 8.0.2
+  tar@7: 8.1.9
   terser@5: 5.51.4
   test-exclude@6: 8.0.0
   tmp: 0.2.7
@@ -11941,6 +11941,10 @@ packages:
 
   tar@8.0.2:
     resolution: {integrity: sha512-1keL/dBVXwzliTinVjILeV/qZ2K3NNVFpg4JM1h3REOUJFamSLZmzVbCJXS6mF91//NwSaCbQ0gqmNwzE+ExCA==}
+    engines: {node: '>=22'}
+
+  tar@8.1.9:
+    resolution: {integrity: sha512-Plyss5boVYRxjz6MJKWsEvXdCsIHqIheY/E/ZqbNIbsPhh0IBIvfumnSHzjeZT3tNV3k5+37+YR5sGoFi9ZIBg==}
     engines: {node: '>=22'}
 
   teex@1.0.1:
@@ -25604,7 +25608,7 @@ snapshots:
       proc-log: 6.1.0
       sigstore: 4.1.1(supports-color@11.0.0)
       ssri: 13.0.1
-      tar: 8.0.2
+      tar: 8.1.9
     transitivePeerDependencies:
       - supports-color
 
@@ -27600,6 +27604,8 @@ snapshots:
       - react-native-b4a
 
   tar@8.0.2: {}
+
+  tar@8.1.9: {}
 
   teex@1.0.1:
     dependencies:
