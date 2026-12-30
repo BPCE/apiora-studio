@@ -146,6 +146,8 @@ for (const scenario of [
       setInterval(() => {}, 1000);
     `,
       );
+      // Make the orchestrator the direct parent even when /bin/sh forks (dash).
+      const prefix = scenario === "signal" ? "exec " : "";
       const runner = join(directory, "runner.mts");
       writeFileSync(
         runner,
@@ -155,7 +157,7 @@ for (const scenario of [
         cwd: ${JSON.stringify(directory)},
         inputs: engineInputs(${JSON.stringify(directory)}),
         shutdownMs: 300,
-        commands: [['test', ${JSON.stringify(`${quote(process.execPath)} ${quote(app)} ${scenario}`)}]],
+        commands: [['test', ${JSON.stringify(`${prefix}${quote(process.execPath)} ${quote(app)} ${scenario}`)}]],
       });
     `,
       );

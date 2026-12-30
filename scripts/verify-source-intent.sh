@@ -43,7 +43,11 @@ node scripts/modeling-review-environment.mjs start >"$scratch/review.json"
 review=$(node -p "require(process.argv[1]).directory" "$scratch/review.json")
 export APIORA_REVIEW_STATE="$review/state.json"
 case "$mode" in
-  coordination) node scripts/revision-coordination-live.mjs "$APIORA_REVIEW_STATE"; exit 0 ;;
+  coordination)
+    node scripts/angular-performance-audit.mjs "$APIORA_REVIEW_STATE" provision
+    node scripts/revision-coordination-live.mjs "$APIORA_REVIEW_STATE"
+    exit 0
+    ;;
   transport) node scripts/revision-coordination-live.mjs "$APIORA_REVIEW_STATE" transport; exit 0 ;;
   hardening) node --expose-gc --max-old-space-size=640 scripts/revision-coordination-live.mjs "$APIORA_REVIEW_STATE" hardening; exit 0 ;;
 esac
@@ -71,15 +75,15 @@ if [[ $mode == performance ]]; then
   exit 0
 fi
 
-(cd apps/frontend && exec node_modules/.bin/ng serve --watch=false --host 127.0.0.1 --port 4270) &
+(cd apps/frontend && exec node_modules/.bin/ng serve --watch=false --host 127.0.0.1 --port 4200) &
 frontend=$!
 for i in {1..120}; do
   kill -0 "$frontend"
-  if curl -fsS http://127.0.0.1:4270/ >/dev/null; then break; fi
+  if curl -fsS http://127.0.0.1:4200/ >/dev/null; then break; fi
   sleep 1
 done
-curl -fsS http://127.0.0.1:4270/ >/dev/null
-export E2E_SKIP_WEBSERVER=1 E2E_PORT=4270 E2E_BASE_URL=http://127.0.0.1:4270
+curl -fsS http://127.0.0.1:4200/ >/dev/null
+export E2E_SKIP_WEBSERVER=1 E2E_PORT=4200 E2E_BASE_URL=http://127.0.0.1:4200
 if [[ $mode == live || $mode == regression ]]; then
   YAML_REVIEW_FRONTEND_URL=$E2E_BASE_URL node scripts/yaml-ast-final-review-live.mjs "$APIORA_REVIEW_STATE"
   MODELING_REVIEW_FRONTEND_URL=$E2E_BASE_URL node scripts/modeling-review-live.mjs "$APIORA_REVIEW_STATE"
@@ -88,11 +92,11 @@ if [[ $mode == live || $mode == regression ]]; then
 fi
 if [[ $mode == source || $mode == regression ]]; then
   for profile in edges race conflict operations matrix; do
-    node scripts/source-intent-live.mjs "$APIORA_REVIEW_STATE" 4270 "$profile"
+    node scripts/source-intent-live.mjs "$APIORA_REVIEW_STATE" 4200 "$profile"
   done
 fi
 if [[ $mode == playwright || $mode == regression ]]; then
   export BENCHMARK_SESSIONS="$scratch/sessions.json"
-  node scripts/source-intent-live.mjs "$APIORA_REVIEW_STATE" 4270 core
+  node scripts/source-intent-live.mjs "$APIORA_REVIEW_STATE" 4200 core
   pnpm --filter @apiora/frontend exec playwright test --forbid-only --retries=0 --reporter=list,../../scripts/require-playwright.mjs
 fi

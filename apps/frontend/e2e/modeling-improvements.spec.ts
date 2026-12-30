@@ -230,6 +230,8 @@ test('reusable examples are reordered in components.examples', async ({ page }) 
 test('benchmark large-contract drops and record save and preview counts', async ({
   page,
 }, testInfo) => {
+  // Five cold page loads share one test. Keep interaction checks on their normal deadlines.
+  testInfo.setTimeout(180_000);
   const measurements: Record<string, number>[] = [];
   for (const targetLines of [1000, 3000, 10000, 20000, 50000]) {
     const count = Math.ceil((targetLines - 7) / 5);
@@ -258,7 +260,7 @@ test('benchmark large-contract drops and record save and preview counts', async 
     };
     page.on('request', onRequest);
     await openProjectStep(page, 'modeling');
-    await expect(page.locator('.swagger-ui .info')).toBeVisible();
+    await expect(page.locator('.swagger-ui .info')).toBeVisible({ timeout: 60_000 });
     await page.evaluate(() => {
       const probe = { swaggerRenders: 0, handlerMs: 0 };
       const target = window as unknown as {
