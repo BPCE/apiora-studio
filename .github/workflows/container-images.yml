@@ -226,48 +226,15 @@ jobs:
             docker exec "$container" wget --quiet --spider "http://127.0.0.1:8080/$path"
           done
 
-      - name: Check BusyBox HTTP and OpenSSL exposure in scanned images
-        if: github.event_name == 'pull_request'
-        run: |
-          set -euo pipefail
-          opts=(--rm --network none --cap-drop ALL --security-opt no-new-privileges)
-          for repo in "$BACKEND_IMAGE" "$LINTER_IMAGE" "$FRONTEND_IMAGE" "$DOCS_IMAGE"; do
-            image="$repo:$IMAGE_TAG"
-            docker image inspect --format '{{.Id}} {{json .Config.Entrypoint}} {{json .Config.Cmd}}' "$image"
-            echo "$repo"
-            docker run "${opts[@]}" --read-only --entrypoint /bin/sh "$image" -ec '
-              cat /etc/alpine-release
-              apk info -v | grep -E "^(busybox|ssl_client|libcrypto3|libssl3|git-|libcurl-|nginx-)"
-              applets=$(busybox --list)
-              if echo "$applets" | grep -qx httpd; then
-                echo "BusyBox httpd present"
-              else
-                echo "BusyBox httpd absent"
-              fi
-              command -v httpd || echo "No httpd on PATH"
-              find / -xdev \( -name cgi-bin -o -name "*.cgi" \) -print 2>/dev/null || echo "Some paths unreadable"
-              for bin in /usr/sbin/nginx /usr/local/bin/node /usr/libexec/git-core/git-remote-https /usr/bin/ssl_client; do
-                if test -x "$bin"; then echo "$bin"; ldd "$bin"; fi
-              done
-            '
-            docker run "${opts[@]}" --read-only --entrypoint cat "$image" /usr/lib/libcrypto.so.3 > "$RUNNER_TEMP/crypto.so"
-            nm -D "$RUNNER_TEMP/crypto.so" > "$RUNNER_TEMP/crypto.symbols"
-            grep X509v3_addr_validate_path "$RUNNER_TEMP/crypto.symbols" || echo "No exported RFC 3779 address validator"
-            case "$repo" in
-              "$DOCS_IMAGE"|"$FRONTEND_IMAGE")
-                docker run "${opts[@]}" --add-host backend:127.0.0.1 "$image" nginx -T > "$RUNNER_TEMP/nginx-config"
-                grep -E '^[[:space:]]*(listen|ssl|proxy_pass|fastcgi_pass|uwsgi_pass|scgi_pass)' "$RUNNER_TEMP/nginx-config"
-                ;;
-              *)
-                docker run "${opts[@]}" --read-only --entrypoint node "$image" -p                   'JSON.stringify({openssl:process.versions.openssl, shared:process.config.variables.node_shared_openssl, tlsOverride:process.env.NODE_TLS_REJECT_UNAUTHORIZED === "0"})'
-                ;;
-            esac
-          done
+      - name: Verify absence of BusyBox httpd in each scanned image
+        id: busybox
+        run: bash .github/security/busybox-vex.sh
 
       - name: Select image scan policy
         id: grype-policy
         if: ${{ !cancelled() }}
         env:
+          BUSYBOX_VEX: ${{ steps.busybox.outputs.document }}
           EXPIRES_ON: "2026-12-01"
         run: |
           today="$(date -u +%F)"
@@ -276,6 +243,9 @@ jobs:
             cp .github/grype-image-exceptions.yml "$config"
           else
             printf 'ignore: []\n' > "$config"
+          fi
+          if [[ -n "$BUSYBOX_VEX" ]]; then
+            printf 'vex-documents: ["%s"]\n' "$BUSYBOX_VEX" >> "$config"
           fi
           printf 'config=%s\n' "$config" >> "$GITHUB_OUTPUT"
 
