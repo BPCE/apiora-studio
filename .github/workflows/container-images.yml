@@ -226,10 +226,15 @@ jobs:
             docker exec "$container" wget --quiet --spider "http://127.0.0.1:8080/$path"
           done
 
+      - name: Verify absence of BusyBox httpd in each scanned image
+        id: busybox
+        run: bash .github/security/busybox-vex.sh
+
       - name: Select image scan policy
         id: grype-policy
         if: ${{ !cancelled() }}
         env:
+          BUSYBOX_VEX: ${{ steps.busybox.outputs.document }}
           EXPIRES_ON: "2026-12-01"
         run: |
           today="$(date -u +%F)"
@@ -238,6 +243,9 @@ jobs:
             cp .github/grype-image-exceptions.yml "$config"
           else
             printf 'ignore: []\n' > "$config"
+          fi
+          if [[ -n "$BUSYBOX_VEX" ]]; then
+            printf 'vex-documents: ["%s"]\n' "$BUSYBOX_VEX" >> "$config"
           fi
           printf 'config=%s\n' "$config" >> "$GITHUB_OUTPUT"
 
