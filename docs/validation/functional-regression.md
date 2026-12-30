@@ -332,3 +332,13 @@ The main immediately before #352 and the current main were both `dd84c4c315244e8
 A 20,000-line generated fixture failed on main and on #352 before navigation. Whole-document YAML serialization moved an inline comment and inserted whitespace, producing 20,002 lines. That guard result was accurate. Only when normal serialization would make an admitted source oversized, the new fallback tries moving complete source rows using fresh AST offsets. It reparses the candidate and requires the same checked serialization as the original AST move. Unsupported layouts retain the existing safe behavior. Normal documents keep their existing mutation path. No admission ceiling changed.
 
 The new cases cover small, 10,000, 19,999 and 20,000 lines and 500,000 UTF-16 units. They exercise optional Needs metadata, repeated drags, pending and completed saves, the six steps, Swagger projection order, form and Ace changes, revision ETags, current publication identity and one job and Spectral execution per move. The real oversized case retains a complete downloadable draft and checks the durable ETag and job count. Leaving even within the same project can unmount an editor whose live oversized text has not been applied to the session. Keep the explicit warning in that case, including reload protection.
+
+### Paths follow-up after the form mutation fix
+
+The dependent change now runs the navigation suite in Quality, alongside the
+[structured contract tests](source-intent.md). Six navigation fixtures passed
+locally against the API and worker. The 10,000-line journey repeats the complete
+100-line interaction, including two moves, the Whos edit, public source editing,
+publication and genuine oversize recovery. Padding isolates boundary behavior.
+The separate 360-operation scenario and private acceptance runs exercise actual
+schema and operation density. Synthetic navigation timings do not predict production latency.

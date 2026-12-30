@@ -23,6 +23,7 @@ export async function pathsNavigation({
     { lines: 19999, metadata: true },
     { lines: 10000, metadata: false },
     { lines: 10000, metadata: true, wide: true },
+    { lines: 10000, metadata: true, journey: true },
     { lines: 100, metadata: true, journey: true },
   ];
   for (const { lines, metadata, wide, journey } of fixtures) {
