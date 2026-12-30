@@ -1,3 +1,4 @@
+import { applyFormChanges } from '../../utils/project-spec-session.form';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -66,6 +67,8 @@ import {
   httpBaseDisplayLabel,
   mergeEndpointErrorSchemas,
   normalizeEndpointPath,
+  type FormChange,
+  serializeEndpointsForExtension,
   type OpenApiEndpointsDoc,
   parseEndpointsFromOpenApiYaml,
   reconcileEndpointsWithPathRows,
@@ -79,10 +82,7 @@ import {
   type OpenApiSpecExtras,
 } from '@apiora/studio-spec';
 import { type OpenApiNeedsForm } from '@apiora/studio-spec';
-import {
-  parsePathsFromOpenApiPathsObject,
-  parsePathsFromOpenApiYaml,
-} from '@apiora/studio-spec';
+import { parsePathsFromOpenApiPathsObject, parsePathsFromOpenApiYaml } from '@apiora/studio-spec';
 import {
   buildGlobalSecurityArray,
   buildSecuritySchemesComponent,
@@ -101,7 +101,6 @@ import { scheduleSyncProjectCurrentStep } from '../../utils/project-current-step
 import { initHorizontalSplitResizer } from '../../utils/horizontal-split-resizer';
 import {
   applyCodeEditorYaml,
-  applyFormExport,
   bootstrapSessionAfterPageHydrate,
   createProjectSpecPersistHost,
   mergeInfoWithLatestProjectState,
@@ -227,17 +226,20 @@ export class ProjectEndpointsPage implements OnInit {
     }
     const base = httpBaseDisplayLabel(this.infoSnapshot());
     return list.filter((ep) => {
-      const hay = `${ep.method} ${ep.path} ${base} ${ep.action} ${ep.description} ${ep.tag}`.toLowerCase();
+      const hay =
+        `${ep.method} ${ep.path} ${base} ${ep.action} ${ep.description} ${ep.tag}`.toLowerCase();
       return hay.includes(q);
     });
   });
 
   protected readonly httpBaseLabel = computed(() => httpBaseDisplayLabel(this.infoSnapshot()));
 
-  protected readonly modelingBuildContext = computed((): EndpointOpenApiBuildContext => ({
-    requestBodySchemas: this.studioExtensions().modelingRequestBodies,
-    responseSchemas: this.studioExtensions().modelingResponses,
-  }));
+  protected readonly modelingBuildContext = computed(
+    (): EndpointOpenApiBuildContext => ({
+      requestBodySchemas: this.studioExtensions().modelingRequestBodies,
+      responseSchemas: this.studioExtensions().modelingResponses,
+    }),
+  );
 
   protected readonly modelingParametersList = computed(
     () => this.studioExtensions().modelingParameters?.parameters ?? [],
@@ -501,10 +503,7 @@ export class ProjectEndpointsPage implements OnInit {
     URL.revokeObjectURL(url);
   }
 
-  private resolveEndpointsDoc(
-    content: string,
-    pathsObject?: unknown,
-  ): OpenApiEndpointsDoc {
+  private resolveEndpointsDoc(content: string, pathsObject?: unknown): OpenApiEndpointsDoc {
     const parsed = parseEndpointsFromOpenApiYaml(content);
     const rows =
       pathsObject !== undefined
@@ -520,9 +519,10 @@ export class ProjectEndpointsPage implements OnInit {
     if (!this.loading()) {
       this.allowFormSessionExport = true;
     }
+    const previous = this.endpointsDoc();
     this.endpointsDoc.update(updater);
     this.formRevision.update((n) => n + 1);
-    this.syncSessionFromForm();
+    this.syncSessionFromForm(previous);
     this.codeEditor?.notifyFormRevision();
   }
 
@@ -552,53 +552,53 @@ export class ProjectEndpointsPage implements OnInit {
       const project = bundle.project;
       const content = bundle.hydrateContent;
       const loaded = bundle.snapshots;
-        this.project.set(project);
-        scheduleSyncProjectCurrentStep(
-          this.destroyRef,
-          this.projectsService,
-          project,
-          'endpoints',
-          (synced) => {
-            this.project.set(synced);
-            this.workspaceStore.patchProject(synced);
-          },
-        );
-        this.loadIsLarge.set(isLargeOpenApiImport(content));
-        this.specVersion.set(loaded.specVersion);
-        this.specExtras.set({
-          paths: loaded.specExtras.paths,
-          components: loaded.specExtras.components,
-          tags: loaded.specExtras.tags,
-          documentTag: loaded.specExtras.documentTag,
-        });
-        this.infoSnapshot.set(mergeInfoWithLatestProjectState(project, content));
-        this.needsSnapshot.set(loaded.needs);
-        this.securitySnapshot.set(parseSecurityFromOpenApiYaml(content));
-
-        const endpointsDoc = this.resolveEndpointsDoc(content, loaded.specExtras.paths);
-        this.endpointsDoc.set(endpointsDoc);
-        this.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
-        this.selectedEndpointId.set(endpointsDoc.endpoints[0]?.id ?? null);
-
-        this.formRevision.update((revision) => revision + 1);
-        this.allowFormSessionExport = false;
-        bootstrapSessionAfterPageHydrate(this.specSession, this.projectId, content);
-        rememberProjectWorkspaceBundle(
-          this.projectId,
-          project,
-          content,
-          loaded,
-          this.specSession,
-          this.workspaceStore,
-        );
-
-        this.specPersist.markHydrated();
-        this.autoSaveEnabled = true;
-        this.loading.set(false);
-        this.lintBadge.refresh(this.projectId, this.destroyRef);
-        this.applyEndpointsDeepLinkFromQuery();
-        this.lintFocus.applyPendingFocusOnLanding();
+      this.project.set(project);
+      scheduleSyncProjectCurrentStep(
+        this.destroyRef,
+        this.projectsService,
+        project,
+        'endpoints',
+        (synced) => {
+          this.project.set(synced);
+          this.workspaceStore.patchProject(synced);
+        },
+      );
+      this.loadIsLarge.set(isLargeOpenApiImport(content));
+      this.specVersion.set(loaded.specVersion);
+      this.specExtras.set({
+        paths: loaded.specExtras.paths,
+        components: loaded.specExtras.components,
+        tags: loaded.specExtras.tags,
+        documentTag: loaded.specExtras.documentTag,
       });
+      this.infoSnapshot.set(mergeInfoWithLatestProjectState(project, content));
+      this.needsSnapshot.set(loaded.needs);
+      this.securitySnapshot.set(parseSecurityFromOpenApiYaml(content));
+
+      const endpointsDoc = this.resolveEndpointsDoc(content, loaded.specExtras.paths);
+      this.endpointsDoc.set(endpointsDoc);
+      this.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
+      this.selectedEndpointId.set(endpointsDoc.endpoints[0]?.id ?? null);
+
+      this.formRevision.update((revision) => revision + 1);
+      this.allowFormSessionExport = false;
+      bootstrapSessionAfterPageHydrate(this.specSession, this.projectId, content);
+      rememberProjectWorkspaceBundle(
+        this.projectId,
+        project,
+        content,
+        loaded,
+        this.specSession,
+        this.workspaceStore,
+      );
+
+      this.specPersist.markHydrated();
+      this.autoSaveEnabled = true;
+      this.loading.set(false);
+      this.lintBadge.refresh(this.projectId, this.destroyRef);
+      this.applyEndpointsDeepLinkFromQuery();
+      this.lintFocus.applyPendingFocusOnLanding();
+    });
   }
 
   private applyEndpointsDeepLinkFromQuery(): void {
@@ -699,7 +699,10 @@ export class ProjectEndpointsPage implements OnInit {
     );
   }
 
-  private buildSpecExtrasFromServer(base: OpenApiSpecExtras): OpenApiSpecExtras {
+  private buildSpecExtrasFromServer(
+    base: OpenApiSpecExtras,
+    doc = this.endpointsDoc(),
+  ): OpenApiSpecExtras {
     const security = this.securitySnapshot();
     const schemes = buildSecuritySchemesComponent(security.schemes);
     let components = { ...base.components };
@@ -710,22 +713,14 @@ export class ProjectEndpointsPage implements OnInit {
       delete components['securitySchemes'];
     }
 
-    components = mergeEndpointErrorSchemas(components, this.endpointsDoc().endpoints);
+    components = mergeEndpointErrorSchemas(components, doc.endpoints);
 
     const globalSecurity = buildGlobalSecurityArray(security.globalRequirements);
 
     return {
-      paths: buildPathsFromEndpoints(
-        this.endpointsDoc().endpoints,
-        security,
-        this.modelingBuildContext(),
-      ),
+      paths: buildPathsFromEndpoints(doc.endpoints, security, this.modelingBuildContext()),
       components,
-      tags: documentTagsFromEndpoints(
-        this.endpointsDoc().endpoints,
-        base.tags,
-        base.documentTag ?? '',
-      ),
+      tags: documentTagsFromEndpoints(doc.endpoints, base.tags, base.documentTag ?? ''),
       documentTag: base.documentTag,
       security: globalSecurity.length > 0 ? globalSecurity : undefined,
     };
@@ -780,17 +775,51 @@ export class ProjectEndpointsPage implements OnInit {
     return true;
   }
 
-  private syncSessionFromForm(): void {
+  private syncSessionFromForm(previous: OpenApiEndpointsDoc): void {
     if (!this.autoSaveEnabled || this.loading() || !this.allowFormSessionExport) {
       return;
     }
-    applyFormExport(
-      this.specSession,
-      this.projectId,
-      this.buildExportYaml(),
-      this.buildCurrentYaml(),
-      { pathsAuthority: true },
-    );
+    const next = this.endpointsDoc();
+    const changes: FormChange[] = [];
+    const modified = next.endpoints.filter((ep, i) => ep !== previous.endpoints[i]);
+    const endpoint = modified[0];
+    const prior = previous.endpoints.find((ep) => ep.id === endpoint?.id);
+    const descriptionOnly =
+      endpoint &&
+      prior &&
+      modified.length === 1 &&
+      previous.endpoints.length === next.endpoints.length &&
+      JSON.stringify({ ...prior, description: endpoint.description }) === JSON.stringify(endpoint);
+    if (descriptionOnly) {
+      changes.push({
+        path: ['paths', endpoint.path, endpoint.method.toLowerCase(), 'description'],
+        before: prior.description,
+        after: endpoint.description,
+      });
+    } else {
+      const project = (doc: OpenApiEndpointsDoc) =>
+        buildOpenApiDocument(
+          this.infoSnapshot(),
+          this.specVersion(),
+          this.buildSpecExtrasFromServer(this.specExtras(), doc),
+        );
+      const before = project(previous),
+        after = project(next);
+      for (const key of ['paths', 'components', 'definitions'])
+        changes.push({ path: [key], before: before[key], after: after[key] });
+    }
+    changes.push({
+      path: ['x-apiora-endpoints'],
+      before: serializeEndpointsForExtension(previous),
+      after: serializeEndpointsForExtension(next),
+      existingOnly: !!descriptionOnly,
+    });
+    if (!applyFormChanges(this.specSession, this.projectId, changes)) {
+      this.endpointsDoc.set(previous);
+      this.toast.show('Cannot safely change this YAML field. Use Code Editor to edit the source.', {
+        variant: 'warning',
+      });
+    }
   }
 
   private applyPersistedSpec(saved: ProjectSpecPersistSaved): void {

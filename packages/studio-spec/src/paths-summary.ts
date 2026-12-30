@@ -1,3 +1,5 @@
+import { isMap, isSeq } from 'yaml';
+import { renderFormMutation } from './form-source';
 import { ModelingYamlDocument } from './modeling-yaml-document';
 import type { ModelingYamlEditResult } from './modeling-yaml-edit';
 import { mergeModelingStudioYaml } from './modeling-yaml-paths';
@@ -37,11 +39,33 @@ export function updateApiPathSummaries(
       )
         return null;
       document.setIn(path, summary);
+      const endpoints = document.getIn(['x-apiora-endpoints', 'endpoints'], true);
+      if (isSeq(endpoints)) {
+        const matches = endpoints.items.flatMap((endpoint, index) =>
+          isMap(endpoint) &&
+          endpoint.get('path') === row.path &&
+          String(endpoint.get('method')).toLowerCase() === method
+            ? [index]
+            : [],
+        );
+        if (matches.length > 1) return null;
+        const index = matches[0];
+        if (index !== undefined) {
+          const action = ['x-apiora-endpoints', 'endpoints', index, 'action'];
+          if (
+            current.safety.readOnlyPaths.some((prefix) =>
+              prefix.every((key, i) => action[i] === key),
+            )
+          )
+            return null;
+          document.setIn(action, summary);
+        }
+      }
       paths[row.path] = { ...pathItem, [method]: { ...record, summary } };
       changed = true;
     }
     if (!changed) return null;
-    const persistedYaml = document.toString({ lineWidth: 0, verifyAliasOrder: true });
+    const persistedYaml = renderFormMutation(source, document);
     return {
       doc: { ...entry.doc, paths },
       exportYaml: stripApioraStudioExtensionsFromYaml(persistedYaml),

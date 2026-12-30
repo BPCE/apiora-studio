@@ -3,6 +3,8 @@ import { Injectable, signal } from '@angular/core';
 import { isOpenApiStudioContentTooLarge, type ProjectSpecResponse } from '@apiora/contracts';
 import type { ModelingYamlDocument, OpenApiDocument } from '@apiora/studio-spec';
 
+import { sessionCandidate } from '../utils/project-spec-session.hydrate';
+
 export type ProjectSpecOrigin = 'form' | 'code' | 'server';
 
 export type ProjectSpecSessionEntry = {
@@ -57,9 +59,14 @@ export class ProjectSpecSessionService {
     return (
       !!entry &&
       entry.origin !== 'server' &&
-      entry.persistedYaml !== this.getAcknowledgedYaml(projectId) &&
-      isOpenApiStudioContentTooLarge(entry.persistedYaml)
+      sessionCandidate(entry) !== this.getAcknowledgedYaml(projectId) &&
+      isOpenApiStudioContentTooLarge(sessionCandidate(entry))
     );
+  }
+
+  workingSource(projectId: string): string | undefined {
+    const entry = this.get(projectId);
+    return (entry && sessionCandidate(entry)) || undefined;
   }
 
   recoveryDraft(projectId: string): string | undefined {

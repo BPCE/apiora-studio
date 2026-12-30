@@ -1,3 +1,4 @@
+import { applyFormChanges } from '../../utils/project-spec-session.form';
 import { NgClass } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -62,6 +63,7 @@ import {
   createEmptyNeedRow,
   createEmptyWhatBlock,
   type OpenApiNeedRowForm,
+  serializeNeedsForExtension,
   type OpenApiNeedsForm,
   type OpenApiWhatBlockForm,
   parseNeedsFromOpenApiYaml,
@@ -76,7 +78,6 @@ import { PROJECT_STEP_CODE_CONSOLE_HEIGHT_KEY } from '../../utils/editor/project
 import { scheduleSyncProjectCurrentStep } from '../../utils/project-current-step.util';
 import {
   applyCodeEditorYaml,
-  applyFormExport,
   bootstrapSessionAfterPageHydrate,
   createProjectSpecPersistHost,
   mergeInfoWithLatestProjectState,
@@ -392,42 +393,43 @@ export class ProjectNeedsPage implements OnInit {
       const project = bundle.project;
       const content = bundle.hydrateContent;
       const loaded = bundle.snapshots;
-        this.project.set(project);
-        scheduleSyncProjectCurrentStep(
-          this.destroyRef,
-          this.projectsService,
-          project,
-          'needs',
-          (synced) => {
-            this.project.set(synced);
-            this.workspaceStore.patchProject(synced);
-          },
-        );
-        this.loadIsLarge.set(isLargeOpenApiImport(content));
-        this.specVersion.set(loaded.specVersion);
-        this.specExtras.set(loaded.specExtras);
-        this.infoSnapshot.set(mergeInfoWithLatestProjectState(project, content));
-        this.endpointsSnapshot.set(loaded.endpoints);
-        this.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
+      this.project.set(project);
+      scheduleSyncProjectCurrentStep(
+        this.destroyRef,
+        this.projectsService,
+        project,
+        'needs',
+        (synced) => {
+          this.project.set(synced);
+          this.workspaceStore.patchProject(synced);
+        },
+      );
+      this.loadIsLarge.set(isLargeOpenApiImport(content));
+      this.specVersion.set(loaded.specVersion);
+      this.specExtras.set(loaded.specExtras);
+      this.infoSnapshot.set(mergeInfoWithLatestProjectState(project, content));
+      this.endpointsSnapshot.set(loaded.endpoints);
+      this.studioExtensions.set(pickStudioExtensionSnapshots(loaded));
 
-        const needs = parseNeedsFromOpenApiYaml(content);
-        this.setNeedsForm(needs);
-        this.formRevision.update((revision) => revision + 1);
-        bootstrapSessionAfterPageHydrate(this.specSession, this.projectId, content);
-        this.specPersist.markHydrated();
-        rememberProjectWorkspaceBundle(
-          this.projectId,
-          project,
-          content,
-          loaded,
-          this.specSession,
-          this.workspaceStore,
-        );
-        this.autoSaveEnabled = true;
-        this.loading.set(false);
-        this.lintBadge.refresh(this.projectId, this.destroyRef);
-        this.lintFocus.applyPendingFocusOnLanding();
-      });
+      const needs = parseNeedsFromOpenApiYaml(content);
+      this.setNeedsForm(needs);
+      this.previousNeeds = this.readNeedsForm();
+      this.formRevision.update((revision) => revision + 1);
+      bootstrapSessionAfterPageHydrate(this.specSession, this.projectId, content);
+      this.specPersist.markHydrated();
+      rememberProjectWorkspaceBundle(
+        this.projectId,
+        project,
+        content,
+        loaded,
+        this.specSession,
+        this.workspaceStore,
+      );
+      this.autoSaveEnabled = true;
+      this.loading.set(false);
+      this.lintBadge.refresh(this.projectId, this.destroyRef);
+      this.lintFocus.applyPendingFocusOnLanding();
+    });
   }
 
   private applyNeedsLintFocus(
@@ -440,10 +442,8 @@ export class ProjectNeedsPage implements OnInit {
       this.activeTab.set('form');
     }
 
-    const fieldId = preferDiagnosticLintFieldId(
-      diagnostic,
-      preferredFieldId,
-      (value) => resolveNeedsFormFieldId(value, this.readNeedsForm().whats),
+    const fieldId = preferDiagnosticLintFieldId(diagnostic, preferredFieldId, (value) =>
+      resolveNeedsFormFieldId(value, this.readNeedsForm().whats),
     );
     if (!fieldId) {
       return;
@@ -468,6 +468,8 @@ export class ProjectNeedsPage implements OnInit {
       onSuccess,
     );
   }
+
+  private previousNeeds?: OpenApiNeedsForm;
 
   private setNeedsForm(needs: OpenApiNeedsForm): void {
     this.needsForm.patchValue(
@@ -550,12 +552,25 @@ export class ProjectNeedsPage implements OnInit {
     if (!this.autoSaveEnabled || this.loading()) {
       return;
     }
-    applyFormExport(
-      this.specSession,
-      this.projectId,
-      this.buildExportYaml(),
-      this.buildCurrentYaml(),
-    );
+    const next = this.readNeedsForm();
+    const previous = this.previousNeeds;
+    if (!previous) return;
+    const before = serializeNeedsForExtension(previous);
+    const after = serializeNeedsForExtension(next);
+    if (
+      applyFormChanges(this.specSession, this.projectId, [
+        { path: ['x-apiora-needs'], before, after },
+      ])
+    ) {
+      this.previousNeeds = next;
+    } else {
+      this.autoSaveEnabled = false;
+      this.setNeedsForm(previous);
+      this.autoSaveEnabled = true;
+      this.toast.show('Cannot safely change this YAML field. Use Code Editor to edit the source.', {
+        variant: 'warning',
+      });
+    }
   }
 
   private applyPersistedSpec(saved: ProjectSpecPersistSaved): void {

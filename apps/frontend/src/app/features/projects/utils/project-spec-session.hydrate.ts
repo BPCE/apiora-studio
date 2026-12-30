@@ -4,7 +4,10 @@ import { CORE_SCHEMA, dump as dumpYaml } from 'js-yaml';
 import type { Document } from 'yaml';
 import { isMap, parseDocument } from 'yaml';
 
-import type { ProjectSpecSessionService } from '../services/project-spec-session.service';
+import type {
+  ProjectSpecSessionEntry,
+  ProjectSpecSessionService,
+} from '../services/project-spec-session.service';
 import {
   countOpenApiPathOperations,
   EMPTY_OPENAPI_YAML,
@@ -103,6 +106,21 @@ export function mergeOpenApiWithStudioExtensions(
 }
 
 /** Hydrate forms from server + session (includes x-apiora-* for Needs etc.). */
+// A session write replaces the entire entry. Keep admission, autosave and the
+// download button on the same recomposition until the next write.
+const candidates = new WeakMap<ProjectSpecSessionEntry, string>();
+export function sessionCandidate(entry: ProjectSpecSessionEntry): string {
+  const cached = candidates.get(entry);
+  if (cached !== undefined) return cached;
+  const visible =
+    entry.exportLocked && isBlankOpenApiYaml(entry.exportYaml)
+      ? EMPTY_OPENAPI_YAML
+      : entry.exportYaml;
+  const content = mergeOpenApiWithStudioExtensions(visible, entry.persistedYaml);
+  candidates.set(entry, content);
+  return content;
+}
+
 export function resolveHydrateContent(
   projectId: string,
   serverContent: string,

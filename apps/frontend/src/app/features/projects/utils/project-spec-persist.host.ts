@@ -74,7 +74,7 @@ export function createProjectSpecPersistHost(options: {
     resolveSessionPersistYaml(
       options.specSession,
       options.getProjectId(),
-      options.buildFallbackYaml(),
+      options.buildFallbackYaml,
     );
 
   const persist = (yaml: string) => {
