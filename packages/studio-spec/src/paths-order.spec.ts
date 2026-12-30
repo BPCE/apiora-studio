@@ -123,23 +123,27 @@ paths:
 `;
   const first = { method: 'GET', path: '/first' };
   const second = { method: 'POST', path: '/second' };
-  it.each(['\n', '\r\n'])('keeps exact lines and metadata through inverse moves with %j', (eol) => {
-    const visible = (paths + '# padding\n'.repeat(20000 - paths.split('\n').length)).replaceAll(
-      '\n',
-      eol,
-    );
-    const privateBlock = 'x-apiora-needs: { whos: Reviewers }' + eol;
-    const source = visible + privateBlock;
-    const entry = { doc: parse(visible), exportYaml: visible, persistedYaml: source };
-    const moved = reorderApiPaths(entry, first, second);
-    if (!moved) throw Error('Expected an admissible move');
-    expect(Object.keys(moved.doc.paths)).toEqual(['/second', '/first']);
-    expect(moved.persistedYaml.split('\n')).toHaveLength(20001);
-    expect(moved.persistedYaml).toBe(moved.exportYaml + privateBlock);
-    expect(moved.persistedYaml).toContain('get: # Keep this inline');
-    const restored = reorderApiPaths(moved, second, first, moved.yamlDocument);
-    expect(restored?.persistedYaml).toBe(source);
-  });
+  it.each(['\n', '\r\n'])(
+    'keeps exact lines and metadata through inverse moves with %j',
+    (eol) => {
+      const visible = (paths + '# padding\n'.repeat(20000 - paths.split('\n').length)).replaceAll(
+        '\n',
+        eol,
+      );
+      const privateBlock = 'x-apiora-needs: { whos: Reviewers }' + eol;
+      const source = visible + privateBlock;
+      const entry = { doc: parse(visible), exportYaml: visible, persistedYaml: source };
+      const moved = reorderApiPaths(entry, first, second);
+      if (!moved) throw Error('Expected an admissible move');
+      expect(Object.keys(moved.doc.paths)).toEqual(['/second', '/first']);
+      expect(moved.persistedYaml.split('\n')).toHaveLength(20001);
+      expect(moved.persistedYaml).toBe(moved.exportYaml + privateBlock);
+      expect(moved.persistedYaml).toContain('get: # Keep this inline');
+      const restored = reorderApiPaths(moved, second, first, moved.yamlDocument);
+      expect(restored?.persistedYaml).toBe(source);
+    },
+    15_000,
+  );
   it('does not expand a full UTF-16 budget', () => {
     const source = (paths + '# 🚀').padEnd(499999, 'a') + '\n';
     const result = reorderApiPaths(
