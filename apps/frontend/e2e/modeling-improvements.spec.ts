@@ -228,7 +228,7 @@ test('reusable examples are reordered in components.examples', async ({ page }) 
 });
 
 test('benchmark large-contract drops and record save and preview counts', async ({
-  context,
+  browser,
 }, testInfo) => {
   // Five cold page loads share one test. Keep interaction checks on their normal deadlines.
   testInfo.setTimeout(180_000);
@@ -254,7 +254,7 @@ test('benchmark large-contract drops and record save and preview counts', async 
     expect(isOpenApiStudioContentTooLarge(source)).toBe(legacy);
     if (targetLines === 20_000) expect(source.length).toBeGreaterThan(498_000);
     // Give each size a fresh renderer and independent API routes.
-    const page = await context.newPage();
+    const page = await browser.newPage();
     await seedWorkspaceAuth(page);
     const api = await installMockedProjectApi(page, source);
     let saves = 0;
@@ -263,6 +263,8 @@ test('benchmark large-contract drops and record save and preview counts', async 
     };
     page.on('request', onRequest);
     await openProjectStep(page, 'modeling');
+    const rows = page.locator('.modeling-explorer__model-row');
+    await rows.nth(1).waitFor({ state: 'visible', timeout: 60_000 });
     await expect(page.locator('.swagger-ui .info')).toBeVisible({ timeout: 60_000 });
     await page.evaluate(() => {
       const probe = { swaggerRenders: 0, handlerMs: 0 };
@@ -289,7 +291,6 @@ test('benchmark large-contract drops and record save and preview counts', async 
       };
       document.addEventListener('keydown', measure, true);
     });
-    const rows = page.locator('.modeling-explorer__model-row');
     await rows
       .nth(1)
       .getByRole('button', { name: /^Reorder/ })
